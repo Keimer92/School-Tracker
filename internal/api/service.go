@@ -54,6 +54,7 @@ func New() *Service {
 	registerAndroid(s)
 	registerUpdater(s)
 	registerSeed(s)
+	registerD1(s)
 	return s
 }
 

@@ -91,17 +91,56 @@ function leerToml() {
   return readFileSync(join(ROOT, 'wrangler.toml'), 'utf8');
 }
 
+/**
+ * Devuelve el texto del bloque de tabla `[[tabla]]` del TOML.
+ * `indice` permite elegir entre varios bloques del mismo tipo (p. ej. los dos
+ * [[kv_namespaces]]). Devuelve null si no existe.
+ * Se parsea línea a línea para no confundirse con menciones a "[[tabla]]"
+ * dentro de comentarios.
+ */
+function bloqueTabla(toml, tabla, indice = 0) {
+  const lineas = toml.split(/\r?\n/);
+  let dentro = false;
+  let n = 0;
+  let buf = [];
+  for (const linea of lineas) {
+    const t = linea.trim();
+    if (t.startsWith('[')) {
+      if (dentro) {
+        if (n === indice) return buf.join('\n');
+        n++;
+        dentro = false;
+        buf = [];
+      }
+      if (t === `[[${tabla}]]` || t === `[${tabla}]`) {
+        dentro = true;
+        buf = [];
+      }
+      continue;
+    }
+    if (dentro) buf.push(linea);
+  }
+  if (dentro && n === indice) return buf.join('\n');
+  return null;
+}
+
 /** Devuelve el valor de una clave simple dentro de una tabla del TOML. */
-function valorEnBloque(toml, tabla, clave) {
-  const bloque = toml.match(new RegExp(`\\[\\[${tabla}\\]\\]([\\s\\S]*?)(?=\\n\\[|$)`));
-  return bloque?.[1]?.match(new RegExp(`${clave}\\s*=\\s*"([^"]*)"`))?.[1] ?? null;
+function valorEnBloque(toml, tabla, clave, indice = 0) {
+  const bloque = bloqueTabla(toml, tabla, indice);
+  if (bloque === null) return null;
+  return bloque.match(new RegExp(`${clave}\\s*=\\s*"([^"]*)"`))?.[1] ?? null;
 }
 
 /** Reemplaza una clave dentro de una tabla del TOML, conservando el resto. */
-function reemplazarEnBloque(toml, tabla, clave, valor) {
-  const re = new RegExp(`(\\[\\[${tabla}\\]\\][\\s\\S]*?)(${clave}\\s*=\\s*)"[^"]*"`);
-  if (!re.test(toml)) throw new Error(`No se encontró ${clave} dentro de [[${tabla}]]`);
-  return toml.replace(re, `$1$2"${valor}"`);
+function reemplazarEnBloque(toml, tabla, clave, valor, indice = 0) {
+  const bloque = bloqueTabla(toml, tabla, indice);
+  if (bloque === null) throw new Error(`No se encontró el bloque [[${tabla}]] en wrangler.toml`);
+  const nuevoBloque = bloque.replace(
+    new RegExp(`(${clave}\\s*=\\s*)"[^"]*"`),
+    `$1"${valor}"`,
+  );
+  if (nuevoBloque === bloque) throw new Error(`No se encontró ${clave} dentro de [[${tabla}]]`);
+  return toml.replace(bloque, nuevoBloque);
 }
 
 function confirmar(pregunta) {
@@ -166,11 +205,8 @@ async function main() {
   const toml = leerToml();
   const dbName = valorEnBloque(toml, 'd1_databases', 'database_name');
   let dbId = valorEnBloque(toml, 'd1_databases', 'database_id');
-  const kvRoutingId = valorEnBloque(toml, 'kv_namespaces', 'id');
-  const kvUsersId = (() => {
-    const bloques = [...toml.matchAll(/\[\[kv_namespaces\]\]([\s\S]*?)(?=\n\[|$)/g)];
-    return bloques[1]?.[1]?.match(/id\s*=\s*"([^"]+)"/)?.[1] ?? null;
-  })();
+  const kvRoutingId = valorEnBloque(toml, 'kv_namespaces', 'id', 0);
+  const kvUsersId = valorEnBloque(toml, 'kv_namespaces', 'id', 1);
 
   if (!dbName) throw new Error('No se encontró [[d1_databases]] con database_name en wrangler.toml');
 
@@ -231,7 +267,10 @@ async function main() {
 
   // --- 3) KV namespaces ---------------------------------------------------
   if (!FLAGS.noKv) {
-    for (const [binding, currentId] of [['SCHOOL_ROUTING', kvRoutingId], ['USERS', kvUsersId]]) {
+    for (const [binding, indice, currentId] of [
+      ['SCHOOL_ROUTING', 0, kvRoutingId],
+      ['USERS', 1, kvUsersId],
+    ]) {
       if (currentId) {
         console.log(`\nKV ${binding}: se conserva el id ${currentId} (revisalo si es de otra cuenta).`);
         continue;
@@ -243,7 +282,7 @@ async function main() {
         continue;
       }
       const id = crearNamespace(binding);
-      tomlNuevo = reemplazarEnBloque(tomlNuevo, 'kv_namespaces', 'id', id);
+      tomlNuevo = reemplazarEnBloque(tomlNuevo, 'kv_namespaces', 'id', id, indice);
       escribir(join(ROOT, 'wrangler.toml'), tomlNuevo);
       console.log(`✅ KV ${binding} creado: ${id} (escrito en wrangler.toml)`);
     }
@@ -265,7 +304,7 @@ async function main() {
     console.log(`\nSchool key existente para "${slug}" (se conserva): ${key}`);
   }
 
-  const kvIdFinal = valorEnBloque(leerToml(), 'kv_namespaces', 'id');
+  const kvIdFinal = valorEnBloque(leerToml(), 'kv_namespaces', 'id', 0);
   if (kvIdFinal) {
     wrangler(`kv key put --namespace-id=${kvIdFinal} "${key}" ${dbId} --remote`);
     console.log('✅ Registrada en el KV SCHOOL_ROUTING.');
@@ -292,7 +331,14 @@ async function main() {
   console.log('  Siguiente paso: npx wrangler deploy  (y revisar GOOGLE_CLIENT_ID / ADMIN_EMAILS)');
 }
 
-main().catch((e) => {
-  console.error(`\n❌ ${e.message}`);
-  process.exit(1);
-});
+// Sólo se ejecuta si el archivo se invoca directamente (no al importarlo).
+const invocadoDirecto = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
+if (invocadoDirecto) {
+  main().catch((e) => {
+    console.error(`\n❌ ${e.message}`);
+    process.exit(1);
+  });
+}
+
+// Exportados para poder testear los parsers del TOML.
+export { bloqueTabla, valorEnBloque, reemplazarEnBloque };

@@ -10,6 +10,8 @@
 // mismo protocolo que el original.
 package d1
 
+import "database/sql"
+
 // Tablas sincronizables.
 //
 // Es el espejo de `TABLES` en el worker (`cloudflare-sync/src/index.ts`) y de
@@ -71,12 +73,31 @@ func PKCols(table string) []string {
 //
 // Espejo de `BUSINESS_KEY_TABLES` en `d1.rs` y de `BUSINESS_KEY` en el worker.
 var BusinessKeyTables = map[string]string{
-	"ano_lectivo":          "nombre",
-	"corte_evaluativo":     "nombre",
-	"colegio":              "nombre",
-	"asignatura":           "nombre",
-	"grado":                "nombre",
-	"seccion":              "nombre",
-	"estudiante":           "codigo",
+	"ano_lectivo":           "nombre",
+	"corte_evaluativo":      "nombre",
+	"colegio":               "nombre",
+	"asignatura":            "nombre",
+	"grado":                 "nombre",
+	"seccion":               "nombre",
+	"estudiante":            "codigo",
 	"instrumento_plantilla": "nombre",
+}
+
+// ContarFilasSincronizables cuenta cuántas filas sincronizables hay ahora
+// mismo en la base local.
+//
+// Espejo de `contar_filas_sincronizables` del Rust: solo cuenta las tablas que
+// el worker guarda. Una tabla puede no existir todavía en bases viejas: se
+// ignora.
+func ContarFilasSincronizables(conn *sql.DB) (int64, error) {
+	var total int64
+	for _, t := range Tablas {
+		var n int64
+		if err := conn.QueryRow("SELECT COUNT(*) FROM \"" + t + "\"").Scan(&n); err != nil {
+			// Una tabla puede no existir todavía: se ignora.
+			continue
+		}
+		total += n
+	}
+	return total, nil
 }

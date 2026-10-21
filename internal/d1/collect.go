@@ -238,7 +238,7 @@ func CollectPendingDeletions(conn *sql.DB) ([]Deletion, error) {
 // las perdería para siempre.
 func ClearAllPendingDeletions(exec execer) error {
 	for _, t := range tablasPendingDeletions {
-		if _, err := exec.Exec("DELETE FROM "+t); err != nil {
+		if _, err := exec.Exec("DELETE FROM " + t); err != nil {
 			return err
 		}
 	}

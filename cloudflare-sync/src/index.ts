@@ -281,11 +281,11 @@ async function ensureSchema(env: Env): Promise<void> {
     const tsCols = await queryRows(env.DB, "SELECT name FROM pragma_table_info('sync_tombstone')");
     if (tsCols.length > 0 && !tsCols.some((c: any) => c.name === 'sk')) {
       await env.DB.prepare("ALTER TABLE sync_tombstone RENAME TO sync_tombstone_old").run();
-      await env.DB.execute(`CREATE TABLE sync_tombstone (
+      await env.DB.exec(`CREATE TABLE sync_tombstone (
         tabla TEXT NOT NULL, pk TEXT NOT NULL, updated_at TEXT NOT NULL,
         device_id TEXT, sk TEXT DEFAULT '',
         PRIMARY KEY (tabla, pk, sk))`);
-      await env.DB.execute(`INSERT OR IGNORE INTO sync_tombstone (tabla, pk, updated_at, device_id, sk)
+      await env.DB.exec(`INSERT OR IGNORE INTO sync_tombstone (tabla, pk, updated_at, device_id, sk)
         SELECT tabla, pk, updated_at, device_id, '' FROM sync_tombstone_old`);
       await env.DB.prepare("DROP TABLE sync_tombstone_old").run();
     }
@@ -603,8 +603,8 @@ async function deUniqueTables(env: Env): Promise<void> {
       const colList = oldCols.map((c: any) => c.name).join(', ');
       await env.DB.prepare(`ALTER TABLE ${table} RENAME TO ${table}_old_dq`).run();
       renamed = true;
-      await env.DB.execute(`CREATE TABLE ${table} ${def}`);
-      await env.DB.execute(`INSERT INTO ${table} (${colList}, device_id, sk) SELECT ${colList}, '', '' FROM ${table}_old_dq`);
+      await env.DB.exec(`CREATE TABLE ${table} ${def}`);
+      await env.DB.exec(`INSERT INTO ${table} (${colList}, device_id, sk) SELECT ${colList}, '', '' FROM ${table}_old_dq`);
       await env.DB.prepare(`DROP TABLE ${table}_old_dq`).run();
       console.log(`[migración] ${table}: UNIQUE global eliminado`);
     } catch (e: any) {

@@ -20,6 +20,25 @@ Tracker. Define el contrato HTTP que consume el cliente Go (`internal/d1/`).
 | `wrangler.toml`             | Configuración del Worker (bindings, vars, migraciones).        |
 | `schools.json`              | Colegios a aprovisionar (solo `nube`).                          |
 | `school-keys.json`          | **SECRETO** (no se versiona): school keys ↔ base D1.            |
+| `package.json` / `tsconfig.json` | Typecheck del worker (`npm run typecheck`).               |
+
+## Notas de la adaptación (qué se cambió respecto del proyecto Tauri)
+
+- **Contrato HTTP intacto**: rutas, cuerpos y nombres de campos no se tocaron.
+- `env.DB.execute(...)` → `env.DB.exec(...)` (4 lugares, dentro de la
+  auto-migración del worker): `execute` ya no existe en la API actual de D1
+  (`@cloudflare/workers-types` lo marca como error). Es una llamada interna a
+  D1, no parte del contrato con la app.
+- `wrangler.toml`: base D1 nueva con `database_id` placeholder; KV, Account ID,
+  `GOOGLE_CLIENT_ID`, `ADMIN_EMAILS` y `ALLOWED_EMAILS` quedan los de la
+  instancia anterior **marcados con avisos** para revisarlos.
+- `scripts/d1-provision.mjs`: reescrito (idempotente, con confirmación, crea la
+  base, aplica el esquema y actualiza el TOML).
+- `scripts/generate-key.mjs`: busca la URL del worker en
+  `frontend/src/lib/cloudAuth.ts` (este repo) o `src/lib/cloudAuth.ts` (el
+  proyecto Tauri original).
+- `schema.sql`: **sin cambios** (es el esquema que hay que aplicar a la base
+  nueva).
 
 ## Rutas del Worker (no cambiar: es el contrato con el cliente Go)
 
