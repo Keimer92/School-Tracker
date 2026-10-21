@@ -24,7 +24,7 @@ func TestSmoke(t *testing.T) {
 	}
 	defer conn.Close()
 
-	if err := db.Seed(conn); err != nil {
+	if err := db.SeedCatalogoPorDefecto(conn); err != nil {
 		t.Fatalf("db.Seed: %v", err)
 	}
 
@@ -97,7 +97,7 @@ func TestSmoke(t *testing.T) {
 	fmt.Printf("%-32s -> %v\n", "is_app_initialized (tras clear)", out)
 
 	// La semilla es idempotente: correrla dos veces no duplica nada.
-	if err := db.Seed(conn); err != nil {
+	if err := db.SeedCatalogoPorDefecto(conn); err != nil {
 		t.Fatalf("db.Seed (2ª vez): %v", err)
 	}
 	out, _ = svc.Call(api.Request{Command: "get_anos"})

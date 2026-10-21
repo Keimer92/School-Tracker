@@ -19,6 +19,10 @@ import (
 func TestEstadoBaseLocalForma(t *testing.T) {
 	svc, conn := svcConBD(t)
 
+	// El seed NO crea estudiantes (como el original en Rust): se inserta uno a
+	// propósito para comprobar el conteo.
+	insertarEstudiante(t, conn, "Ana", "A-1", "1er grado", "A")
+
 	raw, err := json.Marshal(call(t, svc, "estado_base_local", nil))
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
@@ -36,9 +40,10 @@ func TestEstadoBaseLocalForma(t *testing.T) {
 		t.Errorf("estado_base_local devolvió %d campos, se esperaban 3: %s", len(got), raw)
 	}
 
-	// La semilla del original mete 3 estudiantes de demostración.
-	if got["estudiantes"].(float64) != 3 {
-		t.Errorf("estudiantes = %v, se esperaban 3", got["estudiantes"])
+	// El seed NO crea estudiantes (como el original en Rust): el conteo sale
+	// del estudiante insertado arriba.
+	if got["estudiantes"].(float64) != 1 {
+		t.Errorf("estudiantes = %v, se esperaba 1", got["estudiantes"])
 	}
 	if got["tieneEstudiantes"] != true {
 		t.Errorf("tieneEstudiantes = %v, se esperaba true", got["tieneEstudiantes"])

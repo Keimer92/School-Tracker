@@ -45,9 +45,13 @@ func setupCatalog(t *testing.T) (*api.Service, *sql.DB) {
 	}
 	t.Cleanup(func() { conn.Close() })
 
-	if err := db.Seed(conn); err != nil {
+	if err := db.SeedCatalogoPorDefecto(conn); err != nil {
 		t.Fatalf("db.Seed: %v", err)
 	}
+
+	// El seed ya NO crea estudiantes (como el original en Rust): los tests que
+	// necesitan uno lo insertan explícitamente.
+	insertarEstudiantesDemo(t, conn)
 
 	// Los handlers usan db.Default(): se les pasa la base temporal.
 	db.SetDefaultConn(conn)

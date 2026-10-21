@@ -24,9 +24,13 @@ func TestDashboardDetallePorTipo(t *testing.T) {
 	}
 	defer conn.Close()
 
-	if err := db.Seed(conn); err != nil {
+	if err := db.SeedCatalogoPorDefecto(conn); err != nil {
 		t.Fatalf("db.Seed: %v", err)
 	}
+	// El seed ya NO crea estudiantes (como el original en Rust): el detalle
+	// por grado/sección necesita alumnos para tener algo que mostrar.
+	insertarEstudiante(t, conn, "Ana", "A-1", "1er grado", "A")
+	insertarEstudiante(t, conn, "Beto", "B-1", "1er grado", "A")
 	db.SetDefaultConn(conn)
 
 	svc := api.New()

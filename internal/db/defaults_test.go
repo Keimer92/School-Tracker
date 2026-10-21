@@ -61,7 +61,7 @@ func filas(t *testing.T, conn *sql.DB, query string, args ...any) []string {
 // y mínimo, EXACTAMENTE como el original.
 func TestDefaultEscalaCualitativa(t *testing.T) {
 	conn := nuevaBD(t)
-	if err := db.Seed(conn); err != nil {
+	if err := db.SeedCatalogoPorDefecto(conn); err != nil {
 		t.Fatalf("db.Seed: %v", err)
 	}
 
@@ -114,7 +114,7 @@ func TestDefaultEscalaCualitativa(t *testing.T) {
 // filas extra (por ejemplo, ids viejos 'destacado'/'basico' sin migrar).
 func TestDefaultEscalaCualitativaSinDuplicados(t *testing.T) {
 	conn := nuevaBD(t)
-	if err := db.Seed(conn); err != nil {
+	if err := db.SeedCatalogoPorDefecto(conn); err != nil {
 		t.Fatalf("db.Seed: %v", err)
 	}
 	var n int
@@ -131,7 +131,7 @@ func TestDefaultEscalaCualitativaSinDuplicados(t *testing.T) {
 // TestDefaultMultiplicadores fija los multiplicadores de criterios.
 func TestDefaultMultiplicadores(t *testing.T) {
 	conn := nuevaBD(t)
-	if err := db.Seed(conn); err != nil {
+	if err := db.SeedCatalogoPorDefecto(conn); err != nil {
 		t.Fatalf("db.Seed: %v", err)
 	}
 
@@ -275,7 +275,7 @@ func TestDefaultCualitativoDeRelacionColegioGrado(t *testing.T) {
 // `seed_colegio_grados` del original).
 func TestDefaultCualitativoHeredadoEnColegioGrado(t *testing.T) {
 	conn := nuevaBD(t)
-	if err := db.Seed(conn); err != nil {
+	if err := db.SeedCatalogoPorDefecto(conn); err != nil {
 		t.Fatalf("db.Seed: %v", err)
 	}
 	var n int
@@ -303,12 +303,17 @@ func TestDefaultCualitativoHeredadoEnColegioGrado(t *testing.T) {
 	}
 }
 
-// ── 4. La semilla completa de catálogos ───────────────────────────────────
+// ── 4. Los catálogos que siembra el ASISTENTE de bienvenida ───────────────
+//
+// El `Seed` (arranque de la app) NO siembra catálogos de usuario: solo los
+// cortes evaluativos (ver `seed_test.go`). Los catálogos los siembra el
+// asistente "Configurar manualmente" (`seed_selected_data`), que es lo que
+// estos tests ejercitan con `db.SeedCatalogoPorDefecto`.
 
-// TestDefaultSemillaAnosLectivos fija los años lectivos sembrados.
-func TestDefaultSemillaAnosLectivos(t *testing.T) {
+// TestAsistenteSemillaAnosLectivos fija los años lectivos que siembra el asistente.
+func TestAsistenteSemillaAnosLectivos(t *testing.T) {
 	conn := nuevaBD(t)
-	if err := db.Seed(conn); err != nil {
+	if err := db.SeedCatalogoPorDefecto(conn); err != nil {
 		t.Fatalf("db.Seed: %v", err)
 	}
 	got := filas(t, conn, "SELECT nombre FROM ano_lectivo ORDER BY nombre")
@@ -316,10 +321,10 @@ func TestDefaultSemillaAnosLectivos(t *testing.T) {
 	assertFilas(t, "ano_lectivo", want, got)
 }
 
-// TestDefaultSemillaCortesEvaluativos fija los cortes evaluativos sembrados.
-func TestDefaultSemillaCortesEvaluativos(t *testing.T) {
+// TestAsistenteSemillaCortesEvaluativos fija los cortes evaluativos sembrados.
+func TestAsistenteSemillaCortesEvaluativos(t *testing.T) {
 	conn := nuevaBD(t)
-	if err := db.Seed(conn); err != nil {
+	if err := db.SeedCatalogoPorDefecto(conn); err != nil {
 		t.Fatalf("db.Seed: %v", err)
 	}
 	got := filas(t, conn, "SELECT nombre FROM corte_evaluativo ORDER BY id")
@@ -332,11 +337,11 @@ func TestDefaultSemillaCortesEvaluativos(t *testing.T) {
 	assertFilas(t, "corte_evaluativo", want, got)
 }
 
-// TestDefaultSemillaGrados fija los grados sembrados y su flag `cualitativo`
+// TestAsistenteSemillaGrados fija los grados sembrados y su flag `cualitativo`
 // (1er y 2do grado cualitativos, como en `get_seed_options` del original).
-func TestDefaultSemillaGrados(t *testing.T) {
+func TestAsistenteSemillaGrados(t *testing.T) {
 	conn := nuevaBD(t)
-	if err := db.Seed(conn); err != nil {
+	if err := db.SeedCatalogoPorDefecto(conn); err != nil {
 		t.Fatalf("db.Seed: %v", err)
 	}
 	got := filas(t, conn, "SELECT nombre || '|' || cualitativo FROM grado ORDER BY id")
@@ -356,10 +361,10 @@ func TestDefaultSemillaGrados(t *testing.T) {
 	assertFilas(t, "grado", want, got)
 }
 
-// TestDefaultSemillaSecciones fija las secciones sembradas.
-func TestDefaultSemillaSecciones(t *testing.T) {
+// TestAsistenteSemillaSecciones fija las secciones sembradas.
+func TestAsistenteSemillaSecciones(t *testing.T) {
 	conn := nuevaBD(t)
-	if err := db.Seed(conn); err != nil {
+	if err := db.SeedCatalogoPorDefecto(conn); err != nil {
 		t.Fatalf("db.Seed: %v", err)
 	}
 	got := filas(t, conn, "SELECT nombre FROM seccion ORDER BY id")
@@ -367,11 +372,11 @@ func TestDefaultSemillaSecciones(t *testing.T) {
 	assertFilas(t, "seccion", want, got)
 }
 
-// TestDefaultSemillaAsignaturas fija las asignaturas sembradas y su flag
+// TestAsistenteSemillaAsignaturas fija las asignaturas sembradas y su flag
 // `cualitativo` (6 cuantitativas + 6 cualitativas, como en el original).
-func TestDefaultSemillaAsignaturas(t *testing.T) {
+func TestAsistenteSemillaAsignaturas(t *testing.T) {
 	conn := nuevaBD(t)
-	if err := db.Seed(conn); err != nil {
+	if err := db.SeedCatalogoPorDefecto(conn); err != nil {
 		t.Fatalf("db.Seed: %v", err)
 	}
 	got := filas(t, conn, "SELECT nombre || '|' || cualitativo FROM asignatura ORDER BY id")
@@ -392,11 +397,11 @@ func TestDefaultSemillaAsignaturas(t *testing.T) {
 	assertFilas(t, "asignatura", want, got)
 }
 
-// TestDefaultSemillaColegio verifica el `tipo` del colegio sembrado
+// TestAsistenteSemillaColegio verifica el `tipo` del colegio sembrado
 // ('Primaria', el default del original) y su `cualitativo` (0).
-func TestDefaultSemillaColegio(t *testing.T) {
+func TestAsistenteSemillaColegio(t *testing.T) {
 	conn := nuevaBD(t)
-	if err := db.Seed(conn); err != nil {
+	if err := db.SeedCatalogoPorDefecto(conn); err != nil {
 		t.Fatalf("db.Seed: %v", err)
 	}
 	var tipo string
@@ -414,12 +419,12 @@ func TestDefaultSemillaColegio(t *testing.T) {
 	}
 }
 
-// TestDefaultSemillaCualitativoDeCatalogosVacios verifica que los catálogos
+// TestAsistenteSemillaCualitativoDeCatalogosVacios verifica que los catálogos
 // que el original NO siembra con `cualitativo = 1` (año lectivo, corte
 // evaluativo, colegio, sección) queden en 0.
-func TestDefaultSemillaCualitativoDeCatalogosVacios(t *testing.T) {
+func TestAsistenteSemillaCualitativoDeCatalogosVacios(t *testing.T) {
 	conn := nuevaBD(t)
-	if err := db.Seed(conn); err != nil {
+	if err := db.SeedCatalogoPorDefecto(conn); err != nil {
 		t.Fatalf("db.Seed: %v", err)
 	}
 	for _, tabla := range []string{"ano_lectivo", "corte_evaluativo", "colegio", "seccion"} {
@@ -447,6 +452,11 @@ func TestMigracionIdsViejosDeEscala(t *testing.T) {
 	conn, err := db.Open(path)
 	if err != nil {
 		t.Fatalf("db.Open: %v", err)
+	}
+	// La escala por defecto la siembran las MIGRACIONES (si la tabla está
+	// vacía): se borra para simular una base vieja con los ids antiguos.
+	if _, err := conn.Exec("DELETE FROM configuracion_calificacion"); err != nil {
+		t.Fatalf("borrando la escala por defecto: %v", err)
 	}
 	if _, err := conn.Exec(
 		"INSERT INTO configuracion_calificacion (id, nombre, color, minimo) VALUES (?, ?, ?, ?)",

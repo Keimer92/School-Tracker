@@ -453,6 +453,28 @@ Civismo, Creciendo en Valores, Derecho & Dignidad de la Mujer, Educación Físic
 Migración de ids viejos de la escala: `destacado→AA`, `satisfactorio→AS`,
 `basico→AF`, `insuficiente→AI` (`internal/db/migrate.go`).
 
+### El seed NO siembra catálogos de usuario
+
+`internal/db/seed.go` (`Seed`) es la réplica exacta de `seed_default_data`
+del Rust:
+
+1. Si `ano_lectivo` tiene filas → **no se siembra nada** (la base del usuario
+   ya tiene datos: nunca hay que meterle catálogos de ejemplo).
+2. Si la nube D1 está configurada (`d1_config.school_key` no vacío) → **no se
+   siembra nada** (los catálogos los trae la nube).
+3. Solo entonces se siembran los **cortes evaluativos** (configuración del
+   sistema).
+
+Los catálogos de usuario (año lectivo, colegio, asignatura, grado, sección) y
+los estudiantes los crea el asistente **"Configurar manualmente"**
+(`WelcomePage` → `seed_selected_data`, en `internal/db/seed_options.go`).
+La escala cualitativa y los multiplicadores se crean en las **MIGRACIONES**
+(si la tabla está vacía).
+
+⚠️ Un seed que meta datos de ejemplo en la base de un usuario es INACEPTABLE:
+la app se abre con la base real. `internal/db/seed_test.go` lo verifica
+(conteos de todas las tablas antes y después de `Seed`).
+
 ## Bugs del original que el port ya corrigió
 
 No copies estos a ciegas: el Go los corrige porque en el original **no funcionaban**.

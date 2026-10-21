@@ -36,9 +36,13 @@ func appSetup(t *testing.T) (*api.Service, *sql.DB, string) {
 	}
 	t.Cleanup(func() { conn.Close() })
 
-	if err := db.Seed(conn); err != nil {
+	if err := db.SeedCatalogoPorDefecto(conn); err != nil {
 		t.Fatalf("db.Seed: %v", err)
 	}
+
+	// El seed ya NO crea estudiantes (como el original en Rust): los que
+	// necesitan los tests se insertan explícitamente.
+	insertarEstudiantesDemo(t, conn)
 
 	// Los handlers usan db.Default(): se les pasa la base temporal.
 	db.SetDefaultConn(conn)
@@ -475,13 +479,23 @@ func TestAppResetLocalDatabase(t *testing.T) {
 	if ajustes != 0 {
 		t.Fatalf("quedan %d filas en app_settings tras el reinicio", ajustes)
 	}
-	// Y la app sigue arrancando: los catálogos por defecto están sembrados.
+	// Y la app sigue arrancando: como en el Rust, tras el reinicio NO se
+	// siembran los catálogos de usuario (los crea el asistente "Configurar
+	// manualmente"), pero sí los cortes evaluativos (configuración del
+	// sistema).
 	var anos int64
 	if err := conn.QueryRow("SELECT COUNT(*) FROM ano_lectivo").Scan(&anos); err != nil {
 		t.Fatalf("conteo de años lectivos: %v", err)
 	}
-	if anos == 0 {
-		t.Fatalf("tras el reinicio no hay años lectivos: la app no arrancaría")
+	if anos != 0 {
+		t.Fatalf("tras el reinicio hay %d años lectivos: el seed no debe sembrar catálogos", anos)
+	}
+	var cortes int64
+	if err := conn.QueryRow("SELECT COUNT(*) FROM corte_evaluativo").Scan(&cortes); err != nil {
+		t.Fatalf("conteo de cortes evaluativos: %v", err)
+	}
+	if cortes != 4 {
+		t.Fatalf("tras el reinicio hay %d cortes evaluativos, se esperaban 4", cortes)
 	}
 }
 

@@ -24,7 +24,7 @@ func svcConBD(t *testing.T) (*api.Service, *sql.DB) {
 		t.Fatalf("db.Open: %v", err)
 	}
 	t.Cleanup(func() { conn.Close() })
-	if err := db.Seed(conn); err != nil {
+	if err := db.SeedCatalogoPorDefecto(conn); err != nil {
 		t.Fatalf("db.Seed: %v", err)
 	}
 	db.SetDefaultConn(conn)

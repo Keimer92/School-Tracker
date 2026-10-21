@@ -665,19 +665,16 @@ func vaciarTablas(conn *sql.DB, tablas []string, conservar map[string]bool) erro
 	})
 }
 
-// seedSinEstudiantes siembra los catálogos por defecto pero NO los
-// estudiantes de demostración.
+// seedSinEstudiantes siembra lo que el original siembra después de un
+// reinicio: SOLO los cortes evaluativos (configuración del sistema).
 //
-// El Rust `seed_default_data` siembra catálogos y ningún alumno; el `Seed` de
-// Go siembra además tres alumnos `DEMO-*` para que la app arranque con
-// contenido. Después de un reinicio esos alumnos sobran (el Rust deja la base
-// sin estudiantes), así que se siembran y se borran.
+// El Rust `seed_default_data` NO siembra catálogos de usuario ni estudiantes:
+// después de un reinicio la base queda vacía y el asistente "Configurar
+// manualmente" la puebla. Por eso NO hay estudiantes de demostración que
+// borrar.
 func seedSinEstudiantes(conn *sql.DB) error {
 	if err := Seed(conn); err != nil {
 		return fmt.Errorf("no se pudo sembrar los datos por defecto: %w", err)
-	}
-	if _, err := conn.Exec("DELETE FROM estudiante WHERE codigo LIKE 'DEMO-%'"); err != nil {
-		return fmt.Errorf("no se pudieron borrar los estudiantes de demostración: %w", err)
 	}
 	return nil
 }

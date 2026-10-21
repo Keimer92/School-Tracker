@@ -128,6 +128,11 @@ func migrate(conn *sql.DB) error {
 		return err
 	}
 
+	// ── Escala cualitativa por defecto si la tabla está vacía ─────────────
+	if err := seedGradeConfigsIfEmpty(conn); err != nil {
+		return err
+	}
+
 	// ── Ids viejos de la escala cualitativa → ids nuevos ──────────────────
 	if err := migrateCalificacionIDs(conn); err != nil {
 		return err
@@ -237,6 +242,33 @@ func seedMultiplicadoresIfEmpty(conn *sql.DB) error {
 			m.ID, m.Value,
 		); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// seedGradeConfigsIfEmpty siembra la escala cualitativa por defecto.
+//
+// Es configuración del SISTEMA (no datos del usuario), así que va en las
+// MIGRACIONES y no en el seed: el original en Rust la crea en
+// `seed_default_data` (que corre después de las migraciones) y también en
+// `seed_selected_data`; acá las migraciones la dejan siempre lista, incluso
+// si la base ya tiene datos del usuario (en ese caso solo se siembra si la
+// tabla está vacía).
+func seedGradeConfigsIfEmpty(conn *sql.DB) error {
+	var n int
+	if err := conn.QueryRow("SELECT COUNT(*) FROM configuracion_calificacion").Scan(&n); err != nil {
+		return err
+	}
+	if n > 0 {
+		return nil
+	}
+	for _, cfg := range DefaultGradeConfigs {
+		if _, err := conn.Exec(
+			"INSERT OR IGNORE INTO configuracion_calificacion (id, nombre, color, minimo) VALUES (?, ?, ?, ?)",
+			cfg.ID, cfg.Nombre, cfg.Color, cfg.Minimo,
+		); err != nil {
+			return fmt.Errorf("sembrando la configuración de calificación %q: %w", cfg.ID, err)
 		}
 	}
 	return nil
