@@ -61,6 +61,17 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+
+            <!-- Enlaces profundos: schooltracker://conectar?key=<schoolKey>&worker=<url>
+                 Permite abrir la app ya conectada a la nube (por ejemplo desde
+                 un QR o un mensaje). El Intent llega a onCreate (arranque en
+                 frio) o a onNewIntent (app ya abierta). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="schooltracker" />
+            </intent-filter>
         </activity>
 
         <provider
