@@ -796,6 +796,42 @@ notas, 2.408 asistencias) y **round-trip**: un cambio hecho en D1 "como otro
 dispositivo" llega al pull local y se aplica con el upsert por clave de negocio,
 conservando el id local.
 
+## Enlaces profundos (deep links)
+
+Esquema: `schooltracker://conectar?key=<schoolKey>&worker=<workerUrl>`
+
+Sirve para abrir la app **ya conectada a la nube**, sin escribir la key a mano:
+en el móvil, un QR o un mensaje con ese link abre la app, conecta y restaura la
+base.
+
+### De dónde llega
+
+| Plataforma | Mecanismo |
+|---|---|
+| **Android** | El Intent (`onCreate` al arrancar, `onNewIntent` si ya estaba abierta). El lado Java (`MainActivity.java`) lo guarda y lo emite como evento `schooltracker:deeplink` **cuando la página ya cargó** (`pageLoaded`), porque el listener de JS todavía no existe en el arranque en frío. El `intent-filter` del esquema está en `AndroidManifest.xml`. |
+| **Escritorio** | La línea de comandos: `school-tracker.exe schooltracker://conectar?key=...`. Go lo recoge al arrancar (`platform.DeepLinkFromArgs`) y lo entrega con el comando `get_pending_deep_link` (se consume una vez). |
+
+### El frontend
+
+`src/lib/deepLink.ts` es el punto de entrada único:
+- `parseDeepLink(url)` → `{key, worker}`.
+- `registrarDeepLink(handler)` → escucha el evento de Android **y** consulta el
+  enlace pendiente de la línea de comandos.
+- `buildDeepLink(key, worker)` → construye la URL (útil para compartir o generar un QR).
+
+`App.svelte` lo registra: si la app **ya está inicializada**, cambia el namespace de
+la nube y sincroniza; si **no**, emite el evento DOM `schooltracker:deep-link` y
+`WelcomePage` hace el restore desde la nube (el mismo camino que "Recover from the
+cloud").
+
+### ⚠️ OPCIÓN 3 (QR) — PENDIENTE
+
+El QR es el paso natural siguiente: solo tiene que producir la misma URL
+(`buildDeepLink`) y la app se conecta igual. No hace falta tocar nada más del flujo.
+
+**Verificado**: con la base local vacía y la app lanzada con el enlace, se
+restauraron **164 estudiantes, 5.356 notas y 2.408 asistencias** desde D1.
+
 ## Estado de la migración
 
 Ver [`PLAN_MIGRACION.md`](./PLAN_MIGRACION.md) para el detalle por fases. Resumen:
