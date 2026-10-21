@@ -355,3 +355,22 @@ el flag.
 
 Si en el futuro se quiere multi-escuela en una misma D1, hay que crear índices
 únicos `(nombre, sk)` y cambiar el `ON CONFLICT` del worker a `(bk, sk)`.
+---
+
+## Conectar la app con un enlace profundo (sin escribir la clave)
+
+```
+schooltracker://conectar?key=stp_9e64cd160c1f4dd1c4&worker=https://schooltracker-go-wails-v3.pedroluisnfc.workers.dev
+```
+
+- **Android**: el link abre la app (intent-filter `schooltracker` en el manifest),
+  guarda la config y **restaura la base desde D1**.
+- **Escritorio**: `school-tracker.exe "schooltracker://conectar?key=...&worker=..."`.
+  Para que el link lo abra la app hay que registrar el protocolo en Windows
+  (opcional; el comando funciona igual).
+
+El `worker` es opcional: si no viene, se usa el de por defecto (el que viene
+horneado en el build, `VITE_D1_WORKER_URL`).
+
+Pendiente: la **opcion 3** (escanear un QR) reutiliza el mismo flujo: el QR solo
+tiene que producir esta URL.
