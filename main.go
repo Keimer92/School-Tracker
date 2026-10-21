@@ -3,10 +3,12 @@ package main
 import (
 	"embed"
 	"log"
+	"os"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"schooltracker/internal/api"
+	"schooltracker/internal/platform"
 	"schooltracker/internal/updater"
 )
 
@@ -20,6 +22,8 @@ const version = "0.1.0"
 
 func main() {
 	apiService := api.New()
+	// Enlace profundo por linea de comandos: school-tracker.exe schooltracker://conectar?key=...
+	platform.SetPendingDeepLink(platform.DeepLinkFromArgs(os.Args))
 	api.Version = version
 
 	app := application.New(application.Options{

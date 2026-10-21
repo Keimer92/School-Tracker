@@ -55,6 +55,7 @@ func New() *Service {
 	registerUpdater(s)
 	registerSeed(s)
 	registerD1(s)
+	registerDeepLink(s)
 	return s
 }
 

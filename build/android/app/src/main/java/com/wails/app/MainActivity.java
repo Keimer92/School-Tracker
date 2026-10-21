@@ -97,6 +97,8 @@ public class MainActivity extends AppCompatActivity {
         // Initialize the native Go library
         bridge = new WailsBridge(this);
         bridge.initialize();
+        // Enlace profundo que abrio la app (Intent de arranque).
+        captureDeepLink(getIntent());
 
         // Project hook: native Android capabilities (attendance alarms,
         // MediaStore downloads, share/print, Google Sign-In). This is the ONE
@@ -222,6 +224,10 @@ public class MainActivity extends AppCompatActivity {
                 // Now that JS listeners are mounted, push a snapshot of the
                 // current battery / network / theme so the UI starts populated.
                 emitSystemSnapshot();
+                // Un enlace profundo puede haber llegado con el Intent de
+                // arranque: ahora que el JS ya esta escuchando, se entrega.
+                pageLoaded = true;
+                emitPendingDeepLink();
             }
         });
 
@@ -938,5 +944,55 @@ public class MainActivity extends AppCompatActivity {
         } else {
             super.onBackPressed();
         }
+    }
+
+    // ---------------------------------------------------------------------
+    // Enlaces profundos (deep links)
+    //
+    // Esquema: schooltracker://conectar?key=<schoolKey>&worker=<workerUrl>
+    //
+    // El Intent puede llegar en dos momentos:
+    //  - con el arranque de la app (getIntent()), o
+    //  - con la app ya abierta (onNewIntent, porque launchMode=singleTask).
+    //
+    // Se guarda hasta que la pagina termina de cargar, porque el evento de JS
+    // solo se puede emitir cuando el listener ya esta montado.
+    // ---------------------------------------------------------------------
+    private String pendingDeepLink = null;
+    // El evento de JS solo se puede emitir cuando el listener esta montado,
+    // o sea, despues de que la pagina termino de cargar.
+    private boolean pageLoaded = false;
+
+    private void captureDeepLink(Intent intent) {
+        if (intent == null) return;
+        Uri data = intent.getData();
+        if (data == null) return;
+        String scheme = data.getScheme();
+        if (scheme == null || !scheme.equalsIgnoreCase("schooltracker")) return;
+        pendingDeepLink = data.toString();
+        if (DEBUG) Log.d(TAG, "Deep link: " + pendingDeepLink);
+        // En el arranque en frio la pagina todavia no cargo: se guarda y se
+        // entrega desde onPageFinished.
+        if (pageLoaded) emitPendingDeepLink();
+    }
+
+    private void emitPendingDeepLink() {
+        if (pendingDeepLink == null || bridge == null) return;
+        String url = pendingDeepLink;
+        pendingDeepLink = null;
+        try {
+            JSONObject o = new JSONObject();
+            o.put("url", url);
+            bridge.emitEvent("schooltracker:deeplink", o.toString());
+        } catch (Exception e) {
+            Log.e(TAG, "emitPendingDeepLink failed", e);
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        captureDeepLink(intent);
     }
 }
