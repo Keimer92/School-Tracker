@@ -419,10 +419,6 @@ tasks:
       HMR en Android: compila el .so con el proxy al Vite de la PC, publica el
       puerto con `adb reverse`, instala el APK de debug y arranca la app.
       Requiere `npm run dev` corriendo en frontend/ (otra terminal).
-    vars:
-      # Puerto de Vite (el mismo que usa `npm run dev`).
-      VITE_PORT: '{{.VITE_PORT | default 9245}}'
-      # APK de debug (no el release): más rápido y sin firma de release.
     preconditions:
       - sh: 'command -v java >/dev/null || [ -n "$JAVA_HOME" ]'
         msg: "Java not found. Install a JDK and/or set JAVA_HOME"

@@ -685,6 +685,59 @@ Además: la versión del NDK está fijada (`NDK_VERSION`, y la misma `ndkVersion
 en `app/build.gradle`). Se puede sobreescribir:
 `wails3 task android:build --vars NDK_VERSION=27.0.12077973`.
 
+### Identidad de la app (nombre e icono)
+
+El template de Wails trae **"Wails App"** y el logo "W" por defecto. Eso es lo que
+se veía en el teléfono. Queda fijado así:
+
+| Pieza | Archivo | Valor |
+|---|---|---|
+| Nombre en Android | `build/android/app/src/main/res/values/strings.xml` | `app_name` = **School Tracker** (lo lee `android:label` del manifest) |
+| Icono en Android | `build/android/app/src/main/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher{,_round}.png` | los **originales del proyecto Tauri** (`…\src-tauri\gen\android\app\src\main\res\mipmap-*`) |
+| Icono en Windows | `build/appicon.png` → `build/windows/icon.ico` + `wails_windows_amd64.syso` | `…\src-tauri\icons\icon.png` (512²); `common:generate:icons` regenera el `.ico` al compilar |
+| Metadatos del `.exe` | `build/windows/info.json` | `ProductName` = School Tracker, `0.1.0` |
+
+⚠️ AAPT2 recomprime los PNG del APK (bajan ~30 %), así que **los archivos del APK
+no coinciden byte a byte** con los del repo. Se verifica con `aapt2 dump badging`
+(`application-label` y `application-icon-*`) y mirando el PNG extraído.
+
+⚠️ El `package` sigue siendo `com.wails.app` (el `APP_ID` del Taskfile): cambiarlo
+haría que el teléfono lo trate como **otra app** y perdería los datos instalados.
+Solo se cambia si algún día se publica en Play Store.
+
+### HMR en Android (`android:dev`)
+
+Wails v3 **no** trae HMR en Android: `wails3 dev` solo ejecuta el target de
+escritorio, y `android:run` recompila el `.so`, el frontend y el APK completos.
+Este proyecto tiene su propia tarea:
+
+```bash
+# terminal 1
+cd frontend && npm run dev          # Vite en 0.0.0.0:9245
+
+# terminal 2 (teléfono por USB con depuración activada)
+wails3 task android:dev
+```
+
+Cómo funciona (las tres piezas se necesitan entre sí):
+
+1. **`devserver_android.go`** (`//go:build android && devserver`) hace
+   `os.Setenv("FRONTEND_DEVSERVER_URL", "http://localhost:9245")` antes de
+   `application.New()`. Es el único modo: **en Android no se le pueden pasar
+   variables de entorno al proceso**, y sin esa variable Wails sirve los assets
+   embebidos. La tarea compila con `-tags devserver` (`build` con `DEV=true`).
+2. **`adb reverse tcp:9245 tcp:9245`** publica el Vite de la PC como
+   `localhost:9245` dentro del teléfono. El asset server hace de proxy y sigue
+   inyectando el runtime y el puente de Wails (cargar el WebView directo de
+   Vite rompería `window._wails`).
+3. **`vite.config.ts`** tiene `server.hmr` con `host`/`clientPort` explícitos.
+   Sin `clientPort`, el cliente WebSocket adivina por `location` (el puerto del
+   asset server, no el de Vite) y nunca conecta.
+
+Límites: los cambios de **Go** siguen necesitando `android:dev` completo, y un
+APK con `devserver` **no arranca si Vite no está corriendo** (Wails espera ~5 s
+y aborta). La tarea usa `adb install -r` para **no borrar** la base de pruebas.
+
 ## ⚠️ El bus de eventos: JS → JS NO existe en Wails
 
 En Tauri, `emit`/`listen` eran un bus **bidireccional**: un `emit` hecho en el
