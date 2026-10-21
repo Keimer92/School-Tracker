@@ -9,16 +9,15 @@ import (
 
 func main() {
 	svc := api.New()
-	res, err := svc.Call(api.Request{Command: "d1_sync_all", Args: map[string]any{
-		"source": "migracion-nube-nueva",
-		"full":   true,
-	}})
+	res, err := svc.Call(api.Request{Command: "d1_sync_all", Args: map[string]any{"source": "roundtrip-test"}})
 	if err != nil { fmt.Println("ERROR:", err); return }
-	b, _ := json.MarshalIndent(res, "", "  ")
-	fmt.Println(string(b))
+	b, _ := json.Marshal(res)
+	fmt.Println(string(b)[:260])
 
-	st, err := svc.Call(api.Request{Command: "d1_remote_stats"})
-	if err != nil { fmt.Println("stats ERROR:", err); return }
-	b2, _ := json.MarshalIndent(st, "", "  ")
-	fmt.Println(string(b2))
+	// leer el alumno local
+	st, _ := svc.Call(api.Request{Command: "get_students", Args: map[string]any{}})
+	bs, _ := json.Marshal(st)
+	s := string(bs)
+	if len(s) > 400 { s = s[:400] }
+	fmt.Println("locales:", s)
 }
