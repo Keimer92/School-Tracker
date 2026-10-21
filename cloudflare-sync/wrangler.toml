@@ -1,0 +1,101 @@
+name = "schooltracker-d1-sync"
+main = "src/index.ts"
+compatibility_date = "2026-07-01"
+
+# ===========================================================================
+#  CONFIGURACIÓN DE LA INSTALANC NUEVA
+#  ---------------------------------------------------------------------------
+#  Este archivo apuntaba a la instancia anterior (cuenta pedroluisnfc@gmail.com).
+#  La base D1 es NUEVA: su `database_id` todavía NO se conoce y hay que pegarlo
+#  acá antes de desplegar.
+#
+#  Dónde sacarlo:
+#    Dashboard de Cloudflare → Workers & Pages → D1 → click en la base nueva
+#    → pestaña "Settings" / "Overview" → "Database ID" (UUID).
+#    (También sirve `npx wrangler d1 list`, que muestra name + uuid.)
+#
+#  PASOS OBLIGATORIOS antes de `wrangler deploy`:
+#    1. Crear la base D1 (dashboard o `npx wrangler d1 create schooltracker-nube-v2`).
+#    2. Pegar su database_id en el bloque [[d1_databases]] de abajo.
+#    3. Aplicar el esquema: `npx wrangler d1 execute schooltracker-nube-v2 --file=./schema.sql --remote`
+#       (o `node scripts/d1-provision.mjs`, que lo hace todo).
+#    4. Revisar los KV namespaces y el Account ID de abajo.
+#
+#  Este archivo NO debe contener secretos. Las credenciales van como secrets:
+#    npx wrangler secret put CF_API_TOKEN
+# ===========================================================================
+
+# --- KV: ruteo schoolKey -> base (namespace de filas) ----------------------
+# ⚠️  IDs DE LA INSTANCIA ANTERIOR. Si seguís usando la MISMA cuenta de
+#     Cloudflare, siguen siendo válidos y podés dejarlos como están. Si la base
+#     es de una cuenta nueva, creá los namespaces y pegá los ids nuevos:
+#       npx wrangler kv namespace create SCHOOL_ROUTING
+#       npx wrangler kv namespace create USERS
+#
+# El script scripts/d1-provision.mjs rellena el id de este namespace automáticamente.
+[[kv_namespaces]]
+binding = "SCHOOL_ROUTING"
+id = "6114e848035443e395b739218cc6f506"
+
+# Registro/login de usuarios (email -> schoolKey, perfil, rol)
+# ⚠️  ID DE LA INSTANCIA ANTERIOR (mismo aviso que arriba).
+[[kv_namespaces]]
+binding = "USERS"
+id = "a4ebcfe59f9e4e5f8fa905397b9390e6"
+
+# --- D1: base compartida por todos los dispositivos ------------------------
+# Env.DB.batch() permite agrupar ~100 sentencias en UN subrequest, evitando el
+# límite de 1000 subrequests por invocación del plan gratuito de Workers.
+#
+# ⚠️  BASE NUEVA: reemplazá el database_id por el de la base que acabás de
+#     crear. Si dejás el placeholder, el deploy falla y el worker responde
+#     con error de binding de D1.
+[[d1_databases]]
+binding = "DB"
+database_name = "schooltracker-nube-v2"
+database_id = "REEMPLAZAR_CON_EL_ID_DE_LA_BASE_NUEVA"
+
+[vars]
+# ⚠️  Account ID de Cloudflare (cuenta de pedroluisnfc@gmail.com).
+#     DE LA INSTANCIA ANTERIOR: cambialo por el de tu cuenta (Dashboard →
+#     "Account ID", o `npx wrangler whoami`).
+#     El secret CF_API_TOKEN NO va acá: se define con
+#       npx wrangler secret put CF_API_TOKEN
+CF_ACCOUNT_ID = "ec285834428c30f51d6f92a67848d5d5"
+
+# -- Login con Google (verificación de ID tokens) --------------------
+# ⚠️  GOOGLE_CLIENT_ID DE LA INSTANCIA ANTERIOR. Para la cuenta nueva tenés
+#     que crear tu propio cliente OAuth de Google (Google Cloud Console →
+#     APIs y servicios → Credenciales → ID de cliente OAuth 2.0 → "Web"),
+#     y registrar como URI de redirección permitido:
+#       https://<tu-worker>.workers.dev/auth
+#     y poner el nuevo id acá.
+GOOGLE_CLIENT_ID = "495262715252-gd84mfbdqg8b32h4ppplfal50m772v8t.apps.googleusercontent.com"
+
+# ⚠️  Emails administradores (separados por coma) — DE LA INSTANCIA ANTERIOR.
+#     El primer admin que hace login reclama todas las filas legacy (sk NULL)
+#     como propias. Poné acá tu propio email.
+ADMIN_EMAILS = "pedroluisnfc@gmail.com"
+
+# ⚠️  Cuentas Google autorizadas a INICIAR SESIÓN en la nube — DE LA INSTANCIA
+#     ANTERIOR. Lista cerrada a propósito: esta instancia es la del
+#     administrador. Los demás profesores que distribuyen la app usan su
+#     PROPIO despliegue (su cuenta de Cloudflare + su D1), así que acá no se
+#     registran.
+#     Con la lista vacía se permitiría CUALQUIER cuenta de Google: cada una
+#     entraba en su namespace, pero todos consumiendo la cuota de D1 de esta
+#     instancia, que ya es el recurso que se está topando.
+#     Para sumar a alguien: agregá el correo acá y redesplegá con `wrangler deploy`.
+ALLOWED_EMAILS = "pedroluisnfc@gmail.com"
+
+# -- Push en tiempo real ---------------------------------------------
+# Hub de WebSockets por colegio. DO con backend SQLite = disponible en plan gratuito.
+[durable_objects]
+bindings = [{ name = "SYNC_HUB", class_name = "SyncHub" }]
+
+# La migración crea la clase nueva del Durable Object. El nombre de la clase
+# NO cambió, así que la migración sigue siendo válida aunque el DO se haya
+# re-creado en otra cuenta.
+[[migrations]]
+tag = "v1_sync_hub"
+new_sqlite_classes = ["SyncHub"]

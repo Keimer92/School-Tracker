@@ -683,6 +683,38 @@ on:    onLocal(event, handler)     // JS -> JS
 ⚠️ Si agregás un evento nuevo, **no lo emits solo con `Events.Emit`**: usá
 `bridge.emit` / `bridge.on` y todo funciona en ambos sentidos.
 
+## El seed NUNCA debe inventar datos
+
+`sdb.Seed()` es la réplica exacta de `seed_default_data` del Rust original:
+
+1. **Guarda**: `SELECT COUNT(*) FROM ano_lectivo > 0` → **no se siembra nada**.
+2. **Guarda anti-cruce**: si D1 está configurado (`d1_config.school_key != ''`),
+   tampoco se siembra (los catálogos los trae la nube).
+3. Solo entonces se siembran los **4 cortes evaluativos** (configuración de sistema).
+4. Los **catálogos de usuario NO se siembran** (año, colegio, asignatura, grado,
+   sección): los crea el usuario en el asistente → `seed_selected_data`.
+5. La escala cualitativa y los multiplicadores se crean en las **migraciones**
+   (si la tabla está vacía), no en el seed.
+
+⚠️ **Esto se discovered al abrir una base REAL**: el seed anterior metía un colegio
+de ejemplo, 11 grados, 12 asignaturas, 3 años y 3 estudiantes de muestra en la base
+de un usuario que ya tenía 164 estudiantes. La prueba con datos reales es la que lo
+destapó; el `internal/db/seed_test.go` lo evita para siempre.
+
+## Defaults: el original es la verdad
+
+Los valores por defecto de la app (escala cualitativa, multiplicadores, flags
+`cualitativo`, nombres de catálogos) **deben coincidir exactamente** con el
+proyecto Tauri original. `D:\Mis Proyectos\Tauri\School Tracker` es la referencia de
+solo lectura.
+
+`internal/db/defaults_test.go` es la red de seguridad: afirma cada valor (id,
+nombre, color, mínimo, multiplicador, flag `cualitativo`, nombres de la semilla) y
+**falla si alguien cambia uno**.
+
+⚠️ Ojo: los colores que el **usuario** haya personalizados en su base (p. ej.
+`AA #00B050`) se respetan: el seed solo crea la escala si la tabla está VACÍA.
+
 ## Estado de la migración
 
 Ver [`PLAN_MIGRACION.md`](./PLAN_MIGRACION.md) para el detalle por fases. Resumen:
@@ -691,11 +723,14 @@ Ver [`PLAN_MIGRACION.md`](./PLAN_MIGRACION.md) para el detalle por fases. Resume
 - [x] **Fase 1** — fachada `bridge.ts`: el frontend ya no importa `@tauri-apps/*`
       (0 errores de `svelte-check`, build OK, la app corre en Wails v3)
    - [~] **Fase 2** - internal/db: esquema SQLite completo + migraciones + semilla
-         **hechos**. **175 comandos** registrados: arranque, configuracion, catalogos,
+         **hechos**. **175+ comandos** registrados: arranque, configuracion, catalogos,
          estudiantes, dashboard, **asistencia (13)**, **notas/indicadores (19)**,
          **CRUD de catalogos (37)**, **alumnos (10)**, **nivel de app (17)**,
          **Drive/OAuth de Windows (25)**, **Android nativo (20)**,
-         **reportes (2)** y **updater (4)**.
+         **reportes (2)**, **updater (4)** y **asistente (2)**.
+         **PROBADO CON UNA BASE REAL** (164 estudiantes, 5.356 notas, 2.408
+         asistencias): 0 diferencias y 0 filas agregadas.
+         Falta: el bloque D1 (Fase 3, con base nueva).
          Falta: el bloque D1 (Fase 3, con base nueva).
    - [ ] **Fase 3** - `internal/d1` (sync bilateral): **se hace AL FINAL** y con una
          **base de datos nueva** (decision del usuario). Hasta entonces la app es
