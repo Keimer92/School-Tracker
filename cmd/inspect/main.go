@@ -1,4 +1,4 @@
-﻿package main
+package main
 
 import (
 	"database/sql"
@@ -9,7 +9,9 @@ import (
 
 func abrir(path string) *sql.DB {
 	c, err := sql.Open("sqlite", "file:"+path+"?mode=ro")
-	if err != nil { panic(err) }
+	if err != nil {
+		panic(err)
+	}
 	return c
 }
 
@@ -31,7 +33,10 @@ func main() {
 		orig.QueryRow(`SELECT COUNT(*) FROM "` + t + `"`).Scan(&a)
 		act.QueryRow(`SELECT COUNT(*) FROM "` + t + `"`).Scan(&b)
 		estado := "ok"
-		if a != b { estado = "*** DIFERENTE ***"; ok = false }
+		if a != b {
+			estado = "*** DIFERENTE ***"
+			ok = false
+		}
 		fmt.Printf("%-32s %10d %10d %s\n", t, a, b, estado)
 	}
 
@@ -40,7 +45,9 @@ func main() {
 	for rows.Next() {
 		var k, v string
 		rows.Scan(&k, &v)
-		if len(v) > 220 { v = v[:220] + "..." }
+		if len(v) > 220 {
+			v = v[:220] + "..."
+		}
 		fmt.Printf("   %-14s %s\n", k, v)
 	}
 	rows.Close()
@@ -48,17 +55,35 @@ func main() {
 	fmt.Println("\n--- columnas nuevas agregadas por las migraciones ---")
 	pr, _ := orig.Query(`SELECT name FROM pragma_table_info('indicador')`)
 	var antes []string
-	for pr.Next() { var n string; pr.Scan(&n); antes = append(antes, n) }
+	for pr.Next() {
+		var n string
+		pr.Scan(&n)
+		antes = append(antes, n)
+	}
 	pr.Close()
 	pa, _ := act.Query(`SELECT name FROM pragma_table_info('indicador')`)
 	var ahora []string
-	for pa.Next() { var n string; pa.Scan(&n); ahora = append(ahora, n) }
+	for pa.Next() {
+		var n string
+		pa.Scan(&n)
+		ahora = append(ahora, n)
+	}
 	pa.Close()
 	for _, n := range ahora {
 		found := false
-		for _, x := range antes { if x == n { found = true } }
-		if !found { fmt.Println("   +", n) }
+		for _, x := range antes {
+			if x == n {
+				found = true
+			}
+		}
+		if !found {
+			fmt.Println("   +", n)
+		}
 	}
 
-	if ok { fmt.Println("\nRESULTADO: sin perdida de datos.") } else { fmt.Println("\nRESULTADO: HAY DIFERENCIAS") }
+	if ok {
+		fmt.Println("\nRESULTADO: sin perdida de datos.")
+	} else {
+		fmt.Println("\nRESULTADO: HAY DIFERENCIAS")
+	}
 }
