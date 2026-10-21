@@ -1059,23 +1059,67 @@ $effect(() => {
   );
 
 
+  /** Un chip del encabezado. */
+  interface ChipResumen {
+    id: string;
+    /** Clase de color del chip (`p`/`a`/`j`/`f`/`m`; vacia = neutro). */
+    estilo: string;
+    icono: string;
+    larga: string;
+    corta: string;
+    valor: number;
+    /** Titulo del modal de resumen al tocar el chip (solo movil). */
+    titulo: string;
+    stats?: { total: number; m: number; f: number };
+    /** Color propio del chip (F/M usan el color de sexo del usuario). */
+    color?: string;
+  }
+
   /**
-   * Chips de estado del encabezado (Estudiantes / Presentes / Ausentes /
-   * Justificados).
+   * Chips del encabezado: Estudiantes / Presentes / Ausentes / Justificados y,
+   * en movil, tambien Femenino y Masculino.
    *
-   * En movil usan la forma CORTA (`E`, `P`, `A`, `J`): las cuatro etiquetas
-   * largas no entran en una pantalla angosta y la fila se partia en dos. Es
-   * el mismo criterio que usa la barra compacta del modo diario (`E:`, `P:`...),
-   * asi el usuario ve las mismas siglas en los dos lugares.
+   * En movil usan la forma CORTA (`E`, `P`, `A`, `J`, `F`, `M`): las etiquetas
+   * largas no entran en una pantalla angosta y la fila se partia en dos.
+   *
+   * F y M SOLO aparecen en movil porque antes vivian en un recuadro aparte
+   * debajo del encabezado (`F: 83  M: 81`), que duplicaba a E/P/A/J y gastaba
+   * una fila entera. En escritorio ya estan las tarjetas de resumen.
+   *
+   * `stats` es lo que abre el modal de resumen al tocar (solo movil): en el modo
+   * diario sale de `statsP/A/J` y en el informe de `getMultiStats`, igual que
+   * las tarjetas de resumen de escritorio.
    */
-  let chipsResumen = $derived(
-    [
-      { id: 'info', icono: ICONO.estudiantes, larga: t('asis.estudiantes'), corta: 'E', valor: resumenEncabezado.total },
-      { id: 'p', icono: ICONO.presente, larga: t('asis.stats.presentes'), corta: 'P', valor: resumenEncabezado.P },
-      { id: 'a', icono: ICONO.ausente, larga: t('asis.stats.ausentes'), corta: 'A', valor: resumenEncabezado.A },
-      { id: 'j', icono: ICONO.justificado, larga: t('asis.stats.justificados'), corta: 'J', valor: resumenEncabezado.J },
-    ]
-  );
+  let chipsResumen = $derived.by((): ChipResumen[] => {
+    const diario = periodoEfectivo === "diario";
+    const total = diario
+      ? { total: totalEstudiantes, m: totalM, f: totalF }
+      : {
+          total: filteredEstudiantesMulti.length,
+          m: filteredEstudiantesMulti.filter((e) => e.sexo === "M").length,
+          f: filteredEstudiantesMulti.filter((e) => e.sexo === "F").length,
+        };
+    const estados = {
+      P: diario ? statsP : getMultiStats("P"),
+      A: diario ? statsA : getMultiStats("A"),
+      J: diario ? statsJ : getMultiStats("J"),
+    };
+    const lista: ChipResumen[] = [
+      { id: "info", estilo: "", icono: ICONO.estudiantes, larga: t("asis.estudiantes"), corta: "E", valor: total.total, titulo: t("asis.stats.total"), stats: total },
+      { id: "p", estilo: "p", icono: ICONO.presente, larga: t("asis.stats.presentes"), corta: "P", valor: estados.P.total, titulo: t("asis.stats.presentes"), stats: estados.P },
+      { id: "a", estilo: "a", icono: ICONO.ausente, larga: t("asis.stats.ausentes"), corta: "A", valor: estados.A.total, titulo: t("asis.stats.ausentes"), stats: estados.A },
+      { id: "j", estilo: "j", icono: ICONO.justificado, larga: t("asis.stats.justificados"), corta: "J", valor: estados.J.total, titulo: t("asis.stats.justificados"), stats: estados.J },
+    ];
+    if (!isAndroidMobile) return lista;
+    // F y M entran justo detras de E (el total), y antes de los estados.
+    lista.splice(
+      1,
+      0,
+      { id: "f", estilo: "f", icono: ICONO.estudiantes, larga: "F", corta: "F", valor: total.f, titulo: "", color: colorSexo("F") },
+      { id: "m", estilo: "m", icono: ICONO.estudiantes, larga: "M", corta: "M", valor: total.m, titulo: "", color: colorSexo("M") },
+    );
+    return lista;
+  });
 
   /** Primer y último día de la semana señalada, para dibujar el contorno. */
   let semanaHoverRango = $derived.by(() => {
