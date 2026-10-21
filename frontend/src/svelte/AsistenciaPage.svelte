@@ -2486,6 +2486,16 @@ $effect(() => {
     .asis-badge.j{color:var(--warning);background:color-mix(in srgb,var(--warning) 14%,transparent);border-color:color-mix(in srgb,var(--warning) 34%,transparent)}
     .asis-badge.info{color:var(--info);background:color-mix(in srgb,var(--info) 14%,transparent);border-color:color-mix(in srgb,var(--info) 34%,transparent)}
 
+    /* Los chips de estado del encabezado, en UNA sola fila.
+       En movil (`.movil`) las etiquetas son cortas (E/P/A/J) y la fila no se
+       parte: `flex-wrap:nowrap`. El scroll horizontal queda como red de
+       seguridad para numeros de 4 cifras, que no entran ni con siglas cortas. */
+    .asis-header-badges.movil{flex-wrap:nowrap;overflow-x:auto;width:100%;
+      scrollbar-width:none;-ms-overflow-style:none;padding-bottom:1px}
+    .asis-header-badges.movil::-webkit-scrollbar{display:none}
+    .asis-header-badges.movil .asis-badge{flex-shrink:0;font-size:10.5px;padding:.2rem .45rem;gap:.25rem}
+    .asis-header-badges.movil .asis-badge :global(svg){width:12px;height:12px}
+
     /* ══ Tarjetas de resumen ═══════════════════════════════════════════════
        Superficie translúcida (card-bg + blur), borde de 1px, radio 18px y
        sombra suave. La barra de acento de 3px va arriba (identidad del
@@ -3162,6 +3172,18 @@ $effect(() => {
       <div style="min-width:0">
         <h1 class="asis-header-titulo">{t('asis.col.asistencia')}</h1>
         <p class="asis-header-sub">{subtituloAsistencia}</p>
+      </div>
+      <!-- Los chips van en UNA sola fila: en movil usan la forma corta (E/P/A/J);
+           en escritorio, la etiqueta completa. El contenedor tiene nowrap + scroll
+           horizontal como red de seguridad (si los numeros son de 4 cifras, la fila
+           se desliza en vez de partirse en dos). -->
+      <div class="asis-header-badges" class:movil={isAndroidMobile}>
+        {#each chipsResumen as c (c.id)}
+          <span class="asis-badge {c.id}">
+            {@html c.icono}
+            {isAndroidMobile ? c.corta : c.larga}: {c.valor}
+          </span>
+        {/each}
       </div>
     </header>
 
