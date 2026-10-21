@@ -1853,6 +1853,7 @@ imprimir. Se guarda en Documentos/SchoolTrackerPro/Instrumentos.`,
   'ccards.estado.espera': 'En espera',
   'ccards.estado.desconectado': 'Desconectado',
   'app.sinAtras': 'No hay más páginas atrás',
+  'app.salirAtras': 'Toca atrás otra vez para salir',
 
   // ── Sidebar ──
   // "SCHOOL"/"TRACKER" es la marca: no se traduce. Los ids de tema

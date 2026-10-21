@@ -3230,12 +3230,6 @@ $effect(() => {
     {/snippet}
 
     <!--
-      Encabezado de la página: título, subtítulo con el contexto que se está
-      viendo (colegio · grado/sección · período) y los contadores de estado.
-      Las acciones (Guardar / Sin clases / Limpiar / Rellenar / Imprimir) viven
-      en la barra de filtros, arriba.
-    -->
-    <!--
       Encabezado: titulo + subtitulo con el contexto (colegio / grado-seccion /
       periodo) y los chips de estado. En movil el titulo y el subtitulo NO se
       muestran: el grado y la seccion ya estan en la barra de filtros, y esas

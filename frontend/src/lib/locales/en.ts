@@ -1828,6 +1828,7 @@ to print. It is saved in Documents/SchoolTrackerPro/Instruments.`,
   'ccards.estado.espera': 'Idle',
   'ccards.estado.desconectado': 'Disconnected',
   'app.sinAtras': 'No more pages to go back to',
+  'app.salirAtras': 'Press back again to exit',
 
   // ── Sidebar ──
   // "SCHOOL"/"TRACKER" is the brand: not translated. Theme ids

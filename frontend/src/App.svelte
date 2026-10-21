@@ -62,6 +62,8 @@
    * consume esta pila antes de pedir salir.
    */
   let historialTabs = $state<Tab[]>([]);
+  /** Marca de tiempo del ultimo "atras" en la raiz (doble toque = salir). */
+  let ultimoBackMs = 0;
   let visitedTabs = $state<Set<Tab>>(new Set(DEFAULT_TABS));
   let sidebarWidth = $state(Math.min(Math.max(220, Math.floor(window.innerWidth * 0.16)), 260));
   let drawerOpen = $state(false);
@@ -250,9 +252,13 @@
    * `MainActivity.onBackPressed`).
    *
    * Orden: modal/popover abierto -> OAuth en curso -> cajon lateral -> pestana
-   * anterior -> salir de la app. Se separa de `goBack()` (que es el Escape del
-   * escritorio y avisa con un toast) porque en Android el back de la raiz
-   * SIEMPRE debe salir, que es lo que espera el sistema.
+   * anterior -> Asistencia -> confirmar salida.
+   *
+   * Asistencia es la pantalla de trabajo de la app, asi que es el "hogar":
+   * cuando ya no queda historial el back LLEVA ahi, no cierra. Antes salia de
+   * golpe y tocar atras varias veces seguidas terminaba cerrando la app sin
+   * que el usuario quisiera. La salida sigue existiendo, pero hay que pedirla
+   * dos veces (ver `ultimoBackMs`).
    */
   async function goBackAndroid() {
     if (handleBack()) return;
@@ -270,8 +276,21 @@
       setActiveTab(anterior, { sinHistorial: true });
       return;
     }
-    // Raiz de la navegacion: no queda nada que cerrar ni a donde volver.
-    try { await bridge.invoke("finish_app"); } catch {}
+    // Sin historial: el hogar es Asistencia, no la salida.
+    if (activeTab !== "asistencia") {
+      setActiveTab("asistencia", { sinHistorial: true });
+      return;
+    }
+    // Ya en Asistencia y sin historial: salir requiere dos toques seguidos,
+    // igual que en el resto de apps de Android. Un solo toque solo avisa.
+    const ahora = Date.now();
+    if (ahora - ultimoBackMs < 2000) {
+      ultimoBackMs = 0;
+      try { await bridge.invoke("finish_app"); } catch {}
+      return;
+    }
+    ultimoBackMs = ahora;
+    showToast(t("app.salirAtras"), "info");
   }
 
   function showToast(message: string, type: "success" | "error" | "info" = "success") {
