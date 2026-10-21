@@ -7,7 +7,16 @@
  */
 
 /** URL por defecto del Worker de sync (distribución directa). */
-export const DEFAULT_WORKER_URL = "https://schooltracker-d1-sync.pedroluisnfc.workers.dev";
+/**
+ * URL por defecto del Worker de sync.
+ *
+ * Se puede sobreescribir con la variable de entorno `VITE_D1_WORKER_URL` (en
+ * `frontend/.env`), que es lo que hay que usar cuando se despliega un Worker
+ * propio: el de la distribucion directa es solo un respaldo.
+ */
+export const DEFAULT_WORKER_URL =
+  (import.meta.env.VITE_D1_WORKER_URL as string | undefined)?.trim() ||
+  "https://schooltracker-d1-sync.pedroluisnfc.workers.dev";
 
 export interface CloudPerfil {
   nombre: string;

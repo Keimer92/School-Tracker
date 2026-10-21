@@ -715,6 +715,56 @@ nombre, color, mínimo, multiplicador, flag `cualitativo`, nombres de la semilla
 ⚠️ Ojo: los colores que el **usuario** haya personalizados en su base (p. ej.
 `AA #00B050`) se respetan: el seed solo crea la escala si la tabla está VACÍA.
 
+## El sync con D1 (Fase 3)
+
+- **Cliente Go**: `internal/d1/` (motor + cliente HTTP) y los 14 comandos en
+  `internal/api/d1.go`.
+- **Worker**: `cloudflare-sync/` (copia adaptada del original). El setup está en
+  `cloudflare-sync/README.md`.
+- La URL del worker es configurable: `VITE_D1_WORKER_URL` en `frontend/.env`
+  (sin eso usa el worker de la distribución directa).
+
+### Reglas que el motor respeta (si las tocas, rompes el sync)
+
+1. **`last_push_sync` NO se anula** salvo en `wipe_remote`, `reset_remote`,
+   `restore_from_cloud` y `full=true` (los tres primeros son "recuperación real").
+   `d1_reset_device_id` pone `device_id` + `last_sync = NULL` y **jamás** toca
+   `last_push_sync`: si se anulara, el siguiente push manda TODO y se agota la
+   cuota (100.000 filas/día; un push completo son ~8.000).
+2. **Con el freno de reintentos armado** (`push_fail_count` / `push_retry_after`,
+   backoff `[5,15,30,60,120,240]` min) el sync hace **solo pull**:
+   `last_push_sync` **no** avanza y `clear_all_pending_deletions()` **no** se llama
+   (si se limpiaran, los borrados pendientes se perderían para siempre).
+   `force=true` (botones manuales) lo ignora; **nunca** en un trigger automático.
+3. **Anti-rebote**: `sync_recent_pulls` (TTL 86.400 s) excluye del push las filas
+   que el pull anterior acaba de traer.
+4. **Reconciliación por clave de negocio** (no por id): `ano_lectivo`,
+   `corte_evaluativo`, `colegio`, `asignatura`, `grado`, `seccion` → por `nombre`;
+   `estudiante` → por `codigo`; `instrumento_plantilla` → por `nombre`;
+   `asistencia` → por `(estudiante_id, fecha)`; `criterio` → por `(indicador_id, orden)`.
+5. **Los tombstones van en la tabla correcta** (5 con PK distintas) y en la misma
+   transacción que el DELETE.
+
+### Bugs del Rust que el port corrigió
+
+- **`delete_by_pk` del Rust tenía 3 ramas rotas**: su `default` era
+  `DELETE FROM {tabla} WHERE id = ?`, pero `indicador_colegio_seccion_activo` no
+  tiene columna `id` (→ SQL inválido que abortaba el sync entero),
+  `estudiante_retirado` tiene PK `estudiante_id` (→ borraba la fila de **otro**
+  estudiante) y `app_settings` tiene PK `key` (→ error). En Go se usan las PK
+  canónicas de `pk_cols`.
+
+### Limitación conocida (documentada, no arreglada a ciegas)
+
+El borrado de `estudiante` viaja por `id`, pero el worker reconcilia estudiantes por
+`codigo`. Si los ids locales divergen entre dispositivos, el tombstone no borra la
+fila remota. Además, el worker hoy **inserta el `id` local** del cliente en las
+tablas reconciliadas por clave de negocio: dos dispositivos con ids locales
+distintos para filas distintas pueden chocar con la PK de D1. Con una base **nueva**
+es el buen momento para arreglarlo (que el worker asigne su propio id y que el
+cliente envíe el borrado por clave de negocio), pero exige cambiar los dos lados a
+la vez.
+
 ## Estado de la migración
 
 Ver [`PLAN_MIGRACION.md`](./PLAN_MIGRACION.md) para el detalle por fases. Resumen:
