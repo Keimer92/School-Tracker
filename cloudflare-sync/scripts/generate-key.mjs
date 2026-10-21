@@ -106,11 +106,18 @@ function kvRoutingId() {
 function resolverWorkerUrl(nombre) {
   if (urlArg) return normalizarUrl(urlArg);
 
-  try {
-    const ts = readFileSync(join(REPO, 'src/lib/cloudAuth.ts'), 'utf8');
-    const m = ts.match(/DEFAULT_WORKER_URL\s*=\s*"([^"]+)"/);
-    if (m?.[1]) return normalizarUrl(m[1]);
-  } catch { /* el repo puede no estar junto al worker */ }
+  // En este repo (Go + Wails) el frontend vive en frontend/src/lib/;
+  // en el proyecto Tauri original estaba en src/lib/.
+  for (const cand of [
+    join(REPO, 'frontend', 'src', 'lib', 'cloudAuth.ts'),
+    join(REPO, 'src', 'lib', 'cloudAuth.ts'),
+  ]) {
+    try {
+      const ts = readFileSync(cand, 'utf8');
+      const m = ts.match(/DEFAULT_WORKER_URL\s*=\s*"([^"]+)"/);
+      if (m?.[1]) return normalizarUrl(m[1]);
+    } catch { /* ese path no existe */ }
+  }
 
   if (nombre) {
     try {
@@ -125,7 +132,7 @@ function resolverWorkerUrl(nombre) {
   throw new Error(
     'No se pudo deducir la URL del Worker.\n' +
     '  Pasala a mano:  node scripts/generate-key.mjs --url https://<worker>.workers.dev\n' +
-    '  o mirá src/lib/cloudAuth.ts → DEFAULT_WORKER_URL.'
+    '  o mirá frontend/src/lib/cloudAuth.ts → DEFAULT_WORKER_URL.'
   );
 }
 

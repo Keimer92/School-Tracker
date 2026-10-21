@@ -176,7 +176,7 @@ async function main() {
 
   console.log('\n=== Plan ===');
   console.log(`  base D1 (binding DB): ${dbName}`);
-  console.log(`  database_id en TOML  : ${dbId ?? '(vacío)'}`);
+  console.log(`  database_id en TOML  : ${dbId ?? '(vacío)'}${toml.includes(PLACEHOLDER_DB) ? '  <-- PLACEHOLDER, hay que pegarlo' : ''}`);
   console.log(`  KV SCHOOL_ROUTING id : ${kvRoutingId ?? '(vacío)'}`);
   console.log(`  KV USERS id          : ${kvUsersId ?? '(vacío)'}`);
   console.log(`  esquema a aplicar    : ${FLAGS.skipSchema ? 'NO (--skip-schema)' : 'schema.sql + scripts/migrate-asistencia.sql'}`);

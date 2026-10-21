@@ -48,3 +48,23 @@ frontend/.env.*
 .DS_Store
 Thumbs.db
 *.log
+
+# --- Cloudflare Worker (cloudflare-sync/) ---
+# Estado local de wrangler/miniflare (¡nunca versionar!)
+.wrangler/
+.mf/
+cloudflare-sync/.wrangler/
+cloudflare-sync/.mf/
+cloudflare-sync/node_modules/
+cloudflare-sync/dist/
+# Secretos y credenciales del worker:
+#   - school-keys.json: schoolKey -> database_id (¡es una credencial!)
+#   - *.key: archivo de conexión que se importa en la app
+#   - .dev.vars / .env: tokens de wrangler
+cloudflare-sync/school-keys.json
+cloudflare-sync/*.key
+cloudflare-sync/.dev.vars
+cloudflare-sync/.env
+cloudflare-sync/.env.*
+!cloudflare-sync/.env.example
+cloudflare-sync/wrangler.local.toml
