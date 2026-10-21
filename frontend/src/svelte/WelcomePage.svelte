@@ -1247,12 +1247,27 @@
 
   // Suscripción al progreso de descarga (todas las plataformas)
   onMount(() => {
+    // Enlace profundo (schooltracker://conectar?key=...): la app se abrio con
+    // la nube ya configurada. App.svelte ya guardo la config; aqui se restaura
+    // la base desde la nube (mismo camino que "Recover from the cloud").
+    const onDeepLink = () => {
+      void (async () => {
+        try {
+          await detectarCredencialNube();
+          await continuarConNubeGuardada();
+        } catch (e) {
+          console.warn("[Welcome] deep link fallo:", e);
+        }
+      })();
+    };
+    window.addEventListener("schooltracker:deep-link", onDeepLink);
     syncManager.subscribe((s) => { downloadProgress = s.downloadProgress ?? null; });
     void detectarBaseConDatos();
     // ¿Hay credencial de nube ya guardada? Si la hay, aparece la vía de entrada
     // SIN Google. Es una llamada a un comando local y otra a localStorage: no
     // toca la red, así que no retrasa el primer render.
     void detectarCredencialNube();
+    return () => window.removeEventListener("schooltracker:deep-link", onDeepLink);
   });
 </script>
 

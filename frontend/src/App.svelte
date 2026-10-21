@@ -14,6 +14,8 @@
   import { aplicarAlarmaAsistencia, avisarPendientesAlAbrir } from "./lib/attendanceAlarm";
   import type { AppSettings } from "./lib/appSettings";
   import { t } from "./lib/i18n.svelte";
+  import { registrarDeepLink } from "./lib/deepLink";
+  import { conectarConKeyManual } from "./lib/d1KeyImport";
   import appIcon from "./assets/app-icon.png";
   import AsistenciaMainPage from "./svelte/asistencia/AsistenciaMainPage.svelte";
   import NotasMainPage from "./svelte/notas/NotasMainPage.svelte";
@@ -42,6 +44,8 @@
   }
 
   let initialized = $state<boolean | null>(null);
+  /** Cleanup del listener de enlaces profundos (ver onMount). */
+  let offDeepLink: (() => void) | null = null;
   let isMobile = $state(false);
   let isAndroid = $state(false);
   // Ventana de escritorio estrecha (769–1024px): el sidebar pasa a `position:fixed`
@@ -277,6 +281,33 @@
    * garantiza que la app entre igual y registre la causa.
    */
   onMount(() => {
+    // Enlaces profundos: schooltracker://conectar?key=<schoolKey>&worker=<url>
+    //
+    // Si la app ya esta inicializada, el enlace solo cambia el namespace de la
+    // nube y se sincroniza. Si NO esta inicializada (arranque en frio), el
+    // WelcomePage hace el restore desde la nube.
+    offDeepLink = registrarDeepLink(({ key, worker }) => {
+      void (async () => {
+        try {
+          const ok = await conectarConKeyManual(
+            worker || import.meta.env.VITE_D1_WORKER_URL || "",
+            key,
+          );
+          if (!ok) return;
+          if (initialized) {
+            await syncService.syncAllSilent(true, "deep-link");
+            await bridge.emit("show-toast", {
+              message: t("d1m.conectar.activo"),
+              type: "success",
+            });
+          } else {
+            window.dispatchEvent(new CustomEvent("schooltracker:deep-link"));
+          }
+        } catch (e) {
+          console.warn("[DeepLink] no se pudo aplicar:", e);
+        }
+      })();
+    });
     // Pantalla siempre encendida mientras la app está abierta (Android:
     // FLAG_KEEP_SCREEN_ON; escritorio: SetThreadExecutionState / systemd-inhibit /
     // caffeinate). Va acá, en la parte síncrona, para que cubra también el
@@ -509,6 +540,7 @@
   }
 
   onDestroy(() => {
+    offDeepLink?.();
     unlisten.forEach(u => u());
     window.removeEventListener("resize", checkMobile);
     window.removeEventListener("mousemove", onResize);
