@@ -1058,6 +1058,25 @@ $effect(() => {
     periodoEfectivo === 'mensual' && !semanaSeleccionada && !colFechaObjetivo
   );
 
+
+  /**
+   * Chips de estado del encabezado (Estudiantes / Presentes / Ausentes /
+   * Justificados).
+   *
+   * En movil usan la forma CORTA (`E`, `P`, `A`, `J`): las cuatro etiquetas
+   * largas no entran en una pantalla angosta y la fila se partia en dos. Es
+   * el mismo criterio que usa la barra compacta del modo diario (`E:`, `P:`...),
+   * asi el usuario ve las mismas siglas en los dos lugares.
+   */
+  let chipsResumen = $derived(
+    [
+      { id: 'info', icono: ICONO.estudiantes, larga: t('asis.estudiantes'), corta: 'E', valor: resumenEncabezado.total },
+      { id: 'p', icono: ICONO.presente, larga: t('asis.stats.presentes'), corta: 'P', valor: resumenEncabezado.P },
+      { id: 'a', icono: ICONO.ausente, larga: t('asis.stats.ausentes'), corta: 'A', valor: resumenEncabezado.A },
+      { id: 'j', icono: ICONO.justificado, larga: t('asis.stats.justificados'), corta: 'J', valor: resumenEncabezado.J },
+    ]
+  );
+
   /** Primer y último día de la semana señalada, para dibujar el contorno. */
   let semanaHoverRango = $derived.by(() => {
     if (semanaHover === null) return null;
@@ -3143,15 +3162,6 @@ $effect(() => {
       <div style="min-width:0">
         <h1 class="asis-header-titulo">{t('asis.col.asistencia')}</h1>
         <p class="asis-header-sub">{subtituloAsistencia}</p>
-      </div>
-      <div class="asis-header-badges">
-        <span class="asis-badge info">
-          {@html ICONO.estudiantes}
-          {t('asis.estudiantes')}: {resumenEncabezado.total}
-        </span>
-        <span class="asis-badge p">{@html ICONO.presente} {t('asis.stats.presentes')}: {resumenEncabezado.P}</span>
-        <span class="asis-badge a">{@html ICONO.ausente} {t('asis.stats.ausentes')}: {resumenEncabezado.A}</span>
-        <span class="asis-badge j">{@html ICONO.justificado} {t('asis.stats.justificados')}: {resumenEncabezado.J}</span>
       </div>
     </header>
 
