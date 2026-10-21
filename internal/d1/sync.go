@@ -665,6 +665,16 @@ func deleteByPk(exec execer, table string, pk any) error {
 		sql = "DELETE FROM colegio_grado WHERE colegio_id = ? AND grado_id = ?"
 	case table == "colegio_dias_asistencia":
 		sql = "DELETE FROM colegio_dias_asistencia WHERE colegio_id = ?"
+	case table == "indicador_colegio_seccion_activo":
+		// La tabla local NO tiene columna `id`: la rama por defecto del Rust
+		// ("WHERE id = ?") sería un SQL inválido y abortaría TODO el sync.
+		sql = "DELETE FROM indicador_colegio_seccion_activo WHERE colegio_id = ? AND seccion_id = ? AND indicador_id = ?"
+	case table == "estudiante_retirado":
+		// Su PK canónica es `estudiante_id` (es UNO por estudiante), no `id`.
+		sql = "DELETE FROM estudiante_retirado WHERE estudiante_id = ?"
+	case table == "app_settings":
+		// Su PK canónica es `key`.
+		sql = "DELETE FROM app_settings WHERE key = ?"
 	case table == "instrumento_plantilla":
 		// La plantilla se identifica por `nombre`: borrar por el id del emisor
 		// eliminaría otra plantilla en este dispositivo.

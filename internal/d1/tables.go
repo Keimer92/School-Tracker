@@ -67,6 +67,39 @@ func PKCols(table string) []string {
 	}
 }
 
+// ColumnasPorTabla son las columnas que el WORKER guarda de cada tabla.
+//
+// Espejo de `TABLES[t].cols` en `cloudflare-sync/src/index.ts`. El cliente
+// local no las necesita (hace `SELECT *`), pero documentan el contrato y
+// sirven para cruzarlas contra el worker.
+//
+// ⚠️ `indicador` tiene además `plantilla_id` en el esquema local: el worker no
+// la guarda (y no la manda de vuelta), así que un pull la deja en NULL.
+var ColumnasPorTabla = map[string][]string{
+	"ano_lectivo":                      {"id", "nombre", "activo", "cualitativo", "updated_at"},
+	"corte_evaluativo":                 {"id", "nombre", "activo", "cualitativo", "updated_at"},
+	"colegio":                          {"id", "nombre", "activo", "cualitativo", "orden", "tipo", "updated_at"},
+	"asignatura":                       {"id", "nombre", "cualitativo", "updated_at"},
+	"grado":                            {"id", "nombre", "cualitativo", "updated_at"},
+	"seccion":                          {"id", "nombre", "cualitativo", "updated_at"},
+	"grado_asignatura":                 {"grado_id", "asignatura_id", "updated_at"},
+	"colegio_asignatura":               {"colegio_id", "asignatura_id", "updated_at"},
+	"colegio_grado":                    {"colegio_id", "grado_id", "activo", "cualitativo", "updated_at"},
+	"indicador":                        {"id", "grado_id", "asignatura_id", "corte_evaluativo_id", "ano_lectivo_id", "orden", "descripcion", "activo", "instrumento", "updated_at"},
+	"criterio":                         {"id", "indicador_id", "orden", "descripcion", "puntaje_maximo", "updated_at"},
+	"indicador_colegio_seccion_activo": {"colegio_id", "seccion_id", "indicador_id", "activo", "updated_at"},
+	"estudiante":                       {"id", "nombre", "codigo", "sexo", "ano_lectivo_id", "grado_id", "seccion_id", "colegio_id", "foto", "updated_at"},
+	"estudiante_retirado":              {"estudiante_id", "fecha_retiro", "motivo", "updated_at"},
+	"configuracion_calificacion":       {"id", "nombre", "color", "minimo", "updated_at"},
+	"multiplicador_calificacion":       {"id", "multiplicador", "updated_at"},
+	"colegio_dias_asistencia":          {"colegio_id", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo", "updated_at"},
+	"dia_sin_clases":                   {"id", "colegio_id", "grado_id", "seccion_id", "fecha", "descripcion", "updated_at"},
+	"instrumento_plantilla":            {"id", "nombre", "tipo", "definicion", "updated_at"},
+	"asistencia":                       {"id", "estudiante_id", "fecha", "estado", "observacion", "updated_at"},
+	"nota":                             {"estudiante_id", "criterio_id", "valor", "corte_evaluativo_id", "asignatura_id", "updated_at"},
+	"app_settings":                     {"key", "value", "updated_at"},
+}
+
 // BusinessKeyTables: tablas catálogo/entidades reconciliadas por su clave de
 // negocio (nombre/codigo) en lugar del id autoincrement, preservando el id
 // local (los FK locales lo referencian).

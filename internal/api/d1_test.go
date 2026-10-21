@@ -220,6 +220,29 @@ func filasDelPush(t *testing.T, push map[string]any, tabla string) []any {
 }
 
 // ---------------------------------------------------------------------------
+// 0. Todos los comandos de D1 están registrados (el frontend los invoca por
+//    nombre: un typo aquí rompe la nube silenciosamente).
+// ---------------------------------------------------------------------------
+
+func TestD1ComandosRegistrados(t *testing.T) {
+	svc := api.New()
+	registrados := map[string]bool{}
+	for _, c := range svc.Commands() {
+		registrados[c] = true
+	}
+	for _, c := range []string{
+		"d1_get_config", "d1_save_config", "d1_clear_config", "d1_reset_device_id",
+		"d1_push_en_espera", "d1_remote_stats", "d1_daily_usage", "d1_status",
+		"d1_sync_all", "d1_wipe_remote", "d1_reset_remote", "d1_restore_from_cloud",
+		"d1_reserve_ids", "contar_filas_sincronizables",
+	} {
+		if !registrados[c] {
+			t.Errorf("el comando %q no está registrado", c)
+		}
+	}
+}
+
+// ---------------------------------------------------------------------------
 // 1. Anti-rebote: el push NO manda lo que el pull anterior acaba de traer
 // ---------------------------------------------------------------------------
 
@@ -269,12 +292,18 @@ func TestD1AntiReboteNoReenviaLasFilasPulladas(t *testing.T) {
 	}
 
 	// ── Segundo sync: la fila (futura) NO debe volver a empujarse ──
-	antes := worker.pushCount()
+	// Se agrega una fila local futura para que el push tenga algo que mandar:
+	// así se verifica que la fila pulled queda EXCLUIDA y no que no había nada.
+	if _, err := conn.Exec(
+		"INSERT INTO ano_lectivo (nombre, updated_at) VALUES ('2099', '2099-02-02 00:00:00')",
+	); err != nil {
+		t.Fatalf("insertando año lectivo: %v", err)
+	}
+	pushesAntes := worker.pushCount()
 	llamar(t, svc, "d1_sync_all", map[string]any{"source": "test"})
-	if worker.pushCount() <= antes {
-		// No hay push (no había nada que mandar): el test sigue siendo válido,
-		// pero para que signifique algo tiene que haber un push.
-		t.Log("el segundo sync no hizo push (no había nada nuevo): el anti-rebote no se pudo observar")
+	if worker.pushCount() != pushesAntes+1 {
+		t.Fatalf("el segundo sync no hizo push (%d pushes): el test no probaría nada",
+			worker.pushCount())
 	}
 	push := worker.lastPush()
 	filas := filasDelPush(t, push, "app_settings")
@@ -283,6 +312,10 @@ func TestD1AntiReboteNoReenviaLasFilasPulladas(t *testing.T) {
 		if m != nil && m["key"] == "main" {
 			t.Fatalf("el push re-envió la fila recién pulled: %+v", m)
 		}
+	}
+	// La fila local sí se mandó (el push no está vacío).
+	if len(filasDelPush(t, push, "ano_lectivo")) == 0 {
+		t.Fatal("el push no mandó la fila local nueva")
 	}
 }
 
@@ -529,6 +562,147 @@ func TestD1PullAplicaFilasYBorraLosDeOtroDevice(t *testing.T) {
 	}
 	if n != 1 {
 		t.Fatal("se aplicó un tombstone del propio device (no debe)")
+	}
+}
+
+// ---------------------------------------------------------------------------
+// 7. d1_reset_remote: borra filas y tombstones, y anula los cursores
+// ---------------------------------------------------------------------------
+
+func TestD1ResetRemoteAnulaLosCursores(t *testing.T) {
+	worker := newFakeWorker(t)
+	conn, svc := nuevoEntorno(t, worker)
+
+	if _, err := conn.Exec(
+		"UPDATE d1_config SET last_sync = '2026-03-03 11:00:00', last_push_sync = '2026-03-03 10:00:00' WHERE id = 1",
+	); err != nil {
+		t.Fatalf("preparando cursores: %v", err)
+	}
+
+	res := llamar(t, svc, "d1_reset_remote", nil)
+	m, ok := res.(map[string]any)
+	if !ok || m["ok"] != true {
+		t.Fatalf("d1_reset_remote devolvió %#v", res)
+	}
+	if c := cursor(t, conn, "last_sync"); c != nil {
+		t.Fatalf("last_sync = %v (esperado NULL)", c)
+	}
+	if c := cursor(t, conn, "last_push_sync"); c != nil {
+		t.Fatalf("last_push_sync = %v (esperado NULL)", c)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// 8. d1_wipe_remote: pull-sonda + tombstones por lotes
+// ---------------------------------------------------------------------------
+
+func TestD1WipeRemoteMandaTombstones(t *testing.T) {
+	worker := newFakeWorker(t)
+	conn, svc := nuevoEntorno(t, worker)
+
+	// La nube "tiene" 3 filas (la sonda las ve todas).
+	worker.setPull(map[string]any{
+		"rows": map[string]any{
+			"colegio": []any{
+				map[string]any{"id": 1, "nombre": "C1", "updated_at": "2026-05-05 11:00:00"},
+				map[string]any{"id": 2, "nombre": "C2", "updated_at": "2026-05-05 11:00:00"},
+			},
+			"app_settings": []any{
+				map[string]any{"key": "main", "value": "{}", "updated_at": "2026-05-05 11:00:00"},
+			},
+		},
+		"deleted":    []any{},
+		"serverTime": "2026-05-05 12:00:00",
+	})
+
+	res := llamar(t, svc, "d1_wipe_remote", nil)
+	m, ok := res.(map[string]any)
+	if !ok || m["ok"] != true {
+		t.Fatalf("d1_wipe_remote devolvió %#v", res)
+	}
+	if m["deleted"] != 3 {
+		t.Fatalf("deleted = %v (esperado 3)", m["deleted"])
+	}
+
+	// El push lleva los tombstones de las 3 filas (con la PK canónica).
+	push := worker.lastPush()
+	dels, _ := push["deletions"].([]any)
+	if len(dels) != 3 {
+		t.Fatalf("el push mandó %d tombstones (esperados 3)", len(dels))
+	}
+	vistos := map[string]bool{}
+	for _, d := range dels {
+		dm, _ := d.(map[string]any)
+		tabla, _ := dm["tabla"].(string)
+		pk, _ := dm["pk"].([]any)
+		vistos[fmt.Sprintf("%s:%v", tabla, pk)] = true
+	}
+	if !vistos["colegio:[1]"] || !vistos["colegio:[2]"] || !vistos["app_settings:[main]"] {
+		t.Fatalf("faltan tombstones: %v", vistos)
+	}
+
+	// Los cursores quedan en NULL (el próximo sync es push+pull completos).
+	if c := cursor(t, conn, "last_sync"); c != nil {
+		t.Fatalf("last_sync = %v (esperado NULL)", c)
+	}
+	if c := cursor(t, conn, "last_push_sync"); c != nil {
+		t.Fatalf("last_push_sync = %v (esperado NULL)", c)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// 9. d1_restore_from_cloud: la nube pasa a ser la fuente de verdad
+// ---------------------------------------------------------------------------
+
+func TestD1RestoreFromCloudReinsertaConservandoLosIDsRemotos(t *testing.T) {
+	worker := newFakeWorker(t)
+	conn, svc := nuevoEntorno(t, worker)
+
+	// Dato local que el restore debe BORRAR.
+	if _, err := conn.Exec("INSERT INTO colegio (nombre) VALUES ('Colegio Local')"); err != nil {
+		t.Fatalf("insertando colegio local: %v", err)
+	}
+	deviceAntes := deviceID(t, conn)
+
+	worker.setPull(map[string]any{
+		"rows": map[string]any{
+			"colegio": []any{
+				map[string]any{
+					"id": 42, "nombre": "Colegio Nube", "activo": 1, "cualitativo": 0,
+					"orden": 0, "tipo": "Primaria", "updated_at": "2026-05-05 11:00:00",
+				},
+			},
+		},
+		"deleted":    []any{},
+		"serverTime": "2026-05-05 12:00:00",
+	})
+
+	res := llamar(t, svc, "d1_restore_from_cloud", nil)
+	m, ok := res.(map[string]any)
+	if !ok || m["ok"] != true {
+		t.Fatalf("d1_restore_from_cloud devolvió %#v", res)
+	}
+
+	// El device_id se regeneró (si no, el worker excluiría sus propias filas).
+	if deviceID(t, conn) == deviceAntes {
+		t.Fatal("el restore no regeneró el device_id")
+	}
+
+	// La tabla local quedó con SOLO la fila de la nube, y con el id remoto.
+	var id int64
+	var nombre string
+	if err := conn.QueryRow("SELECT id, nombre FROM colegio").Scan(&id, &nombre); err != nil {
+		t.Fatalf("leyendo colegio: %v", err)
+	}
+	if id != 42 || nombre != "Colegio Nube" {
+		t.Fatalf("colegio = (%d, %q) (esperado 42, Colegio Nube)", id, nombre)
+	}
+	var n int64
+	if err := conn.QueryRow("SELECT COUNT(*) FROM colegio").Scan(&n); err != nil {
+		t.Fatalf("contando colegios: %v", err)
+	}
+	if n != 1 {
+		t.Fatalf("quedaron %d colegios (esperado 1: el restore borra lo local)", n)
 	}
 }
 
