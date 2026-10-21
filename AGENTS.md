@@ -765,6 +765,37 @@ es el buen momento para arreglarlo (que el worker asigne su propio id y que el
 cliente envíe el borrado por clave de negocio), pero exige cambiar los dos lados a
 la vez.
 
+### Bug de infraestructura: el UNIQUE global y el "de-unique"
+
+`deUniqueTables()` del worker **quita** el `UNIQUE` global de `nombre`/`codigo`
+(para que varias escuelas convivan en una D1) pero **no crea** el índice único por
+`(clave, sk)` que necesita el `ON CONFLICT(nombre)` del upsert. Con una base
+nueva el push fallaba con `ON CONFLICT clause does not match any PRIMARY KEY or
+UNIQUE constraint`.
+
+**Solución aplicada** (la misma forma que la base que sí funcionaba):
+`cloudflare-sync/schema-base-nueva.sql` replica el esquema **con** los `UNIQUE` y
+además marca `sync_metadata.deunique_v2 = 1`, para que el worker no vuelva a
+desmontar las tablas al arrancar.
+
+⚠️ **D1 rechaza lotes grandes de DDL** (`D1_RESET_DO`): aplicar las tablas y los
+índices **de uno en uno**. Está automatizado en `cloudflare-sync/schema-tablas.sql`
+y `schema-indices.sql`.
+
+### Estado del despliegue (2026-10-21)
+
+| | |
+|---|---|
+| Worker | `schooltracker-go-wails-v3` (el viejo `schooltracker-d1-sync` **no se tocó**: sigue sirviendo a la app Tauri) |
+| URL | `https://schooltracker-go-wails-v3.pedroluisnfc.workers.dev` |
+| D1 | `school-tracker-mined-go-wails-v3` (`377af671-9119-4fa9-ab12-6f6205506ed4`) |
+| schoolKey | `stp_9e64cd160c1f4dd1c4` (en el KV `SCHOOL_ROUTING`) |
+
+Verificado de punta a punta: push de 8.771 filas reales (164 estudiantes, 5.356
+notas, 2.408 asistencias) y **round-trip**: un cambio hecho en D1 "como otro
+dispositivo" llega al pull local y se aplica con el upsert por clave de negocio,
+conservando el id local.
+
 ## Estado de la migración
 
 Ver [`PLAN_MIGRACION.md`](./PLAN_MIGRACION.md) para el detalle por fases. Resumen:
@@ -781,9 +812,9 @@ Ver [`PLAN_MIGRACION.md`](./PLAN_MIGRACION.md) para el detalle por fases. Resume
          **PROBADO CON UNA BASE REAL** (164 estudiantes, 5.356 notas, 2.408
          asistencias): 0 diferencias y 0 filas agregadas.
          Falta: el bloque D1 (Fase 3, con base nueva).
-   - [~] **Fase 3** - `internal/d1`: **motor de sync portado** (14 comandos en
-         `internal/d1/`) y **worker copiado y adaptado** (`cloudflare-sync/`) para
-         la base NUEVA. Falta que el usuario despliegue el worker y lo configure.
+   - [x] **Fase 3** - `internal/d1`: **motor de sync portado** (14 comandos) y
+         **worker desplegado** con base D1 nueva. Verificado end-to-end: push de
+         8.771 filas reales y round-trip (un cambio de D1 llega al pull local).
    - [x] **Fase 4** - internal/drive: **OAuth de escritorio para Windows**,
          primitivas de archivo y multi-cuenta.
 - [ ] **Fase 5** — Android nativo (alarmas, MediaStore, share, WorkManager)

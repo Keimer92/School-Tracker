@@ -305,3 +305,53 @@ Cambiar el `tag` crea una clase nueva y **reinicia** el estado del DO
 - Verificá que el `schoolKey` del `.key` esté en el KV `SCHOOL_ROUTING`.
 - `school-keys.json` **no** se versiona (está en `.gitignore`): es una
   credencial.
+
+---
+
+## ESTADO ACTUAL (desplegado el 2026-10-21)
+
+| Recurso | Valor |
+|---|---|
+| Worker | `schooltracker-go-wails-v3` |
+| URL | `https://schooltracker-go-wails-v3.pedroluisnfc.workers.dev` |
+| D1 (binding `DB`) | `school-tracker-mined-go-wails-v3` |
+| database_id | `377af671-9119-4fa9-ab12-6f6205506ed4` |
+| schoolKey | `stp_9e64cd160c1f4dd1c4` (registrada en el KV `SCHOOL_ROUTING`) |
+| KV | `SCHOOL_ROUTING` `6114e848…` · `USERS` `a4ebcfe5…` (los de la cuenta, reusados) |
+| Durable Object | `SYNC_HUB` (migración `v1_sync_hub`) |
+
+El **worker viejo `schooltracker-d1-sync` NO se tocó**: sigue sirviendo a la app
+Tauri original. Por eso el nuevo tiene otro nombre.
+
+### Configuración del cliente
+
+`frontend/.env` (gitignored):
+
+```
+VITE_GOOGLE_CLIENT_ID=…
+VITE_GOOGLE_CLIENT_SECRET=…
+VITE_D1_WORKER_URL=https://schooltracker-go-wails-v3.pedroluisnfc.workers.dev
+```
+
+### ⚠️ El UNIQUE global y el "de-unique"
+
+`deUniqueTables()` del worker **quita** el `UNIQUE` global de `nombre`/`codigo`
+(para que varias escuelas convivan en una D1) pero **no crea** el índice único por
+`(clave, sk)` que necesita el `ON CONFLICT(nombre)` del upsert. Con la base
+nueva, el push fallaba con:
+
+```
+ON CONFLICT clause does not match any PRIMARY KEY or UNIQUE constraint
+```
+
+**Solución aplicada** (misma forma que la base que sí funcionaba):
+`schema-base-nueva.sql` replica el esquema con los `UNIQUE` y además marca
+`sync_metadata.deunique_v2 = 1`, para que el worker **no** vuelva a desmontar las
+tablas al arrancar.
+
+**Para una base nueva**: aplicar `schema-tablas.sql` + `schema-indices.sql`
+(uno por sentencia: D1 rechaza lotes grandes de DDL con `D1_RESET_DO`) y poner
+el flag.
+
+Si en el futuro se quiere multi-escuela en una misma D1, hay que crear índices
+únicos `(nombre, sk)` y cambiar el `ON CONFLICT` del worker a `(bk, sk)`.
