@@ -653,9 +653,16 @@ adaptador de Wails (v3 no expone el botón), así que el back nunca llegaba al J
 2. `App.svelte` escucha ese evento y llama a `goBackAndroid()`, que resuelve en
    este orden: modal/popover abierto (`handleBack()`) → OAuth en curso → cajón
    lateral → historial de pestañas (`historialTabs`, se apila en `setActiveTab`)
-   → `finish_app`.
+   → **Asistencia** → salir.
 3. `finish_app` (Go, `internal/api/android.go`) llama a
    `SchoolTracker.call("finishApp")`, que hace `finishAndRemoveTask()`.
+
+⚠️ **Asistencia es el "hogar", no el Dashboard.** Cuando el historial se agota,
+el back *no* cierra la app: lleva a Asistencia. Antes cerraba de golpe y, al
+tocar atrás varias veces seguidas, el usuario terminaba fuera de la app sin
+querer. La salida sigue existiendo, pero pide **dos toques seguidos** (menos de
+2 s) estando en Asistencia sin historial; el primer toque solo muestra el toast
+`app.salirAtras`.
 
 ⚠️ **`App.Quit()` NO cierra la app en Android**: `platformQuit()` es un no-op en
 `application_android.go`. Por eso existe `finish_app` y no se usa `App.Quit`.
