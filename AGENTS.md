@@ -635,6 +635,31 @@ Wails no hay JNI de Rust, así que la consulta se **reimplementó en Java** con
   asistencia",
 - `HAVING SUM(existe asistencia) < COUNT(*)` por (grado, sección).
 
+### El botón "atrás" de Android
+
+**Síntoma que estuvo en producción:** el botón físico *atrás* **cerraba la app**
+desde cualquier pantalla.
+
+**Causa:** `MainActivity.onBackPressed()` miraba `webView.canGoBack()` y, si no,
+llamaba a `super.onBackPressed()`. La app es una **SPA** (una sola página): la
+pila del WebView nunca tiene a dónde volver, así que siempre caía en `super` →
+terminaba la Activity. Además, `bridge.app.onBackButton` es un **no-op** en el
+adaptador de Wails (v3 no expone el botón), así que el back nunca llegaba al JS.
+
+**Cómo está ahora:**
+
+1. `MainActivity.onBackPressed()` emite el evento `schooltracker:back` por el
+   puente (si la página todavía no cargó, deja el comportamiento por defecto).
+2. `App.svelte` escucha ese evento y llama a `goBackAndroid()`, que resuelve en
+   este orden: modal/popover abierto (`handleBack()`) → OAuth en curso → cajón
+   lateral → historial de pestañas (`historialTabs`, se apila en `setActiveTab`)
+   → `finish_app`.
+3. `finish_app` (Go, `internal/api/android.go`) llama a
+   `SchoolTracker.call("finishApp")`, que hace `finishAndRemoveTask()`.
+
+⚠️ **`App.Quit()` NO cierra la app en Android**: `platformQuit()` es un no-op en
+`application_android.go`. Por eso existe `finish_app` y no se usa `App.Quit`.
+
 ### El Taskfile de Android en Windows
 
 `wails3 task android:build` y `android:package` funcionan en Windows, pero el

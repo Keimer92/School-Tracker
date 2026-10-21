@@ -68,3 +68,6 @@ cloudflare-sync/.env
 cloudflare-sync/.env.*
 !cloudflare-sync/.env.example
 cloudflare-sync/wrangler.local.toml
+
+# Windows: simbolos que genera `wails3 build` (no se versionan).
+*.syso

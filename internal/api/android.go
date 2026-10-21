@@ -47,6 +47,16 @@ func registerAndroid(s *Service) {
 		return nil, nil
 	})
 
+	// finish_app cierra la app (boton fisico "atras" en la raiz de la
+	// navegacion). En Android esta es la unica via real: `App.Quit()` es un
+	// no-op en esa plataforma.
+	s.Register("finish_app", func(_ context.Context, _ map[string]any) (any, error) {
+		if err := native.FinishApp(); err != nil {
+			return nil, err
+		}
+		return nil, nil
+	})
+
 	// cancel_attendance_alarm cancela la alarma de asistencia.
 	s.Register("cancel_attendance_alarm", func(_ context.Context, _ map[string]any) (any, error) {
 		if err := native.CancelAlarm(); err != nil {

@@ -2539,6 +2539,20 @@ $effect(() => {
     .asis-header-badges.movil::-webkit-scrollbar{display:none}
     .asis-header-badges.movil .asis-badge{flex-shrink:0;font-size:10.5px;padding:.2rem .45rem;gap:.25rem}
     .asis-header-badges.movil .asis-badge :global(svg){width:12px;height:12px}
+    /* Encabezado sin titulo (movil): el bloque de titulo/subtitulo no se
+       renderiza, asi que el padding superior se recorta para no dejar aire.
+       Los chips quedan pegados a la barra de filtros, con una linea tenue. */
+    .asis-header.sin-titulo{align-items:center;padding:.35rem .6rem .25rem}
+    .asis-header.sin-titulo .asis-header-badges{justify-content:space-between}
+    /* Chips F/M: usan el color de sexo que el usuario configuro (`--sexo`,
+       inyectado como variable en el propio chip desde `colorSexo()`). Asi no
+       se duplican colores en el CSS y se respeta la personalizacion. */
+    .asis-badge.f{color:var(--sexo);background:color-mix(in srgb,var(--sexo) 14%,transparent);border-color:color-mix(in srgb,var(--sexo) 34%,transparent)}
+    .asis-badge.m{color:var(--sexo);background:color-mix(in srgb,var(--sexo) 14%,transparent);border-color:color-mix(in srgb,var(--sexo) 34%,transparent)}
+    /* En movil los chips con `stats` abren el modal de resumen: se nota al
+       tocarlos (el resto del sistema usa el mismo feedback). */
+    .asis-header-badges.movil .asis-badge[role="button"]{cursor:pointer;transition:transform .12s ease,background .12s ease}
+    .asis-header-badges.movil .asis-badge[role="button"]:active{transform:scale(.94)}
 
     /* ══ Tarjetas de resumen ═══════════════════════════════════════════════
        Superficie translúcida (card-bg + blur), borde de 1px, radio 18px y
@@ -3212,18 +3226,30 @@ $effect(() => {
       Las acciones (Guardar / Sin clases / Limpiar / Rellenar / Imprimir) viven
       en la barra de filtros, arriba.
     -->
-    <header class="asis-header">
-      <div style="min-width:0">
-        <h1 class="asis-header-titulo">{t('asis.col.asistencia')}</h1>
-        <p class="asis-header-sub">{subtituloAsistencia}</p>
-      </div>
-      <!-- Los chips van en UNA sola fila: en movil usan la forma corta (E/P/A/J);
-           en escritorio, la etiqueta completa. El contenedor tiene nowrap + scroll
-           horizontal como red de seguridad (si los numeros son de 4 cifras, la fila
-           se desliza en vez de partirse en dos). -->
+    <!--
+      Encabezado: titulo + subtitulo con el contexto (colegio / grado-seccion /
+      periodo) y los chips de estado. En movil el titulo y el subtitulo NO se
+      muestran: el grado y la seccion ya estan en la barra de filtros, y esas
+      dos lineas robaban alto util. Alli quedan solo los chips, en una fila.
+    -->
+    <header class="asis-header" class:sin-titulo={isAndroidMobile}>
+      {#if !isAndroidMobile}
+        <div style="min-width:0">
+          <h1 class="asis-header-titulo">{t('asis.col.asistencia')}</h1>
+          <p class="asis-header-sub">{subtituloAsistencia}</p>
+        </div>
+      {/if}
+      <!-- Los chips van en UNA sola fila: en movil usan la forma corta
+           (E/F/M/P/A/J); en escritorio, la etiqueta completa. El contenedor
+           tiene nowrap + scroll horizontal como red de seguridad (si los
+           numeros son de 4 cifras, la fila se desliza en vez de partirse). -->
       <div class="asis-header-badges" class:movil={isAndroidMobile}>
         {#each chipsResumen as c (c.id)}
-          <span class="asis-badge {c.id}">
+          <span
+            class="asis-badge {c.estilo}"
+            style={c.color ? `--sexo:${c.color}` : undefined}
+            onclick={isAndroidMobile && c.stats ? () => handleCardClick(c.titulo, c.stats!) : undefined}
+          >
             {@html c.icono}
             {isAndroidMobile ? c.corta : c.larga}: {c.valor}
           </span>
@@ -3232,31 +3258,6 @@ $effect(() => {
     </header>
 
     {#if periodoEfectivo === "diario"}
-      {#if isAndroidMobile && filteredEstudiantes.length > 0}
-        <div style="margin-top:0;margin-left:-0.4rem;margin-right:-0.4rem;padding:0.5rem 0.4rem 0.2rem;width:calc(100%+0.8rem);border-top:1px solid var(--border);display:flex;gap:0.5rem;align-items:stretch">
-          <div style="display:flex;align-items:center;justify-content:center;gap:0.8rem;background:var(--bg-tertiary);border-radius:var(--radius-sm);padding:0 0.6rem;flex:0 0 auto">
-            <div style="display:flex;align-items:center;gap:2px"><span style="color:{colorSexo('F')};font-weight:bold;font-size:0.8rem">F:</span><span style="color:var(--text-primary);font-weight:bold;font-size:0.9rem">{totalF}</span></div>
-            <div style="display:flex;align-items:center;gap:2px"><span style="color:{colorSexo('M')};font-weight:bold;font-size:0.8rem">M:</span><span style="color:var(--text-primary);font-weight:bold;font-size:0.9rem">{totalM}</span></div>
-          </div>
-          <div style="display:flex;align-items:center;justify-content:space-around;gap:0.3rem;background:var(--bg-tertiary);border-radius:var(--radius-sm);padding:0 0.3rem;flex:1;user-select:none">
-            <div onclick={() => handleCardClick(t('asis.stats.total'), { total: totalEstudiantes, m: totalM, f: totalF })} style="display:flex;align-items:center;gap:2px;cursor:pointer">
-              <span style="color:var(--info);font-weight:bold;font-size:0.8rem">E:</span><span style="color:var(--text-primary);font-weight:bold;font-size:0.9rem">{totalEstudiantes}</span>
-            </div>
-            <div onclick={() => handleCardClick(t('asis.stats.presentes'), statsP)}
-              style="display:flex;align-items:center;gap:2px;cursor:pointer">
-              <span style="color:var(--success);font-weight:bold;font-size:0.8rem">P:</span><span style="color:var(--text-primary);font-weight:bold;font-size:0.9rem">{statsP.total}</span>
-            </div>
-            <div onclick={() => handleCardClick(t('asis.stats.ausentes'), statsA)}
-              style="display:flex;align-items:center;gap:2px;cursor:pointer">
-              <span style="color:var(--danger);font-weight:bold;font-size:0.8rem">A:</span><span style="color:var(--text-primary);font-weight:bold;font-size:0.9rem">{statsA.total}</span>
-            </div>
-            <div onclick={() => handleCardClick(t('asis.stats.justificados'), statsJ)}
-              style="display:flex;align-items:center;gap:2px;cursor:pointer">
-              <span style="color:var(--warning);font-weight:bold;font-size:0.8rem">J:</span><span style="color:var(--text-primary);font-weight:bold;font-size:0.9rem">{statsJ.total}</span>
-            </div>
-          </div>
-        </div>
-      {/if}
 
       {#if !isAndroidMobile && filteredEstudiantes.length > 0}
         <div class="asist-summary-grid-mob" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0.4rem;margin:0.5rem 0;padding:0;width:100%;max-width:100%">

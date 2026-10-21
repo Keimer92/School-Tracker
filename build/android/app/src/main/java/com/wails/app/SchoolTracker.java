@@ -128,6 +128,8 @@ public class SchoolTracker {
                     return ok(GoogleSignInHelper.takeLastDriveTokenResult());
                 case "requestDriveToken":
                     return ok(requestDriveToken(in));
+                case "finishApp":
+                    return ok(finishApp());
                 default:
                     return error("metodo desconocido: " + method);
             }
@@ -138,6 +140,33 @@ public class SchoolTracker {
     }
 
     // ---- Metodos ----------------------------------------------------------
+
+    /**
+     * Cierra la app. La usa el boton "atras" cuando ya no queda nada que
+     * cerrar ni pestana anterior a la que volver (ver `MainActivity.onBackPressed`
+     * y el comando Go `finish_app`).
+     *
+     * `Application.Browser.OpenURL` etc. no sirven aca: hay que terminar la
+     * Activity, y eso solo se puede hacer desde el lado Java.
+     */
+    private static String finishApp() {
+        final Activity act = activity;
+        if (act == null) {
+            Log.w(TAG, "finishApp sin Activity");
+            return "";
+        }
+        act.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    act.finishAndRemoveTask();
+                } else {
+                    act.finish();
+                }
+            }
+        });
+        return "";
+    }
 
     /** Configura (y programa) la alarma diaria de asistencia. */
     private static String scheduleAlarm(JSONObject in) {

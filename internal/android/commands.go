@@ -140,6 +140,16 @@ func ScheduleAlarm(config, dbPath string) error {
 	return err
 }
 
+// FinishApp cierra la actividad de Android.
+//
+// La usa el boton fisico "atras" cuando ya no hay modal ni pestana a la que
+// volver. En Android `application.App.Quit()` NO cierra la app (`platformQuit`
+// es un no-op), asi que hay que terminar la Activity desde Java.
+func FinishApp() error {
+	_, err := callJavaRaw("finishApp", "{}")
+	return err
+}
+
 // CancelAlarm cancela la alarma de asistencia.
 func CancelAlarm() error {
 	_, err := callJavaRaw("cancelAlarm", "{}")

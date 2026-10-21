@@ -937,13 +937,27 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    /**
+     * Boton fisico "atras".
+     *
+     * NO se puede delegar a la pila del WebView: la app es una SPA (una sola
+     * pagina), asi que `canGoBack()` da false siempre y se caia en
+     * `super.onBackPressed()`, que CIERRA la app desde cualquier pantalla.
+     *
+     * Ahora el JS decide (`schooltracker:back`): cierra el modal/popover abierto,
+     * vuelve a la pestana anterior o, si ya no hay nada, pide salir con el
+     * comando `finish_app` -> `SchoolTracker.call("finishApp")`.
+     *
+     * Antes de que la pagina cargue (splash) no hay listener de JS: ahi si se
+     * deja el comportamiento por defecto (salir).
+     */
     @Override
     public void onBackPressed() {
-        if (webView != null && webView.canGoBack()) {
-            webView.goBack();
-        } else {
+        if (bridge == null || !pageLoaded) {
             super.onBackPressed();
+            return;
         }
+        bridge.emitEvent("schooltracker:back", "{}");
     }
 
     // ---------------------------------------------------------------------

@@ -53,6 +53,15 @@
   // que en móvil para que el contenido principal ocupe todo el ancho.
   let isNarrow = $state(false);
   let activeTab = $state<Tab>("dashboard");
+  /**
+   * Pila de pestañas visitadas, para el botón "atrás" de Android.
+   *
+   * Android cierra la app con el back cuando no hay historial; ese era el bug:
+   * `MainActivity` miraba la pila del WebView (una SPA nunca "puede volver") y
+   * caía en `super.onBackPressed()`. Acá se guarda a dónde volver; el back
+   * consume esta pila antes de pedir salir.
+   */
+  let historialTabs = $state<Tab[]>([]);
   let visitedTabs = $state<Set<Tab>>(new Set(DEFAULT_TABS));
   let sidebarWidth = $state(Math.min(Math.max(220, Math.floor(window.innerWidth * 0.16)), 260));
   let drawerOpen = $state(false);
@@ -157,7 +166,19 @@
     localStorage.setItem("sidebar-width", String(val));
   }
 
-  function setActiveTab(tab: Tab) {
+  /**
+   * Cambia de pestaña y deja rastro para el back de Android.
+   *
+   * `sinHistorial` lo usa el propio back: al volver a la pestaña anterior no
+   * se vuelve a apilar la actual (si no, el back quedaría rebotando entre dos
+   * pestañas para siempre).
+   */
+  function setActiveTab(tab: Tab, opts?: { sinHistorial?: boolean }) {
+    if (!opts?.sinHistorial && initialized === true && activeTab !== tab) {
+      historialTabs.push(activeTab);
+      // Tope defensivo: una sesión larga no debe acumular un historial infinito.
+      if (historialTabs.length > 30) historialTabs.shift();
+    }
     activeTab = tab;
     visitedTabs.add(tab);
     localStorage.setItem("active-tab", tab);
@@ -222,6 +243,35 @@
       return;
     }
     showToast(t("app.sinAtras"), "info");
+  }
+
+  /**
+   * Boton fisico "atras" de Android (evento `schooltracker:back` que emite
+   * `MainActivity.onBackPressed`).
+   *
+   * Orden: modal/popover abierto -> OAuth en curso -> cajon lateral -> pestana
+   * anterior -> salir de la app. Se separa de `goBack()` (que es el Escape del
+   * escritorio y avisa con un toast) porque en Android el back de la raiz
+   * SIEMPRE debe salir, que es lo que espera el sistema.
+   */
+  async function goBackAndroid() {
+    if (handleBack()) return;
+    if (isBackAuthInProgress()) {
+      setBackAuthInProgress(false);
+      try { await bridge.invoke("gd_cancel_oauth"); } catch {}
+      return;
+    }
+    if (drawerOpen) {
+      closeDrawer();
+      return;
+    }
+    const anterior = historialTabs.pop();
+    if (anterior) {
+      setActiveTab(anterior, { sinHistorial: true });
+      return;
+    }
+    // Raiz de la navegacion: no queda nada que cerrar ni a donde volver.
+    try { await bridge.invoke("finish_app"); } catch {}
   }
 
   function showToast(message: string, type: "success" | "error" | "info" = "success") {
@@ -338,6 +388,16 @@
         unlisten.push(() => backListener());
       } catch (e) {
         console.error('Error al registrar onBackButtonPress:', e);
+      }
+
+      // Back REAL de Android: `MainActivity.onBackPressed` lo emite por el
+      // puente (el `onBackButton` de arriba es un no-op en Wails v3). Sin esto
+      // el botón cerraba la app en vez de volver entre páginas.
+      try {
+        const offBack = await bridge.on("schooltracker:back", () => { void goBackAndroid(); });
+        unlisten.push(offBack);
+      } catch (e) {
+        console.error('Error al registrar el back nativo:', e);
       }
     }
 
