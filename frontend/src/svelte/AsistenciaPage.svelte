@@ -1071,20 +1071,24 @@ $effect(() => {
     /** Titulo del modal de resumen al tocar el chip (solo movil). */
     titulo: string;
     stats?: { total: number; m: number; f: number };
-    /** Color propio del chip (F/M usan el color de sexo del usuario). */
-    color?: string;
+    /**
+     * Solo el chip combinado F/M (movil): las dos cifras comparten UN chip,
+     * cada letra con el color de sexo que configuro el usuario.
+     */
+    sexo?: { f: number; m: number };
   }
 
   /**
    * Chips del encabezado: Estudiantes / Presentes / Ausentes / Justificados y,
-   * en movil, tambien Femenino y Masculino.
+   * en movil, tambien el desglose F/M.
    *
-   * En movil usan la forma CORTA (`E`, `P`, `A`, `J`, `F`, `M`): las etiquetas
+   * En movil usan la forma CORTA (`E`, `F/M`, `P`, `A`, `J`): las etiquetas
    * largas no entran en una pantalla angosta y la fila se partia en dos.
    *
-   * F y M SOLO aparecen en movil porque antes vivian en un recuadro aparte
-   * debajo del encabezado (`F: 83  M: 81`), que duplicaba a E/P/A/J y gastaba
-   * una fila entera. En escritorio ya estan las tarjetas de resumen.
+   * F y M van en UN SOLO chip (dos chips mas no entran sin scroll) y en movil
+   * se dibujan sin icono: la letra ya identifica el estado y el icono sumaba
+   * ~15px por chip, que es justo lo que hacia desbordar la fila. En escritorio
+   * ya estan las tarjetas de resumen.
    *
    * `stats` es lo que abre el modal de resumen al tocar (solo movil): en el modo
    * diario sale de `statsP/A/J` y en el informe de `getMultiStats`, igual que
@@ -1111,13 +1115,19 @@ $effect(() => {
       { id: "j", estilo: "j", icono: ICONO.justificado, larga: t("asis.stats.justificados"), corta: "J", valor: estados.J.total, titulo: t("asis.stats.justificados"), stats: estados.J },
     ];
     if (!isAndroidMobile) return lista;
-    // F y M entran justo detras de E (el total), y antes de los estados.
-    lista.splice(
-      1,
-      0,
-      { id: "f", estilo: "f", icono: ICONO.estudiantes, larga: "F", corta: "F", valor: total.f, titulo: "", color: colorSexo("F") },
-      { id: "m", estilo: "m", icono: ICONO.estudiantes, larga: "M", corta: "M", valor: total.m, titulo: "", color: colorSexo("M") },
-    );
+    // F y M comparten un chip y va justo detras de E (el total del que sale el
+    // desglose), antes de los estados. No lleva `stats`: la tarjeta de total ya
+    // abre ese modal, y dos chips abriendo lo mismo confunde.
+    lista.splice(1, 0, {
+      id: "sexo",
+      estilo: "",
+      icono: ICONO.estudiantes,
+      larga: t("asis.stats.total"),
+      corta: "F/M",
+      valor: total.total,
+      titulo: "",
+      sexo: { f: total.f, m: total.m },
+    });
     return lista;
   });
 
@@ -2531,28 +2541,27 @@ $effect(() => {
     .asis-badge.info{color:var(--info);background:color-mix(in srgb,var(--info) 14%,transparent);border-color:color-mix(in srgb,var(--info) 34%,transparent)}
 
     /* Los chips de estado del encabezado, en UNA sola fila.
-       En movil (`.movil`) las etiquetas son cortas (E/P/A/J) y la fila no se
-       parte: `flex-wrap:nowrap`. El scroll horizontal queda como red de
-       seguridad para numeros de 4 cifras, que no entran ni con siglas cortas. */
+       En movil (`.movil`) las etiquetas son cortas (E / F·M / P / A / J), no
+       llevan icono y la fila se reparte el ancho: `flex-wrap:nowrap` +
+       `space-between` (ver `.sin-titulo`). El scroll horizontal queda solo como
+       red de seguridad para numeros de 4 cifras, que no entran de ninguna
+       forma. */
     .asis-header-badges.movil{flex-wrap:nowrap;overflow-x:auto;width:100%;
       scrollbar-width:none;-ms-overflow-style:none;padding-bottom:1px}
     .asis-header-badges.movil::-webkit-scrollbar{display:none}
-    .asis-header-badges.movil .asis-badge{flex-shrink:0;font-size:10.5px;padding:.2rem .45rem;gap:.25rem}
-    .asis-header-badges.movil .asis-badge :global(svg){width:12px;height:12px}
+    .asis-header-badges.movil .asis-badge{flex:0 1 auto;min-width:0;font-size:11px;
+      padding:.22rem .4rem;gap:0;font-variant-numeric:tabular-nums}
+    /* Separador del chip combinado F · M. */
+    .asis-badge-sep{margin:0 .18rem;opacity:.45}
     /* Encabezado sin titulo (movil): el bloque de titulo/subtitulo no se
        renderiza, asi que el padding superior se recorta para no dejar aire.
        Los chips quedan pegados a la barra de filtros, con una linea tenue. */
     .asis-header.sin-titulo{align-items:center;padding:.35rem .6rem .25rem}
     .asis-header.sin-titulo .asis-header-badges{justify-content:space-between}
-    /* Chips F/M: usan el color de sexo que el usuario configuro (`--sexo`,
-       inyectado como variable en el propio chip desde `colorSexo()`). Asi no
-       se duplican colores en el CSS y se respeta la personalizacion. */
-    .asis-badge.f{color:var(--sexo);background:color-mix(in srgb,var(--sexo) 14%,transparent);border-color:color-mix(in srgb,var(--sexo) 34%,transparent)}
-    .asis-badge.m{color:var(--sexo);background:color-mix(in srgb,var(--sexo) 14%,transparent);border-color:color-mix(in srgb,var(--sexo) 34%,transparent)}
     /* En movil los chips con `stats` abren el modal de resumen: se nota al
        tocarlos (el resto del sistema usa el mismo feedback). */
-    .asis-header-badges.movil .asis-badge[role="button"]{cursor:pointer;transition:transform .12s ease,background .12s ease}
-    .asis-header-badges.movil .asis-badge[role="button"]:active{transform:scale(.94)}
+    .asis-header-badges.movil .asis-badge.tocable{cursor:pointer;transition:transform .12s ease,background .12s ease}
+    .asis-header-badges.movil .asis-badge.tocable:active{transform:scale(.94)}
 
     /* ══ Tarjetas de resumen ═══════════════════════════════════════════════
        Superficie translúcida (card-bg + blur), borde de 1px, radio 18px y
@@ -3240,18 +3249,25 @@ $effect(() => {
         </div>
       {/if}
       <!-- Los chips van en UNA sola fila: en movil usan la forma corta
-           (E/F/M/P/A/J); en escritorio, la etiqueta completa. El contenedor
-           tiene nowrap + scroll horizontal como red de seguridad (si los
-           numeros son de 4 cifras, la fila se desliza en vez de partirse). -->
+           (E / F-M / P / A / J) y sin icono; en escritorio, la etiqueta
+           completa con icono. `flex-wrap:nowrap` + `space-between` reparten el
+           ancho disponible para que no haga falta scroll. -->
       <div class="asis-header-badges" class:movil={isAndroidMobile}>
         {#each chipsResumen as c (c.id)}
           <span
             class="asis-badge {c.estilo}"
-            style={c.color ? `--sexo:${c.color}` : undefined}
+            class:tocable={isAndroidMobile && !!c.stats}
             onclick={isAndroidMobile && c.stats ? () => handleCardClick(c.titulo, c.stats!) : undefined}
           >
-            {@html c.icono}
-            {isAndroidMobile ? c.corta : c.larga}: {c.valor}
+            {#if c.sexo}
+              <!-- F y M en un chip: cada letra con su color de sexo. -->
+              <b style="color:{colorSexo('F')}">F</b>&nbsp;{c.sexo.f}
+              <span class="asis-badge-sep">·</span>
+              <b style="color:{colorSexo('M')}">M</b>&nbsp;{c.sexo.m}
+            {:else}
+              {#if !isAndroidMobile}{@html c.icono}{/if}
+              {#if isAndroidMobile}{c.corta}&nbsp;{c.valor}{:else}{c.larga}: {c.valor}{/if}
+            {/if}
           </span>
         {/each}
       </div>
