@@ -57,6 +57,9 @@ tasks:
       - task: compile:go:shared
         vars:
           ARCH: '{{.ARCH | default .HOST_ARCH}}'
+          # DEV=true compila el .so con `-tags devserver`: sirve el frontend
+          # desde Vite (HMR) en vez de los assets embebidos. Ver `android:dev`.
+          TAGS: '{{if eq (.DEV | default "false") "true"}}devserver{{end}}'
     vars:
     env:
       PRODUCTION: '{{.PRODUCTION | default "false"}}'
@@ -125,8 +128,17 @@ tasks:
         export CGO_ENABLED=1
         export GOOS=android
 
+        # Tags extra (vacío en la build normal). `devserver` mete el proxy al
+        # servidor de Vite en el .so: ver `devserver_android.go`.
+        TAGS="{{.TAGS}}"
+        if [ -n "$TAGS" ]; then
+          TAGS_ARG="-tags $TAGS"
+        else
+          TAGS_ARG=""
+        fi
+        echo "Go tags: ${TAGS:-<ninguno>}"
 
-        go build -buildmode=c-shared -overlay build/android/overlay.json {{.BUILD_FLAGS}} \
+        go build -buildmode=c-shared -overlay build/android/overlay.json {{.BUILD_FLAGS}} $TAGS_ARG \
           -o build/android/app/src/main/jniLibs/$JNI_DIR/libwails.so
     vars:
 
@@ -401,6 +413,47 @@ tasks:
       - '"{{.ADB}}" uninstall {{.APP_ID}} 2>/dev/null || true'
       - '"{{.ADB}}" install "{{.BIN_DIR}}/{{.APP_NAME}}.apk"'
       - '"{{.ADB}}" shell am start -n {{.APP_ID}}/com.wails.app.MainActivity'
+
+  dev:
+    summary: >
+      HMR en Android: compila el .so con el proxy al Vite de la PC, publica el
+      puerto con `adb reverse`, instala el APK de debug y arranca la app.
+      Requiere `npm run dev` corriendo en frontend/ (otra terminal).
+    vars:
+      # Puerto de Vite (el mismo que usa `npm run dev`).
+      VITE_PORT: '{{.VITE_PORT | default 9245}}'
+      # APK de debug (no el release): más rápido y sin firma de release.
+    preconditions:
+      - sh: 'command -v java >/dev/null || [ -n "$JAVA_HOME" ]'
+        msg: "Java not found. Install a JDK and/or set JAVA_HOME"
+      - sh: 'curl -fsS --max-time 3 http://localhost:{{.VITE_PORT}}/ >/dev/null 2>&1'
+        msg: >-
+          Vite no está corriendo. Abrí otra terminal, andá a frontend/ y corré
+          `npm run dev` (puerto {{.VITE_PORT}}) antes de lanzar android:dev.
+    cmds:
+      - task: build
+        vars:
+          DEV: "true"
+      - cmd: |
+          cd build/android
+          cmd.exe /c gradlew.bat assembleDebug
+        platforms: [windows]
+      - cmd: |
+          cd build/android
+          ./gradlew assembleDebug
+        platforms: [linux, darwin]
+      - echo "Publicando el puerto de Vite en el teléfono (adb reverse)..."
+      - '"{{.ADB}}" reverse tcp:{{.VITE_PORT}} tcp:{{.VITE_PORT}}'
+      # `install -r` conserva los datos (la base de pruebas y la sesión); el
+      # `uninstall` de `android:run` las borra en cada iteración.
+      - '"{{.ADB}}" install -r build/android/app/build/outputs/apk/debug/app-debug.apk'
+      - '"{{.ADB}}" shell am start -n {{.APP_ID}}/com.wails.app.MainActivity'
+      - |
+        echo ""
+        echo "HMR activo: guardá un .svelte/.ts/.css y se aplica al instante."
+        echo "Los cambios en Go (comandos, DB, nativo) siguen necesitando"
+        echo "volver a correr 'wails3 task android:dev'."
+        echo "Si el teléfono se desconecta, repetí: adb reverse tcp:{{.VITE_PORT}} tcp:{{.VITE_PORT}}"
 
   device:list:
     summary: Lists connected Android devices and emulators (serials)
