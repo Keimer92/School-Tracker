@@ -1,4 +1,4 @@
-name = "schooltracker-d1-sync"
+name = "schooltracker-go-wails-v3"
 main = "src/index.ts"
 compatibility_date = "2026-07-01"
 
@@ -6,7 +6,7 @@ compatibility_date = "2026-07-01"
 #  CONFIGURACIÓN DE LA INSTALANC NUEVA
 #  ---------------------------------------------------------------------------
 #  Este archivo apuntaba a la instancia anterior (cuenta pedroluisnfc@gmail.com).
-#  La base D1 es NUEVA: su `database_id` todavía NO se conoce y hay que pegarlo
+    #  La base D1 es NUEVA (creada el 2026-10-21 para esta app Go/Wails).
 #  acá antes de desplegar.
 #
 #  Dónde sacarlo:
@@ -16,8 +16,8 @@ compatibility_date = "2026-07-01"
 #
 #  PASOS OBLIGATORIOS antes de `wrangler deploy`:
 #    1. Crear la base D1 (dashboard o `npx wrangler d1 create schooltracker-nube-v2`).
-#    2. Pegar su database_id en el bloque [[d1_databases]] de abajo.
-#    3. Aplicar el esquema: `npx wrangler d1 execute schooltracker-nube-v2 --file=./schema.sql --remote`
+    #  2. (hecho) El database_id ya esta pegado: ver el bloque [[d1_databases]] de abajo.
+#    3. Aplicar el esquema: `npx wrangler d1 execute school-tracker-mined-go-wails-v3 --file=./schema.sql --remote`
 #       (o `node scripts/d1-provision.mjs`, que lo hace todo).
 #    4. Revisar los KV namespaces y el Account ID de abajo.
 #
@@ -47,13 +47,13 @@ id = "a4ebcfe59f9e4e5f8fa905397b9390e6"
 # Env.DB.batch() permite agrupar ~100 sentencias en UN subrequest, evitando el
 # límite de 1000 subrequests por invocación del plan gratuito de Workers.
 #
-# ⚠️  BASE NUEVA: reemplazá el database_id por el de la base que acabás de
+    #  BASE NUEVA de esta app (Go + Wails v3), creada el 2026-10-21.
 #     crear. Si dejás el placeholder, el deploy falla y el worker responde
 #     con error de binding de D1.
 [[d1_databases]]
 binding = "DB"
-database_name = "schooltracker-nube-v2"
-database_id = "REEMPLAZAR_CON_EL_ID_DE_LA_BASE_NUEVA"
+database_name = "school-tracker-mined-go-wails-v3"
+database_id = "377af671-9119-4fa9-ab12-6f6205506ed4"
 
 [vars]
 # ⚠️  Account ID de Cloudflare (cuenta de pedroluisnfc@gmail.com).

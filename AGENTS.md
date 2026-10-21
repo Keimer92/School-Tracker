@@ -781,10 +781,9 @@ Ver [`PLAN_MIGRACION.md`](./PLAN_MIGRACION.md) para el detalle por fases. Resume
          **PROBADO CON UNA BASE REAL** (164 estudiantes, 5.356 notas, 2.408
          asistencias): 0 diferencias y 0 filas agregadas.
          Falta: el bloque D1 (Fase 3, con base nueva).
-         Falta: el bloque D1 (Fase 3, con base nueva).
-   - [ ] **Fase 3** - `internal/d1` (sync bilateral): **se hace AL FINAL** y con una
-         **base de datos nueva** (decision del usuario). Hasta entonces la app es
-         local-first: SQLite es la unica fuente de verdad.
+   - [~] **Fase 3** - `internal/d1`: **motor de sync portado** (14 comandos en
+         `internal/d1/`) y **worker copiado y adaptado** (`cloudflare-sync/`) para
+         la base NUEVA. Falta que el usuario despliegue el worker y lo configure.
    - [x] **Fase 4** - internal/drive: **OAuth de escritorio para Windows**,
          primitivas de archivo y multi-cuenta.
 - [ ] **Fase 5** — Android nativo (alarmas, MediaStore, share, WorkManager)
