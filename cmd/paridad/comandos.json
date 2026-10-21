@@ -1,0 +1,46 @@
+{
+  "_comentario": [
+    "Especificación COMÚN de la paridad: es la lista de comandos que se invocan",
+    "en las DOS implementaciones (Rust y Go), con los MISMOS argumentos y en el",
+    "MISMO orden. El orden importa: algunos comandos mutan la base (por ejemplo",
+    "get_evaluation_config puede auto-sembrar indicadores) y el frontend asume el",
+    "orden de la consulta de las listas.",
+    "Los argumentos van en camelCase, como los manda el frontend."
+  ],
+  "comandos": [
+    { "nombre": "get_anos", "args": {} },
+    { "nombre": "get_cortes", "args": {} },
+    { "nombre": "get_colegios", "args": {} },
+    { "nombre": "get_grados", "args": {} },
+    { "nombre": "get_grados_by_colegio", "args": { "colegioId": 1, "anoLectivoId": 1 } },
+    { "nombre": "get_secciones_by_grado_colegio", "args": { "gradoId": 1, "colegioId": 1, "anoLectivoId": 1 } },
+    { "nombre": "get_all_subjects", "args": {} },
+    { "nombre": "get_subjects_by_colegio", "args": { "colegioId": 1 } },
+    { "nombre": "get_subjects_by_grade", "args": { "gradoId": 1 } },
+    { "nombre": "get_students", "args": {} },
+    { "nombre": "get_estudiantes_by_filters", "args": { "gradoId": 1, "seccionId": 1, "anoLectivoId": 1 } },
+    { "nombre": "get_grade_configs", "args": {} },
+    { "nombre": "get_multiplicadores", "args": {} },
+    { "nombre": "get_evaluation_config", "args": { "gradoId": 1, "asignaturaId": 1, "corteEvaluativoId": 1, "anoLectivoId": 1 } },
+    { "nombre": "get_notas_by_filters", "args": { "gradoId": 1, "seccionId": 1, "corteId": 1, "asignaturaId": 1, "anoLectivoId": 1 } },
+    { "nombre": "get_asistencia_estudiantes", "args": { "fecha": "2026-03-02", "anoLectivoId": 1, "colegioId": 1, "gradoId": 1, "seccionId": 1 } },
+    { "nombre": "get_asistencia_estudiantes_rango", "args": { "fechaInicio": "2026-03-01", "fechaFin": "2026-03-05", "gradoId": 1, "seccionId": 1 } },
+    { "nombre": "get_asistencia_rango", "args": { "fechaInicio": "2026-03-01", "fechaFin": "2026-03-05", "anoLectivoId": 1, "colegioId": 1, "gradoId": 1, "seccionId": 1 } },
+    { "nombre": "get_dashboard_stats", "args": { "fechaHoy": "2026-03-03" } },
+    { "nombre": "get_dashboard_detalle", "args": { "tipo": "colegio" } },
+    { "nombre": "get_instrumento_plantillas", "args": {} },
+    { "nombre": "get_dias_sin_clases", "args": { "colegioId": 1, "fechaInicio": "2026-03-01", "fechaFin": "2026-03-31" } },
+
+    { "nombre": "get_dashboard_stats", "args": { "fechaHoy": "2026-03-03", "colegioId": 1 }, "clave": "get_dashboard_stats#colegio" },
+    { "nombre": "get_dashboard_detalle", "args": { "tipo": "grado" }, "clave": "get_dashboard_detalle#grado" },
+    { "nombre": "get_dashboard_detalle", "args": { "tipo": "seccion" }, "clave": "get_dashboard_detalle#seccion" },
+    { "nombre": "get_dashboard_detalle", "args": { "tipo": "asignatura" }, "clave": "get_dashboard_detalle#asignatura" },
+    { "nombre": "get_asistencia_estudiantes", "args": { "fecha": "2026-03-02", "anoLectivoId": 1, "colegioId": 1, "gradoId": 1, "seccionId": 1, "sexo": "F" }, "clave": "get_asistencia_estudiantes#sexo" },
+    { "nombre": "get_estudiantes_by_filters", "args": { "gradoId": 1, "seccionId": 1 }, "clave": "get_estudiantes_by_filters#sin-ano" },
+    { "nombre": "get_notas_by_filters", "args": { "gradoId": 1, "seccionId": 1, "corteId": 1, "asignaturaId": 1 }, "clave": "get_notas_by_filters#sin-ano" },
+    { "nombre": "get_dias_sin_clases", "args": { "colegioId": 1, "gradoId": 1, "seccionId": 1, "fechaInicio": "2026-03-01", "fechaFin": "2026-03-31" }, "clave": "get_dias_sin_clases#grado-seccion" },
+    { "nombre": "get_grados_by_colegio", "args": { "colegioId": 2, "anoLectivoId": 1 }, "clave": "get_grados_by_colegio#colegio2" },
+    { "nombre": "get_subjects_by_grade", "args": { "gradoId": 4 }, "clave": "get_subjects_by_grade#grado4" },
+    { "nombre": "get_evaluation_config", "args": { "gradoId": 2, "asignaturaId": 1, "corteEvaluativoId": 1, "anoLectivoId": 1 }, "clave": "get_evaluation_config#grado2" }
+  ]
+}

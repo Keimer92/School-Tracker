@@ -1,0 +1,11 @@
+{
+  "_comentario": [
+    "Diferencias CONOCIDAS entre la referencia Rust y la implementación Go.",
+    "Cada entrada es una diferencia REAL detectada por el comparador, con su",
+    "motivo. Se listan acá para que el script pueda seguir usándose de forma",
+    "útil sin esconderlas: el comparador las imprime aparte y NO cuenta como",
+    "fallo (salvo que se pase --estricto).",
+    "Cuando una de estas se resuelva, hay que BORRAR la entrada de acá."
+  ],
+  "diferencias": []
+}

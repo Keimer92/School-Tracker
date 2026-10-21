@@ -1,0 +1,705 @@
+<script lang="ts">
+  /**
+   * ColegioConfigModal — configuracion unificada de un colegio, en 4 pestañas:
+   *   Tipo        Primaria / Secundaria (define que grados ofrece)
+   *   Días        dias de clase (lunes a viernes)
+   *   Asignaturas que ofrece el colegio
+   *   Grados      activar/desactivar y marcar cualitativo por colegio
+   *
+   * Extraido de GlobalesPage.svelte, que NO estaba montado en ningun sitio: la
+   * UI real de catalogos vive en ConfiguracionPage -> CategoryTabContent, y ahi
+   * el boton de configuracion solo aparece si se le pasa `onConfigClick`. Sin
+   * ese handler el boton ni se renderizaba, asi que estas opciones habian
+   * desaparecido de la UI.
+   *
+   * Los toggles usan el patron de AGENTS.md: no hay `<input type=checkbox>`
+   * controlable, la fila entera es el boton y el estado vive en el array/objeto.
+   * El `switch` visual es decorativo (`pointer-events:none`).
+   *
+   * Estética: macOS. El panel es `ModalBase` (vidrio, radio grande, sombra
+   * suave) y todo el color sale de tokens; los iconos son SVG inline.
+   */
+  import { bridge } from "../../lib/bridge";
+  import { onDataChange } from "../../lib/autoSync";
+  import { t } from "../../lib/i18n.svelte";
+  import ModalBase from "../modales/ModalBase.svelte";
+
+  export interface ColegioItem { id: number; nombre: string; cualitativo?: boolean; }
+  interface AsignaturaItem { id: number; nombre: string; cualitativo?: boolean; }
+  interface ColegioDiasAsistencia {
+    colegioId: number; lunes: boolean; martes: boolean; miercoles: boolean;
+    jueves: boolean; viernes: boolean; sabado: boolean; domingo: boolean;
+  }
+  interface ColegioGrado { id: number; nombre: string; activo: boolean; cualitativo: boolean; }
+  type Dia = keyof Omit<ColegioDiasAsistencia, "colegioId">;
+
+  let { colegio = null, onClose }: { colegio?: ColegioItem | null; onClose?: () => void } = $props();
+
+  const DIAS: Dia[] = ["lunes", "martes", "miercoles", "jueves", "viernes"];
+  // `$derived` (no `const`): las etiquetas usan `t()` y deben re-traducirse al
+  // cambiar el idioma. OJO: el `each` de abajo NO puede llamarse `t` porque
+  // taparía la función de i18n.
+  const TABS = $derived([
+    { id: "tipo", label: t('ccm.tab.tipo') },
+    { id: "dias", label: t('ccm.tab.dias') },
+    { id: "asignaturas", label: t('ccm.tab.asignaturas') },
+    { id: "grados", label: t('ccm.tab.grados') },
+  ] as const);
+  type TabId = typeof TABS[number]["id"];
+
+  let tab = $state<TabId>("tipo");
+  let nombreEdit = $state("");
+  let tipo = $state("Primaria");
+  let dias = $state<ColegioDiasAsistencia | null>(null);
+  let diasOriginal = $state("");
+  let todasAsignaturas = $state<AsignaturaItem[]>([]);
+  let asignadasIds = $state<number[]>([]);
+  let asignadasOriginal = $state("");
+  let grados = $state<ColegioGrado[]>([]);
+  let gradosActivoOriginal = $state<Record<number, boolean>>({});
+  let gradosCualOriginal = $state<Record<number, boolean>>({});
+  let asignaturasCualOriginal = $state<Record<number, boolean>>({});
+  let catalogoGrados = $state<Record<number, { nombre: string; cualitativo: boolean }>>({});
+  let saving = $state(false);
+
+  let diasDirty = $derived(dias !== null && JSON.stringify(dias) !== diasOriginal);
+  let asignaturasDirty = $derived(
+    colegio !== null &&
+    (JSON.stringify(asignadasIds) !== asignadasOriginal ||
+      todasAsignaturas.some(s => asignaturasCualOriginal[s.id] !== !!s.cualitativo))
+  );
+  let gradosDirty = $derived(
+    colegio !== null &&
+    grados.some(g => gradosActivoOriginal[g.id] !== g.activo || gradosCualOriginal[g.id] !== g.cualitativo)
+  );
+  let hayCambios = $derived(diasDirty || asignaturasDirty || gradosDirty);
+
+  // Carga al abrir (o al cambiar de colegio). El efecto solo lee `colegio`, asi
+  // que escribir el resto del estado NO lo invalida (no hace falta untrack).
+  $effect(() => {
+    const c = colegio;
+    if (!c) return;
+    tab = "tipo";
+    nombreEdit = c.nombre;
+    bridge.invoke("get_colegio_dias_asistencia", { colegioId: c.id })
+      .then((cfg) => {
+        // Sabado/domingo se fuerzan a false: no forman parte del selector.
+        dias = { ...(cfg as ColegioDiasAsistencia), sabado: false, domingo: false };
+        diasOriginal = JSON.stringify(dias);
+      })
+      .catch(e => console.error("[ColegioConfig] días:", e));
+    bridge.invoke<ColegioItem[]>("get_colegios")
+      .then(cols => { tipo = (cols.find(x => x.id === c.id) as any)?.tipo || "Primaria"; })
+      .catch(() => {});
+    Promise.all([
+      bridge.invoke<AsignaturaItem[]>("get_asignaturas"),
+      bridge.invoke<AsignaturaItem[]>("get_subjects_by_colegio", { colegioId: c.id }),
+    ])
+      .then(([todas, asignadas]) => {
+        todasAsignaturas = todas;
+        asignadasIds = asignadas.map(s => s.id);
+        asignadasOriginal = JSON.stringify(asignadasIds);
+        const mapa: Record<number, boolean> = {};
+        for (const s of todas) mapa[s.id] = !!s.cualitativo;
+        asignaturasCualOriginal = mapa;
+      })
+      .catch(e => console.error("[ColegioConfig] asignaturas:", e));
+
+    // El CUALITATIVO de un grado es GLOBAL (`grado.cualitativo`), no por colegio:
+    // es lo que leen NotasPage, ReportesPage, EvaluacionesPage y los PDF. Por eso
+    // se trae el catalogo y se pisa el valor que devuelven las columnas
+    // `colegio_grado` (que nadie leia y por eso se desincronizaba).
+    Promise.all([
+      bridge.invoke<ColegioGrado[]>("get_grados_config_by_colegio", { colegioId: c.id }),
+      bridge.invoke<{ id: number; nombre: string; cualitativo: boolean }[]>("get_grados"),
+    ])
+      .then(([porColegio, catalogo]) => {
+        const mapa: Record<number, { nombre: string; cualitativo: boolean }> = {};
+        for (const g of catalogo) mapa[g.id] = { nombre: g.nombre, cualitativo: !!g.cualitativo };
+        catalogoGrados = mapa;
+        const lista = porColegio.map(g => ({ ...g, cualitativo: mapa[g.id]?.cualitativo ?? false }));
+        grados = lista;
+        const act: Record<number, boolean> = {};
+        const cua: Record<number, boolean> = {};
+        for (const g of lista) { act[g.id] = g.activo; cua[g.id] = g.cualitativo; }
+        gradosActivoOriginal = act;
+        gradosCualOriginal = cua;
+      })
+      .catch(e => console.error("[ColegioConfig] grados:", e));
+  });
+
+  /** Cierra el modal; si hay cambios sin guardar, pregunta. */
+  export function cerrar() {
+    if (!hayCambios) { onClose?.(); return; }
+    bridge.dialog.ask(t('ccm.ask.cerrarMsg'), {
+      title: t('ccm.ask.cerrarTitulo'), kind: "warning", okLabel: t('ccm.ask.descartar'), cancelLabel: t('ccm.ask.seguirEditando'),
+    }).then(ok => { if (ok) onClose?.(); });
+  }
+
+  function toggleDia(day: Dia) {
+    if (!dias) return;
+    dias = { ...dias, [day]: !dias[day] };
+  }
+  function bulkDias(marcar: boolean) {
+    if (!dias) return;
+    dias = { ...dias, lunes: marcar, martes: marcar, miercoles: marcar, jueves: marcar, viernes: marcar, sabado: false, domingo: false };
+  }
+  function toggleAsignatura(id: number) {
+    asignadasIds = asignadasIds.includes(id) ? asignadasIds.filter(x => x !== id) : [...asignadasIds, id];
+  }
+  function toggleGradoActivo(g: ColegioGrado) {
+    grados = grados.map(x => x.id === g.id ? { ...x, activo: !x.activo } : x);
+  }
+  function toggleGradoCualitativo(g: ColegioGrado) {
+    grados = grados.map(x => x.id === g.id ? { ...x, cualitativo: !x.cualitativo } : x);
+  }
+
+  async function guardarDias() {
+    if (!dias || !colegio || !diasDirty) return;
+    if (!await bridge.dialog.ask(t('ccm.ask.aplicarDias', { nombre: colegio.nombre }), { title: t('ccm.ask.confirmarTitulo'), kind: "info", okLabel: t('comun.guardar'), cancelLabel: t('comun.cancelar') })) return;
+    saving = true;
+    try {
+      await bridge.invoke("save_colegio_dias_asistencia", { config: dias });
+      diasOriginal = JSON.stringify(dias);
+      onDataChange("colegio_dias_asistencia");
+      await bridge.emit("show-toast", { message: t('ccm.toast.configGuardada'), type: "success" });
+      await bridge.emit("catalog-updated");
+    } catch (e) { await bridge.emit("show-toast", { message: t('ccm.toast.errorConfig', { e: String(e) }), type: "error" }); }
+    finally { saving = false; }
+  }
+
+  function toggleAsignaturaCualitativo(s: AsignaturaItem) {
+    todasAsignaturas = todasAsignaturas.map(x => x.id === s.id ? { ...x, cualitativo: !x.cualitativo } : x);
+  }
+
+  async function guardarAsignaturas() {
+    if (!colegio || !asignaturasDirty) return;
+    if (!await bridge.dialog.ask(t('ccm.ask.aplicarAsig', { nombre: colegio.nombre }), { title: t('ccm.ask.confirmarTitulo'), kind: "info", okLabel: t('comun.guardar'), cancelLabel: t('comun.cancelar') })) return;
+    saving = true;
+    try {
+      const prev: number[] = JSON.parse(asignadasOriginal);
+      for (const id of asignadasIds) {
+        if (!prev.includes(id)) await bridge.invoke("assign_subject_to_colegio", { colegioId: colegio.id, asignaturaId: id });
+      }
+      for (const id of prev) {
+        if (!asignadasIds.includes(id)) await bridge.invoke("unassign_subject_from_colegio", { colegioId: colegio.id, asignaturaId: id });
+      }
+      // El cualitativo de la asignatura tambien es GLOBAL (`asignatura.cualitativo`).
+      const mapa: Record<number, boolean> = {};
+      let tocoCualitativo = false;
+      for (const s of todasAsignaturas) {
+        if (asignaturasCualOriginal[s.id] !== !!s.cualitativo) {
+          await bridge.invoke("update_asignatura", { id: s.id, nombre: s.nombre, cualitativo: !!s.cualitativo });
+          tocoCualitativo = true;
+        }
+        mapa[s.id] = !!s.cualitativo;
+      }
+      asignadasOriginal = JSON.stringify(asignadasIds);
+      asignaturasCualOriginal = mapa;
+      onDataChange("colegio_asignatura");
+      if (tocoCualitativo) onDataChange("asignatura", { immediate: true });
+      await bridge.emit("show-toast", { message: t('ccm.toast.asigGuardada'), type: "success" });
+      await bridge.emit("subjects-updated");
+      await bridge.emit("catalog-updated");
+    } catch (e) { await bridge.emit("show-toast", { message: t('ccm.toast.errorAsig', { e: String(e) }), type: "error" }); }
+    finally { saving = false; }
+  }
+
+  async function guardarGrados() {
+    if (!colegio || !gradosDirty) return;
+    if (!await bridge.dialog.ask(t('ccm.ask.aplicarGrados', { nombre: colegio.nombre }), { title: t('ccm.ask.confirmarTitulo'), kind: "info", okLabel: t('comun.guardar'), cancelLabel: t('comun.cancelar') })) return;
+    saving = true;
+    try {
+      const act: Record<number, boolean> = {};
+      const cua: Record<number, boolean> = {};
+      let tocoCualitativo = false;
+      for (const g of grados) {
+        // `activo` vive en colegio_grado (por colegio); `cualitativo` se espeja
+        // desde el global para que la columna duplicada no quede obsoleta.
+        await bridge.invoke("set_colegio_grado", { colegioId: colegio.id, gradoId: g.id, activo: g.activo, cualitativo: g.cualitativo });
+        if (gradosCualOriginal[g.id] !== g.cualitativo) {
+          const cat = catalogoGrados[g.id];
+          await bridge.invoke("update_grado", { id: g.id, nombre: cat?.nombre ?? g.nombre, cualitativo: g.cualitativo });
+          tocoCualitativo = true;
+        }
+        act[g.id] = g.activo;
+        cua[g.id] = g.cualitativo;
+      }
+      gradosActivoOriginal = act;
+      gradosCualOriginal = cua;
+      onDataChange("colegio_grado");
+      if (tocoCualitativo) onDataChange("grado", { immediate: true });
+      await bridge.emit("show-toast", { message: t('ccm.toast.gradosGuardados'), type: "success" });
+      await bridge.emit("catalog-updated");
+    } catch (e) { await bridge.emit("show-toast", { message: t('ccm.toast.errorGrados', { e: String(e) }), type: "error" }); }
+    finally { saving = false; }
+  }
+
+  async function eliminarGrado(g: ColegioGrado) {
+    if (!colegio) return;
+    if (!await bridge.dialog.ask(t('ccm.ask.eliminarGradoMsg', { grado: g.nombre, colegio: colegio.nombre }), { title: t('ccm.ask.eliminarGradoTitulo'), kind: "warning", okLabel: t('comun.eliminar'), cancelLabel: t('comun.cancelar') })) return;
+    try {
+      await bridge.invoke("delete_colegio_grado", { colegioId: colegio.id, gradoId: g.id });
+      grados = grados.filter(x => x.id !== g.id);
+      // Se actualizan las dos bases de comparacion (activo y cualitativo).
+      delete gradosActivoOriginal[g.id];
+      delete gradosCualOriginal[g.id];
+      gradosActivoOriginal = { ...gradosActivoOriginal };
+      gradosCualOriginal = { ...gradosCualOriginal };
+      onDataChange("colegio_grado");
+      await bridge.emit("catalog-updated");
+      await bridge.emit("show-toast", { message: t('ccm.toast.gradoEliminado'), type: "success" });
+    } catch (e) { await bridge.emit("show-toast", { message: t('ccm.toast.errorEliminarGrado', { e: String(e) }), type: "error" }); }
+  }
+
+  async function guardarTipo() {
+    if (!colegio) return;
+    saving = true;
+    try {
+      await bridge.invoke("update_colegio", { id: colegio.id, nombre: colegio.nombre, cualitativo: colegio.cualitativo || false, tipo });
+      onDataChange("colegio");
+      await bridge.emit("catalog-updated");
+      await bridge.emit("show-toast", { message: t('ccm.toast.tipoGuardado'), type: "success" });
+    } catch (e) { await bridge.emit("show-toast", { message: t('ccm.toast.errorGuardar', { e: String(e) }), type: "error" }); }
+    finally { saving = false; }
+  }
+
+  async function guardarNombre() {
+    if (!colegio || !nombreEdit.trim()) return;
+    const nuevo = nombreEdit.trim();
+    if (nuevo === colegio.nombre) return;
+    saving = true;
+    try {
+      await bridge.invoke("update_colegio", { id: colegio.id, nombre: nuevo, cualitativo: colegio.cualitativo || false, tipo });
+      onDataChange("colegio");
+      await bridge.emit("catalog-updated");
+      await bridge.emit("show-toast", { message: t('ccm.toast.nombreActualizado'), type: "success" });
+    } catch (e) { await bridge.emit("show-toast", { message: t('ccm.toast.errorRenombrar', { e: String(e) }), type: "error" }); }
+    finally { saving = false; }
+  }
+</script>
+
+{#if colegio}
+  <ModalBase
+    abierto={true}
+    titulo={colegio.nombre}
+    onCerrar={cerrar}
+    ancho="540px"
+    anchoMaximo="540px"
+  >
+    <!-- Cabecera: icono + línea de contexto -->
+    <div class="cc-top">
+      <span class="cc-top-icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 21h18" />
+          <path d="M5 21V9l7-5 7 5v12" />
+          <path d="M10 21v-6h4v6" />
+        </svg>
+      </span>
+      <span class="cc-top-txt">{t('ccm.tipo.desc')}</span>
+    </div>
+
+    <!-- Editar nombre -->
+    <div class="cc-nombre-row">
+      <input class="cc-input" bind:value={nombreEdit} placeholder={t('ccm.ph.nombre')} />
+      {#if nombreEdit !== colegio.nombre}
+        <button class="cc-btn-sec" onclick={guardarNombre} disabled={saving}>
+          {saving ? '...' : t('ccm.btn.renombrar')}
+        </button>
+      {/if}
+    </div>
+
+    <!-- Segmented control -->
+    <div class="cc-tabs" role="tablist">
+      {#each TABS as pestania}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === pestania.id}
+          class="cc-tab"
+          class:on={tab === pestania.id}
+          onclick={() => tab = pestania.id}
+        >{pestania.label}</button>
+      {/each}
+    </div>
+
+    <div class="cc-panel">
+      <!-- TIPO -->
+      {#if tab === "tipo"}
+        <div class="cc-col">
+          {#each [
+            { value: "Primaria", label: "Primaria", desc: t('ccm.tipo.primariaDesc'), icon: "escuela" },
+            { value: "Secundaria", label: "Secundaria", desc: t('ccm.tipo.secundariaDesc'), icon: "birrete" },
+          ] as option}
+            <button type="button" class="cc-opcion" class:on={tipo === option.value} onclick={() => tipo = option.value}>
+              <span class="cc-opcion-icon" aria-hidden="true">
+                {#if option.icon === "escuela"}
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 21h18" />
+                    <path d="M5 21V9l7-5 7 5v12" />
+                    <path d="M10 21v-6h4v6" />
+                  </svg>
+                {:else}
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m22 10-10-5L2 10l10 5 10-5z" />
+                    <path d="M6 12v5c0 1 2.5 2.5 6 2.5s6-1.5 6-2.5v-5" />
+                  </svg>
+                {/if}
+              </span>
+              <span class="cc-opcion-text">
+                <span class="cc-opcion-titulo">{option.label}</span>
+                <span class="cc-opcion-desc">{option.desc}</span>
+              </span>
+              {#if tipo === option.value}
+                <span class="cc-opcion-check" aria-hidden="true">
+                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+                  </svg>
+                </span>
+              {/if}
+            </button>
+          {/each}
+          <button class="cc-btn-primario cc-btn-full" onclick={guardarTipo} disabled={saving}>
+            {saving ? t('ccm.guardando') : t('ccm.btn.guardarTipo')}
+          </button>
+        </div>
+
+      <!-- DÍAS -->
+      {:else if tab === "dias"}
+        <div class="cc-col">
+          <div class="cc-bulk">
+            <button type="button" class="cc-bulk-btn cc-bulk-on" onclick={() => bulkDias(true)}>{t('ccm.dias.marcarTodos')}</button>
+            <button type="button" class="cc-bulk-btn cc-bulk-off" onclick={() => bulkDias(false)}>{t('ccm.dias.desmarcarTodos')}</button>
+          </div>
+          <div class="cc-dias">
+            {#each DIAS as day}
+              {@const on = dias?.[day] ?? false}
+              <button type="button" class="cc-dia" class:on={on} onclick={() => toggleDia(day)}>
+                <span class="mac-switch mac-switch-sm" class:on={on} aria-hidden="true">
+                  <span class="mac-knob"></span>
+                </span>
+                <span class="cc-dia-label">{day}</span>
+              </button>
+            {/each}
+          </div>
+          {#if diasDirty}
+            <button class="cc-btn-primario cc-btn-full" onclick={guardarDias} disabled={saving}>
+              {saving ? t('ccm.guardando') : t('ccm.btn.guardarDias')}
+            </button>
+          {/if}
+        </div>
+
+      <!-- ASIGNATURAS -->
+      {:else if tab === "asignaturas"}
+        <div class="cc-col">
+          <div class="cc-bulk">
+            <button type="button" class="cc-bulk-btn cc-bulk-on" onclick={() => asignadasIds = todasAsignaturas.map(s => s.id)}>{t('ccm.asig.marcarTodas')}</button>
+            <button type="button" class="cc-bulk-btn cc-bulk-off" onclick={() => asignadasIds = []}>{t('ccm.asig.desmarcarTodas')}</button>
+          </div>
+          <div class="cc-lista">
+            {#each todasAsignaturas as sub (sub.id)}
+              {@const on = asignadasIds.includes(sub.id)}
+              <div class="cc-item" class:on={on}>
+                <!-- Dos controles independientes: la fila es `div` (no `button`)
+                     porque anidar botones seria HTML invalido. -->
+                <button type="button" class="cc-main" onclick={() => toggleAsignatura(sub.id)} title={on ? t('ccm.asig.titleQuitar') : t('ccm.asig.titleAgregar')}>
+                  <span class="mac-switch mac-switch-sm" class:on={on} aria-hidden="true">
+                    <span class="mac-knob"></span>
+                  </span>
+                  <span class="cc-label" class:on={on}>{sub.nombre}</span>
+                </button>
+                <button
+                  type="button"
+                  class="cc-cual"
+                  class:on={!!sub.cualitativo}
+                  title={sub.cualitativo ? t('ccm.asig.titleQuitarCual') : t('ccm.asig.titleMarcarCual')}
+                  onclick={() => toggleAsignaturaCualitativo(sub)}
+                  aria-label={sub.cualitativo ? t('ccm.asig.titleQuitarCual') : t('ccm.asig.titleMarcarCual')}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.2l5.9-.9L12 3z" />
+                  </svg>
+                </button>
+              </div>
+            {/each}
+          </div>
+          {#if asignaturasDirty}
+            <button class="cc-btn-primario cc-btn-full" onclick={guardarAsignaturas} disabled={saving}>
+              {saving ? t('ccm.guardando') : t('ccm.btn.guardarAsig')}
+            </button>
+          {/if}
+        </div>
+
+      <!-- GRADOS -->
+      {:else if tab === "grados"}
+        <div class="cc-col">
+          <p class="cc-desc">{t('ccm.grados.desc')}</p>
+          <div class="cc-lista">
+            {#each grados as g (g.id)}
+              <div class="cc-item" class:inactivo={!g.activo}>
+                <button
+                  type="button"
+                  class="cc-main"
+                  title={g.activo ? t('ccm.grados.titleDesactivar') : t('ccm.grados.titleActivar')}
+                  onclick={() => toggleGradoActivo(g)}
+                >
+                  <span class="mac-switch mac-switch-sm" class:on={g.activo} aria-hidden="true">
+                    <span class="mac-knob"></span>
+                  </span>
+                  <span class="cc-label" class:on={g.activo}>{g.nombre}</span>
+                </button>
+                <button
+                  type="button"
+                  class="cc-cual"
+                  class:on={g.cualitativo}
+                  title={g.cualitativo ? t('ccm.asig.titleQuitarCual') : t('ccm.asig.titleMarcarCual')}
+                  onclick={() => toggleGradoCualitativo(g)}
+                  aria-label={g.cualitativo ? t('ccm.asig.titleQuitarCual') : t('ccm.asig.titleMarcarCual')}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.2l5.9-.9L12 3z" />
+                  </svg>
+                </button>
+                <button type="button" onclick={() => eliminarGrado(g)} title={t('ccm.grados.titleEliminar')} class="cc-del" aria-label={t('ccm.grados.titleEliminar')}>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 6h18" />
+                    <path d="M8 6V4h8v2" />
+                    <path d="M6 6l1 14a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-14" />
+                    <path d="M10 11v6M14 11v6" />
+                  </svg>
+                </button>
+              </div>
+            {:else}
+              <p class="cc-vacio">{t('ccm.grados.vacio')}</p>
+            {/each}
+          </div>
+          {#if gradosDirty}
+            <button class="cc-btn-primario cc-btn-full" onclick={guardarGrados} disabled={saving}>
+              {saving ? t('ccm.guardando') : t('ccm.btn.guardarGrados')}
+            </button>
+          {/if}
+        </div>
+      {/if}
+    </div>
+  </ModalBase>
+{/if}
+
+<style>
+  .cc-top {
+    display: flex; align-items: center; gap: 0.6rem;
+    padding-bottom: 0.85rem; margin-bottom: 0.85rem;
+    border-bottom: 1px solid var(--border-light);
+  }
+  .cc-top-icon {
+    width: 34px; height: 34px; flex: none;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: var(--radius); color: var(--primary-color);
+    background: var(--bg-tertiary); border: 1px solid var(--border);
+  }
+  .cc-top-txt { font-size: 0.78rem; color: var(--text-secondary); line-height: 1.45; }
+
+  /* Editar nombre */
+  .cc-nombre-row { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
+  .cc-input {
+    flex: 1; min-width: 0;
+    padding: 0.5rem 0.7rem;
+    background: var(--input-bg); border: 1px solid var(--input-border);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary); font-family: inherit; font-size: 0.85rem; outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .cc-input:focus {
+    border-color: var(--input-focus-border);
+    box-shadow: 0 0 0 3.5px var(--primary-light);
+  }
+
+  /* Segmented control */
+  .cc-tabs {
+    display: flex; gap: 3px; padding: 4px;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .cc-tab {
+    flex: 1; min-width: 0;
+    padding: 0.45rem 0.4rem;
+    border: none; border-radius: var(--radius-sm);
+    background: transparent; color: var(--text-secondary);
+    font-family: inherit; font-size: 0.76rem; font-weight: 600; cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .cc-tab:hover { color: var(--text-primary); }
+  .cc-tab.on {
+    background: var(--primary-color); color: #fff;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .cc-panel { padding-top: 0.85rem; }
+  .cc-col { display: flex; flex-direction: column; gap: 0.55rem; }
+  .cc-desc { margin: 0; color: var(--text-secondary); font-size: 0.78rem; line-height: 1.45; }
+  .cc-vacio { color: var(--text-muted); font-size: 0.8rem; text-align: center; padding: 1rem; margin: 0; }
+
+  /* Tipo: opciones con icono */
+  .cc-opcion {
+    display: flex; align-items: center; gap: 0.7rem;
+    width: 100%; padding: 0.8rem 0.9rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--bg-tertiary);
+    cursor: pointer; text-align: left;
+    font-family: inherit;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .cc-opcion:hover { background: var(--bg-hover); border-color: var(--border-hover); }
+  .cc-opcion.on { border-color: var(--primary-color); background: var(--primary-light); }
+  .cc-opcion-icon {
+    width: 34px; height: 34px; flex: none;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: var(--radius-sm);
+    background: var(--bg-elevated); border: 1px solid var(--border);
+    color: var(--text-secondary);
+  }
+  .cc-opcion.on .cc-opcion-icon { color: var(--primary-color); }
+  .cc-opcion-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .cc-opcion-titulo { font-size: 0.88rem; font-weight: 600; color: var(--text-primary); }
+  .cc-opcion-desc { font-size: 0.73rem; color: var(--text-secondary); }
+  .cc-opcion-check {
+    width: 20px; height: 20px; flex: none;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 50%; background: var(--primary-color); color: #fff;
+  }
+
+  /* Botones */
+  .cc-btn-primario {
+    padding: 0.55rem 1.1rem;
+    background: var(--primary-color); color: #fff;
+    border: none; border-radius: var(--radius-sm);
+    font-family: inherit; font-size: 0.83rem; font-weight: 600; cursor: pointer;
+    box-shadow: var(--shadow-sm);
+    transition: background 0.15s ease, opacity 0.15s ease;
+  }
+  .cc-btn-primario:hover:not(:disabled) { background: var(--primary-hover); }
+  .cc-btn-primario:disabled { opacity: 0.6; cursor: default; }
+  .cc-btn-full { width: 100%; margin-top: 0.35rem; }
+  .cc-btn-sec {
+    padding: 0.45rem 0.8rem;
+    background: var(--bg-tertiary); color: var(--text-primary);
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    font-family: inherit; font-size: 0.78rem; font-weight: 600; cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .cc-btn-sec:hover:not(:disabled) { background: var(--bg-hover); border-color: var(--border-hover); }
+  .cc-btn-sec:disabled { opacity: 0.6; cursor: default; }
+
+  /* Acciones masivas */
+  .cc-bulk { display: flex; gap: 0.4rem; }
+  .cc-bulk-btn {
+    flex: 1; padding: 0.4rem; font-size: 0.74rem; border-radius: var(--radius-sm);
+    cursor: pointer; font-family: inherit; font-weight: 600;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .cc-bulk-on {
+    border: 1px solid var(--primary-color); background: var(--primary-light); color: var(--primary-color);
+  }
+  .cc-bulk-on:hover { background: var(--bg-hover); }
+  .cc-bulk-off {
+    border: 1px solid var(--border); background: var(--bg-tertiary); color: var(--text-secondary);
+  }
+  .cc-bulk-off:hover { background: var(--bg-hover); }
+
+  /* Grilla de días: toggles (nunca checkboxes) */
+  .cc-dias {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 0.45rem;
+  }
+  .cc-dia {
+    display: flex; align-items: center; gap: 0.6rem;
+    padding: 0.55rem 0.7rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--bg-tertiary);
+    cursor: pointer; text-align: left;
+    font-family: inherit;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .cc-dia:hover { background: var(--bg-hover); border-color: var(--border-hover); }
+  .cc-dia.on { border-color: var(--primary-color); background: var(--primary-light); }
+  .cc-dia-label {
+    flex: 1; min-width: 0; font-size: 0.82rem; font-weight: 500;
+    color: var(--text-secondary); text-transform: capitalize;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .cc-dia.on .cc-dia-label { font-weight: 600; color: var(--text-primary); }
+
+  /* Filas de la lista (asignaturas / grados) */
+  .cc-lista { display: flex; flex-direction: column; gap: 0.4rem; }
+  .cc-item {
+    display: flex; align-items: center; gap: 0.6rem;
+    padding: 0.55rem 0.7rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--bg-tertiary);
+    transition: border-color 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+  }
+  .cc-item:hover { background: var(--bg-hover); }
+  .cc-item.on { border-color: var(--primary-color); }
+  .cc-item.inactivo { opacity: 0.6; }
+  .cc-main {
+    flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.6rem;
+    background: none; border: none; padding: 0; cursor: pointer; text-align: left;
+    font-family: inherit;
+  }
+  .cc-label {
+    flex: 1; min-width: 0; font-size: 0.85rem; font-weight: 500; color: var(--text-secondary);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .cc-label.on { font-weight: 600; color: var(--text-primary); }
+
+  .cc-cual {
+    flex: none;
+    width: 30px; height: 26px; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border); background: var(--bg-secondary);
+    color: var(--text-muted); cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+  .cc-cual:hover { color: var(--warning); border-color: var(--border-hover); }
+  .cc-cual.on { color: var(--warning); border-color: var(--warning); background: var(--bg-tertiary); }
+
+  .cc-del {
+    flex: none;
+    width: 30px; height: 26px; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border); background: var(--bg-tertiary);
+    color: var(--danger); cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .cc-del:hover { background: var(--bg-hover); border-color: var(--danger); }
+
+  /* Switch macOS decorativo */
+  .mac-switch {
+    position: relative; display: inline-flex; align-items: center; flex-shrink: 0;
+    width: 40px; height: 24px; padding: 0; border: none; background: none;
+    pointer-events: none;
+  }
+  .mac-switch::before {
+    content: ''; position: absolute; inset: 0;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .mac-switch.on::before { background: var(--primary-color); border-color: transparent; }
+  .mac-knob {
+    position: absolute; left: 3px; top: 50%;
+    width: 16px; height: 16px; border-radius: 50%;
+    background: #fff; transform: translateY(-50%);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    transition: transform 0.15s ease;
+  }
+  .mac-switch.on .mac-knob { transform: translateY(-50%) translateX(16px); }
+</style>

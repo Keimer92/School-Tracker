@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Camera captures are written here and shared with the camera app via the
+         FileProvider. -->
+    <cache-path name="captures" path="captures/" />
+    <!-- The whole cache: files picked with the system picker are copied here
+         and shared back to the app through the FileProvider. -->
+    <cache-path name="cache" path="." />
+    <!-- The app's private files dir: the SQLite database and the generated
+         reports/PDFs live here and are shared (and printed) via FileProvider. -->
+    <files-path name="files" path="." />
+    <external-path name="external_files" path="." />
+    <external-files-path name="external_app_files" path="." />
+</paths>

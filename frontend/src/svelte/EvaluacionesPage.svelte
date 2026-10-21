@@ -1,0 +1,628 @@
+<script lang="ts">
+  import { onMount, untrack } from "svelte";
+  import { bridge } from "../lib/bridge";
+  import { syncService } from "../lib/syncService";
+  import { onDataChange } from "../lib/autoSync";
+  import FilterContainer from "./FilterContainer.svelte";
+  import FilterGroup from "./FilterGroup.svelte";
+import SelectChip from "./SelectChip.svelte";
+  import FilterActions from "./FilterActions.svelte";
+  import { t } from "../lib/i18n.svelte";
+
+  interface Criterio { id: number; orden: number; descripcion: string; puntajeMaximo: number; }
+  interface Indicador { id: number; orden: number; descripcion: string; activo: boolean; instrumento?: string; criterios: Criterio[]; }
+  interface CategoryItem { id: number; nombre: string; activo?: boolean; cualitativo?: boolean; }
+
+  let grados: CategoryItem[] = $state([]);
+  let asignaturas: CategoryItem[] = $state([]);
+  let cortes: CategoryItem[] = $state([]);
+  let anos: CategoryItem[] = $state([]);
+  let selectedAno = $state(0);
+  let selectedGrado = $state(0);
+  let selectedAsignatura = $state(0);
+  let selectedCorte = $state(0);
+  let indicadores: Indicador[] = $state([]);
+  let loading = $state(false);
+  let isQualitative = $state(false);
+  let isMobile = $state(false);
+  const isAndroid = /Android/i.test(navigator.userAgent);
+  let expandedIndicador = $state<number | null>(null);
+  let accordionOpen = $state<Set<number>>(new Set());
+
+  let filteredActiveIndicadores = $derived(indicadores.filter(i => i.activo));
+  let activeCount = $derived(filteredActiveIndicadores.length);
+  let puntosActivos = $derived(
+    filteredActiveIndicadores.reduce((sum, ind) => {
+      if (isQualitative) return sum;
+      return sum + ind.criterios.reduce((s, c) => s + Number(c.puntajeMaximo), 0);
+    }, 0)
+  );
+
+  /** Máximo de indicadores que pueden sumar: 5 x 20 pts = 100 pts de evaluación. */
+  const MAX_ACTIVOS = 5;
+  const MAX_PTS_POR_INDICADOR = 20;
+
+  /** Suma de puntos de un indicador (sus criterios). */
+  function puntosDe(ind: Indicador): number {
+    return ind.criterios.reduce((s, c) => s + Number(c.puntajeMaximo || 0), 0);
+  }
+
+  /**
+   * Etiqueta de solo lectura: el activo/inactivo se decide desde NotasPage.
+   * Aquí solo se informa si el indicador suma y cuántos puntos vale.
+   *
+   * Los colores salen de los tokens del sistema (--success / --danger /
+   * --text-muted): nada de hexes escritos a mano.
+   */
+  function etiquetaEstado(ind: Indicador): { texto: string; color: string; fondo: string; title: string } {
+    const pts = puntosDe(ind);
+    if (ind.activo) {
+      const excede = !isQualitative && pts > MAX_PTS_POR_INDICADOR;
+      return {
+        texto: t('ev.estado.sumando', { x: isQualitative ? t('ev.cualitativo') : `${pts} pts` }),
+        color: excede ? 'var(--danger)' : 'var(--success)',
+        fondo: excede
+          ? 'color-mix(in srgb, var(--danger) 14%, transparent)'
+          : 'color-mix(in srgb, var(--success) 14%, transparent)',
+        title: excede
+          ? t('ev.title.excede', { pts, max: MAX_PTS_POR_INDICADOR })
+          : t('ev.title.activo')
+      };
+    }
+    return {
+      texto: t('ev.estado.inactivo', { x: isQualitative ? t('ev.noSuma') : `${pts} pts` }),
+      color: 'var(--text-muted)',
+      fondo: 'var(--bg-tertiary)',
+      title: t('ev.title.inactivo')
+    };
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Iconos SVG (nada de emojis). Trazo `currentColor`, caja 24×24.
+   * ------------------------------------------------------------------ */
+  const SVG = (paths: string, size = 18) =>
+    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="${size}" height="${size}" aria-hidden="true">${paths}</svg>`;
+
+  const ICONO: Record<string, string> = {
+    engrane: SVG('<circle cx="12" cy="12" r="3.1"/><path d="M19.2 14.6a1.5 1.5 0 0 0 .3 1.7l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.5 1.5 0 0 0-1.7-.3 1.5 1.5 0 0 0-.9 1.4v.2a1.9 1.9 0 1 1-3.8 0v-.1a1.5 1.5 0 0 0-1-1.4 1.5 1.5 0 0 0-1.7.3l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.5 1.5 0 0 0 .3-1.7 1.5 1.5 0 0 0-1.4-.9h-.2a1.9 1.9 0 1 1 0-3.8h.1a1.5 1.5 0 0 0 1.4-1 1.5 1.5 0 0 0-.3-1.7l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.5 1.5 0 0 0 1.7.3h.1a1.5 1.5 0 0 0 .9-1.4v-.2a1.9 1.9 0 1 1 3.8 0v.1a1.5 1.5 0 0 0 .9 1.4 1.5 1.5 0 0 0 1.7-.3l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.5 1.5 0 0 0-.3 1.7v.1a1.5 1.5 0 0 0 1.4.9h.2a1.9 1.9 0 1 1 0 3.8h-.1a1.5 1.5 0 0 0-1.4.9z"/>', 26),
+    reloj: SVG('<circle cx="12" cy="12" r="8.4"/><path d="M12 7.4V12l3 1.8"/>'),
+    guardar: SVG('<path d="M19.5 20.5h-15a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1h11l5 5v11a1 1 0 0 1-1 1z"/><path d="M7.5 3.5v5h7v-5"/><path d="M7.5 20.5v-6h9v6"/>'),
+    check: SVG('<path d="m5 12.6 4.4 4.4L19 7.4"/>', 14),
+    alerta: SVG('<path d="M12 4.6 21 19.4H3z"/><path d="M12 10v4"/><path d="M12 16.8h.01"/>', 13),
+    chevron: SVG('<path d="m9 6 6 6-6 6"/>', 14),
+  };
+
+  onMount(() => {
+    // La preferencia `evaluaciones-view-mode` quedó sin uso: ahora la vista de
+    // panel es la única. Se limpia la clave vieja para no dejar basura persistida.
+    localStorage.removeItem("evaluaciones-view-mode");
+    const checkMobile = () => { isMobile = window.innerWidth <= 768; };
+    checkMobile();
+    window.addEventListener("resize", checkMobile);
+    fetchCatalogs();
+    const unsub = bridge.on("subjects-updated", async () => {
+      if (selectedGrado) {
+        try {
+          const data = await bridge.invoke<CategoryItem[]>("get_subjects_by_grade", { gradoId: selectedGrado });
+          const sorted = data.sort((a, b) => a.nombre.localeCompare(b.nombre));
+          asignaturas = sorted;
+          if (sorted.length > 0 && !sorted.some(a => a.id === selectedAsignatura)) {
+            selectedAsignatura = sorted[0].id;
+          }
+        } catch (e) { console.error("Error refreshing subjects:", e); }
+      }
+    });
+    return () => {
+      window.removeEventListener("resize", checkMobile);
+      unsub.then(f => f());
+    };
+  });
+
+  $effect(() => {
+    // untrack es OBLIGATORIO aquí: fetchConfig es async y antes de su primer
+    // await lee `hayCambios` / `comboCargado`, que dependen de `indicadores`.
+    // Sin untrack, escribir un caracter en un descriptor cambiaría esos valores
+    // -> el efecto se re-ejecutaría -> recargaría desde la BD y pisaría el texto.
+    if (selectedGrado && selectedAsignatura && selectedCorte && selectedAno) {
+      untrack(() => { void fetchConfig(); });
+    }
+    else { indicadores = []; }
+  });
+
+  $effect(() => {
+    if (selectedGrado) {
+      const grado = grados.find(g => g.id === selectedGrado);
+      isQualitative = grado?.cualitativo || false;
+      bridge.invoke<CategoryItem[]>("get_subjects_by_grade", { gradoId: selectedGrado })
+        .then(data => {
+          const sorted = data.sort((a, b) => a.nombre.localeCompare(b.nombre));
+          asignaturas = sorted;
+          selectedAsignatura = sorted.length > 0 ? sorted[0].id : 0;
+        })
+        .catch(async (err) => {
+          console.error("Error fetching subjects:", err);
+          await bridge.emit("show-toast", { message: t('ev.errorAsignaturas', { error: String(err) }), type: "error" });
+          asignaturas = [];
+          selectedAsignatura = 0;
+          isQualitative = false;
+        });
+    } else {
+      asignaturas = [];
+      selectedAsignatura = 0;
+      isQualitative = false;
+    }
+  });
+
+  async function fetchCatalogs() {
+    try {
+      const [gData, cData, aData] = await Promise.all([
+        bridge.invoke<CategoryItem[]>("get_grados"),
+        bridge.invoke<CategoryItem[]>("get_cortes"),
+        bridge.invoke<CategoryItem[]>("get_anos"),
+      ]);
+      grados = gData;
+      cortes = cData;
+      anos = aData;
+      const activeCorte = cData.find(c => c.activo);
+      if (activeCorte) selectedCorte = activeCorte.id;
+      else if (cData.length > 0) selectedCorte = cData[0].id;
+      const activeAno = aData.find(a => a.activo);
+      if (activeAno) selectedAno = activeAno.id;
+      else if (aData.length > 0) selectedAno = aData[0].id;
+      if (gData.length > 0) { selectedGrado = gData[0].id; isQualitative = gData[0].cualitativo || false; }
+    } catch (error) {
+      console.error("Error fetching catalogs:", error);
+      await bridge.emit("show-toast", { message: t('rep.error.catalogos', { msg: String(error) }), type: "error" });
+    }
+  }
+
+  async function fetchConfig() {
+    const combo = `${selectedAno}-${selectedGrado}-${selectedAsignatura}-${selectedCorte}`;
+    // Cambiar de grado/asignatura/corte/año con ediciones sin guardar las perdería:
+    // se pregunta antes de cargar otra combinación.
+    if (hayCambios && comboCargado !== '' && combo !== comboCargado) {
+      const ok = await bridge.dialog.ask(
+        t('ev.ask.mensaje'),
+        { title: t('ev.ask.titulo'), kind: 'warning', okLabel: t('ev.ask.ok'), cancelLabel: t('ev.ask.cancel') }
+      );
+      if (ok) await handleSaveConfig();
+    }
+    loading = true;
+    try {
+      indicadores = await bridge.invoke<Indicador[]>("get_evaluation_config", { gradoId: selectedGrado, asignaturaId: selectedAsignatura, corteEvaluativoId: selectedCorte, anoLectivoId: selectedAno });
+      configBaseline = snapshotConfig(indicadores);
+      comboCargado = combo;
+    } catch (error) {
+      await bridge.emit("show-toast", { message: t('ev.errorConfig', { error: String(error) }), type: "error" });
+    } finally { loading = false; }
+  }
+
+  function handleUpdateIndicadorDesc(id: number, desc: string) {
+    indicadores = indicadores.map(i => i.id === id ? { ...i, descripcion: desc } : i);
+  }
+
+  /**
+   * Instantánea de lo que está guardado en la BD (descripciones y puntos).
+   * El botón Guardar se habilita solo mientras el estado actual difiere de aquí.
+   */
+  function snapshotConfig(lista: Indicador[]): string {
+    // Se ordena por id para que un simple cambio de orden de la consulta
+    // (por ejemplo tras numerar de nuevo los criterios) NO cuente como cambio.
+    const porId = (a: { id: number }, b: { id: number }) => a.id - b.id;
+    return JSON.stringify([...lista].sort(porId).map(i => ({
+      id: i.id,
+      d: i.descripcion,
+      c: [...i.criterios].sort(porId).map(c => [c.id, c.descripcion, Number(c.puntajeMaximo) || 0])
+    })));
+  }
+  let configBaseline = $state('');
+  let comboCargado = $state('');
+  let hayCambios = $derived(configBaseline !== '' && snapshotConfig(indicadores) !== configBaseline);
+  let recienGuardado = $state(false);
+  let guardando = $state(false);
+
+  function handleUpdateCriterio(indicadorId: number, criterioId: number, field: "descripcion" | "puntajeMaximo", value: string | number) {
+    indicadores = indicadores.map(ind => {
+      if (ind.id !== indicadorId) return ind;
+      return { ...ind, criterios: ind.criterios.map(crit => crit.id === criterioId ? { ...crit, [field]: value } : crit) };
+    });
+  }
+
+  async function handleSaveConfig() {
+    if (!hayCambios || guardando) return;
+    const problemas: string[] = [];
+    if (!isQualitative) {
+      for (const ind of indicadores) {
+        if (!ind.activo) continue;
+        const total = puntosDe(ind);
+        if (total > MAX_PTS_POR_INDICADOR) {
+          problemas.push(t('ev.problema.pts', { ord: ind.orden, total, max: MAX_PTS_POR_INDICADOR }));
+        }
+      }
+      if (activeCount > MAX_ACTIVOS) {
+        problemas.push(t('ev.problema.tooMany', { n: activeCount, max: MAX_ACTIVOS, pts: MAX_PTS_POR_INDICADOR }));
+      }
+    }
+    if (problemas.length > 0) {
+      await bridge.emit("show-toast", { message: t('ev.noGuardo', { problemas: problemas.join('\n') }), type: "error" });
+      return;
+    }
+    guardando = true;
+    try {
+      for (const ind of indicadores) {
+        await bridge.invoke("update_indicador", { id: ind.id, descripcion: ind.descripcion, activo: ind.activo });
+        for (const crit of ind.criterios) {
+          await bridge.invoke("update_criterio", { id: crit.id, descripcion: crit.descripcion, puntajeMaximo: Number(crit.puntajeMaximo) });
+        }
+      }
+      configBaseline = snapshotConfig(indicadores);
+      recienGuardado = true;
+      setTimeout(() => { recienGuardado = false; }, 1600);
+      // Hay que marcar LAS DOS tablas: el guardado escribe indicadores y criterios.
+      // Antes solo se marcaba 'indicador' y el sync D1 se salvaba porque el push
+      // es por cursor (updated_at) sobre todas las tablas, pero 'criterio'
+      // quedaba sin marcar y el rastro de sync no reflejaba lo que se guardo.
+      onDataChange('indicador');
+      onDataChange('criterio');
+      await bridge.emit("notas-updated", { timestamp: Date.now() });
+      await bridge.emit("show-toast", { message: t('ev.guardadoOk'), type: "success" });
+    } catch (error) {
+      await bridge.emit("show-toast", { message: t('ev.errorGuardar', { error: String(error) }), type: "error" });
+    } finally { guardando = false; }
+  }
+</script>
+
+<div class="page-container">
+  <div class="category-grid" style="display: block;">
+    <div class="ev-sticky-header" class:ev-sticky-mobile={isMobile}>
+      <FilterContainer {isMobile}>
+        <FilterGroup label={t('rep.filtro.ano')} {isMobile} flex={isMobile ? '1 1 0' : '0 1 auto'}>
+          <SelectChip
+            label={t('ev.sel.ano')}
+            value={selectedAno}
+            onchange={(v) => { selectedAno = Number(v); }}
+            options={anos.map(a => ({ value: a.id, label: a.nombre }))} />
+        </FilterGroup>
+        <FilterGroup label={t('inf.filtro.grado')} {isMobile} flex={isMobile ? '1 1 0' : '0 1 auto'}>
+          <SelectChip
+            label={t('ev.sel.grado')}
+            value={selectedGrado}
+            onchange={(v) => { selectedGrado = Number(v); }}
+            options={grados.map(g => ({ value: g.id, label: g.nombre }))} />
+        </FilterGroup>
+        <FilterGroup label={t('rep.filtro.asignatura')} {isMobile} flex={isMobile ? '1 1 0' : '0 1 auto'}>
+          <SelectChip
+            label={t('ev.sel.asignatura')}
+            value={selectedAsignatura}
+            onchange={(v) => { selectedAsignatura = Number(v); }}
+            disabled={asignaturas.length === 0}
+            placeholder={t('rep.sinAsignaturas')}
+            options={asignaturas.map(a => ({ value: a.id, label: a.nombre }))} />
+        </FilterGroup>
+        <FilterGroup label={t('rep.filtro.corte')} {isMobile} flex={isMobile ? '1 1 0' : '0 1 auto'}>
+          <SelectChip
+            label={t('ev.sel.corte')}
+            value={selectedCorte}
+            onchange={(v) => { selectedCorte = Number(v); }}
+            options={cortes.map(c => ({ value: c.id, label: c.nombre }))} />
+        </FilterGroup>
+        {#if !isMobile}
+          <FilterActions>
+            {#if hayCambios}
+              <span class="ev-chip-pendiente" title={t('ev.hayCambios')}>
+                <span class="ev-chip-punto"></span>{t('ev.sinGuardar.chip')}
+              </span>
+            {/if}
+            <button
+              class="primary ev-save-btn"
+              onclick={handleSaveConfig}
+              disabled={!hayCambios || loading || guardando || asignaturas.length === 0}
+              style="padding: 0.6rem 1.4rem; font-size: 0.9rem; font-weight: 700; white-space: nowrap;">
+              {#if loading}
+                <span class="ev-btn-ico" aria-hidden="true">{@html ICONO.reloj}</span><span>...</span>
+              {:else if guardando}
+                <span class="ev-btn-ico" aria-hidden="true">{@html ICONO.guardar}</span>{t('ev.btn.guardando')}
+              {:else if recienGuardado}
+                <span class="ev-btn-ico" aria-hidden="true">{@html ICONO.check}</span>{t('ev.btn.guardado')}
+              {:else}
+                {hayCambios ? t('ev.btn.guardar') : t('ev.btn.sinCambios')}
+              {/if}
+            </button>
+          </FilterActions>
+        {/if}
+        {#if isMobile}
+          <div style="flex: 1 1 100%; display: flex; justify-content: flex-end; align-items: center; gap: 0.4rem; margin-top: 0.15rem;">
+            <button
+              class="primary ev-save-btn ev-save-btn-mini"
+              onclick={handleSaveConfig}
+              disabled={!hayCambios || loading || guardando || asignaturas.length === 0}
+              title={hayCambios ? t('ev.btn.guardarTitulo') : t('ev.btn.noHayCambios')}
+              style="padding: 0.35rem 0.75rem; font-size: 0.75rem; flex-shrink: 0; white-space: nowrap;">
+              {#if loading}
+                <span class="ev-btn-ico" aria-hidden="true">{@html ICONO.reloj}</span>
+              {:else if recienGuardado}
+                <span class="ev-btn-ico" aria-hidden="true">{@html ICONO.check}</span>
+              {:else}
+                <span class="ev-btn-ico" aria-hidden="true">{@html ICONO.guardar}</span>
+              {/if}
+            </button>
+            {#if indicadores.length > 0}
+              <div class="ev-score-pill">
+                <span>{t('ev.activos')}</span>
+                <strong>{activeCount}/5</strong>
+              </div>
+            {/if}
+          </div>
+        {/if}
+      </FilterContainer>
+    </div>
+
+    {#if loading}
+      <div class="ev-loading">
+        <div class="ev-loading-spinner"></div>
+        <span>{t('ev.vacio.cargando')}</span>
+      </div>
+    {:else if indicadores.length === 0}
+      <div class="ev-empty">
+        <div class="ev-empty-icon" aria-hidden="true">{@html ICONO.engrane}</div>
+        <h4>{t('ev.vacio.titulo')}</h4>
+        <p>
+          {!selectedGrado || !selectedAsignatura || !selectedCorte
+            ? t('ev.vacio.seleccione')
+            : t('ev.vacio.noEncontrado')}
+        </p>
+      </div>
+    {:else}
+      {@const activeCount = filteredActiveIndicadores.length}
+      {@const maxScore = isQualitative ? activeCount * 20 : 100}
+      {@const scoreRatio = maxScore > 0 ? Math.min(puntosActivos / maxScore, 1) : 0}
+      {#if !isMobile}
+          <div class="ev-score-summary">
+          <div class="ev-score-text">
+            <span>{t('ev.score.indicadores')} <strong>{activeCount}</strong> / {MAX_ACTIVOS}</span>
+            {#if !isQualitative}
+              <span style="margin-left: 1rem;">{t('ev.score.puntaje')} <strong>{puntosActivos}</strong> / {maxScore} pts</span>
+            {/if}
+            <span style="margin-left: 1rem; font-size: 0.72rem; color: var(--text-muted);">{isQualitative ? t('ev.editable.cualitativo') : t('ev.editable.cuantitativo')}</span>
+            {#if hayCambios}
+              <span class="ev-inline-warn" style="margin-left: 1rem; font-size: 0.72rem;"><span class="ev-inline-ico" aria-hidden="true">{@html ICONO.alerta}</span>· {t('ev.cambiosSinGuardar')}</span>
+            {:else if recienGuardado}
+              <span class="ev-inline-ok" style="margin-left: 1rem; font-size: 0.72rem;"><span class="ev-inline-ico" aria-hidden="true">{@html ICONO.check}</span>· {t('ev.guardado')}</span>
+            {/if}
+          </div>
+
+          {#if !isQualitative}
+            <div class="ev-score-bar">
+              <div class="ev-score-fill" style="width: {scoreRatio * 100}%;"></div>
+            </div>
+          {/if}
+        </div>
+      {/if}
+
+      {#if isMobile}
+        <div class="accordion-container">
+            {#each indicadores as ind (ind.id)}
+              {@const expanded = accordionOpen.has(ind.id)}
+              {@const est = etiquetaEstado(ind)}
+              <div id="indicador-{ind.id}" class="accordion-item" class:active={ind.activo} class:inactive={!ind.activo} class:expanded>
+                <div class="accordion-header" onclick={() => { const next = new Set(accordionOpen); if (next.has(ind.id)) next.delete(ind.id); else next.add(ind.id); accordionOpen = next; }}>
+                  <div class="accordion-header-left">
+                    <span title={est.title} style="display: inline-flex; align-items: center; padding: 0.1rem 0.35rem; border-radius: 999px; background: {est.fondo}; color: {est.color}; font-size: 0.6rem; font-weight: 700; white-space: nowrap; flex-shrink: 0;">{est.texto}</span>
+                    <div class="indicador-badge" class:active={ind.activo} class:inactive={!ind.activo}>{ind.orden}</div>
+                    <span>{ind.descripcion || t('ev.indicadorN', { n: ind.orden })}</span>
+                  </div>
+                  <div class="accordion-header-right">
+                    <span class="status-tag" class:qualitative={isQualitative} class:quantitative={!isQualitative}>{isQualitative ? t('ev.cualitativo') : puntosDe(ind) + ' pts'}</span>
+                    <span class="accordion-chevron" class:open={expanded} aria-hidden="true">{@html ICONO.chevron}</span>
+                  </div>
+                </div>
+                {#if expanded}
+                  <div class="accordion-body">
+                    <!-- Descripción del INDICADOR. Antes solo existía en la vista
+                         split de escritorio, así que en móvil no había forma de
+                         editarla al desplegar. -->
+                    <div class="criterio-row" style="margin-bottom:0.45rem;">
+                      <span class="criterio-label">{t('ev.etiqueta.indicador')}</span>
+                      <input
+                        type="text"
+                        value={ind.descripcion}
+                        oninput={(e) => handleUpdateIndicadorDesc(ind.id, (e.target as HTMLInputElement).value)}
+                        placeholder={t('ev.ph.indicador')}
+                        class="criterio-input"
+                        style="font-weight:600;" />
+                    </div>
+                    {#each ind.criterios as crit (crit.id)}
+                      <div class="criterio-row">
+                        <span class="criterio-label">Crit. {crit.orden}</span>
+                        <input type="text" value={crit.descripcion} oninput={(e) => handleUpdateCriterio(ind.id, crit.id, "descripcion", (e.target as HTMLInputElement).value)} placeholder={t('ev.ph.descripcion')} class="criterio-input" />
+                        <!-- En cualitativo el puntaje no interviene (el peso por
+                             criterio es fijo 7/7/6 = 20), asi que se oculta en vez
+                             de mostrarse deshabilitado. -->
+                        {#if !isQualitative}
+                          <div class="criterio-score">
+                            <input type="number" value={crit.puntajeMaximo} oninput={(e) => handleUpdateCriterio(ind.id, crit.id, "puntajeMaximo", Number((e.target as HTMLInputElement).value))} class="criterio-puntaje" />
+                            <span class="criterio-pts">pts</span>
+                          </div>
+                        {/if}
+                      </div>
+                    {/each}
+                  </div>
+                {/if}
+              </div>
+            {/each}
+          </div>
+        {:else}
+          {@const selected = indicadores.find(i => i.id === expandedIndicador) || indicadores[0] || null}
+          <div class="split-layout">
+            <div class="split-list">
+              {#each indicadores as ind (ind.id)}
+                {@const est = etiquetaEstado(ind)}
+                <div id="indicador-{ind.id}" class="split-item" class:active={ind.activo} class:inactive={!ind.activo} class:selected={expandedIndicador === ind.id} onclick={() => expandedIndicador = ind.id}>
+                  <div class="split-item-row">
+                    <span title={est.title} style="display: inline-flex; align-items: center; padding: 0.1rem 0.4rem; border-radius: 999px; background: {est.fondo}; color: {est.color}; font-size: 0.62rem; font-weight: 700; white-space: nowrap; flex-shrink: 0;">{est.texto}</span>
+                    <div class="indicador-badge" class:active={ind.activo} class:inactive={!ind.activo}>{ind.orden}</div>
+                    <span class="split-item-desc">{ind.descripcion || t('ev.indicadorN', { n: ind.orden })}</span>
+                    <span class="status-tag" class:qualitative={isQualitative} class:quantitative={!isQualitative}>{isQualitative ? t('ev.cualitativo') : puntosDe(ind) + ' pts'}</span>
+                  </div>
+                </div>
+              {/each}
+            </div>
+            <div class="split-detail">
+              {#if selected}
+                {@const estSel = etiquetaEstado(selected)}
+                <div class="split-detail-header">
+                  <h3>{t('ev.indicadorN', { n: selected.orden })}</h3>
+                  <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                    <span class="ev-estado-pill" title={estSel.title} style="background: {estSel.fondo}; color: {estSel.color};">{estSel.texto}</span>
+                    <span class="status-tag" class:qualitative={isQualitative} class:quantitative={!isQualitative}>{isQualitative ? t('ev.cualitativo') : puntosDe(selected) + ' pts'}</span>
+                    <span style="font-size: 0.62rem; color: var(--text-muted);">{t('ev.soloLectura')}</span>
+                  </div>
+                </div>
+                <input type="text" value={selected.descripcion} oninput={(e) => handleUpdateIndicadorDesc(selected.id, (e.target as HTMLInputElement).value)} placeholder={t('ev.ph.indicador')} class="split-detail-desc" />
+                <div class="split-detail-criterios">
+                  {#each selected.criterios as crit (crit.id)}
+                    <div class="criterio-row">
+                      <span class="criterio-label">Crit. {crit.orden}</span>
+                      <input type="text" value={crit.descripcion} oninput={(e) => handleUpdateCriterio(selected.id, crit.id, "descripcion", (e.target as HTMLInputElement).value)} placeholder={t('ev.ph.descripcion')} class="criterio-input" />
+                      <!-- Ver nota en la vista accordion: en cualitativo no se
+                           muestra el puntaje. -->
+                      {#if !isQualitative}
+                        <div class="criterio-score">
+                          <input type="number" value={crit.puntajeMaximo} oninput={(e) => handleUpdateCriterio(selected.id, crit.id, "puntajeMaximo", Number((e.target as HTMLInputElement).value))} class="criterio-puntaje" />
+                          <span class="criterio-pts">pts</span>
+                        </div>
+                      {/if}
+                    </div>
+                  {/each}
+                </div>
+              {:else}
+                <div class="accordion-empty">{t('ev.selecciona')}</div>
+              {/if}
+            </div>
+          </div>
+        {/if}
+    {/if}
+  </div>
+</div>
+
+<style>
+  /* =====================================================================
+     Evaluaciones · estética macOS
+     Barra de filtros pegajosa translúcida, botón de guardado con el acento
+     del sistema y píldoras de estado con los colores semánticos.
+     ===================================================================== */
+
+  /* Cabecera pegajosa en móvil: superficie translúcida, no un color fijo. */
+  .ev-sticky-mobile {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    background: var(--bg-elevated);
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: var(--blur);
+    border-radius: 0 0 var(--radius) var(--radius);
+    padding-bottom: 0.1rem;
+  }
+
+  /* Botón Guardar: acento del sistema, sin degradados. */
+  .ev-save-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    background: var(--primary-color);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.15s ease, opacity 0.15s ease;
+  }
+  .ev-save-btn:hover:not(:disabled) { background: var(--primary-hover); }
+  .ev-save-btn:disabled {
+    background: var(--bg-tertiary);
+    color: var(--text-muted);
+    cursor: default;
+    opacity: 1;
+  }
+  .ev-save-btn-mini { padding: 0.35rem 0.75rem; }
+  .ev-btn-ico { display: inline-flex; align-items: center; }
+  .ev-btn-ico :global(svg) { width: 14px; height: 14px; }
+
+  /* Chip "sin guardar": pastilla con el color de advertencia del sistema. */
+  .ev-chip-pendiente {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.25rem 0.55rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--warning) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+    color: var(--warning);
+    font-size: 0.7rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .ev-chip-punto { width: 6px; height: 6px; border-radius: 50%; background: var(--warning); }
+
+  /* Avisos en línea del resumen de puntaje. */
+  .ev-inline-warn { color: var(--warning); font-weight: 700; display: inline-flex; align-items: center; gap: 0.25rem; }
+  .ev-inline-ok { color: var(--success); font-weight: 700; display: inline-flex; align-items: center; gap: 0.25rem; }
+  .ev-inline-ico { display: inline-flex; align-items: center; }
+
+  /* Píldora de estado del indicador seleccionado. */
+  .ev-estado-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 700;
+  }
+
+  /* La barra de puntaje usa el acento del sistema (sin degradado). */
+  .ev-score-fill { background: var(--primary-color); }
+
+  /* Estado vacío: el icono es un SVG, no un emoji. */
+  .ev-empty-icon { display: flex; justify-content: center; color: var(--text-muted); }
+  .ev-empty-icon :global(svg) { width: 34px; height: 34px; }
+
+  :global(.sticky-filters) {
+    overflow: visible !important;
+  }
+  :global(.filters-row) {
+    overflow: visible !important;
+  }
+  :global(.ev-score-pill) {
+    display: flex; align-items: center; gap: 0.3rem;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 999px; padding: 0.3rem 0.65rem;
+    font-size: 0.7rem; color: var(--text-primary, #e2e8f0);
+    white-space: nowrap; flex-shrink: 0;
+  }
+  :global(.ev-score-pill span) {
+    color: var(--text-muted, #64748b);
+  }
+  @media (max-width: 640px) {
+    :global(.sticky-filters) {
+      padding: 0.5rem !important;
+      margin-bottom: 0.1rem !important;
+    }
+    :global(.filters-row) {
+      gap: 0.4rem !important;
+      padding: 0.4rem !important;
+    }
+    :global(.filter-select) {
+      padding: 0.5rem 0.8rem !important;
+      font-size: 0.85rem !important;
+      min-height: 38px !important;
+    }
+    :global(.ev-score-pill) {
+      padding: 0.2rem 0.5rem !important;
+      font-size: 0.65rem !important;
+    }
+    :global(.ev-score-pill span) {
+      font-size: 0.65rem !important;
+    }
+  }
+</style>

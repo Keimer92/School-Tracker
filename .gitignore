@@ -1,0 +1,50 @@
+# --- Build de Go / Wails ---
+.task
+bin
+frontend/dist
+frontend/node_modules
+
+# --- Frontend: los bindings TS los genera Wails (NO se versionan) ---
+frontend/bindings/
+
+# --- Empaquetados ---
+build/linux/appimage/build
+build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
+
+# --- Android: artefactos de build (contienen rutas absolutas) ---
+build/android/app/src/main/jniLibs/
+build/android/.gradle/
+build/android/build/
+build/android/app/build/
+build/android/.cxx/
+build/android/local.properties
+build/android/overlay.json
+build/android/gen/
+
+# --- iOS: artefactos generados (contienen rutas absolutas) ---
+build/ios/xcode/overlay.json
+build/ios/xcode/gen/
+
+# --- Secretos: NUNCA commitear (claves de Google, schoolKey del worker D1) ---
+.env
+.env.*
+!.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+
+# --- Bases de datos locales (contienen datos de estudiantes: NUNCA commitear) ---
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.key
+
+# --- Backups que deja el updater al reemplazar el binario ---
+*.exe~
+*.exe.bak
+
+# --- Sistema ---
+.DS_Store
+Thumbs.db
+*.log

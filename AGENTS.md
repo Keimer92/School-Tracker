@@ -1,0 +1,750 @@
+# AGENTS.md — School Tracker (Wails v3)
+
+Guía para agentes (IA) que trabajen en este repositorio. Describe la arquitectura,
+las convenciones, los comandos y los "tropezones" frecuentes.
+
+> **Contexto**: este proyecto es la **migración** de `D:\Mis Proyectos\Tauri\School Tracker`
+> (Tauri 2 + Rust) a **Go + Wails v3**. El frontend Svelte 5 se reutiliza casi tal cual;
+> lo que se reescribe es la capa nativa (Rust → Go) y el diseño visual (→ estilo macOS).
+> El plan por fases está en [`PLAN_MIGRACION.md`](./PLAN_MIGRACION.md).
+
+> **El repo original (`D:\Mis Proyectos\Tauri\School Tracker`) es REFERENCIA de solo
+> lectura.** Está congelado: **no se modifica**. Todo el trabajo ocurre acá. Cuando
+> haga falta un comportamiento del original, se **lee** (o se copia el archivo) y se
+> adapta al nuevo stack.
+
+## REGLA #0 — El estilo macOS es obligatorio en TODO el proyecto
+
+**No es solo el rediseño de la Fase 6: es la ley del proyecto.** Aplica a código
+nuevo, a código modificado y a **cualquier** pantalla que se toque, sin excepción.
+
+- Tokens: `frontend/public/style.css`. **Nunca hardcodear** colores, radios, sombras
+  ni tipografías: se usan las variables CSS.
+- Superficies translúcidas con `backdrop-filter: var(--blur)` y bordes de 1 px.
+- Modales montados con `portalToBody` (ver GOTCHA `position: fixed`).
+- Selectores: componente propio con popover. **Nunca `<select>` nativo** (ver GOTCHA).
+- Iconos: SVG inline. **Nada de emojis** como iconos.
+- Modo claro y oscuro siempre soportados.
+- Responsive de verdad: **"¿soy un teléfono?"**, nunca "¿soy Windows?".
+
+Si una pantalla nueva no sigue esto, **no está terminada**, por funcional que sea.
+
+## Qué es
+
+Aplicación de escritorio/móvil (**Go + Wails v3 + Svelte 5**) para gestión escolar:
+años lectivos, colegios, grados, secciones, asignaturas, estudiantes, evaluaciones
+(indicadores/criterios/notas), asistencia e informes/PDF. Datos locales en **SQLite**
+y sincronización en la nube mediante **Google Drive** (archivo por cuenta
+`school_<email>.db`) y **Cloudflare D1** (sync bilateral en tiempo real).
+
+Cada cuenta de Google tiene su propio archivo SQLite local. Al cambiar de cuenta se
+abre el archivo correspondiente; no se borran datos.
+
+**Idioma**: identificadores y nombres de API en inglés; comentarios, documentación y
+textos de UI en español (convención heredada del proyecto original).
+
+## Stack
+
+| Capa        | Tecnología                                                     |
+| ----------- | -------------------------------------------------------------- |
+| Shell       | **Wails v3** (beta.34) sobre Go 1.26+                          |
+| Frontend    | **Svelte 5** (runes: `$state`, `$derived`, `$effect`) + TS + Vite 8 |
+| BD local    | **SQLite** vía `modernc.org/sqlite` (Go puro, **sin CGO**)       |
+| Nube        | Google Drive OAuth + Cloudflare D1 (`net/http`, WebSocket)       |
+| Exportes    | `jspdf` + `jspdf-autotable` + `exceljs` (100 % en el frontend)  |
+| Estilo      | CSS puro con design tokens (sin framework de UI)                |
+
+### Por qué estas decisiones
+
+- **Wails v3 y no v2**: v3 tiene soporte Android/iOS de primera, `application.Android.*`
+  (share, safe-area, notificaciones, secure storage), y bindings tipados en TS.
+- **Svelte 5 y no React/Vue**: se **mantiene** el frontend existente (runes ya en uso,
+  0 cambios de paradigmación). Es la mitad del trabajo ya hecha.
+- **`modernc.org/sqlite` y no `mattn/go-sqlite3`**: el driver en Cgo rompe el build de
+  Android; el driver Go puro compila igual en desktop y móvil. Es la diferencia entre
+  "funciona en Windows" y "funciona en los dos".
+- **CSS puro y sin framework**: el look macOS depende de tokens precisos
+  (`backdrop-filter`, radios, sombras). Un framework de utilidades lo haría más difícil
+  de controlar, no más fácil.
+
+## Estructura
+
+```
+school-tracker/
+├── main.go                     # Ventana, servicios, opciones de plataforma
+├── internal/
+│   ├── db/                     # Schema SQLite, migraciones, CRUD, pending deletions
+│   ├── d1/                     # Sync bilateral con Cloudflare D1 (cursores, freno, quota)
+│   ├── drive/                  # OAuth de Google Drive, subida/descarga de respaldos
+│   ├── platform/               # Rutas, navegador, insets, permisos por plataforma
+│   └── backup/                 # Respaldo local, instantáneo y planificado
+├── build/                      # Config de build: Windows/macOS/Linux/Android/iOS
+└── frontend/
+    ├── public/style.css         # Design system (tokens, light/dark)
+    ├── bindings/schooltracker/  # Generado por `wails3 generate bindings` (NO editar)
+    └── src/
+        ├── App.svelte           # Shell: sidebar, navegación, tema, toasts
+        ├── components/          # Primitivas de UI del design system macOS
+        ├── lib/                 # Servicios, stores (.svelte.ts), i18n, exportes
+        └── locales/             # es.ts (fuente de verdad) + en.ts
+```
+
+## Comandos
+
+```bash
+# Desarrollo (frontend + backend con hot reload)
+wails3 task dev
+
+# Compilar para la plataforma actual
+wails3 build
+
+# Ejecutar el binario compilado
+wails3 task run
+
+# Android (requiere Android SDK/NDK + JDK 17)
+wails3 task android:build
+wails3 task android:install
+
+# Regenerar bindings TS tras tocar un servicio Go
+wails3 generate bindings -ts -clean=true
+
+# Chequeo de tipos del frontend
+cd frontend && npx svelte-check --tsconfig ./tsconfig.json
+```
+
+## Arquitectura
+
+### Go: servicios, no comandos sueltos
+
+Todo lo nativo se expone como **servicios Wails** (`application.NewService(&X{})`),
+registrados en `main.go`. Cada servicio es un struct con métodos públicos; Wails genera
+los bindings TS automáticamente.
+
+| Paquete     | Responsabilidad                                              |
+| ----------- | ------------------------------------------------------------ |
+| `internal/db`      | Conexión, schema, migraciones, CRUD, `pending deletions`, per-account DBs |
+| `internal/d1`      | Config, push/pull, cursores, freno de reintentos, cuota     |
+| `internal/drive`   | OAuth, refresh de token, listar/subir/borrar/restaurar       |
+| `internal/platform`| Rutas por SO, navegador por defecto, deep link, safe areas   |
+| `internal/backup`  | Respaldo local, instantáneo, planificado                     |
+
+**Regla**: los servicios Go devuelven **structs tipados**, nunca `map[string]any`.
+Los bindings TS se regeneran y el compilador verifica el contrato.
+
+### TS: una fachada, no imports sueltos
+
+El frontend **nunca** importa el SDK de Wails directamente. Todo pasa por
+`src/lib/bridge.ts`, que expone la misma forma que usaba Tauri:
+
+```ts
+import { bridge } from './lib/bridge';
+
+const estudiantes = await bridge.invoke<Estudiante[]>('get_students', { ... });
+bridge.on('notas-updated', handler);
+```
+
+Motivo: permite migrar comando por comando sin reescribir las ~25 páginas que usan
+`invoke`/`emit`/`listen`, y deja un único punto donde cambiar si el runtime cambia.
+
+**Estructura de la fachada:**
+
+| Archivo                        | Rol |
+|--------------------------------|-----|
+| `src/lib/bridge.ts`            | Contrato + `installBridge(adapter)`. Sin imports de runtime. |
+| `src/lib/bridge/wails.ts`      | Adaptador Wails v3 (el único que importa `@wailsio/runtime`). |
+| `src/main.ts`                  | Bootstrap: `installBridge(wailsAdapter)` antes de montar. |
+
+**Reglas de la fachada:**
+
+- Solo `src/lib/bridge/` puede importar `@wailsio/runtime`.
+- El payload de los eventos llega **directo** (Tauri entregaba `{ payload }`).
+- `bridge.on(...)` devuelve `Promise<Unlisten>` (igual que `listen` de Tauri).
+- `bridge.dialog.ask` devuelve `boolean` (Wails devuelve la etiqueta del botón:
+  el adaptador la compara con `okLabel`).
+
+### Go: un despachador, no 200 métodos
+
+En vez de un método Go por comando Tauri, hay **un** punto de entrada:
+
+```
+frontend  ──bridge.invoke("get_students", { gradoId })──►  ApiService.Call
+                                                               │
+                                                     internal/api/service.go
+                                                     (registro de handlers)
+                                                               │
+                                        internal/db · internal/d1 · internal/drive
+```
+
+- `internal/api/service.go` mantiene un registro `command → Handler`.
+- **Portar un comando = agregar un handler en Go. El frontend no se toca.**
+- Un comando no portado falla con un error explícito
+  (`comando "x" no implementado todavía`), nunca en silencio.
+- `internal/api/platform.go` registra las primitivas de sistema que en Tauri
+  venían de los plugins (`fs_*`, `path_*`, `app_*`), porque **Wails v3 no tiene
+  plugin de filesystem**: el acceso a disco vive en Go.
+
+Para agregar un handler:
+
+```go
+dbService.Register("get_students", func(ctx context.Context, args map[string]any) (any, error) {
+    var a struct{ GradoID int64 `json:"gradoId"` }
+    if err := api.Decode(args, &a); err != nil { return nil, err }
+    return db.Estudiantes(ctx, a.GradoID)
+})
+```
+
+⚠️ El binding TS se regenera: `wails3 generate bindings -ts -clean=true`.
+
+### Eventos
+
+Wails usa `runtime.EventsEmit` / `runtime.EventsOn`. El bus de la app tiene dos capas:
+
+1. **Eventos de plataforma** (`data-updated`, `notas-updated`, `asistencia-updated`,
+   `catalog-updated`, `student-updated`, `grade-configs-updated`, `subjects-updated`,
+   `indicadores-updated`, `highlight-color-updated`, `show-toast`, `open-ajustes`,
+   `welcome-complete`) — los emite Go, los escucha el frontend.
+2. **Bus DOM** (`window.dispatchEvent(new CustomEvent('schooltracker-sync'))`) para
+   señales que solo importan al frontend. Este ya funciona igual en Wails.
+
+## Reglas del agente
+
+- **NO HACER COMMITS**. Los commits los gestiona el usuario. El agente puede preparar
+  cambios y ejecutar verificaciones (`svelte-check`, `go build`, `wails3 build`), pero
+  nunca `git commit`, `git add` ni `git push`.
+- **No tocar** `frontend/bindings/**` a mano: se regenera con `wails3 generate bindings`.
+- **No tocar** `build/android/app/src/main/java/**` generado; los archivos custom sí se
+  versionan (ver GOTCHA de Android).
+- **Nunca commitear** `*.db`, `*.sqlite`, `.key`, credenciales ni tokens.
+
+## Design system (estilo macOS)
+
+Tokens en `frontend/src/App.css` (bloque **"Tokens · macOS"**). **Nunca hardcodear
+colores, radios o sombras en un componente**: se usan las variables CSS.
+
+```css
+--primary-color: #0a84ff (dark) / #007aff (light);
+--green/--success: #32d74b   --orange/--warning: #ff9f0a
+--red/--danger: #ff453a      --purple: #bf5af2   --info: #64d2ff
+
+--surface (--card-bg): rgba(255,255,255,0.06) dark / rgba(255,255,255,0.76) light
+--blur: saturate(180%) blur(20px)
+--radius-sm: 7px   --radius: 12px   --radius-lg: 18px
+--shadow-sm --shadow --shadow-lg
+```
+
+Debajo del bloque de tokens hay una **capa macOS** (final de `App.css`) que reescribe
+el esqueleto: barra lateral, barra superior móvil, botones, campos, tarjetas, tablas,
+modales, toasts y scrollbars. Los componentes con estilos propios usan los mismos
+tokens.
+
+Reglas:
+
+- **Tipografía**: `-apple-system, BlinkMacSystemFont, 'SF Pro Text'` primero. Las fuentes
+  se empaquetan localmente (nunca Google Fonts: la app debe funcionar sin red).
+- **Modo claro/oscuro**: siempre con `prefers-color-scheme` + override manual
+  (`data-theme` en `<html>`). Nunca hardcodear `#fff`/`#000`.
+- **Superficies**: translúcidas con `backdrop-filter: var(--blur)` y
+  `border: 1px solid var(--border)`.
+- **Selectores**: `SelectMac.svelte` (popover con checkmark, navegación con teclado).
+  **Nunca usar `<select>` nativo**: en Android el WebView lo pinta como popup del
+  sistema y dispara un `click` sintético (ver GOTCHA "select fantasma").
+- **Selección múltiple**: toggles/chips, **nunca** `<input type="checkbox">`.
+- **Iconos**: SVG inline (`fill="none"`, `stroke="currentColor"`, `stroke-width="1.7"`).
+  **Nada de emojis** como iconos.
+- **Modales**: montarlos con `portalToBody` (ver GOTCHA `position: fixed`).
+- **Acento de categoría**: en un ícono pequeño o una barra de 3px, **nunca** en el
+  fondo ni en un borde grueso.
+- **Radios**: 7px (controles), 12px (menús), 18px (tarjetas). Nunca 2-4px.
+
+### Componentes ya migrados al design system
+
+`Sidebar`, `MobileTopBar`, `ModalBase`, `ConfirmDialog`, `DatePickerGlass`,
+`ModoToggle`, `SelectChip`, `SearchInput`, `BotonMod`, `SearchFab`, `SelectMac`
+(nuevo), `FilterSelect`, `FilterContainer/Group/Header/Actions`, `FiltroRail`,
+`BtnRail`, `AccionesRail`, `WelcomePage`, `DashboardPage`, `EvaluacionesPage`,
+`ConfiguracionPage`, `CategoryTabContent`, `AsistenciaPage`, `NotasPage`,
+`EstudiantesPage`, `AjustesPage`, `NotificacionesPage`, `globales/*` (los 5),
+`modales/ModalNubeD1`, `modales/ModalNubeDrive`, `ajustes/DebugPage`.
+
+**El shim de light-mode fue retirado**: ya no queda ninguna página con estilos
+legacy. Si algo se ve mal en modo claro, el problema es del componente: se arregla
+con tokens, nunca volviendo al shim.
+
+### Emojis
+
+**Cero emojis en la interfaz.** Todos los iconos son SVG inline. Donde el texto
+venía de i18n con un glifo (p. ej. `t('d1m.importando')`), se limpia en el punto
+de uso con el helper `sinEmoji()` de los modales de nube — **los locales no se
+tocan**.
+
+El único mapa emoji→SVG que queda es el de `BotonMod.svelte`: traduce las claves
+que las páginas le pasan en la prop `icono` (son claves, no se renderizan).
+
+## i18n
+
+- `src/lib/locales/es.ts` es la **fuente de verdad** (`export type Clave = keyof typeof es`).
+- `en.ts` está declarado como `Record<Clave, string>` → **el build falla** si falta una
+  traducción en inglés. No hace falta script de sincronización.
+- El estado del idioma es un rune (`i18n.svelte.ts`), por eso `t()` es reactivo.
+- Todo lo que use `t()` debe ser `$derived`, **nunca** `const`.
+- **No se traducen**: nombres de grado/sección/asignatura/estudiante (datos del usuario),
+  valores de enum, encabezados de PDF/Excel, `console.*`.
+
+## GOTCHAs heredados del proyecto Tauri
+
+Estos son errores reales ya commitados. **No repetirlos.**
+
+### 1. La cuota diaria de D1 se agotaba sin tocar nada
+
+El plan gratis de Cloudflare da 100.000 filas escritas/día. Con ~7.960 filas
+sincronizables, **12 pushes completos agotaban la cuota**. Causas y reglas:
+
+- **Nunca anular `last_push_sync` sin motivo.** Un `NULL` significa "mandá todo".
+  Antes de tocar un cursor, preguntar: ¿el fin es identidad (`device_id`),
+  reconciliación (`last_sync`) o recuperación real (`full`)? Solo el tercero justifica
+  un push completo.
+- `d1_reset_device_id` pone solo `device_id` + `last_sync = NULL`. **`last_push_sync`
+  no se toca jamás ahí.**
+- Si el push falla, el cursor de push **NO avanza** (si avanzara, los cambios locales
+  que nunca llegaron a la nube quedarían marcados como subidos → **pérdida silenciosa**).
+- `clear_all_pending_deletions()` **no** se llama si el push se omitió (perdería los
+  borrados pendientes para siempre).
+- El freno de reintentos (`push_fail_count`, `push_retry_after`) con backoff
+  `[5,15,30,60,120,240]` min: mientras esté activo, el sync hace **solo pull**
+  (leer no gasta cuota). Un sync que aplica bien limpia el freno.
+
+### 2. `position: fixed` dentro de contenedores glass
+
+Cualquier ancestro con `backdrop-filter` o `transform` se convierte en bloque
+contenedor de sus descendientes `fixed` → un modal `position: fixed` embebido en un
+panel glass se confina y se sale de la pantalla. **Solución: montar en `<body>`**
+(`portalToBody`). El `overflow` del padre no recorta al `fixed` si el bloque contenedor
+es la ventana.
+
+### 3. Un `<select>` nativo dentro de un modal lo cerraba solo (Android)
+
+En el WebView de Android, `<select>` se pinta como popup nativo del sistema. Al
+elegir, el WebView re-despacha un `click` sintético cuyo `target` ya no es el
+`<select>`: cae en el fondo del modal y lo cierra. **Regla**: en modales, cerrar con
+`onpointerdown` + `e.target === e.currentTarget`, nunca con `onclick` + `stopPropagation`.
+
+### 4. Google bloquea el login OAuth dentro de WebViews embebidas
+
+Google rechaza el login en WebViews (`error=disallowed_useragent`). **Solución**:
+abrir el **navegador del sistema** (en Wails: `application.Android.OpenURL` o el
+`OpenURL` de escritorio) y capturar el código con un servidor local TCP/polling.
+En Wails esto es `internal/platform` + `internal/drive`.
+
+### 5. "No es Windows" no significa "es Android"
+
+En Linux de escritorio, cuatro lugares asumían "si no es Windows, es un teléfono" y
+la app caía en la UI de móvil. **Regla**: para elegir entre UI ancha y UI de
+teléfono, preguntar *"¿soy un teléfono?"*, nunca *"¿soy Windows?"*. La plataforma real
+solo importa para separadores de ruta, `file://` y binario del navegador.
+
+### 6. Nunca hardcodear separadores de ruta ni armar `file://`
+
+Usar siempre `separadorRuta()`, `unirRuta()`, `aFileURL()` de `platform.ts` (o su
+equivalente Go). En Linux, `/` + `\` mezclados rompía el listado de plantillas.
+
+### 7. Texto corrupto en el código tras editar con PowerShell
+
+`Get-Content`/`Set-Content` sobre UTF-8 produce mojibake (`âœ…`, `ðŸ”„`). **Nunca
+usar `Set-Content`** para escribir archivos: usar `WriteAllText` con `UTF8Encoding($false)`.
+Para reparar masivamente: decodificar CP1252 → UTF-8 y **solo** cambiar lo que decodifica
+limpio (el español correcto no se toca).
+
+### 8. Round-trips al event loop del SO
+
+Los métodos de ventana (`show`, `set_focus`, `is_minimized`) bloquean el hilo que los
+llama. Si se ejecutan en un worker pool, ese worker queda colgado para siempre. En Go
+el equivalente es no bloquear nunca el hilo de la UI: el servicio Go devuelve y el
+resultado viaja por el canal de bindings.
+
+### 9. El temporizador del respaldo automático estaba muerto
+
+Guard mal escrito (`isRunning` en vez de `state.enabled`) → el `setTimeout` nunca se
+colgaba y los triggers pasivos seguían empujando. **Regla**: el guard es
+`if (!isStarted || !state.enabled) return;` y el `finally` no pisa el backoff.
+
+### 10. Secretos y datos personales nunca en git
+
+`*.db` (163 estudiantes con nombre, teléfono, email), `Credenciales.xlsx`, claves
+JWT/API hardcodeadas, `.wrangler/`, `target/`. Si un `.db` con datos de personas
+aparece en el historial: purgar con `git-filter-repo` **y rotar la credencial**.
+
+### 11. `svelte-check` 4.7.7 rompe los genéricos de `$props<T>()`
+
+Con `svelte-check@4.7.7`, `$props<{...}>()` deja de typear y aparecen errores
+"Expected 0 type arguments, but got 1" en todas las páginas que usan runes
+(CloudCards, Sidebar, App.svelte…). **La versión fijada es `4.7.6`** (la misma del
+proyecto original). No subirla sin volver a chequear ese error.
+
+### 12. Vite 8 vs `vite-plugin-top-level-await`
+
+El plugin `vite-plugin-top-level-await` depende de **rollup**, que Vite 8 ya no usa
+(ahora es rolldown) → el build falla con `Cannot find module 'rollup'`.
+**Vite 8 soporta top-level await de forma nativa**: se quitó el plugin.
+(Este proyecto usa Vite 7 por compatibilidad con el resto del frontend migrado.)
+
+### 13. Versiones del frontend fijadas a propósito
+
+`frontend/package.json` replica las versiones del proyecto original
+(svelte 5.56.4, @sveltejs/vite-plugin-svelte 6.2.4, vite 7, typescript 5.8.3,
+svelte-check 4.7.6). **No actualizarlas a ciegas**: el proyecto tiene ~40 archivos
+Svelte con runes y el tipado es sensible a la versión del compilador.
+
+### 14. `Set-Content` corrompe el UTF-8 (y mete BOM)
+
+En PowerShell 5.1, `Get-Content` + `Set-Content` sobre un archivo UTF-8 sin BOM
+produce **mojibake** (`â€™`, `→` → `�+'`). Además `Set-Content -Encoding UTF8`
+ mete BOM, que rompe el primer import de los `.ts`.
+
+**Usar siempre**:
+
+```powershell
+$t = [System.IO.File]::ReadAllText($path)
+[System.IO.File]::WriteAllText($path, $t, (New-Object System.Text.UTF8Encoding($false)))
+```
+
+### 15. El repo original está congelado
+
+`D:\Mis Proyectos\Tauri\School Tracker` es **referencia de solo lectura**. Se leen
+archivos, se copian y se adaptan acá. **Nunca se edita.**
+
+## Reglas para agregar cosas
+
+- **Un campo nuevo en una tabla**: `CREATE TABLE` en `internal/db` + `ALTER TABLE ...
+  ADD COLUMN` en la migración (para bases existentes).
+- **Un comando nuevo**: método público en el servicio Go → `wails3 generate bindings` →
+  llamarlo desde `bridge.ts`.
+- **Una tabla sincronizable**: crearla en `internal/db` y añadirla a la lista de
+  `TABLES` del Worker (Cloudflare) — el worker y el cliente deben coincidir.
+- **Un componente nuevo**: usar los tokens del design system; no inventar valores.
+
+## Defaults: el original es la verdad
+
+Los valores por defecto de la app (escala cualitativa, multiplicadores, flags
+`cualitativo`, nombres de catálogos) **deben coincidir exactamente** con el
+proyecto Tauri original. `D:\Mis Proyectos\Tauri\School Tracker` es la referencia
+de solo lectura.
+
+`internal/db/defaults_test.go` es la red de seguridad: afirma cada valor (id,
+nombre, color, mínimo, multiplicador, flag `cualitativo`, nombres de la semilla) y
+**falla si alguien cambia uno**. Si hay que cambiar un default, se cambia el
+original primero (o se documenta la decisión).
+
+Valores actuales (verificados contra el original):
+
+| Escala | Nombre | Color | Mínimo | Multiplicador |
+|---|---|---|---|---|
+| `AA` | Aprendizaje Avanzado | `#22c55e` | 90 | 1.0 |
+| `AS` | Aprendizaje Satisfactorio | `#3b82f6` | 70 | 0.85 |
+| `AF` | Aprendizaje Fundamental | `#eab308` | 50 | 0.65 |
+| `AI` | Aprendizaje Inicial | `#ef4444` | 0 | 0.40 |
+
+Otros defaults auditados: años lectivos `2026, 2027, 2028` (2026 activo) ·
+cortes `1er/2do/3er/4to corte evaluativo` · grados `1er grado`…`11mo grado`
+(con `cualitativo = 1` solo en 1er y 2do) · secciones `A, B, C, D` ·
+**12 asignaturas** (6 cuantitativas + 6 cualitativas: TAC, AEP, Convivencia &
+Civismo, Creciendo en Valores, Derecho & Dignidad de la Mujer, Educación Física) ·
+`grado_asignatura` = producto cartesiano 11×12 = 132 filas.
+
+Migración de ids viejos de la escala: `destacado→AA`, `satisfactorio→AS`,
+`basico→AF`, `insuficiente→AI` (`internal/db/migrate.go`).
+
+## Bugs del original que el port ya corrigió
+
+No copies estos a ciegas: el Go los corrige porque en el original **no funcionaban**.
+
+| Original (Rust) | Go (aquí) |
+|---|---|
+| `delete_colegio` no dejaba tombstone | sí lo deja (`tabla='colegio'`), si no el borrado nunca llegaba a la nube |
+| `update_colegio` exigía `tipo` (el frontend no lo manda) | `tipo` opcional; si falta, conserva el actual |
+| `update_colegio_order` recibía objetos pero el frontend manda ids | acepta las dos formas |
+
+**Claves foráneas**: el original corre con `foreign_keys = OFF` (default de
+`rusqlite`), así que sus borrados de catálogo no disparan cascadas. La base Go
+usa `foreign_keys = ON`; por eso los borrados de catálogo van envueltos en
+`withFKOff` (`internal/db/catalog.go`) para reproducir el comportamiento original.
+
+## Gotchas de la promoción de alumnos
+
+`promote_students` **move** al alumno de año (no lo duplica), porque
+`estudiante.codigo` es `TEXT NOT NULL UNIQUE`:
+
+1. Clona con un código temporal.
+2. Copia notas y asistencias con `INSERT … SELECT`.
+3. Borra el original (arrastra sus notas por `ON DELETE CASCADE`).
+4. Devuelve el código original al clon.
+
+⚠️ **El original (Rust) hacía `INSERT` con el mismo `codigo` y nunca borraba el
+original**: violaba el `UNIQUE` y la transacción entera revocaba, así que la
+promoción **fallaba siempre**. El Go lo arregla.
+
+⚠️ **PENDIENTE PARA LA FASE DE SYNC (Fase 3)**: ese `DELETE` del original **no deja
+tombstone**. En D1 el alumno se reconcilia por **`codigo`** (clave de negocio, tabla
+`BUSINESS_KEY_TABLES`), no por `id`, así que hay que decidir cómo se propaga ese
+borrado: un tombstone por `id` no serviría. Decidirlo **antes** de escribir el sync.
+
+### 15. El `App.css` original traía un backspace (0x08)
+
+El `App.css` copiado del proyecto Tauri tenía un carácter **backspace (0x08)** en
+mitad de la palabra "button", dentro de un comentario de `@media print`. Venía de
+un `Set-Content` antiguo en el proyecto original (el mismo GOTCHA #7). Ya está
+limpio acá. No se introducing caracteres de control al editar: **nunca uses
+`Set-Content`**.
+
+### 16. `reset_local_database` borra también los ajustes
+
+El original vacía **todas** las tablas salvo `d1_config` (para no desvincular la
+nube) y `app_meta`. Eso **incluye `app_settings`**: tras el reinicio, el tema, el
+acento y la escala vuelven a sus defaults. Es lo que hace el Rust; está fijado por
+el test `TestAppResetLocalDatabase`.
+
+## Git: el frontend tiene que ser visible
+
+⚠️ **GOTCHA (2026-10-20):** el repositorio nació con `frontend/` en el índice como un
+**gitlink** (modo `160000`, o sea un submódulo) **sin `.gitmodules` y sin repo
+anidado**. Efecto: git **no descendía** en `frontend/`, así que **ningún archivo del
+frontend aparecía en `git status`** — los cambios se hacían pero eran invisibles
+para git, y `git add -A` no los subía.
+
+Cómo se detecta:
+
+```bash
+git ls-files -s frontend      # 160000 ... frontend  → gitlink roto
+git ls-files frontend | wc -l # 1 (deberían ser cientos)
+```
+
+Cómo se arregla (una vez):
+
+```bash
+git rm --cached frontend          # desindexa el gitlink (deja el directorio en disco)
+```
+
+**Regla**: `frontend/` es una carpeta normal del repo. Antes de cada entrega,
+`git status --porcelain --untracked-files=all` tiene que mostrar los archivos
+modificados del frontend. Si no aparecen, el índice está roto.
+
+### Qué se versiona y qué no
+
+| Se versiona | Se ignora |
+|---|---|
+| `frontend/src/**`, `frontend/package.json`, `frontend/package-lock.json`, `frontend/index.html`, `frontend/*.config.js` | `frontend/node_modules/`, `frontend/dist/`, **`frontend/bindings/`** (los regenera `wails3 generate bindings`) |
+| `internal/**`, `main.go`, `build/` (plantillas) | `bin/`, `.task/`, `build/android/{.gradle,build,app/build,.cxx}/`, `build/android/local.properties`, `build/ios/xcode/gen/` |
+| `AGENTS.md`, `PLAN_MIGRACION.md` | `*.db`, `*.sqlite`, `*.key`, `.env*` (salvo `.env.example`) |
+
+⚠️ `frontend/bindings/` está ignorado a propósito: son archivos generados. Tras un
+clone hay que correr `wails3 task build` (que los genera) o
+`wails3 generate bindings -ts -clean=true`.
+
+## OAuth de Google en Windows (Fase 4)
+
+El flujo es: **navegador del sistema + servidor HTTP local**.
+
+- `gd_open_auth_webview(url, browser)`:
+  1. Extrae el puerto del `redirect_uri` de la URL de auth (por defecto **51733**).
+  2. Levanta un servidor HTTP en `127.0.0.1:<puerto>` **y en `[::1]`** (en Windows
+     `localhost` puede resolver primero a IPv6; con solo IPv4 el callback no llegaba).
+  3. Abre la URL en el navegador (el elegido, o el del sistema).
+  4. Espera el `code` por polling (300 s, como el original).
+  5. Devuelve el code; si Google devuelve `?error=`, devuelve **ese error**
+     (el Rust lo perdía y el usuario solo veía la pantalla de error de Google).
+  6. **Trae la app al frente** en los 4 caminos de salida.
+
+- ⚠️ El servidor es **HTTP de verdad**, no un TCP crudo con grep: el Rust dejaba
+  al usuario viendo `ERR_CONNECTION_RESET` en el navegador.
+- ⚠️ El `redirect_uri` del frontend es `http://localhost:51733/callback`, de modo
+  que el callback **tiene** que servirse por HTTP.
+- **Navegador**: Chrome y Edge **no están en el PATH** de Windows → se prueban
+  rutas absolutas (`%ProgramFiles%`, `%ProgramFiles(x86)%`, `%LOCALAPPDATA%`) y al
+  final el nombre pelado (que el Rust no buscaba, por eso el selector siempre
+  salía vacío). Fallback: `rundll32 url.dll,FileProtocolHandler`.
+- **Traer al frente**: `SetAlwaysOnTop(true)` → `Focus()` → `SetAlwaysOnTop(false)`,
+  porque `SetForegroundWindow` está restringido a procesos con el foco. Se ejecuta
+  en un goroutine con 120 ms de retardo y dentro de `application.InvokeSync`
+  (los métodos de ventana son round-trips síncronos al event loop del SO).
+- `application.Get()` **no existe** en Wails v3: la app se guarda en un
+  `atomic.Pointer[application.App]` (`internal/api/app.go`) y la ventana se resuelve
+  con `app.Window.Current()` o `app.Window.GetAll()[0]`.
+
+## Android nativo (Fase 5)
+
+El puente Go ↔ Java es un **JNI propio** (`internal/android`), porque Wails v3
+solo expone un conjunto fijo de capacidades.
+
+### Cómo funciona
+
+1. `com.wails.app.SchoolTracker` (Java, en `build/android/app/src/main/java/com/wails/app/`)
+   declara `public static native void nativeInit();` y lo llama desde `init(Activity)`.
+2. Go exporta `Java_com_wails_app_SchoolTracker_nativeInit` (cgo) y ahí **captura
+   el JavaVM** en una variable global de C (`g_st_vm`): es el único lugar válido
+   para un puntero al JavaVM compartido entre hilos.
+3. Desde Go, `callJava(method, json)` llama al método estático
+   `SchoolTracker.call(String, String)` y parsea el sobre
+   `{"ok":bool,"value":string,"error":string}`.
+4. `SchoolTracker.call` hace un `switch` sobre el método y devuelve SIEMPRE ese
+   sobre; si el método no existe o lanza, `ok=false` con el mensaje.
+
+⚠️ **Los strings viajan en *modified UTF-8***, no en UTF-8 estándar: JNI no
+entiende el UTF-8 normal para el NUL ni para los emojis. Por eso hay conversión
+propia (`toModifiedUTF8` / `fromModifiedUTF8`).
+
+### Archivos Java (todos en `build/android/app/src/main/java/com/wails/app/`)
+
+`SchoolTracker.java` (despachador), `AttendancePending.java` (la consulta de
+pendientes **en Java**), `AttendancePrefs/Scheduler/AlarmReceiver/BootReceiver/
+DismissReceiver/Notifier.java`, `DescargasSaver.java` (MediaStore),
+`ShareFile.java` (FileProvider + PrintManager), `RingtonePicker.java`,
+`GoogleSignInHelper.java`, `SyncOnConnectWorker.java` (WorkManager).
+
+### `queryPendingAttendance` es la parte delicada
+
+En el original era **JNI de Rust** (el receiver corre con la app cerrada). En
+Wails no hay JNI de Rust, así que la consulta se **reimplementó en Java** con
+`android.database.sqlite.SQLiteDatabase`, traducida literalmente de
+`db::grados_secciones_sin_asistencia`:
+
+- días laborables (`colegio_dias_asistencia`, con `COALESCE(...,1)`),
+- filtros de colegio/grado/sección y el `ano_lectivo_id` activo,
+- **el `NOT EXISTS` de `dia_sin_clases`** (a nivel colegio **y** grado+sección) —
+  sin esto, marcar una sección como "sin clases" seguía avisando "no se tomó
+  asistencia",
+- `HAVING SUM(existe asistencia) < COUNT(*)` por (grado, sección).
+
+### El Taskfile de Android en Windows
+
+`wails3 task android:build` y `android:package` funcionan en Windows, pero el
+template de Wails asumía un entorno POSIX. Lo que se corrigió en
+`build/android/Taskfile.yml`:
+
+| Problema | Solución |
+|---|---|
+| `uname -s` no existe en Windows | `go env GOOS` / `go env GOARCH` |
+| `ls`/`mkdir` no existen (el intérprete es POSIX sin binarios) | se quitó `mkdir` (Go crea el dir de salida) |
+| El NDK se buscaba con un glob sobre `E:\SDKs\Android` → los backslashes se escapan | la ruta se calcula **en la plantilla**: `NDK_PATH: '{{.SDK_ROOT}}/ndk/{{.NDK_VERSION}}'` |
+| El compilador no tenía extensión (en Windows el NDK solo trae wrappers `.cmd`) | `CLANG_EXT=".cmd"` en Windows, vacío en Linux/macOS |
+| Los bindings se generaban con `GOOS=android CGO_ENABLED=0` → el generador ya no puede cargar los paquetes (android/amd64 exige cgo) | los bindings se generan **sin flags de plataforma** (son independientes del SO) |
+
+Además: la versión del NDK está fijada (`NDK_VERSION`, y la misma `ndkVersion`
+en `app/build.gradle`). Se puede sobreescribir:
+`wails3 task android:build --vars NDK_VERSION=27.0.12077973`.
+
+## ⚠️ El bus de eventos: JS → JS NO existe en Wails
+
+En Tauri, `emit`/`listen` eran un bus **bidireccional**: un `emit` hecho en el
+frontend llegaba a los listeners del frontend.
+
+En Wails v3 **no**:
+
+- `Events.Emit(name, data)` manda el evento al **backend Go**.
+- `Events.On(name, cb)` recibe **solo** los eventos emitidos desde Go.
+
+Consecuencia: todo evento emitido por el frontend se perdía. Se rompía, entre
+otras cosas, la navegación de Configuración (el `Sidebar` emitía `open-ajustes` y
+el `ConfiguracionPage` lo escuchaba: **ninguna sección abría**, salvo la de
+defecto), los `show-toast` y los `*-updated` que se emiten tras cada guardado (las
+páginas no se refrescaban).
+
+**La solución está en `src/lib/bridge.ts`**: un bus local (`emitLocal` / `onLocal`)
+y el adaptador de Wails se suscribe a **las dos fuentes**:
+
+```ts
+emit:  emitLocal(event, payload)   // JS -> JS
+        await Events.Emit(...)     // JS -> Go
+
+on:    onLocal(event, handler)     // JS -> JS
+        Events.On(event, handler)  // Go -> JS
+```
+
+⚠️ Si agregás un evento nuevo, **no lo emits solo con `Events.Emit`**: usá
+`bridge.emit` / `bridge.on` y todo funciona en ambos sentidos.
+
+## Estado de la migración
+
+Ver [`PLAN_MIGRACION.md`](./PLAN_MIGRACION.md) para el detalle por fases. Resumen:
+
+- [x] **Fase 0** — andamiaje del proyecto Wails v3 + design system
+- [x] **Fase 1** — fachada `bridge.ts`: el frontend ya no importa `@tauri-apps/*`
+      (0 errores de `svelte-check`, build OK, la app corre en Wails v3)
+   - [~] **Fase 2** - internal/db: esquema SQLite completo + migraciones + semilla
+         **hechos**. **175 comandos** registrados: arranque, configuracion, catalogos,
+         estudiantes, dashboard, **asistencia (13)**, **notas/indicadores (19)**,
+         **CRUD de catalogos (37)**, **alumnos (10)**, **nivel de app (17)**,
+         **Drive/OAuth de Windows (25)**, **Android nativo (20)**,
+         **reportes (2)** y **updater (4)**.
+         Falta: el bloque D1 (Fase 3, con base nueva).
+   - [ ] **Fase 3** - `internal/d1` (sync bilateral): **se hace AL FINAL** y con una
+         **base de datos nueva** (decision del usuario). Hasta entonces la app es
+         local-first: SQLite es la unica fuente de verdad.
+   - [x] **Fase 4** - internal/drive: **OAuth de escritorio para Windows**,
+         primitivas de archivo y multi-cuenta.
+- [ ] **Fase 5** — Android nativo (alarmas, MediaStore, share, WorkManager)
+- [~] **Fase 6** — rediseño visual macOS **completo**: todas las páginas migradas,
+      cero emojis, shim de light-mode retirado, claro y oscuro verificados
+- [ ] **Fase 7** — empaquetado Windows/Android y cierre del proyecto Tauri
+
+### Verificación
+
+```bash
+cd frontend
+npx svelte-check --tsconfig ./tsconfig.json   # → 0 errores
+npm run build                                  # → OK
+cd .. && wails3 build                          # → bin/school-tracker.exe
+go build ./internal/... && go vet ./internal/...
+```
+
+Además: `grep -r "@tauri-apps" frontend/src` → **0 resultados**.
+
+## Paridad con el proyecto original (Rust)
+
+El riesgo real de la migración es que un comando devuelva datos **parecidos pero
+distintos** que el frontend no note (un `null` donde esperaba `0`, un campo que
+cambió de nombre, un orden distinto). El script de paridad lo detecta
+comparando la salida JSON de los MISMOS comandos entre las dos
+implementaciones, sobre la MISMA base de datos.
+
+```bash
+pwsh -File scripts/paridad.ps1        # o: wails3 task paridad
+```
+
+Qué hace, en orden:
+
+1. **Copia** el proyecto original (`D:\Mis Proyectos\Tauri\School Tracker`) a
+   `%TEMP%\schooltracker-rust` (**el original es de SOLO LECTURA: nunca se lo
+   toca**) y le agrega el generador de referencia
+   (`scripts/rust/preparar.ps1`).
+2. **Compila y ejecuta** ese generador (`cargo build --offline --bin
+   paridad_dump`): abre una base SQLite **temporal**, aplica el esquema, las
+   migraciones y la semilla originales, más el fixture compartido, e invoca los
+   comandos **por el mismo canal IPC que usa el frontend** (`tauri::test`).
+3. **Genera el volcado Go** (`cmd/paridad/dump.go`): la misma base temporal, el
+   mismo fixture y los mismos comandos, pero invocados por `api.Service.Call`
+   (el mismo punto de entrada que usa el frontend).
+4. **Compara** los dos JSON campo por campo (`cmd/paridad/compare.go`) y
+   muestra el diff.
+
+Archivos:
+
+| Archivo | Rol |
+|---|---|
+| `cmd/paridad/fixture.sql` | Datos de prueba **idénticos** para las dos bases |
+| `cmd/paridad/comandos.json` | Qué comandos se invocan, con qué argumentos y en qué orden |
+| `cmd/paridad/diferencias-conocidas.json` | Divergencias ya detectadas y documentadas (no fallan el script; con `--estricto` sí) |
+| `cmd/paridad/dump.go` | Generador de la referencia Go |
+| `cmd/paridad/compare.go` | Comparador (listas: mismo orden · números: igualdad exacta salvo flotantes 1e-9 · `null` ≠ `0` · objetos: mismas claves) |
+| `scripts/rust/parity.rs`, `scripts/rust/paridad_dump.rs` | Generador de la referencia Rust (se copian a la copia del original) |
+| `scripts/rust/preparar.ps1` | Arma la copia del original |
+
+Reglas:
+
+- El fixture y la spec son **compartidos**: si el contenido de las dos bases
+  difiere, la comparación no dice nada útil.
+- Los comandos con efectos (p. ej. `get_evaluation_config`, que puede
+  auto-sembrar indicadores) se ejecutan **en el mismo orden** en las dos
+  implementaciones.
+- Cuando aparece una diferencia REAL, se **reporta** (comando, campo, valor
+  Rust vs valor Go) antes de tocar el Go. Solo se corrige el Go si la
+  diferencia es un bug del port, y el fix va con el diff de la referencia en el
+  reporte.

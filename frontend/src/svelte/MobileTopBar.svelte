@@ -1,0 +1,361 @@
+<script lang="ts">
+  /**
+   * Barra superior de Android (reemplaza el header + drawer, 2026-10).
+   *
+   * Antes eran DOS piezas: un `AndroidDrawer` que pintaba el header (hamburguesa,
+   * título y dos pills de nube) y el `Sidebar` en modo `drawer`, que aparecía
+   * tapado con un transform. En un teléfono eso costaba un toque extra para
+   * cualquier cosa y el header quedaba tan lleno que la card de Drive tapaba el
+   * texto "School Tracker".
+   *
+   * Ahora es UNA sola fila: los iconos de las páginas quedan siempre a la vista
+   * y las cards de nube van al final, después de Configuración (que es donde se
+   * termina de leer la barra).
+   *
+   * ⚠️ La barra NO lleva el título de la app: cada botón es una página, y el
+   * espacio horizontal en un teléfono es el recurso escaso. La identidad de la app
+   * ya está en el ícono del launcher y en el splash del WelcomePage.
+   *
+   * Estilo macOS: superficie translúcida (`backdrop-filter: var(--blur)`), borde
+   * de 1px y el botón activo se distingue por el COLOR de acento, NO por un
+   * relleno sólido (para que los cinco pesos visualmente iguales y el control
+   * segmentado se lea sin gritar). Iconos SVG de trazo, nunca emojis.
+   */
+  import { onMount } from "svelte";
+  import { syncManager } from "../lib/driveSyncService";
+  import { openCloudPanel } from "../lib/cloudPanels.svelte";
+  import { t, getLocale } from "../lib/i18n.svelte";
+  import { fmtFechaHoraNica } from "../lib/fecha";
+
+  type Tab = "dashboard" | "asistencia" | "notas" | "estudiantes" | "ajustes";
+
+  interface Props {
+    activeTab: Tab;
+    d1Status?: string;
+    onTabChange: (tab: Tab) => void;
+  }
+
+  let { activeTab, d1Status = "idle", onTabChange }: Props = $props();
+
+  /**
+   * `$derived`, no `const`: las etiquetas usan `t()` y con `const` quedarían
+   * congeladas en el idioma del arranque. Los `id` son claves de dominio (los
+   * mismos que usa `activeTab`), NO se traducen.
+   */
+  const PAGINAS = $derived([
+    { id: "dashboard" as const, icono: "inicio", etiqueta: t('sb.inicio') },
+    { id: "asistencia" as const, icono: "asistencia", etiqueta: t('sb.asistencia') },
+    { id: "notas" as const, icono: "notas", etiqueta: t('sb.notas') },
+    { id: "estudiantes" as const, icono: "estudiantes", etiqueta: t('sb.estudiantes') },
+    { id: "ajustes" as const, icono: "ajustes", etiqueta: t('sb.configuracion') },
+  ]);
+
+  /**
+   * Iconos SVG de trazo (`currentColor`, 24×24). Vienen de datos, así que se
+   * inyectan con `{@html}`; el color lo hereda el botón (`currentColor`).
+   */
+  const SVG = (paths: string) =>
+    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="20" height="20" aria-hidden="true">${paths}</svg>`;
+
+  const ICONO_PAGINA: Record<string, string> = {
+    inicio: SVG('<path d="M3.5 10.6 12 3.5l8.5 7.1"/><path d="M5.6 9.3V19a1.5 1.5 0 0 0 1.5 1.5h3.2v-5.2h3.4v5.2h3.2A1.5 1.5 0 0 0 18.4 19V9.3"/>'),
+    asistencia: SVG('<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 9.8h17M8.2 3.2v3.4M15.8 3.2v3.4"/>'),
+    notas: SVG('<rect x="5" y="4.2" width="14" height="16.3" rx="2.6"/><path d="M9 4.2h6v3.1H9z"/><path d="M8.8 12h6.4M8.8 15.6h4.4"/>'),
+    estudiantes: SVG('<circle cx="9.3" cy="8.2" r="3.1"/><path d="M3.6 19.6a5.7 5.7 0 0 1 11.4 0"/><path d="M16.1 5.6a3.1 3.1 0 0 1 0 5.9M17.6 19.6a5.6 5.6 0 0 0-2.3-4.5"/>'),
+    ajustes: SVG('<circle cx="12" cy="12" r="3.1"/><path d="M19.2 14.6a1.5 1.5 0 0 0 .3 1.7l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.5 1.5 0 0 0-1.7-.3 1.5 1.5 0 0 0-.9 1.4v.2a1.9 1.9 0 1 1-3.8 0v-.1a1.5 1.5 0 0 0-1-1.4 1.5 1.5 0 0 0-1.7.3l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.5 1.5 0 0 0 .3-1.7 1.5 1.5 0 0 0-1.4-.9h-.2a1.9 1.9 0 1 1 0-3.8h.1a1.5 1.5 0 0 0 1.4-1 1.5 1.5 0 0 0-.3-1.7l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.5 1.5 0 0 0 1.7.3h.1a1.5 1.5 0 0 0 .9-1.4v-.2a1.9 1.9 0 1 1 3.8 0v.1a1.5 1.5 0 0 0 .9 1.4 1.5 1.5 0 0 0 1.7-.3l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.5 1.5 0 0 0-.3 1.7v.1a1.5 1.5 0 0 0 1.4.9h.2a1.9 1.9 0 1 1 0 3.8h-.1a1.5 1.5 0 0 0-1.4.9z"/>'),
+    nube: SVG('<path d="M6.6 19a4.4 4.4 0 0 1 .4-8.8 6 6 0 0 1 11.2 1.5A3.9 3.9 0 0 1 17.6 19z"/>'),
+    disco: SVG('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 12h18"/><path d="M6.8 8.5h.01M6.8 15.5h.01"/>'),
+  };
+
+  let driveUp = $state<{ loaded: number; total: number; pct: number } | null>(null);
+  let driveUltimo = $state<{ when: string | null; bytes: number | null }>({ when: null, bytes: null });
+
+  function fmtBytes(n: number): string {
+    if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB';
+    if (n >= 1024) return (n / 1024).toFixed(0) + ' KB';
+    return n + ' B';
+  }
+  function fmtMomento(iso: string | null): string {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return fmtFechaHoraNica(d, getLocale());
+  }
+
+  onMount(() => syncManager.subscribe((s) => {
+    driveUp = s.uploadProgress ?? null;
+    driveUltimo = { when: s.lastUpload ?? null, bytes: s.lastUploadBytes ?? null };
+  }));
+
+  const abrirD1 = () => openCloudPanel('d1');
+  const abrirDrive = () => openCloudPanel('drive');
+</script>
+
+<div class="topbar">
+  <!-- Páginas. Cada botón es un destino directo: no hay menú que abrir. -->
+  <nav class="tb-paginas">
+    {#each PAGINAS as p (p.id)}
+      <button
+        type="button"
+        class="tb-btn"
+        class:act={activeTab === p.id}
+        onclick={() => onTabChange(p.id)}
+        aria-current={activeTab === p.id ? 'page' : undefined}
+        title={p.etiqueta}
+      >
+        <span class="tb-ico">{@html ICONO_PAGINA[p.icono] ?? ''}</span>
+        <span class="tb-txt">{p.etiqueta}</span>
+      </button>
+    {/each}
+  </nav>
+
+  <!--
+    Cards de nube, al FINAL de la barra. Antes eran dos pills pegadas al título y
+    la de Drive (que además lleva la hora del último respaldo) tapaba el texto
+    "School Tracker"; ahora la fila es solo navegación y estos dos quedan al
+    final, con ancho fijo para que no roben espacio a los iconos de página.
+  -->
+  <div class="tb-nube">
+    <!-- Nube D1: punto de estado + tap abre el panel -->
+    <button
+      type="button"
+      class="tb-chip"
+      class:ok={d1Status === 'success' || d1Status === 'idle'}
+      class:syncing={d1Status === 'syncing'}
+      class:err={d1Status === 'error' || d1Status === 'offline'}
+      onclick={abrirD1}
+      title={t('d1m.conectar.titulo')}
+      aria-label={t('d1m.conectar.titulo')}
+    >
+      <span class="tb-dot"></span>
+      <span class="tb-ico-sm">{@html ICONO_PAGINA['nube'] ?? ''}</span>
+    </button>
+
+    <!-- Drive: muestra el progreso de subida o la fecha del último respaldo -->
+    <button
+      type="button"
+      class="tb-chip tb-drive"
+      onclick={abrirDrive}
+      title={driveUp
+        ? t('ccards.subiendoDrive', { actual: fmtBytes(driveUp.loaded), total: fmtBytes(driveUp.total), pct: driveUp.pct })
+        : (driveUltimo.when
+          ? t('drawer.ultimoRespaldo', { momento: fmtMomento(driveUltimo.when), tam: driveUltimo.bytes ? ` · ${fmtBytes(driveUltimo.bytes)}` : '' })
+          : t('drawer.driveDesc'))}
+      aria-label={t('ccards.drive')}
+    >
+      {#if driveUp}
+        <span class="tb-ring" style="--pct: {driveUp.pct}"></span>
+        <span class="tb-pct">{driveUp.pct}%</span>
+      {:else}
+        <span class="tb-dot ok" class:ok={!!driveUltimo.when}></span>
+        <span class="tb-ico-sm">{@html ICONO_PAGINA['disco'] ?? ''}</span>
+      {/if}
+      {#if driveUp}
+        <span class="tb-bar"><span style="width: {driveUp.pct}%;"></span></span>
+      {/if}
+    </button>
+  </div>
+</div>
+
+<style>
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    /* 52px + safe-area. El `box-sizing: border-box` + `height` fijo es lo que
+       hace que el alto sea REAL y no 52px + safe-area por duplicado. */
+    height: calc(52px + env(safe-area-inset-top, 0px));
+    padding: calc(env(safe-area-inset-top, 0px) + 4px) 8px 4px;
+    box-sizing: border-box;
+    /* Vidrio: translúcido para que el `backdrop-filter` tenga algo que difuminar
+       (el contenido scrollea por DEBAJO porque la barra es `fixed`). */
+    background: var(--mobile-header-bg);
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: var(--blur);
+    border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", sans-serif;
+    color: var(--text-secondary);
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 10000;
+  }
+
+  .tb-logo {
+    width: 24px;
+    height: 24px;
+    border-radius: var(--radius-sm);
+    flex-shrink: 0;
+    margin-right: 2px;
+  }
+
+  /* Sin ícono de la app: los cinco botones son lo que hay que leer, y el logo
+     solo competía por ancho (la barra ya es un ícono de por sí). La identidad
+     sigue en el launcher y en el WelcomePage. */
+  .tb-paginas {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .tb-paginas::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+  .tb-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    flex: 1 1 0;
+    min-width: 44px;
+    /* 44px es el mínimo táctil cómodo en Android: por debajo los aciertos
+       fallan en dedos grandes. */
+    min-height: 44px;
+    padding: 4px 2px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-family: inherit;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 0.12s ease, background 0.12s ease;
+  }
+  .tb-btn:active { transform: scale(0.94); }
+  .tb-btn:hover:not(.act) { background: var(--bg-hover); color: var(--text-primary); }
+
+  /* Activo: se marca por COLOR (acento), no por relleno: los cinco botones
+     pesan lo mismo y el activo se lee sin gritar. */
+  .tb-btn.act {
+    background: transparent;
+    border-color: transparent;
+    color: var(--primary-color);
+    box-shadow: none;
+  }
+  .tb-btn.act .tb-ico, .tb-btn.act .tb-txt { color: var(--primary-color); }
+
+  .tb-ico {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 22px;
+    color: inherit;
+  }
+  .tb-ico :global(svg) { width: 20px; height: 20px; }
+
+  /* Etiqueta corta: en un teléfono el ancho manda, y el nombre completo de
+     "Configuración" no cabe al lado de cuatro iconos más. */
+  .tb-txt {
+    font-size: 0.58rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: inherit;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tb-nube {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    padding-left: 6px;
+    margin-left: 2px;
+    border-left: 1px solid var(--border);
+  }
+
+  .tb-chip {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 34px;
+    padding: 0 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+  }
+  .tb-chip:active { transform: scale(0.94); }
+  .tb-chip:hover { background: var(--bg-hover); }
+
+  .tb-ico-sm {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: inherit;
+  }
+  .tb-ico-sm :global(svg) { width: 16px; height: 16px; }
+
+  .tb-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--text-muted);
+    flex-shrink: 0;
+  }
+  .tb-chip.ok .tb-dot {
+    background: var(--primary-color);
+    box-shadow: 0 0 8px rgba(var(--primary-rgb), 0.5);
+  }
+  .tb-chip.syncing .tb-dot {
+    background: var(--primary-hover);
+    animation: tbPulse 1s ease-in-out infinite;
+  }
+  .tb-chip.err .tb-dot {
+    background: var(--text-secondary);
+    box-shadow: 0 0 8px rgba(var(--primary-rgb), 0.35);
+  }
+  @keyframes tbPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+  .tb-ring {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: conic-gradient(var(--primary-color) calc(var(--pct) * 1%), var(--border) 0);
+    -webkit-mask: radial-gradient(circle, transparent 45%, #000 47%);
+    mask: radial-gradient(circle, transparent 45%, #000 47%);
+    flex-shrink: 0;
+  }
+  .tb-pct { font-size: 0.58rem; color: var(--primary-color); font-weight: 700; }
+  .tb-bar {
+    position: absolute;
+    left: 9px;
+    right: 9px;
+    bottom: 3px;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--border);
+    overflow: hidden;
+  }
+  .tb-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: 1px;
+    background: var(--primary-color);
+    transition: width 0.15s ease;
+  }
+
+  /* En pantallas muy angostas se oculta el TEXTO de los botones y quedan solo los
+     iconos: es lo que mantiene los dos chips de nube dentro de la pantalla sin
+     que la fila scrollee. El `title` sigue estando para el tooltip. */
+  @media (max-width: 400px) {
+    .tb-txt { display: none; }
+    .tb-btn { min-width: 40px; }
+  }
+</style>
