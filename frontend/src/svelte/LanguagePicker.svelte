@@ -2,9 +2,9 @@
   /**
    * Selector de idioma (Español / English). Dos modos:
    *
-   *  - `flotante`: botón <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5h9"/><path d="M7 3v2.5"/><path d="M9.2 5.5c0 4-2.6 7.4-6.2 8.8"/><path d="M4.5 11c1.6 2.2 3.8 3.6 6.4 4.2"/><path d="M12.5 20.5l3.8-9.5 3.8 9.5"/><path d="M14 17.2h4.6"/></svg> fijo en la esquina con un popover. Es el que usa
-   *    WelcomePage: aparece en TODAS las vistas (portada, asistente, nube) y
-   *    en TODAS las plataformas, incluida Android.
+   *  - `flotante`: botón con el icono de idioma fijo en la esquina con un popover.
+   *    Es el que usa WelcomePage: aparece en TODAS las vistas (portada, asistente,
+   *    nube) y en TODAS las plataformas, incluida Android.
    *  - completo (sin props): chips siempre visibles, para Ajustes.
    *
    * Va en los MISMOS dos lugares que `BrowserPicker` (WelcomePage y Ajustes):
@@ -22,6 +22,20 @@
 
   let expandido = $state(false);
   const actual = $derived(getLocale());
+
+  /**
+   * Icono de "idioma" (A + glifo de traducción).
+   *
+   * Se inyecta con `{@html}` en vez de escribir los `<path>` sueltos dentro del
+   * `<svg>`: con los paths written a mano Svelte 5 los compilaba a un
+   * template string donde el SVG quedaba sin pintar (el boton se veia como un
+   * circulo VACIO). El patron `{@html}` es el mismo que usa `WelcomePage`
+   * (su snippet `icon`), que si dibuja bien.
+   */
+  const ICONO_IDIOMA =
+    '<path d="M2.5 5.5h9"/><path d="M7 3v2.5"/><path d="M9.2 5.5c0 4-2.6 7.4-6.2 8.8"/>' +
+    '<path d="M4.5 11c1.6 2.2 3.8 3.6 6.4 4.2"/>' +
+    '<path d="M12.5 20.5l3.8-9.5 3.8 9.5"/><path d="M14 17.2h4.6"/>';
 
   /** Las etiquetas se traducen con `t()`, no con `ETIQUETAS`: así el selector
    *  se lee en el idioma activo y el usuario reconoce el suyo. */
@@ -50,6 +64,20 @@
   });
 </script>
 
+{#snippet iconoIdioma()}
+  <svg
+    class="ic-idioma"
+    viewBox="0 0 24 24"
+    width="17"
+    height="17"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true">{@html ICONO_IDIOMA}</svg>
+{/snippet}
+
 {#if flotante}
   <!-- El botón va con `position: fixed` (ver la nota en el CSS): así queda
        anclado aunque la vista haga scroll. El popover es `absolute` contra
@@ -63,12 +91,12 @@
       aria-label={t('idioma.titulo')}
       aria-expanded={expandido}
     >
-      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5h9"/><path d="M7 3v2.5"/><path d="M9.2 5.5c0 4-2.6 7.4-6.2 8.8"/><path d="M4.5 11c1.6 2.2 3.8 3.6 6.4 4.2"/><path d="M12.5 20.5l3.8-9.5 3.8 9.5"/><path d="M14 17.2h4.6"/></svg>
+      {iconoIdioma()}
     </button>
     {#if expandido}
       <div class="lang-popover" role="dialog" aria-label={t('idioma.titulo')}>
         <div class="lang-pop-head">
-          <span class="lang-pop-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5h9"/><path d="M7 3v2.5"/><path d="M9.2 5.5c0 4-2.6 7.4-6.2 8.8"/><path d="M4.5 11c1.6 2.2 3.8 3.6 6.4 4.2"/><path d="M12.5 20.5l3.8-9.5 3.8 9.5"/><path d="M14 17.2h4.6"/></svg></span>
+          <span class="lang-pop-ico">{iconoIdioma()}</span>
           <span>{t('idioma.titulo')}</span>
         </div>
         <div class="lang-pop-list">
@@ -133,6 +161,11 @@
     -webkit-backdrop-filter: blur(14px);
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
     transition: all 0.2s ease;
+  }
+  /* El icono no debe encogerse ni estirarse dentro del boton circular. */
+  .ic-idioma {
+    display: block;
+    flex-shrink: 0;
   }
   .lang-float-btn:hover,
   .lang-float-btn.abierto {
