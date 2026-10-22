@@ -3080,14 +3080,12 @@ $effect(() => {
                  `draftMulti` no tenía forma de persistirse desde el teléfono. -->
             <BotonMod opts={optsGuardar} />
           {/if}
-          <!-- `flex:0 0 auto` solo importa en ESCRITORIO (en Android es un ítem de
-               rejilla): el chip NO debe encogerse, debe BAJAR entero a la línea
-               siguiente cuando la fila se queda sin ancho. El que cede espacio es
-               `.android-actions` (flex-shrink:1), que es lo que permite que su
-               flex-wrap:wrap interno entre en acción. Si este div encogera, el
-               `.btn-mod` de adentro (white-space:nowrap) se desbordaría en vez de
-               bajar. -->
-          <div class="pop-wrap" bind:this={popSinClasesEl} style="flex:0 0 auto;">
+          <!-- El boton de "Sin clases" va en un pop-wrap (es el ancla del
+               popover) y ese pop-wrap mide 100% por defecto: por eso lleva
+               width:auto, o se quedaba solo en la fila y empujaba los demas
+               botones al borde. Con lex:0 0 auto el chip no se encoge: baja
+               entero a la linea siguiente cuando la fila se queda sin ancho. -->
+          <div class="pop-wrap" bind:this={popSinClasesEl} style="flex:0 0 auto;width:auto">
             <BotonMod opts={{
               onclick: handleSinClasesClick,
               disabled: sinClasesGuardando || !selectedSeccion,
@@ -3944,6 +3942,11 @@ $effect(() => {
      padding: la fila pasa de 2×42px a ~36px y el alto liberado queda para el
      panel de asistencia. En escritorio la fila sigue siendo un flex que envuelve. */
   .android-actions{scrollbar-width:none;-ms-overflow-style:none;}
+  /* El pop-wrap del boton "Sin clases" mide 100% por defecto (ancho de la
+     columna), y eso lo dejaba SOLO en la fila: empujaba Limpiar, Rellenar y
+     Guardar contra el borde derecho. En la fila de acciones ocupa lo que
+     ocupa. */
+  .android-actions :global(.pop-wrap) { width: auto; }
   .android-actions::-webkit-scrollbar{display:none;width:0;height:0;}
   /* Rejilla Android. Se replica acá —en vez de reusar <BtnRail>— porque esta
      fila comparte markup con escritorio y lleva el `pop-wrap` de Sin Clases con
