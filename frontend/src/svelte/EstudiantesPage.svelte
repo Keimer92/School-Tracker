@@ -181,12 +181,14 @@ import SelectChip from "./SelectChip.svelte";
 
   // ── Popover de acciones (solo Android) ──
   //
-  // En el teléfono los cinco botones de la página (Nuevo, Importar, Exportar,
-  // Plantilla, Ayuda) en rejilla ocupaban dos filas y empujaban la lista hacia
-  // abajo. Se agrupan detrás de UN botón, igual que el popover de acciones de
-  // `NotasPage`: anclaje por coordenadas del disparador, panel portalizado a
-  // `<body>` (GOTCHA de `position: fixed` dentro de superficies glass), cierre
-  // al pulsar fuera, Escape, resize y botón atrás de Android.
+  // En el teléfono los cinco botones de la página en rejilla ocupaban dos filas
+  // y empujaban la lista hacia abajo. Ahora los TRES que se usan a diario
+  // (Nuevo, Importar, Exportar) viven como botones compactos en el riel de
+  // filtros, en la misma fila del último desplegable, y solo Plantilla y Ayuda
+  // quedan detrás de este popover, que sigue el patrón del de `NotasPage`:
+  // anclaje por coordenadas del disparador, panel portalizado a `<body>`
+  // (GOTCHA de `position: fixed` dentro de superficies glass), cierre al pulsar
+  // fuera, Escape, resize y botón atrás de Android.
   let popAcciones = $state<{ x: number; y: number } | null>(null);
   let popAccionesPanelEl = $state<HTMLDivElement | null>(null);
   let popAccionesBtn = $state<HTMLElement | null>(null);
@@ -199,8 +201,8 @@ import SelectChip from "./SelectChip.svelte";
     if (popAcciones) { cerrarPopAcciones(); return; }
     const r = popAccionesBtn?.getBoundingClientRect();
     if (!r) { console.warn('[Acciones] botón sin referencia; no se puede anclar el popover'); return; }
-    // Cinco filas de ~42 px + padding: si no cabe abajo, abre hacia arriba.
-    const alto = 258;
+    // Dos filas de ~42 px + padding: si no cabe abajo, abre hacia arriba.
+    const alto = 108;
     const ancho = 236;
     const abreArriba = r.bottom + alto > window.innerHeight && r.top > alto;
     popAcciones = {
@@ -1328,25 +1330,61 @@ function cambiarModo(id: string) {
           ]}
           onchange={(v) => setFilter('sexo', String(v))} />
       </div>
+      <!--
+        Acciones de la página (Android), EN EL RIEL y en la MISMA fila que el
+        último desplegable: en un teléfono de 360 px los cinco filtros dejan la
+        última celda de la rejilla libre, y ahí entran los tres botones que se
+        usan a diario (Nuevo, Importar, Exportar) más el disparador del popover
+        con el resto (Plantilla, Ayuda).
+
+        `grid-column: span 3` ocupa justo las celdas que sobran a la derecha del
+        último filtro; si el ancho de pantalla cambia el número de columnas y no
+        hay hueco, cae en su propia fila, que sigue siendo un lugar razonable.
+
+        Antes eran cinco `BotonMod` en rejilla (dos filas) o un solo botón
+        "Acciones" (todo escondido): las acciones principales no se descubrían.
+      -->
+      <div class="est-rail-acciones">
+        {#if esRetirados}
+          <button class="rail-btn info" type="button" disabled={exportando}
+            onclick={abrirModalExport} title={t('est.title.exportarCorto')}>
+            <span class="rb-ico" aria-hidden="true">{@html ICON.excel}</span>
+            {exportando ? t('est.btn.exportando') : t('est.btn.exportar')}
+          </button>
+        {:else}
+          <button class="rail-btn azul" type="button"
+            onclick={openAddModal} title={t('est.title.agregar')}>
+            <span class="rb-ico" aria-hidden="true">{@html ICON.mas}</span>
+            {t('est.btn.nuevo')}
+          </button>
+          <button class="rail-btn verde" type="button" disabled={isImporting}
+            onclick={handleImportExcel} title={t('est.title.importarExcelCorto')}>
+            <span class="rb-ico" aria-hidden="true">{@html ICON.carpeta}</span>
+            {isImporting ? t('est.btn.importando') : t('est.btn.importarCorto')}
+          </button>
+          <button class="rail-btn info" type="button" disabled={exportando}
+            onclick={abrirModalExport} title={t('est.title.exportarCorto')}>
+            <span class="rb-ico" aria-hidden="true">{@html ICON.excel}</span>
+            {exportando ? t('est.btn.exportando') : t('est.btn.exportar')}
+          </button>
+          <!-- Plantilla y Ayuda: se consultan de vez en cuando, no en cada
+               sesión, así que viven detrás de este disparador. -->
+          <button class="rail-btn solo" type="button" bind:this={popAccionesBtn}
+            onclick={togglePopAcciones} aria-label={t('est.btn.acciones')}
+            aria-haspopup="menu" aria-expanded={!!popAcciones}
+            title={t('est.title.acciones')}>
+            {@html ICON.puntos}
+          </button>
+        {/if}
+      </div>
     </FiltroRail>
     <!--
-      Barra de acciones (Android): las cinco acciones de la página viven detrás
-      de UN botón que abre un popover (mismo patrón que `NotasPage`). Antes eran
-      cinco `BotonMod` en rejilla, ocupaban dos filas y empujaban la lista.
-
-      A la derecha, la selección masiva como enlaces mínimos: es una acción
-      sobre la lista, no un destino de la página, y así no le roba altura.
+      Selección masiva (Android): enlaces mínimos en su PROPIA fila, alineados a
+      la derecha. Es una acción sobre la lista, no un destino de la página: no
+      puede robarle altura a los filtros ni mezclarse con los chips de resumen.
     -->
-    <div class="est-barra-acciones">
-      <BotonMod bind:ref={popAccionesBtn} opts={{
-        onclick: togglePopAcciones,
-        icono: popAcciones ? '' : '⋯',
-        etiqueta: t('est.btn.acciones'),
-        tono: 'violeta',
-        sub: esRetirados ? t('est.sub.estudCorto', { n: stats.total }) : t('est.sub.enFiltroCorto', { n: stats.total }),
-        title: t('est.title.acciones'),
-      }} />
-      {#if filteredStudents.length > 0}
+    {#if filteredStudents.length > 0}
+      <div class="est-mini-fila">
         <div class="est-mini">
           {#if esRetirados}
             <button class="mini-btn go" type="button" disabled={reactivando}
@@ -1368,8 +1406,8 @@ function cambiarModo(id: string) {
             <button class="mini-btn" type="button" onclick={selectAllFiltered}>{t('est.btn.seleccionar')}</button>
           {/if}
         </div>
-      {/if}
-    </div>
+      </div>
+    {/if}
 
   {:else}
   <FilterContainer {isMobile}>
@@ -1476,10 +1514,12 @@ function cambiarModo(id: string) {
   {/if}
 
   <!--
-    Popover de acciones de Android (Nuevo / Importar / Exportar / Plantilla /
-    Ayuda). Va portalizado a `<body>` y anclado a las coordenadas del botón: así
-    no lo recorta ningún `overflow` ni lo confina el `backdrop-filter` de una
-    superficie glass (ver GOTCHA `position: fixed`).
+    Popover de acciones de Android (Plantilla / Ayuda). Los botones de uso
+    diario (Nuevo, Importar, Exportar) están en el riel de filtros; acá solo
+    queda lo que se consulta de vez en cuando. Va portalizado a `<body>` y
+    anclado a las coordenadas del disparador: así no lo recorta ningún
+    `overflow` ni lo confina el `backdrop-filter` de una superficie glass (ver
+    GOTCHA `position: fixed`).
   -->
   {#if popAcciones}
     <div
@@ -1492,59 +1532,22 @@ function cambiarModo(id: string) {
         border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-lg);
         padding: 0.35rem; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px;"
     >
-      {#if esRetirados}
-        <!-- En RETIRADOS la única acción es exportar: registrar, importar,
-             plantilla y ayuda no tienen sentido sobre gente que ya no cursa. -->
-        <button class="pop-item info" role="menuitem" type="button" disabled={exportando}
-          onclick={() => accionPop(abrirModalExport)} title={t('est.title.exportarCorto')}>
-          <span class="pi-ico" aria-hidden="true">{@html ICON.excel}</span>
-          <span class="pi-txt">
-            <span class="pi-tit">{exportando ? t('est.btn.exportando') : t('est.btn.exportar')}</span>
-            <span class="pi-sub">{t('est.sub.estudCorto', { n: stats.total })}</span>
-          </span>
-        </button>
-      {:else}
-        <button class="pop-item azul" role="menuitem" type="button"
-          onclick={() => accionPop(openAddModal)} title={t('est.title.agregar')}>
-          <span class="pi-ico" aria-hidden="true">{@html ICON.mas}</span>
-          <span class="pi-txt">
-            <span class="pi-tit">{t('est.btn.nuevo')}</span>
-            <span class="pi-sub">{t('est.sub.enFiltroCorto', { n: stats.total })}</span>
-          </span>
-        </button>
-        <button class="pop-item verde" role="menuitem" type="button" disabled={isImporting}
-          onclick={() => accionPop(handleImportExcel)} title={t('est.title.importarExcelCorto')}>
-          <span class="pi-ico" aria-hidden="true">{@html ICON.carpeta}</span>
-          <span class="pi-txt">
-            <span class="pi-tit">{isImporting ? t('est.btn.importando') : t('est.btn.importarCorto')}</span>
-            <span class="pi-sub">{t('est.sub.enBaseCorto', { n: students.length })}</span>
-          </span>
-        </button>
-        <button class="pop-item info" role="menuitem" type="button" disabled={exportando}
-          onclick={() => accionPop(abrirModalExport)} title={t('est.title.exportarCorto')}>
-          <span class="pi-ico" aria-hidden="true">{@html ICON.excel}</span>
-          <span class="pi-txt">
-            <span class="pi-tit">{exportando ? t('est.btn.exportando') : t('est.btn.exportar')}</span>
-            <span class="pi-sub">{t('est.sub.estudCorto', { n: stats.total })}</span>
-          </span>
-        </button>
-        <button class="pop-item violeta" role="menuitem" type="button"
-          onclick={() => accionPop(handleDownloadTemplate)} title={t('est.title.plantilla')}>
-          <span class="pi-ico" aria-hidden="true">{@html ICON.libro}</span>
-          <span class="pi-txt">
-            <span class="pi-tit">{t('est.btn.plantilla')}</span>
-            <span class="pi-sub">{t('est.sub.formatoCorto')}</span>
-          </span>
-        </button>
-        <button class="pop-item ambar" role="menuitem" type="button"
-          onclick={() => accionPop(() => showImportHelp = true)} title={t('est.title.ayuda')}>
-          <span class="pi-ico" aria-hidden="true">{@html ICON.alerta}</span>
-          <span class="pi-txt">
-            <span class="pi-tit">{t('est.btn.ayuda')}</span>
-            <span class="pi-sub">{t('est.sub.formatoExcel')}</span>
-          </span>
-        </button>
-      {/if}
+      <button class="pop-item violeta" role="menuitem" type="button"
+        onclick={() => accionPop(handleDownloadTemplate)} title={t('est.title.plantilla')}>
+        <span class="pi-ico" aria-hidden="true">{@html ICON.libro}</span>
+        <span class="pi-txt">
+          <span class="pi-tit">{t('est.btn.plantilla')}</span>
+          <span class="pi-sub">{t('est.sub.formatoCorto')}</span>
+        </span>
+      </button>
+      <button class="pop-item ambar" role="menuitem" type="button"
+        onclick={() => accionPop(() => showImportHelp = true)} title={t('est.title.ayuda')}>
+        <span class="pi-ico" aria-hidden="true">{@html ICON.alerta}</span>
+        <span class="pi-txt">
+          <span class="pi-tit">{t('est.btn.ayuda')}</span>
+          <span class="pi-sub">{t('est.sub.formatoExcel')}</span>
+        </span>
+      </button>
     </div>
   {/if}
 
@@ -2418,21 +2421,68 @@ function cambiarModo(id: string) {
   .rchip.f { color: var(--sexo-f, #f472b6); background: color-mix(in srgb, var(--sexo-f, #f472b6) 14%, transparent); border-color: color-mix(in srgb, var(--sexo-f, #f472b6) 34%, transparent); }
   .rchip.m { color: var(--sexo-m, #60a5fa); background: color-mix(in srgb, var(--sexo-m, #60a5fa) 14%, transparent); border-color: color-mix(in srgb, var(--sexo-m, #60a5fa) 34%, transparent); }
 
-  /* ---------- Barra de acciones de Android ----------
-     Un solo botón (popover) a la izquierda y la selección masiva como enlaces
-     mínimos a la derecha. Nada de rejillas de cinco botones. */
-  .est-barra-acciones {
+  /* ---------- Acciones en el riel de filtros (Android) ----------
+     Los tres botones de uso diario ocupan las celdas que sobran a la derecha
+     del último desplegable (`grid-column: span 3`), con la MISMA altura que los
+     `SelectMac` del riel (32 px) para que la fila se lea como una sola barra.
+     El acento va SOLO en el icono: el texto se queda en el color primario, que
+     es la regla del design system (nada de fondos ni textos de color). */
+  .est-rail-acciones {
+    grid-column: span 3;
     display: flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: 0.18rem;
+    min-width: 0;
     flex-wrap: wrap;
-    margin-bottom: 0.4rem;
   }
-  .est-barra-acciones :global(.btn-mod) {
-    min-height: 32px;
-    padding: 0 0.5rem;
+  .rail-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.18rem;
+    height: 32px;
+    min-width: 0;
+    padding: 0 0.35rem;
     border-radius: var(--radius-sm);
-    font-size: 0.74rem;
+    border: 1px solid var(--border);
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 0.64rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+  }
+  .rail-btn:hover:not(:disabled) { border-color: var(--border-hover); background: var(--bg-hover); }
+  .rail-btn:active:not(:disabled) { background: var(--bg-tertiary); }
+  .rail-btn:disabled { opacity: 0.45; cursor: default; }
+  .rb-ico { display: flex; align-items: center; }
+  .rb-ico :global(svg) { width: 13px; height: 13px; }
+  .rail-btn.azul .rb-ico { color: var(--primary-color); }
+  .rail-btn.verde .rb-ico { color: var(--success); }
+  .rail-btn.info .rb-ico { color: var(--info); }
+  /* Disparador del popover (Plantilla / Ayuda): solo el icono de puntos, sin
+     caja, para que no compita con los tres botones de verdad. */
+  .rail-btn.solo {
+    width: 28px;
+    padding: 0;
+    border-color: transparent;
+    background: transparent;
+    color: var(--text-secondary);
+  }
+  .rail-btn.solo:hover:not(:disabled) { color: var(--text-primary); border-color: var(--border); }
+  .rail-btn.solo :global(svg) { width: 16px; height: 16px; stroke-width: 2.4; }
+
+  /* ---------- Selección masiva (Android) ----------
+     Su PROPIA fila, alineada a la derecha: son enlaces mínimos que actúan sobre
+     la lista, no destinos de la página. Compartir fila con los filtros los
+     volvía ilegibles y separarlos de la lista los hacía invisibles. */
+  .est-mini-fila {
+    display: flex;
+    justify-content: flex-end;
+    margin: -0.15rem 0 0.4rem;
   }
   .est-mini {
     display: flex;
