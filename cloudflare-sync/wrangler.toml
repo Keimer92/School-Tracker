@@ -39,9 +39,19 @@ id = "6114e848035443e395b739218cc6f506"
 
 # Registro/login de usuarios (email -> schoolKey, perfil, rol)
 # ⚠️  ID DE LA INSTANCIA ANTERIOR (mismo aviso que arriba).
+# USERS PROPIO de esta app (Go + Wails v3).
+#
+# El worker VIEJO (schooltracker-d1-sync, el de la app Tauri) usa el namespace
+# "a4ebcfe5…", y ahí vive la schoolKey que el Tauri usa para ese usuario
+# (9f6e1b3d…7774c). Si esta app usara el MISMO namespace, el login con
+# Google devolvería esa llave y la app apuntaría a un namespace VACÍO en la D1
+# nueva (donde los datos están bajo la llave del archivo .key).
+#
+# Con un namespace propio, esta app tiene su propia credencial por usuario y
+# la app Tauri sigue usando la suya, sin que una toque a la otra.
 [[kv_namespaces]]
 binding = "USERS"
-id = "a4ebcfe59f9e4e5f8fa905397b9390e6"
+id = "85298d150c6a42ee90487dc298d826e0"
 
 # Releases del auto-actualizador (manifest + binarios).
 # El manifiesto vive en la clave `manifest` y los binarios en `file:<nombre>`.
