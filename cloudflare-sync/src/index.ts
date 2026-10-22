@@ -656,49 +656,82 @@ async function route(req: Request, env: Env): Promise<Response> {
 
     try {
       // ── Endpoints públicos (no requieren schoolKey) ──
-          if (req.method === 'GET' && path === '/ping') {
-              return jsonCors({ ok: true, serverTime: new Date().toISOString() });
-          }
+      if (req.method === 'GET' && path === '/ping') {
+        return jsonCors({ ok: true, serverTime: new Date().toISOString() });
+      }
 
-          // -- Releases del auto-actualizador --------------------------------
-          //
-          // El manifiesto (JSON) y los binarios viven en el KV `RELEASES`: el
-          // manifiesto en la clave `manifest` y cada binario en `file:<nombre>`.
-          // Los sube `scripts/publicar-release.mjs`.
-          //
-          // El updater de la app (internal/updater) consulta `/release.json` y
-          // descarga el binario desde `/release/<archivo>`.
-          if (req.method === 'GET' && path === '/release.json') {
-              const raw = await env.RELEASES.get('manifest');
-              if (!raw) {
-                  return json({ error: 'Todavia no hay ninguna release publicada' }, 404);
-              }
-              return new Response(raw, {
-                  headers: {
-                      'Content-Type': 'application/json; charset=utf-8',
-                      'Cache-Control': 'no-store',
-                  },
-              });
-          }
-          if (req.method === 'GET' && path.startsWith('/release/')) {
-              const nombre = decodeURIComponent(path.slice('/release/'.length));
-              // Solo nombres de archivo simples: evita que se usen como ruta.
-              if (!/^[A-Za-z0-9._-]+$/.test(nombre)) {
-                  return json({ error: 'nombre de archivo invalido' }, 400);
-              }
-              const objeto = await env.RELEASES.getWithMetadata('file:' + nombre, 'stream');
-              if (!objeto.value) {
-                  return json({ error: 'no encontrado' }, 404);
-              }
-              return new Response(objeto.value, {
-                  headers: {
-                      'Content-Type': 'application/octet-stream',
-                  'Content-Length': String((objeto.metadata as { size?: number }).size ?? 0),
-                      'Content-Disposition': 'attachment; filename="' + nombre + '"',
-                      'Cache-Control': 'public, max-age=3600',
-                  },
-              });
-          }
+      // -- Enlace profundo por QR ------------------------------------------
+      //
+      // `GET /conectar?key=<schoolKey>` responde con un 302 al esquema de la
+      // app: `schooltracker://conectar?key=...&worker=...`.
+      //
+      // Existe para que el QR que muestra la app apunte a una URL **https**:
+      // las camaras de los telefonos no abren QR con esquemas propios
+      // (`schooltracker://`), pero si siguen un https y el servidor responde
+      // con el redirect. Asi el mismo QR sirve para iOS, Android y escritorio.
+      if (req.method === 'GET' && path === '/conectar') {
+        const key = (url.searchParams.get('key') || '').trim();
+        // Solo se aceptan claves con la forma de una schoolKey: evita que la
+        // ruta se use para redirigir a cualquier parte.
+        if (!/^[A-Za-z0-9_-]{8,64}$/.test(key)) {
+          return new Response('Clave invalida', { status: 400 });
+        }
+        const destino = 'schooltracker://conectar?key=' + encodeURIComponent(key) +
+          '&worker=' + encodeURIComponent(url.origin);
+        return new Response(null, {
+          status: 302,
+          headers: {
+            'Location': destino,
+            'Cache-Control': 'no-store',
+          },
+        });
+      }
+
+      // -- Releases del auto-actualizador --------------------------------
+      //
+      // El manifiesto (JSON) y los binarios viven en el KV `RELEASES`: el
+      // manifiesto en la clave `manifest` y cada binario en `file:<nombre>`.
+      // Los sube `scripts/publicar-release.mjs`.
+      //
+      // El updater de la app (internal/updater) consulta `/release.json` y
+      // descarga el binario desde `/release/<archivo>`.
+      if (req.method === 'GET' && path === '/release.json') {
+        const raw = await env.RELEASES.get('manifest');
+        if (!raw) {
+          return json({ error: 'Todavia no hay ninguna release publicada' }, 404);
+        }
+        return new Response(raw, {
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'no-store',
+          },
+        });
+      }
+      if (req.method === 'GET' && path.startsWith('/release/')) {
+        const nombre = decodeURIComponent(path.slice('/release/'.length));
+        // Solo nombres de archivo simples: evita que se usen como ruta.
+        if (!/^[A-Za-z0-9._-]+$/.test(nombre)) {
+          return json({ error: 'nombre de archivo invalido' }, 400);
+        }
+        const objeto = await env.RELEASES.getWithMetadata('file:' + nombre, 'stream');
+        if (!objeto.value) {
+          return json({ error: 'no encontrado' }, 404);
+        }
+        // `metadata` es null si la clave se subio sin metadatos (lo que
+        // hace `wrangler kv key put`): en ese caso no se manda Content-Length
+        // y la respuesta va por chunked. El updater usa el tamano del
+        // MANIFIESTO, no el de la cabecera.
+        const meta = (objeto.metadata ?? {}) as { size?: number };
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/octet-stream',
+          'Content-Disposition': 'attachment; filename="' + nombre + '"',
+          'Cache-Control': 'public, max-age=3600',
+        };
+        if (typeof meta.size === 'number' && meta.size > 0) {
+          headers['Content-Length'] = String(meta.size);
+        }
+        return new Response(objeto.value, { headers });
+      }
 
       // ── Auth/registro NO requiere schoolKey ──
       if (path === '/auth') {

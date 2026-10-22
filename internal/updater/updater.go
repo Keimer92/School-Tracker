@@ -54,14 +54,17 @@ import (
 // releaseURL es la URL del MANIFIESTO de releases (un JSON con la versión
 // nueva y los artefactos a descargar).
 //
-// ⚠️ TODO(keimer): cambiar esta URL al publicar el repo. El valor por defecto
-// es un placeholder: apunta a la carpeta de releases de GitHub, que NO sirve un
-// manifiesto. Hay que publicarlo en un sitio accesible (GitHub Pages, el
-// "latest.json" de una release, un bucket…) y apuntar acá.
+// La URL es la del WORKER: el manifiesto y los binarios se publican en el KV
+// `RELEASES` del mismo worker que ya sirve el sync (ver
+// `cloudflare-sync/scripts/publicar-release.mjs` y las rutas `/release.json` y
+// `/release/<archivo>` del worker).
+//
+// Publicar una release es: `wails3 build` y después
+// `node cloudflare-sync/scripts/publicar-release.mjs --version <x.y.z> --exe bin/school-tracker.exe`.
 //
 // También se puede sobreescribir SIN recompilar con la variable de entorno
 // `SCHOOL_TRACKER_UPDATE_URL` (útil para probar contra un servidor local).
-const releaseURL = "https://github.com/keimer/school-tracker/releases/latest/download"
+const releaseURL = "https://schooltracker-go-wails-v3.pedroluisnfc.workers.dev/release.json"
 
 // envReleaseURL es la variable de entorno que pisa `releaseURL`.
 const envReleaseURL = "SCHOOL_TRACKER_UPDATE_URL"

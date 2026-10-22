@@ -22,12 +22,16 @@
 // ⚠️ El limite de KV por valor es 25 MB: el `.exe` tiene que entrar.
 //    Con `-trimpath -ldflags "-w -s"` (la build de release) entra de sobra.
 
-import { execFileSync } from 'node:child_process';
+import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { basename, resolve } from 'node:path';
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const RAIZ = resolve(new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+// `fileURLToPath` y no `URL.pathname`: en Windows el pathname viene
+// percent-encoded ("%20" por los espacios) y la ruta no existe.
+const RAIZ = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
 function arg(nombre, porDefecto) {
   const i = process.argv.indexOf('--' + nombre);
@@ -65,20 +69,16 @@ console.log(`Release ${version}`);
 console.log(`  binario: ${exe} (${(tamArchivo / 1024 / 1024).toFixed(1)} MB)`);
 console.log(`  sha256:  ${sha256}`);
 
-function kvPut(clave, valor, rutaArchivo) {
-  const args = [
-    '--yes', 'wrangler', 'kv', 'key', 'put',
-    '--binding', 'RELEASES',
-    '--remote',
-    clave,
-  ];
-  if (rutaArchivo) args.push('--path', rutaArchivo);
-  else args.push(valor);
-  execFileSync('npx', args, { cwd: RAIZ, stdio: 'inherit' });
+function kvPut(clave, rutaArchivo) {
+  // Se usa `execSync` (con shell) y no `execFileSync`: en Windows `npx` es un
+  // `.cmd`, que Node no puede ejecutar sin shell. Las comillas protegen las
+  // rutas con espacios ("C:\Mis Proyectos\...").
+  const cmd = `npx --yes wrangler kv key put --binding RELEASES --remote "${clave}" --path "${rutaArchivo}"`;
+  execSync(cmd, { cwd: RAIZ, stdio: 'inherit' });
 }
 
 console.log('\n1/2  subiendo el binario...');
-kvPut('file:' + nombre, null, exe);
+kvPut('file:' + nombre, exe);
 
 const publicado = new Date().toISOString();
 const manifiesto = {
@@ -100,7 +100,11 @@ const manifiesto = {
 };
 
 console.log('\n2/2  subiendo el manifiesto...');
-kvPut('manifest', JSON.stringify(manifiesto, null, 2));
+// El manifiesto va por `--path` (archivo temporal): pasarlo como argumento de
+// linea de comandos rompe con las comillas del JSON.
+const manifiestoPath = join(tmpdir(), 'schooltracker-release-manifest.json');
+writeFileSync(manifiestoPath, JSON.stringify(manifiesto, null, 2), 'utf8');
+kvPut('manifest', manifiestoPath);
 
 console.log('\nListo.');
 console.log('  manifiesto: ' + workerUrl + '/release.json');

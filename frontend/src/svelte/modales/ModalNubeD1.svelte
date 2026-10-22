@@ -22,6 +22,7 @@
   import { d1SyncService, d1SyncManager, SYNC_PERIODICO_MIN, type D1Config } from '../../lib/d1SyncService';
   import { invalidateD1Cache, setD1Connected } from '../../lib/syncService';
   import { importarKeyDesdeArchivo } from '../../lib/d1KeyImport';
+  import { qrSVG, urlDeConexion } from '../../lib/qr';
   import { d1Conectado } from '../../lib/d1Connection.svelte';
   import { isCloudPanelOpen, closeCloudPanel } from '../../lib/cloudPanels.svelte';
   import { t, getLocale } from '../../lib/i18n.svelte';
@@ -51,6 +52,31 @@
   let usageError = $state('');
   let usageRequestId = 0;
 
+  /**
+   * QR para compartir la conexion con otro dispositivo.
+   *
+   * El QR NO apunta al esquema `schooltracker://` (las camaras de los
+   * telefonos no lo abren) sino a `<worker>/conectar?key=...`, que el worker
+   * redirige (302) al esquema de la app. Asi el telefono abre la app solo.
+   */
+  let mostrarQR = $state(false);
+  let qrCopiado = $state(false);
+  const urlConexion = $derived(
+    d1Cfg?.workerUrl && d1Cfg?.schoolKey ? urlDeConexion(d1Cfg.workerUrl, d1Cfg.schoolKey) : ''
+  );
+  const svgQR = $derived(urlConexion ? qrSVG(urlConexion, { tam: 200 }) : '');
+
+  async function copiarLinkConexion() {
+    if (!urlConexion) return;
+    try {
+      await navigator.clipboard.writeText(urlConexion);
+      qrCopiado = true;
+      setTimeout(() => (qrCopiado = false), 1600);
+    } catch (e) {
+      console.warn('[QR] no se pudo copiar el link:', e);
+    }
+  }
+
   /** Filled by `d1SyncService` in `window.__d1LastError`. */
   let d1ErrorDetalle = $state('');
 
@@ -69,6 +95,7 @@
     copiar: SVG('<rect x="9" y="9" width="11" height="11" rx="2.6"/><path d="M5.5 15H5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5h8.5A1.5 1.5 0 0 1 15 5v.5"/>', 16),
     check: SVG('<path d="m4.6 12.6 4.9 4.9L19.4 6.6"/>', 16),
     llave: SVG('<circle cx="8" cy="12" r="3.6"/><path d="M11.6 12H21M18 12v3.2M15.2 12v2.4"/>', 16),
+    qr: SVG('<path d="M3.5 3.5h7v7h-7zM13.5 3.5h7v7h-7zM3.5 13.5h7v7h-7z"/><path d="M6 6h2v2H6zM16 6h2v2h-2zM6 16h2v2H6z"/><path d="M13.5 13.5h3v3h-3zM17.5 13.5h3v3h-3zM13.5 17.5h3v3h-3zM17.5 17.5h3v3h-3z"/>', 16),
     aviso: SVG('<path d="M12 4.3 2.9 20h18.2z"/><path d="M12 10.2v4"/><path d="M12 17.2h.01"/>', 16),
     error: SVG('<circle cx="12" cy="12" r="8.8"/><path d="M12 7.6v5"/><path d="M12 16.1h.01"/>', 16),
     reloj: SVG('<circle cx="12" cy="12" r="8.6"/><path d="M12 7.3V12l3.1 1.9"/>', 15),
@@ -484,6 +511,40 @@
         </div>
       </div>
 
+      <!--
+        QR para pasar la conexion a otro dispositivo (el telefono lo escanea y
+        la app se abre sola con la clave puesta).
+      -->
+      <button
+        class="btn-secundario qr-boton"
+        onclick={() => (mostrarQR = !mostrarQR)}
+        disabled={!urlConexion}
+        type="button"
+        aria-expanded={mostrarQR}
+      >
+        <span class="ic">{@html ICONO.qr}</span>
+        <span>{t(mostrarQR ? 'd1m.qrOcultar' : 'd1m.qrVer')}</span>
+      </button>
+
+      {#if mostrarQR && svgQR}
+        <div class="qr-panel">
+          <div class="qr-imagen">{@html svgQR}</div>
+          <p class="qr-texto">{t('d1m.qrDesc')}</p>
+          <div class="qr-link">
+            <code class="mono">{urlConexion}</code>
+            <button
+              class="btn-copiar"
+              onclick={copiarLinkConexion}
+              type="button"
+              aria-label={t('rep.copiar.btn')}
+              title={t('rep.copiar.btn')}
+            >
+              <span class="ic" class:es-check={qrCopiado}>{@html qrCopiado ? ICONO.check : ICONO.copiar}</span>
+            </button>
+          </div>
+        </div>
+      {/if}
+
       <button class="btn-secundario importar" onclick={importarKey} disabled={isImporting} type="button">
         <span class="ic">{@html ICONO.llave}</span>
         <span>{isImporting ? sinEmoji(t('d1m.importando')) : sinEmoji(t('d1m.importar'))}</span>
@@ -856,6 +917,49 @@
 
   .btn-secundario.importar { margin-top: 0.6rem; width: 100%; }
 
+  /* ---------- QR para compartir la conexion ---------- */
+  .qr-boton { margin-top: 0.5rem; width: 100%; }
+  .qr-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.6rem;
+    margin-top: 0.6rem;
+    padding: 0.85rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 12px);
+    background: var(--bg-tertiary, rgba(127, 127, 127, 0.08));
+  }
+  .qr-imagen {
+    background: #fff;
+    padding: 0.5rem;
+    border-radius: var(--radius-sm, 7px);
+    line-height: 0;
+  }
+  .qr-imagen :global(svg) { display: block; }
+  .qr-texto {
+    margin: 0;
+    font-size: 0.75rem;
+    line-height: 1.45;
+    color: var(--text-secondary);
+    text-align: center;
+  }
+  .qr-link {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    width: 100%;
+    min-width: 0;
+  }
+  .qr-link code {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.7rem;
+    color: var(--text-muted);
+  }
   /* ---------- Estado vacío ---------- */
   .vacio { text-align: center; padding: 0.75rem 0.25rem 0.5rem; }
   .vacio-ico {
