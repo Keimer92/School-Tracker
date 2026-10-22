@@ -978,8 +978,27 @@ notas, 2.408 asistencias) y **round-trip**: un cambio hecho en D1 "como otro
 dispositivo" llega al pull local y se aplica con el upsert por clave de negocio,
 conservando el id local.
 
-## Auto-actualización (el updater)
-`internal/updater` implementa el ciclo `check → download → install` con el
+## La versión vive en CUATRO lugares (no se olvide ninguno)
+
+Al publicar una release hay que bumpar los cuatro, o el auto-actualizador y el
+instalador van a mostrar versiones distintas:
+
+| Lugar | Archivo | Dónde se ve |
+|---|---|---|
+| `const version` | `main.go` | la que compara el updater con el manifiesto |
+| `INFO_PRODUCTVERSION` | `build/windows/nsis/project.nsi` | la versión del **instalador** |
+| `file_version` / `ProductVersion` | `build/windows/info.json` | la versión del **.exe** (recurso `VS_VERSION_INFO`) |
+| `versionName` / `versionCode` | `build/android/app/build.gradle` | la versión del **APK** |
+
+⚠️ El `versionName` del APK y el `versionCode` los usa Android para las
+actualizaciones: el `versionCode` tiene que **subir** en cada publicación.
+
+⚠️ `makensis` (NSIS) no viene en el PATH cuando se instala con
+`winget install NSIS.NSIS` (lo deja en `C:\Program Files (x86)\NSIS`): por eso
+la tarea `windows:create:nsis:installer` busca el binario en el PATH **y** en
+las rutas estándar (var `MAKENSIS` del `build/windows/Taskfile.yml`).
+
+## Auto-actualización (el updater)`internal/updater` implementa el ciclo `check → download → install` con el
 `pkg/updater` de Wails v3. **El manifiesto de releases lo sirve el WORKER**, en
 el KV `RELEASES`:
 
