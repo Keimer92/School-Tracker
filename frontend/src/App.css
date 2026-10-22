@@ -125,7 +125,7 @@ html, body {
   --bg-primary: #1c1c1e;
   --bg-secondary: #2c2c2e;
   --bg-tertiary: rgba(255, 255, 255, 0.08);
-  --bg-elevated: rgba(58, 58, 60, 0.82);
+  --bg-elevated: rgba(38, 38, 40, 0.95);
   --bg-hover: rgba(255, 255, 255, 0.06);
   --bg-active: rgba(255, 255, 255, 0.1);
 
@@ -155,7 +155,7 @@ html, body {
   --input-focus-border: #0a84ff;
 
   --toast-bg: rgba(58, 58, 60, 0.94);
-  --modal-overlay: rgba(0, 0, 0, 0.5);
+  --modal-overlay: rgba(0, 0, 0, 0.55);
   --scrollbar-thumb: rgba(255, 255, 255, 0.22);
 
   --table-row-even: rgba(255, 255, 255, 0.03);
@@ -179,7 +179,7 @@ html, body {
   --bg-primary: #f2f2f5;
   --bg-secondary: #ffffff;
   --bg-tertiary: rgba(0, 0, 0, 0.05);
-  --bg-elevated: rgba(255, 255, 255, 0.86);
+  --bg-elevated: rgba(252, 252, 253, 0.97);
   --bg-hover: rgba(0, 0, 0, 0.04);
   --bg-active: rgba(0, 0, 0, 0.08);
 
@@ -206,7 +206,7 @@ html, body {
   --input-focus-border: #007aff;
 
   --toast-bg: rgba(255, 255, 255, 0.94);
-  --modal-overlay: rgba(0, 0, 0, 0.32);
+  --modal-overlay: rgba(0, 0, 0, 0.38);
   --scrollbar-thumb: rgba(0, 0, 0, 0.22);
 
   --table-row-even: rgba(0, 0, 0, 0.02);
@@ -3337,7 +3337,6 @@ select:focus {
   color: var(--text-primary);
 }
 
-/* ---------- Toasts ---------- */
   /* ---------- Aviso flotante (toast) ----------
      Estilo macOS: tarjeta con icono por tipo (exito / error / aviso / info).
      Antes el unico rasgo de color era un borde izquierdo de 3 px, que con un
