@@ -1389,12 +1389,12 @@
           un problema de uno pareciera del otro. Ahora la tarjeta abre una vista
           con las cuatro vías para llegar al namespace:
 
-            • credencial ya guardada → restaurar directo (un toque)
-            • Google en el navegador → la clave llega sola (automático)
+            · credencial ya guardada → restaurar directo (un toque)
+            · Google en el navegador → la clave llega sola (automático)
             · archivo .key          → equipo nuevo, sin Google
             · pegar la clave a mano → si no tenés el archivo
 
-          En las cuatro, la schoolKey es la credencial. Google no aparece.
+          En las cuatro, la `schoolKey` es la credencial. Google no aparece.
         -->
         <button class="welcome-card card-nube" class:android={isAndroidMobile} onclick={() => { viewNube = true; errorMsg = ''; }} disabled={loading}>
           <div class="welcome-card-icon">{@render icon('cloud', 26)}</div>
