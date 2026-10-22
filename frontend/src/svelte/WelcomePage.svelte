@@ -1952,8 +1952,20 @@
     user-select: none; -webkit-user-drag: none; flex-shrink: 0;
   }
   .welcome-logo-sm { width: 44px; height: 44px; border-radius: var(--radius-sm); }
-  .loading-spin { animation: floatY 2.6s ease-in-out infinite; width: 72px !important; height: 72px !important; border-radius: var(--radius-lg) !important; }
-  .loading-spin img { border-radius: var(--radius-lg) !important; }
+  /* El logo del cartelito de "cargando" se dimensiona con el CONTENEDOR: sin esto
+     el <img> se dibuja a su tamaño natural (256 px) y se sale de la tarjeta,
+     tapando el mensaje (parecía que la app estaba colgada). */
+  .loading-spin {
+    animation: floatY 2.6s ease-in-out infinite;
+    width: 72px !important; height: 72px !important;
+    border-radius: var(--radius-lg) !important;
+    overflow: hidden; background: var(--bg-tertiary);
+  }
+  .loading-spin img {
+    width: 100%; height: 100%;
+    object-fit: contain;
+    border-radius: var(--radius-lg) !important;
+  }
   @keyframes floatY { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 
   .welcome-title {
