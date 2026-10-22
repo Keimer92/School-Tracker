@@ -377,6 +377,60 @@
     }
   }
 
+  /**
+   * Opcion 1 de la portada (CLOUDFLARE): iniciar sesion con Google en el
+   * NAVEGADOR y que el Worker devuelva la `schoolKey`.
+   *
+   * Es la forma AUTOMATICA de obtener la clave: el navegador hace el login y
+   * la app captura la clave sola, sin escribirla y sin necesitar el archivo
+   * `.key`. En escritorio `gd_open_auth_webview` abre el navegador del
+   * sistema; en Android, el selector nativo de Google.
+   *
+   * A diferencia de `handleDriveLogin` (que restaura el archivo de Drive),
+   * aqui NO se pone `skipSync`: lo que se quiere es dejar la nube
+   * configurada y sincronizada, y despues restaurar desde la nube.
+   */
+  async function handleNubeLogin() {
+    loading = true;
+    errorMsg = '';
+    errorMsgTecnico = '';
+    try {
+      const res = await iniciarSesionGoogleConNube({
+        onStatus: (m) => { loadingMessage = m; },
+        setBackAuth: setBackAuthInProgress,
+      });
+      if (res.status === 'sin-nube') {
+        // La cuenta de Google no esta en la lista ALLOWED_EMAILS del Worker:
+        // no hay namespace para ella, asi que no se puede seguir por aca.
+        errorMsg = t('welcome.nube.sinAcceso');
+        errorMsgTecnico = res.motivo || '';
+        return;
+      }
+      if (res.status === 'cancelled') {
+        errorMsg = t('welcome.nube.cancelado');
+        errorMsgTecnico = '';
+        return;
+      }
+      if (res.status !== 'ok') {
+        errorMsg = friendlyCloudError(res.error || 'error desconocido').body;
+        errorMsgTecnico = res.error || '';
+        console.warn('[Welcome] login de nube sin conexion:', res.status, res.error);
+        return;
+      }
+      // La clave ya quedo guardada: seguir por el camino de siempre.
+      await detectarCredencialNube();
+      viewNube = false;
+      await continuarConNubeGuardada();
+    } catch (e: any) {
+      errorMsg = e?.message || String(e);
+      errorMsgTecnico = e?.stack || String(e);
+      console.warn('[Welcome] handleNubeLogin lanzo:', e);
+    } finally {
+      loading = false;
+      loadingMessage = '';
+    }
+  }
+
   function goToWizard() {
     view = 'wizard';
     step = 1;
@@ -1333,13 +1387,14 @@
           Antes la nube no tenía entrada propia: solo era un fallback dentro del
           flujo de Drive. Eso mezclaba dos servicios independientes y hacía que
           un problema de uno pareciera del otro. Ahora la tarjeta abre una vista
-          con las tres vías para llegar al namespace:
+          con las cuatro vías para llegar al namespace:
 
-            · credencial ya guardada → restaurar directo (un toque)
+            • credencial ya guardada → restaurar directo (un toque)
+            • Google en el navegador → la clave llega sola (automático)
             · archivo .key          → equipo nuevo, sin Google
             · pegar la clave a mano → si no tenés el archivo
 
-          En las tres, la `schoolKey` es la credencial. Google no aparece.
+          En las cuatro, la schoolKey es la credencial. Google no aparece.
         -->
         <button class="welcome-card card-nube" class:android={isAndroidMobile} onclick={() => { viewNube = true; errorMsg = ''; }} disabled={loading}>
           <div class="welcome-card-icon">{@render icon('cloud', 26)}</div>
@@ -1463,7 +1518,24 @@
         </button>
       {/if}
 
-      <!-- Vía 2: archivo .key. Para un equipo nuevo, sin pasar por Google. -->
+      <!--
+        Vía 2: iniciar sesión con Google en el NAVEGADOR. El Worker devuelve la
+        `schoolKey` y la app la captura sola: es la forma automática de obtener
+        la clave (sin escribirla y sin tener el archivo .key).
+
+        Va después de la credencial guardada porque, si ya hay una, restaurar
+        es un toque y no hace falta loguearse.
+      -->
+      <button class="welcome-card card-drive" class:android={isAndroidMobile} onclick={handleNubeLogin} disabled={loading}>
+        <div class="welcome-card-icon">{@render icon('globe', 26)}</div>
+        <div class="welcome-card-body">
+          <h3>{t('welcome.nube.googleTitulo')}</h3>
+          <p>{t('welcome.nube.googleDesc')}</p>
+        </div>
+        <div class="welcome-card-arrow">{@render icon('chevronRight', 18)}</div>
+      </button>
+
+      <!-- Vía 3: archivo .key. Para un equipo nuevo, sin pasar por Google. -->
       <button class="welcome-card card-key" class:android={isAndroidMobile}
         onclick={async () => {
           const actual = await bridge.invoke<any>('d1_get_config').catch(() => null);
@@ -1482,7 +1554,7 @@
         <div class="welcome-card-arrow">{@render icon('chevronRight', 18)}</div>
       </button>
 
-      <!-- Vía 3: pegar la clave a mano, para cuando no hay archivo. -->
+      <!-- Vía 4: pegar la clave a mano, para cuando no hay archivo. -->
       <div class="welcome-panel">
         <h3 class="welcome-panel-title">{t('welcome.nube.manualTitulo')}</h3>
         <p class="welcome-panel-desc">{t('welcome.nube.manualDesc')}</p>
