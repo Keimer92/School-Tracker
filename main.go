@@ -22,7 +22,10 @@ var assets embed.FS
 // version es la versión de la app. Es la misma que se usa para tagear las
 // releases (sin prefijo `v`): la usa el `pkg/updater` para decidir si hay
 // actualización.
-const version = "0.1.0"
+//
+// Es también la versión que se publica en el manifiesto del auto-actualizador
+// (ver `cloudflare-sync/scripts/publicar-release.mjs`).
+const version = "0.1.1"
 
 func main() {
 	apiService := api.New()

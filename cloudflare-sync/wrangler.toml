@@ -43,6 +43,14 @@ id = "6114e848035443e395b739218cc6f506"
 binding = "USERS"
 id = "a4ebcfe59f9e4e5f8fa905397b9390e6"
 
+# Releases del auto-actualizador (manifest + binarios).
+# El manifiesto vive en la clave `manifest` y los binarios en `file:<nombre>`.
+# El Worker los sirve en /release.json y /release/<archivo>.
+# Se sube con: cloudflare-sync/scripts/publicar-release.mjs
+[[kv_namespaces]]
+binding = "RELEASES"
+id = "90f3bfb856c544ec879461a8ee0766b6"
+
 # --- D1: base compartida por todos los dispositivos ------------------------
 # Env.DB.batch() permite agrupar ~100 sentencias en UN subrequest, evitando el
 # límite de 1000 subrequests por invocación del plan gratuito de Workers.

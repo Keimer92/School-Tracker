@@ -21,6 +21,8 @@ export interface Env {
   CF_API_TOKEN: string;
   SCHOOL_ROUTING: KVNamespace;
   USERS: KVNamespace;
+  /** Releases del auto-actualizador (manifiesto + binarios). */
+  RELEASES: KVNamespace;
   DB: D1Database;
   SYNC_HUB: DurableObjectNamespace;
   GOOGLE_CLIENT_ID: string;
@@ -654,9 +656,49 @@ async function route(req: Request, env: Env): Promise<Response> {
 
     try {
       // ── Endpoints públicos (no requieren schoolKey) ──
-      if (req.method === 'GET' && path === '/ping') {
-        return jsonCors({ ok: true, serverTime: new Date().toISOString() });
-      }
+          if (req.method === 'GET' && path === '/ping') {
+              return jsonCors({ ok: true, serverTime: new Date().toISOString() });
+          }
+
+          // -- Releases del auto-actualizador --------------------------------
+          //
+          // El manifiesto (JSON) y los binarios viven en el KV `RELEASES`: el
+          // manifiesto en la clave `manifest` y cada binario en `file:<nombre>`.
+          // Los sube `scripts/publicar-release.mjs`.
+          //
+          // El updater de la app (internal/updater) consulta `/release.json` y
+          // descarga el binario desde `/release/<archivo>`.
+          if (req.method === 'GET' && path === '/release.json') {
+              const raw = await env.RELEASES.get('manifest');
+              if (!raw) {
+                  return json({ error: 'Todavia no hay ninguna release publicada' }, 404);
+              }
+              return new Response(raw, {
+                  headers: {
+                      'Content-Type': 'application/json; charset=utf-8',
+                      'Cache-Control': 'no-store',
+                  },
+              });
+          }
+          if (req.method === 'GET' && path.startsWith('/release/')) {
+              const nombre = decodeURIComponent(path.slice('/release/'.length));
+              // Solo nombres de archivo simples: evita que se usen como ruta.
+              if (!/^[A-Za-z0-9._-]+$/.test(nombre)) {
+                  return json({ error: 'nombre de archivo invalido' }, 400);
+              }
+              const objeto = await env.RELEASES.getWithMetadata('file:' + nombre, 'stream');
+              if (!objeto.value) {
+                  return json({ error: 'no encontrado' }, 404);
+              }
+              return new Response(objeto.value, {
+                  headers: {
+                      'Content-Type': 'application/octet-stream',
+                  'Content-Length': String((objeto.metadata as { size?: number }).size ?? 0),
+                      'Content-Disposition': 'attachment; filename="' + nombre + '"',
+                      'Cache-Control': 'public, max-age=3600',
+                  },
+              });
+          }
 
       // ── Auth/registro NO requiere schoolKey ──
       if (path === '/auth') {
