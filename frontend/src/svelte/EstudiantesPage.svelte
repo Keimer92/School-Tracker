@@ -1954,7 +1954,7 @@ function cambiarModo(id: string) {
     align-items: stretch;
     gap: 0.35rem;
     flex: 0 0 auto;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
   }
 
   /* ---------- Botones ---------- */

@@ -3035,7 +3035,7 @@ $effect(() => {
          flex-wrap:wrap pueda bajar Imprimir/PDF a la siguiente línea en vez de
          salirse por la derecha. Los botones NO encogen (flex-shrink:0 +
          white-space:nowrap en .btn-mod): bajan enteros. -->
-            <div style="display:flex;gap:0.3rem;align-items:stretch;width:100%;flex-shrink:0;min-width:0;flex-wrap:wrap;padding-right:0.3rem">
+            <div style="display:flex;gap:0.3rem;align-items:stretch;flex:0 0 auto;min-width:0;flex-wrap:nowrap;padding-right:0.3rem">
               {#if !isAndroidMobile}
                 <button onclick={handlePrintWithIframe} disabled={filteredEstudiantesMulti.length === 0 || loading}
                   style="height:42px;padding:0 1.25rem;font-size:0.85rem;background:var(--success);display:flex;align-items:center;justify-content:center;flex-shrink:0;gap:6px;border:none;border-radius:var(--radius-sm);color:#fff;font-weight:700;cursor:{filteredEstudiantesMulti.length === 0 || loading ? 'default' : 'pointer'};transition:all .14s ease;box-shadow:var(--shadow);letter-spacing:.02em;white-space:nowrap;opacity:{filteredEstudiantesMulti.length === 0 || loading ? 0.7 : 1}"
@@ -3073,7 +3073,7 @@ $effect(() => {
           <div class="android-actions" class:acc-grid={isAndroidMobile}
             style="{isAndroidMobile
               ? 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;width:100%;flex-shrink:0;align-items:stretch;'
-              : 'display:flex;gap:0.3rem;align-items:stretch;width:100%;flex-shrink:0;min-width:0;flex-wrap:wrap;padding-right:0.3rem;overflow-x:visible'}">
+              : 'display:flex;gap:0.3rem;align-items:stretch;flex:0 0 auto;min-width:0;flex-wrap:nowrap;padding-right:0.3rem;overflow-x:visible'}">
           {#if isAndroidMobile}
             <!-- Guardar va SIEMPRE en Android (diario, semanal y mensual): antes solo
                  se renderizaba en diario, así que en semanal/mensual el borrador de
