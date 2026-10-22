@@ -2,7 +2,7 @@
   /**
    * Selector de idioma (Español / English). Dos modos:
    *
-   *  - `flotante`: botón <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 2.5 15.3 0 18M12 3c-2.5 2.7-2.5 15.3 0 18"/></svg> fijo en la esquina con un popover. Es el que usa
+   *  - `flotante`: botón <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5h9"/><path d="M7 3v2.5"/><path d="M9.2 5.5c0 4-2.6 7.4-6.2 8.8"/><path d="M4.5 11c1.6 2.2 3.8 3.6 6.4 4.2"/><path d="M12.5 20.5l3.8-9.5 3.8 9.5"/><path d="M14 17.2h4.6"/></svg> fijo en la esquina con un popover. Es el que usa
    *    WelcomePage: aparece en TODAS las vistas (portada, asistente, nube) y
    *    en TODAS las plataformas, incluida Android.
    *  - completo (sin props): chips siempre visibles, para Ajustes.
@@ -63,12 +63,12 @@
       aria-label={t('idioma.titulo')}
       aria-expanded={expandido}
     >
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 2.5 15.3 0 18M12 3c-2.5 2.7-2.5 15.3 0 18"/></svg>
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5h9"/><path d="M7 3v2.5"/><path d="M9.2 5.5c0 4-2.6 7.4-6.2 8.8"/><path d="M4.5 11c1.6 2.2 3.8 3.6 6.4 4.2"/><path d="M12.5 20.5l3.8-9.5 3.8 9.5"/><path d="M14 17.2h4.6"/></svg>
     </button>
     {#if expandido}
       <div class="lang-popover" role="dialog" aria-label={t('idioma.titulo')}>
         <div class="lang-pop-head">
-          <span class="lang-pop-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 2.5 15.3 0 18M12 3c-2.5 2.7-2.5 15.3 0 18"/></svg></span>
+          <span class="lang-pop-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5h9"/><path d="M7 3v2.5"/><path d="M9.2 5.5c0 4-2.6 7.4-6.2 8.8"/><path d="M4.5 11c1.6 2.2 3.8 3.6 6.4 4.2"/><path d="M12.5 20.5l3.8-9.5 3.8 9.5"/><path d="M14 17.2h4.6"/></svg></span>
           <span>{t('idioma.titulo')}</span>
         </div>
         <div class="lang-pop-list">
