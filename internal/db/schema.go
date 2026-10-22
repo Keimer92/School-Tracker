@@ -278,6 +278,21 @@ CREATE TABLE IF NOT EXISTS sync_pending_deletions (
     fecha_intento TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+-- El borrado de un ESTUDIANTE viaja por su codigo, no por su id local.
+--
+-- Los ids locales divergen entre dispositivos (cada base tiene los suyos), pero
+-- el codigo es la clave de negocio del estudiante: es el mismo en todos los
+-- equipos. Un tombstone por id no borraba nada en la nube (la fila remota
+-- tenia el id de otro dispositivo) y el alumno "reaparecia" en el otro equipo.
+--
+-- Por eso los estudiantes tienen su propia tabla de pendientes (la generica
+-- guarda un registro_id INTEGER y no puede llevar el codigo).
+CREATE TABLE IF NOT EXISTS sync_pending_deletions_estudiante (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    codigo TEXT NOT NULL,
+    fecha_intento TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS sync_pending_deletions_asistencia (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     estudiante_id INTEGER NOT NULL,

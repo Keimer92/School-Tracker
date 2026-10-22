@@ -49,7 +49,7 @@ func TestPKCanonicas(t *testing.T) {
 		"indicador_colegio_seccion_activo": {"colegio_id", "seccion_id", "indicador_id"},
 		"asistencia":                       {"estudiante_id", "fecha"},
 		"app_settings":                     {"key"},
-		"estudiante":                       {"id"},
+		"estudiante":                       {"codigo"},
 		"colegio":                          {"id"},
 		"nota_inexistente":                 {"id"},
 	}

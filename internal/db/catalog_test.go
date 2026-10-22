@@ -587,7 +587,9 @@ func TestCatalogDeleteForce(t *testing.T) {
 	for _, q := range []string{
 		"SELECT COUNT(*) FROM sync_pending_deletions_nota",
 		"SELECT COUNT(*) FROM sync_pending_deletions_asistencia",
-		"SELECT COUNT(*) FROM sync_pending_deletions WHERE tabla = 'estudiante'",
+		// El estudiante se tombstonea por su CODIGO (clave de negocio), no
+		// por su id local: los ids divergen entre dispositivos.
+		"SELECT COUNT(*) FROM sync_pending_deletions_estudiante",
 		"SELECT COUNT(*) FROM sync_pending_deletions WHERE tabla = 'indicador'",
 	} {
 		if err := conn.QueryRow(q).Scan(&n); err != nil {

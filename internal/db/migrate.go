@@ -17,6 +17,21 @@ import (
 //     confiable: la columna se agrega SIN default y después se hace el
 //     backfill con `UPDATE ... SET col = <valor> WHERE col IS NULL`.
 func migrate(conn *sql.DB) error {
+	// ── Tabla de pendientes de borrado de ESTUDIANTES (por `codigo`) ────────
+	//
+	// Los borrados de estudiantes viajan por su codigo (clave de negocio) y no
+	// por su id local: los ids divergen entre dispositivos, asi que un tombstone
+	// por id no borraba la fila remota. La tabla generica
+	// (`sync_pending_deletions`) guarda un `registro_id` INTEGER y no puede
+	// llevar el codigo, asi que los estudiantes tienen la suya.
+	if _, err := conn.Exec(`CREATE TABLE IF NOT EXISTS sync_pending_deletions_estudiante (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		codigo TEXT NOT NULL,
+		fecha_intento TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+	)`); err != nil {
+		return fmt.Errorf("migrate: no se pudo crear sync_pending_deletions_estudiante: %w", err)
+	}
+
 	// ── d1_config: cursor de push + freno de reintentos ──────────────────
 	if err := addColumnIfMissing(conn, "d1_config", "last_push_sync", "TEXT"); err != nil {
 		return err

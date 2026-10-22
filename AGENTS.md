@@ -924,6 +924,29 @@ es el buen momento para arreglarlo (que el worker asigne su propio id y que el
 cliente envíe el borrado por clave de negocio), pero exige cambiar los dos lados a
 la vez.
 
+✅ **Resuelto (2026-10-22) — el BORRADO por clave de negocio:**
+
+- El cliente registra el borrado de un estudiante en su propia tabla
+  `sync_pending_deletions_estudiante` (por `codigo`), no en la genérica (que
+  guarda un `registro_id` INTEGER). El `codigo` se lee **antes** de borrar la fila.
+- `CollectPendingDeletions` manda `Deletion{Tabla:"estudiante", PK:[codigo]}`.
+- `PKCols("estudiante")` = `["codigo"]` → la identidad del estudiante en la nube
+  es su código (igual que la plantilla por `nombre`).
+- `deleteByPk` borra `WHERE codigo = ?`.
+- El worker: `DELETE_KEY.estudiante = ['codigo']` (borra por código y el
+  tombstone queda con el código).
+- Test: `internal/d1/deletion_test.go`.
+
+⚠️ **Lo que NO se cambió (y por qué):** el worker sigue **insertando el `id`
+local del cliente** en las tablas con clave de negocio. Hacer que el servidor
+asigne sus propios ids NO es un cambio aislado: las filas que lo referencian
+(`nota.estudiante_id`, `asistencia.estudiante_id`, `indicador.grado_id`…)
+llevan el id local, así que habría que remapear todas las referenciasFK en cada
+push. Con ids divergentes entre dispositivos eso puede llegar a chocar con la PK
+de D1; la solución real es una capa de mapeo de ids, no un `INSERT` sin `id`.
+Mientras tanto, el borrado por clave de negocio (arriba) ya evita el síntoma más
+grave: el alumno que "reaparece" en el otro dispositivo.
+
 ### Bug de infraestructura: el UNIQUE global y el "de-unique"
 
 `deUniqueTables()` del worker **quita** el `UNIQUE` global de `nombre`/`codigo`
@@ -954,6 +977,52 @@ Verificado de punta a punta: push de 8.771 filas reales (164 estudiantes, 5.356
 notas, 2.408 asistencias) y **round-trip**: un cambio hecho en D1 "como otro
 dispositivo" llega al pull local y se aplica con el upsert por clave de negocio,
 conservando el id local.
+
+## Auto-actualización (el updater)
+
+`internal/updater` implementa el ciclo `check → download → install` con el
+`pkg/updater` de Wails v3. **El manifiesto de releases lo sirve el WORKER**, en
+el KV `RELEASES`:
+
+| Pieza | Dónde |
+|---|---|
+| Manifest | `GET https://<worker>/release.json` (clave `manifest` del KV) |
+| Binario | `GET https://<worker>/release/<archivo>` (clave `file:<nombre>`) |
+| Publicar | `node cloudflare-sync/scripts/publicar-release.mjs --version <x.y.z> --exe bin/school-tracker.exe` |
+| URL en la app | `internal/updater/updater.go` → `releaseURL` (o la env `SCHOOLTRACKER_UPDATE_URL`) |
+
+⚠️ El artefacto tiene que ser el **BINARIO PURO** (`school-tracker.exe`), NO el
+instalador NSIS: el `pkg/updater` copia el archivo descargado encima del binario
+que está corriendo y lo relanza; un instalador no sirve para eso.
+
+⚠️ **KV no guarda valores de más de 25 MB**: el `.exe` tiene que entrar (con la
+build de release, ~20 MB, entra). El script lo avisa antes de subir.
+
+El formato del manifiesto (el que parsea `parseManifiesto`) acepta dos formas:
+la de School Tracker (`version`, `artifacts[]` con `url`/`filename`/`platform`/
+`arch`/`size`/`sha256`) y la de GitHub Releases (`tag_name` + `assets[]`).
+
+Prueba de red (contra el worker real, con la release publicada):
+
+```bash
+SCHOOLTRACKER_TEST_UPDATER_LIVE=1 go test -run TestProviderCheckLive ./internal/updater/
+```
+
+## El QR de la conexión con la nube
+
+El QR **no** apunta al esquema `schooltracker://` (las cámaras de los teléfonos no
+lo abren): apunta a `https://<worker>/conectar?key=<schoolKey>` y el worker
+responde con un **302** al esquema de la app. Así el mismo QR sirve en cualquier
+teléfono y el enlace profundo llega solo.
+
+| Pieza | Dónde |
+|---|---|
+| Redirect del worker | `cloudflare-sync/src/index.ts` → `GET /conectar` |
+| Generación del QR | `frontend/src/lib/qr.ts` (`qrSVG`, `urlDeConexion`) |
+| Dónde se ve | `ModalNubeD1.svelte` → botón "Compartir con QR" (junto a la clave) |
+
+Usa `qrcode-generator` (sin dependencias) y devuelve **SVG** (nítido a cualquier
+tamaño, sin canvas). Es la única dependencia nueva del frontend.
 
 ## Enlaces profundos (deep links)
 
@@ -1012,10 +1081,15 @@ Ver [`PLAN_MIGRACION.md`](./PLAN_MIGRACION.md) para el detalle por fases. Resume
          8.771 filas reales y round-trip (un cambio de D1 llega al pull local).
    - [x] **Fase 4** - internal/drive: **OAuth de escritorio para Windows**,
          primitivas de archivo y multi-cuenta.
-- [ ] **Fase 5** — Android nativo (alarmas, MediaStore, share, WorkManager)
-- [~] **Fase 6** — rediseño visual macOS **completo**: todas las páginas migradas,
+- [x] **Fase 5** - Android nativo: alarmas (asistencia + respaldo automatico local),
+      MediaStore, share/print, WorkManager, Google Sign-In nativo, deep link y
+      HMR (android:dev). APK release compilado y probado en el telefono.
+- [x] **Fase 6** - rediseño visual macOS **completo**: todas las páginas migradas,
       cero emojis, shim de light-mode retirado, claro y oscuro verificados
-- [ ] **Fase 7** — empaquetado Windows/Android y cierre del proyecto Tauri
+- [~] **Fase 7** - empaquetado y cierre: el auto-actualizador ya funciona (el
+      worker sirve el manifiesto y los binarios), el QR de la nube y el borrado
+      por codigo en D1 tambien. Falta el instalador NSIS (makensis no esta
+      instalado en esta maquina) y decidir cuando se cierra el proyecto Tauri.
 
 ### Verificación
 

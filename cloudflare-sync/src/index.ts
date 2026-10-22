@@ -174,6 +174,11 @@ const VALID_TABLES = new Set(Object.keys(TABLES));
 // id del emisor eliminaría otra plantilla en el equipo destino.
 const DELETE_KEY: Record<string, string[]> = {
   instrumento_plantilla: ['nombre'],
+  // El estudiante se borra por su `codigo` (clave de negocio), no por su id:
+  // los ids locales divergen entre dispositivos, asi que borrar por id no
+  // eliminaba la fila remota (tenia el id del otro equipo) y el alumno
+  // reaparecia en los demas. El cliente manda el tombstone con el codigo.
+  estudiante: ['codigo'],
 };
 
 // Tablas catálogo/entidades cuya clave de negocio NO es el id autoincrement,

@@ -524,9 +524,11 @@ func TestD1PullAplicaFilasYBorraLosDeOtroDevice(t *testing.T) {
 		},
 		"deleted": []any{
 			// De OTRO device: se aplica.
-			map[string]any{"tabla": "estudiante", "pk": []any{id1}, "device_id": "otro-device"},
+			// El tombstone de un estudiante viaja por su CODIGO (clave de
+			// negocio), no por su id local: los ids divergen entre dispositivos.
+			map[string]any{"tabla": "estudiante", "pk": []any{"LOC-1"}, "device_id": "otro-device"},
 			// Propio: se IGNORA.
-			map[string]any{"tabla": "estudiante", "pk": []any{id2}, "device_id": mio},
+			map[string]any{"tabla": "estudiante", "pk": []any{"LOC-2"}, "device_id": mio},
 		},
 		"serverTime": "2026-05-05 12:00:00",
 	})
@@ -550,19 +552,21 @@ func TestD1PullAplicaFilasYBorraLosDeOtroDevice(t *testing.T) {
 	}
 	// El estudiante del tombstone de otro device se borró.
 	var n int64
-	if err := conn.QueryRow("SELECT COUNT(*) FROM estudiante WHERE id = ?", id1).Scan(&n); err != nil {
+	if err := conn.QueryRow("SELECT COUNT(*) FROM estudiante WHERE codigo = 'LOC-1'").Scan(&n); err != nil {
 		t.Fatalf("contando: %v", err)
 	}
 	if n != 0 {
 		t.Fatal("el tombstone de otro device no se aplicó")
 	}
 	// El del propio device NO se borró.
-	if err := conn.QueryRow("SELECT COUNT(*) FROM estudiante WHERE id = ?", id2).Scan(&n); err != nil {
+	if err := conn.QueryRow("SELECT COUNT(*) FROM estudiante WHERE codigo = 'LOC-2'").Scan(&n); err != nil {
 		t.Fatalf("contando: %v", err)
 	}
 	if n != 1 {
 		t.Fatal("se aplicó un tombstone del propio device (no debe)")
 	}
+	_ = id1
+	_ = id2
 }
 
 // ---------------------------------------------------------------------------

@@ -938,15 +938,32 @@ func deleteAsistenciasDeEstudiantes(tx *sql.Tx, col string, id int64) error {
 
 // deleteEstudiantes borra (y tombstonea) los estudiantes cuya columna `col`
 // vale `id`.
+//
+// El tombstone va por el `codigo` del estudiante, no por su id local: los ids
+// divergen entre dispositivos (cada base tiene los suyos) y un tombstone por id
+// no borraba la fila de la nube, que tenia el id de otro equipo. El `codigo` es
+// la clave de negocio y es el mismo en todos los dispositivos.
+//
+// Por eso va a su propia tabla (`sync_pending_deletions_estudiante`): la
+// generica guarda un `registro_id` INTEGER.
 func deleteEstudiantes(tx *sql.Tx, col string, id int64) error {
 	ids, err := queryInt64ColumnTx(tx, "SELECT id FROM estudiante WHERE "+col+" = ?", id)
 	if err != nil {
 		return err
 	}
 	for _, estID := range ids {
+		// El `codigo` se lee ANTES de borrar la fila: despues no esta mas.
+		var codigo string
+		err := tx.QueryRow("SELECT codigo FROM estudiante WHERE id = ?", estID).Scan(&codigo)
+		if err != nil {
+			return err
+		}
+		if codigo == "" {
+			continue
+		}
 		if _, err := tx.Exec(
-			"INSERT INTO sync_pending_deletions (tabla, registro_id) VALUES (?, ?)",
-			"estudiante", estID,
+			"INSERT INTO sync_pending_deletions_estudiante (codigo) VALUES (?)",
+			codigo,
 		); err != nil {
 			return err
 		}

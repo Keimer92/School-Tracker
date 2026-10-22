@@ -50,6 +50,12 @@ func PKCols(table string) []string {
 		// divergir, por eso su identidad (para el pull, el anti-rebote y el
 		// BORRADO) es `nombre`, no el id local. Su tombstone viaja por nombre.
 		return []string{"nombre"}
+	case "estudiante":
+		// El estudiante se identifica por su `codigo` (clave de negocio), no por
+		// su id local: los ids divergen entre dispositivos, asi que un tombstone
+		// por id no borraba la fila remota (tenia el id del otro equipo) y el
+		// alumno reaparecia en el otro dispositivo.
+		return []string{"codigo"}
 	case "nota":
 		return []string{"estudiante_id", "criterio_id", "corte_evaluativo_id", "asignatura_id"}
 	case "estudiante_retirado":

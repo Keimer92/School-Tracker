@@ -679,6 +679,11 @@ func deleteByPk(exec execer, table string, pk any) error {
 		// La plantilla se identifica por `nombre`: borrar por el id del emisor
 		// eliminaría otra plantilla en este dispositivo.
 		sql = "DELETE FROM instrumento_plantilla WHERE nombre = ?"
+	case table == "estudiante":
+		// El estudiante se identifica por su `codigo` (clave de negocio): su id
+		// local es distinto en cada dispositivo, asi que borrar por id no
+		// eliminaba nada (el tombstone viaja por el codigo).
+		sql = "DELETE FROM estudiante WHERE codigo = ?"
 	default:
 		sql = fmt.Sprintf("DELETE FROM %s WHERE id = ?", table)
 	}

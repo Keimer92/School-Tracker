@@ -36,6 +36,7 @@ var tablasPendingDeletions = []string{
 	"sync_pending_deletions_colegio_asignatura",
 	"sync_pending_deletions_colegio_grado",
 	"sync_pending_deletions_instrumento_plantilla",
+	"sync_pending_deletions_estudiante",
 }
 
 // CollectLocalDataSince arma el `data` del push: todas las filas de las tablas
@@ -124,7 +125,32 @@ func CollectPendingDeletions(conn *sql.DB) ([]Deletion, error) {
 		if tabla == "instrumento_plantilla" {
 			continue
 		}
+		// `estudiante` también: su borrado viaja por `codigo` (ver la tabla
+		// `sync_pending_deletions_estudiante`). Una fila legada acá mandaría un
+		// tombstone por id local, que en la nube no borraba nada (la fila
+		// remota tenía el id de otro dispositivo).
+		if tabla == "estudiante" {
+			continue
+		}
 		deletions = append(deletions, Deletion{Tabla: tabla, PK: []any{r["registro_id"]}})
+	}
+
+	// Estudiante: pk [codigo]. La clave de negocio del estudiante (el mismo en
+	// todos los dispositivos), no su id local.
+	rows, err = conn.Query("SELECT codigo FROM sync_pending_deletions_estudiante")
+	if err != nil {
+		return nil, err
+	}
+	estudiantes, err := scanRows(rows)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range estudiantes {
+		codigo, _ := r["codigo"].(string)
+		if codigo == "" {
+			continue
+		}
+		deletions = append(deletions, Deletion{Tabla: "estudiante", PK: []any{codigo}})
 	}
 
 	// Asistencia: (estudiante_id, fecha).
