@@ -20,10 +20,10 @@ import SelectChip from "./SelectChip.svelte";
   import SearchFab from "./SearchFab.svelte";
   import BotonMod from "./BotonMod.svelte";
   import FiltroRail from "./FiltroRail.svelte";
-  import BtnRail from "./BtnRail.svelte";
   import FilterSelect from "./FilterSelect.svelte";
   import SelectMac from "./SelectMac.svelte";
   import ModalBase from "./modales/ModalBase.svelte";
+  import { portalToBody } from "../lib/portalToBody";
 
   /* ------------------------------------------------------------------ *
    * Iconos SVG (nada de emojis).
@@ -178,6 +178,69 @@ import SelectChip from "./SelectChip.svelte";
   let selectedIds = $state<Set<number>>(new Set());
   let selectMode = $state(false);
   let isDeletingSelected = $state(false);
+
+  // ── Popover de acciones (solo Android) ──
+  //
+  // En el teléfono los cinco botones de la página (Nuevo, Importar, Exportar,
+  // Plantilla, Ayuda) en rejilla ocupaban dos filas y empujaban la lista hacia
+  // abajo. Se agrupan detrás de UN botón, igual que el popover de acciones de
+  // `NotasPage`: anclaje por coordenadas del disparador, panel portalizado a
+  // `<body>` (GOTCHA de `position: fixed` dentro de superficies glass), cierre
+  // al pulsar fuera, Escape, resize y botón atrás de Android.
+  let popAcciones = $state<{ x: number; y: number } | null>(null);
+  let popAccionesPanelEl = $state<HTMLDivElement | null>(null);
+  let popAccionesBtn = $state<HTMLElement | null>(null);
+  /** Se pone a true si el pointerdown ya cerró el popover: el click que viene
+   *  después (el del propio disparador) no debe volver a abrirlo. */
+  let cerradoPorEsteClick = false;
+
+  function togglePopAcciones() {
+    if (cerradoPorEsteClick) { cerradoPorEsteClick = false; return; }
+    if (popAcciones) { cerrarPopAcciones(); return; }
+    const r = popAccionesBtn?.getBoundingClientRect();
+    if (!r) { console.warn('[Acciones] botón sin referencia; no se puede anclar el popover'); return; }
+    // Cinco filas de ~42 px + padding: si no cabe abajo, abre hacia arriba.
+    const alto = 258;
+    const ancho = 236;
+    const abreArriba = r.bottom + alto > window.innerHeight && r.top > alto;
+    popAcciones = {
+      x: Math.max(8, Math.min(Math.round(r.left), window.innerWidth - ancho - 8)),
+      y: Math.round(abreArriba ? r.top - alto - 4 : r.bottom + 4),
+    };
+  }
+
+  function cerrarPopAcciones() { popAcciones = null; }
+
+  /** Ejecuta una acción del popover y lo cierra. */
+  function accionPop(fn: () => void) { cerrarPopAcciones(); fn(); }
+
+  $effect(() => {
+    if (!popAcciones) return;
+    const onPointerDown = (ev: PointerEvent) => {
+      // `nodo` y NUNCA `t`: una variable `t` taparía la función de traducción
+      // (ver AGENTS.md, trampas del i18n).
+      const nodo = ev.target as Node | null;
+      if (nodo && popAccionesBtn?.contains(nodo)) return;
+      if (nodo && popAccionesPanelEl?.contains(nodo)) return;
+      cerradoPorEsteClick = true;
+      cerrarPopAcciones();
+      setTimeout(() => { cerradoPorEsteClick = false; }, 0);
+    };
+    const onKey = (ev: KeyboardEvent) => { if (ev.key === 'Escape') cerrarPopAcciones(); };
+    window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('resize', cerrarPopAcciones);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', cerrarPopAcciones);
+    };
+  });
+
+  $effect(() => {
+    if (!popAcciones) return;
+    return registerBackHandler(() => { cerrarPopAcciones(); return true; });
+  });
 
   let filters = $state({ anoLectivoId: 0, colegioId: 0, gradoId: 0, seccionId: 0, sexo: "" });
 
@@ -1173,8 +1236,9 @@ function cambiarModo(id: string) {
 <div class="page-container" id="estudiantes-page" style="height: 100%; min-height: 0;">
   <!--
     Encabezado de página (escritorio). En el teléfono NO se muestra: ahí las
-    acciones van en el `BtnRail` de abajo, porque en una barra de filtros no
-    entra el título y el riel de acciones al mismo tiempo.
+    acciones van en la barra de acciones de abajo (un botón con popover),
+    porque en una barra de filtros no entra el título y el riel de acciones al
+    mismo tiempo.
   -->
   {#if !isAndroidMobile}
     <header class="est-header">
@@ -1265,48 +1329,47 @@ function cambiarModo(id: string) {
           onchange={(v) => setFilter('sexo', String(v))} />
       </div>
     </FiltroRail>
-    <BtnRail estilo="margin-bottom:0.4rem">
-      <!-- En RETIRADOS solo queda exportar a Excel: registrar, importar,
-           plantilla y ayuda no tienen sentido sobre gente que ya no cursa, y
-           "eliminar todos" sobre la lista de retirados sería una mezcla
-           imposible de leer. -->
-      {#if esRetirados}
-        <BotonMod opts={{
-          onclick: abrirModalExport, disabled: exportando,
-          icono: '', etiqueta: exportando ? t('est.btn.exportando') : t('est.btn.exportar'), tono: 'azul',
-          sub: t('est.sub.estudCorto', { n: stats.total }), title: t('est.title.exportarCorto'), compacto: true
-        }} />
-      {:else}
-        <BotonMod opts={{
-          onclick: openAddModal,
-          icono: '', etiqueta: t('est.btn.nuevo'), tono: 'azul',
-          sub: t('est.sub.enFiltroCorto', { n: stats.total }), title: t('est.title.agregar'), compacto: true
-        }} />
-        <BotonMod opts={{
-          onclick: handleImportExcel, disabled: isImporting,
-          icono: isImporting ? '⏳' : '',
-          etiqueta: isImporting ? t('est.btn.importando') : t('est.btn.importarCorto'), tono: 'verde',
-          sub: t('est.sub.enBaseCorto', { n: students.length }), title: t('est.title.importarExcelCorto'), compacto: true
-        }} />
-        <BotonMod opts={{
-          onclick: handleDownloadTemplate,
-          icono: '', etiqueta: t('est.btn.plantilla'), tono: 'violeta',
-          sub: '.xlsx', title: t('est.title.plantilla'), compacto: true
-        }} />
-        <BotonMod opts={{
-          onclick: abrirModalExport, disabled: exportando,
-          icono: '', etiqueta: exportando ? t('est.btn.exportando') : t('est.btn.exportar'), tono: 'azul',
-          sub: t('est.sub.estudCorto', { n: stats.total }), title: t('est.title.exportarCorto'), compacto: true
-        }} />
-        <BotonMod opts={{
-          onclick: () => showImportHelp = true,
-          icono: '', etiqueta: t('est.btn.ayuda'), tono: 'ambar',
-          sub: t('est.sub.formatoCorto'), title: t('est.title.ayuda'), compacto: true
-        }} />
+    <!--
+      Barra de acciones (Android): las cinco acciones de la página viven detrás
+      de UN botón que abre un popover (mismo patrón que `NotasPage`). Antes eran
+      cinco `BotonMod` en rejilla, ocupaban dos filas y empujaban la lista.
+
+      A la derecha, la selección masiva como enlaces mínimos: es una acción
+      sobre la lista, no un destino de la página, y así no le roba altura.
+    -->
+    <div class="est-barra-acciones">
+      <BotonMod bind:ref={popAccionesBtn} opts={{
+        onclick: togglePopAcciones,
+        icono: popAcciones ? '' : '⋯',
+        etiqueta: t('est.btn.acciones'),
+        tono: 'violeta',
+        sub: esRetirados ? t('est.sub.estudCorto', { n: stats.total }) : t('est.sub.enFiltroCorto', { n: stats.total }),
+        title: t('est.title.acciones'),
+      }} />
+      {#if filteredStudents.length > 0}
+        <div class="est-mini">
+          {#if esRetirados}
+            <button class="mini-btn go" type="button" disabled={reactivando}
+              onclick={() => selectedIds.size > 0 ? reactivarSeleccionados() : reactivarTodos()}>
+              {t('est.retirado.reactivar')}{#if selectedIds.size > 0} ({selectedIds.size}){/if}
+            </button>
+          {:else if selectedIds.size > 0}
+            <button class="mini-btn danger" type="button" disabled={isDeletingSelected} onclick={deleteSelected}>
+              {t('est.retirado.btn')} ({selectedIds.size})
+            </button>
+          {:else}
+            <button class="mini-btn danger" type="button" disabled={isDeleting} onclick={handleBatchDelete}>
+              {t('est.btn.retirarTodos')}
+            </button>
+          {/if}
+          {#if selectedIds.size > 0}
+            <button class="mini-btn" type="button" onclick={clearSelection}>{t('est.btn.deseleccionar')}</button>
+          {:else}
+            <button class="mini-btn" type="button" onclick={selectAllFiltered}>{t('est.btn.seleccionar')}</button>
+          {/if}
+        </div>
       {/if}
-      <!-- Acciones masivas: en el mismo riel que el resto de las acciones. -->
-      {@render accionesMasivas()}
-    </BtnRail>
+    </div>
 
   {:else}
   <FilterContainer {isMobile}>
@@ -1365,7 +1428,7 @@ function cambiarModo(id: string) {
         Acciones de escritorio: van en la MISMA fila que los desplegables,
         justo despues del ultimo. Antes vivian en el encabezado de pagina
         (arriba del todo), separadas de los filtros a los que se aplican.
-        En el telefono siguen en el `BtnRail` de la rama movil.
+        En el telefono van detras del botón "Acciones" de la rama movil.
       -->
       <div class="est-acciones-fila">
         {#if esRetirados}
@@ -1410,6 +1473,79 @@ function cambiarModo(id: string) {
       </div>
       </div>
   </FilterContainer>
+  {/if}
+
+  <!--
+    Popover de acciones de Android (Nuevo / Importar / Exportar / Plantilla /
+    Ayuda). Va portalizado a `<body>` y anclado a las coordenadas del botón: así
+    no lo recorta ningún `overflow` ni lo confina el `backdrop-filter` de una
+    superficie glass (ver GOTCHA `position: fixed`).
+  -->
+  {#if popAcciones}
+    <div
+      bind:this={popAccionesPanelEl}
+      use:portalToBody
+      role="menu"
+      aria-label={t('est.btn.acciones')}
+      style="position: fixed; z-index: 99995; left: {popAcciones.x}px; top: {popAcciones.y}px; width: 236px;
+        background: var(--bg-elevated); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+        border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-lg);
+        padding: 0.35rem; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px;"
+    >
+      {#if esRetirados}
+        <!-- En RETIRADOS la única acción es exportar: registrar, importar,
+             plantilla y ayuda no tienen sentido sobre gente que ya no cursa. -->
+        <button class="pop-item info" role="menuitem" type="button" disabled={exportando}
+          onclick={() => accionPop(abrirModalExport)} title={t('est.title.exportarCorto')}>
+          <span class="pi-ico" aria-hidden="true">{@html ICON.excel}</span>
+          <span class="pi-txt">
+            <span class="pi-tit">{exportando ? t('est.btn.exportando') : t('est.btn.exportar')}</span>
+            <span class="pi-sub">{t('est.sub.estudCorto', { n: stats.total })}</span>
+          </span>
+        </button>
+      {:else}
+        <button class="pop-item azul" role="menuitem" type="button"
+          onclick={() => accionPop(openAddModal)} title={t('est.title.agregar')}>
+          <span class="pi-ico" aria-hidden="true">{@html ICON.mas}</span>
+          <span class="pi-txt">
+            <span class="pi-tit">{t('est.btn.nuevo')}</span>
+            <span class="pi-sub">{t('est.sub.enFiltroCorto', { n: stats.total })}</span>
+          </span>
+        </button>
+        <button class="pop-item verde" role="menuitem" type="button" disabled={isImporting}
+          onclick={() => accionPop(handleImportExcel)} title={t('est.title.importarExcelCorto')}>
+          <span class="pi-ico" aria-hidden="true">{@html ICON.carpeta}</span>
+          <span class="pi-txt">
+            <span class="pi-tit">{isImporting ? t('est.btn.importando') : t('est.btn.importarCorto')}</span>
+            <span class="pi-sub">{t('est.sub.enBaseCorto', { n: students.length })}</span>
+          </span>
+        </button>
+        <button class="pop-item info" role="menuitem" type="button" disabled={exportando}
+          onclick={() => accionPop(abrirModalExport)} title={t('est.title.exportarCorto')}>
+          <span class="pi-ico" aria-hidden="true">{@html ICON.excel}</span>
+          <span class="pi-txt">
+            <span class="pi-tit">{exportando ? t('est.btn.exportando') : t('est.btn.exportar')}</span>
+            <span class="pi-sub">{t('est.sub.estudCorto', { n: stats.total })}</span>
+          </span>
+        </button>
+        <button class="pop-item violeta" role="menuitem" type="button"
+          onclick={() => accionPop(handleDownloadTemplate)} title={t('est.title.plantilla')}>
+          <span class="pi-ico" aria-hidden="true">{@html ICON.libro}</span>
+          <span class="pi-txt">
+            <span class="pi-tit">{t('est.btn.plantilla')}</span>
+            <span class="pi-sub">{t('est.sub.formatoCorto')}</span>
+          </span>
+        </button>
+        <button class="pop-item ambar" role="menuitem" type="button"
+          onclick={() => accionPop(() => showImportHelp = true)} title={t('est.title.ayuda')}>
+          <span class="pi-ico" aria-hidden="true">{@html ICON.alerta}</span>
+          <span class="pi-txt">
+            <span class="pi-tit">{t('est.btn.ayuda')}</span>
+            <span class="pi-sub">{t('est.sub.formatoExcel')}</span>
+          </span>
+        </button>
+      {/if}
+    </div>
   {/if}
 
   {#if showPromoteBanner && promoteFromAno && promoteToAno}
@@ -1481,24 +1617,50 @@ function cambiarModo(id: string) {
   </ModalBase>
 
   {#if filteredStudents.length > 0}
-    <div class="summary-row">
-      <div class="stat-tile" style="--c: var(--primary-color)" title={t('est.resumen.totalTitle')}>
-        <span class="stat-label">{isMobile ? t('est.resumen.generalCorto') : t('est.resumen.general')}</span>
-        <span class="stat-value" style="color: var(--c)">{students.length}</span>
+    {#if isAndroidMobile}
+      <!--
+        Teléfono: los cuatro contadores como CHIPS, con el mismo lenguaje visual
+        que los chips del encabezado de `AsistenciaPage` (pastilla, punto de
+        color por dato, 11 px). Antes eran cuatro tarjetas con borde de acento
+        que pesaban más que la lista; en un teléfono la lista manda.
+
+        Van juntos, uno tras otro, y en UNA sola fila (`nowrap`): el scroll
+        horizontal es solo la red de seguridad para cifras de 4 dígitos.
+      -->
+      <div class="resumen-chips">
+        <span class="rchip gen" title={t('est.resumen.totalTitle')}>
+          <b>{t('est.resumen.generalCorto')}</b>{students.length}
+        </span>
+        <span class="rchip info" title={t('est.resumen.totalTitleFiltro')}>
+          <b>{t('est.resumen.totalCorto')}</b>{stats.total}
+        </span>
+        <span class="rchip f" title={t('est.resumen.femTitle')}>
+          <b>F</b>{stats.f}
+        </span>
+        <span class="rchip m" title={t('est.resumen.mascTitle')}>
+          <b>M</b>{stats.m}
+        </span>
       </div>
-      <div class="stat-tile" style="--c: var(--info)" title={t('est.resumen.totalTitleFiltro')}>
-        <span class="stat-label">{isMobile ? t('est.resumen.totalCorto') : t('est.resumen.total')}</span>
-        <span class="stat-value" style="color: var(--c)">{stats.total}</span>
+    {:else}
+      <div class="summary-row">
+        <div class="stat-tile" style="--c: var(--primary-color)" title={t('est.resumen.totalTitle')}>
+          <span class="stat-label">{isMobile ? t('est.resumen.generalCorto') : t('est.resumen.general')}</span>
+          <span class="stat-value" style="color: var(--c)">{students.length}</span>
+        </div>
+        <div class="stat-tile" style="--c: var(--info)" title={t('est.resumen.totalTitleFiltro')}>
+          <span class="stat-label">{isMobile ? t('est.resumen.totalCorto') : t('est.resumen.total')}</span>
+          <span class="stat-value" style="color: var(--c)">{stats.total}</span>
+        </div>
+        <div class="stat-tile" style="--c: var(--sexo-f, #f472b6)" title={t('est.resumen.femTitle')}>
+          <span class="stat-label">{isMobile ? t('est.resumen.femeninoCorto') : t('est.resumen.femenino')}</span>
+          <span class="stat-value" style="color: var(--c)">{stats.f}</span>
+        </div>
+        <div class="stat-tile" style="--c: var(--sexo-m, #60a5fa)" title={t('est.resumen.mascTitle')}>
+          <span class="stat-label">{isMobile ? t('est.resumen.masculinoCorto') : t('est.resumen.masculino')}</span>
+          <span class="stat-value" style="color: var(--c)">{stats.m}</span>
+        </div>
       </div>
-      <div class="stat-tile" style="--c: var(--sexo-f, #f472b6)" title={t('est.resumen.femTitle')}>
-        <span class="stat-label">{isMobile ? t('est.resumen.femeninoCorto') : t('est.resumen.femenino')}</span>
-        <span class="stat-value" style="color: var(--c)">{stats.f}</span>
-      </div>
-      <div class="stat-tile" style="--c: var(--sexo-m, #60a5fa)" title={t('est.resumen.mascTitle')}>
-        <span class="stat-label">{isMobile ? t('est.resumen.masculinoCorto') : t('est.resumen.masculino')}</span>
-        <span class="stat-value" style="color: var(--c)">{stats.m}</span>
-      </div>
-    </div>
+    {/if}
   {/if}
 
   <ModalBase
@@ -2210,6 +2372,133 @@ function cambiarModo(id: string) {
     font-weight: 700;
     line-height: 1;
   }
+
+  /* ---------- Resumen en chips (Android) ----------
+     Mismo lenguaje que `.asis-badge` de AsistenciaPage: pastilla de 999px,
+     11 px, borde de 1px y color del dato con `color-mix` al 14/34 %. Juntos,
+     uno tras otro, en una sola fila. */
+  .resumen-chips {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0 0 0.4rem;
+    padding-bottom: 1px;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .resumen-chips::-webkit-scrollbar { display: none; }
+  .rchip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.26rem;
+    flex: 0 0 auto;
+    padding: 0.22rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .rchip b {
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    opacity: 0.72;
+  }
+  .rchip.gen { color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 14%, transparent); border-color: color-mix(in srgb, var(--primary-color) 34%, transparent); }
+  .rchip.info { color: var(--info); background: color-mix(in srgb, var(--info) 14%, transparent); border-color: color-mix(in srgb, var(--info) 34%, transparent); }
+  .rchip.f { color: var(--sexo-f, #f472b6); background: color-mix(in srgb, var(--sexo-f, #f472b6) 14%, transparent); border-color: color-mix(in srgb, var(--sexo-f, #f472b6) 34%, transparent); }
+  .rchip.m { color: var(--sexo-m, #60a5fa); background: color-mix(in srgb, var(--sexo-m, #60a5fa) 14%, transparent); border-color: color-mix(in srgb, var(--sexo-m, #60a5fa) 34%, transparent); }
+
+  /* ---------- Barra de acciones de Android ----------
+     Un solo botón (popover) a la izquierda y la selección masiva como enlaces
+     mínimos a la derecha. Nada de rejillas de cinco botones. */
+  .est-barra-acciones {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.4rem;
+  }
+  .est-barra-acciones :global(.btn-mod) {
+    min-height: 32px;
+    padding: 0 0.5rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.74rem;
+  }
+  .est-mini {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    flex-wrap: wrap;
+    margin-left: auto;
+  }
+  .mini-btn {
+    height: 26px;
+    padding: 0 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 0.68rem;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+  }
+  .mini-btn:hover:not(:disabled) { color: var(--text-primary); border-color: var(--border-hover); background: var(--bg-hover); }
+  .mini-btn:disabled { opacity: 0.45; cursor: default; }
+  .mini-btn.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 30%, transparent); }
+  .mini-btn.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 10%, transparent); border-color: color-mix(in srgb, var(--danger) 46%, transparent); }
+  .mini-btn.go { color: var(--success); border-color: color-mix(in srgb, var(--success) 30%, transparent); }
+  .mini-btn.go:hover:not(:disabled) { background: color-mix(in srgb, var(--success) 10%, transparent); border-color: color-mix(in srgb, var(--success) 46%, transparent); }
+
+  /* ---------- Popover de acciones ---------- */
+  .pop-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.36rem 0.45rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-primary);
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease;
+  }
+  .pop-item:hover:not(:disabled) { background: var(--bg-hover); border-color: var(--border); }
+  .pop-item:disabled { opacity: 0.45; cursor: default; }
+  .pi-ico {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: var(--radius-sm);
+    flex-shrink: 0;
+  }
+  .pi-ico :global(svg) { width: 15px; height: 15px; }
+  .pi-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .pi-tit { font-size: 0.76rem; font-weight: 700; line-height: 1.2; color: var(--text-primary); }
+  .pi-sub { font-size: 0.62rem; font-weight: 500; line-height: 1.25; color: var(--text-secondary); }
+  .pop-item.azul .pi-ico { color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 14%, transparent); }
+  .pop-item.verde .pi-ico { color: var(--success); background: color-mix(in srgb, var(--success) 14%, transparent); }
+  .pop-item.info .pi-ico { color: var(--info); background: color-mix(in srgb, var(--info) 14%, transparent); }
+  .pop-item.violeta .pi-ico { color: #a78bfa; background: color-mix(in srgb, #a78bfa 14%, transparent); }
+  .pop-item.ambar .pi-ico { color: var(--warning); background: color-mix(in srgb, var(--warning) 14%, transparent); }
 
   /* ---------- Estado vacío ---------- */
   .empty-state {

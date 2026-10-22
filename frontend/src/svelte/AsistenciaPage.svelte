@@ -1066,7 +1066,7 @@ $effect(() => {
    * Chips del encabezado: Estudiantes / Presentes / Ausentes / Justificados y,
    * en movil, tambien el desglose F/M.
    *
-   * En movil usan la forma CORTA (`E`, `F/M`, `P`, `A`, `J`): las etiquetas
+   * En movil usan la forma CORTA (`F/M`, `E`, `P`, `A`, `J`): las etiquetas
    * largas no entran en una pantalla angosta y la fila se partia en dos.
    *
    * F y M van en UN SOLO chip (dos chips mas no entran sin scroll) y en movil
@@ -1099,10 +1099,11 @@ $effect(() => {
       { id: "j", estilo: "j", icono: ICONO.justificado, larga: t("asis.stats.justificados"), corta: "J", valor: estados.J.total, titulo: t("asis.stats.justificados"), stats: estados.J },
     ];
     if (!isAndroidMobile) return lista;
-    // F y M comparten un chip y va justo detras de E (el total del que sale el
-    // desglose), antes de los estados. No lleva `stats`: la tarjeta de total ya
-    // abre ese modal, y dos chips abriendo lo mismo confunde.
-    lista.splice(1, 0, {
+    // F/M va PRIMERO: es el desglose del total y se lee antes de los estados
+    // (E → F/M → P → A → J). Comparte un solo chip porque dos mas no entran sin
+    // scroll. No lleva `stats`: la tarjeta de total ya abre ese modal, y dos
+    // chips abriendo lo mismo confunde.
+    lista.unshift({
       id: "sexo",
       estilo: "",
       icono: ICONO.estudiantes,
@@ -2510,7 +2511,7 @@ $effect(() => {
        En escritorio las tarjetas de resumen de abajo ya llevan esa info. */
        (SF Pro / Inter) y los tokens del design system. */
     .asis-header{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;padding:.35rem .6rem .25rem;flex-shrink:0}
-    .asis-header-badges{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap}
+    .asis-header-badges{display:flex;align-items:center;gap:.3rem;flex-wrap:wrap}
     .asis-badge{display:inline-flex;align-items:center;gap:.3rem;padding:.22rem .55rem;border-radius:999px;font-size:11px;font-weight:600;
       background:var(--bg-tertiary);border:1px solid var(--border);color:var(--text-secondary);white-space:nowrap;
       font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter',sans-serif}
@@ -2520,24 +2521,24 @@ $effect(() => {
     .asis-badge.j{color:var(--warning);background:color-mix(in srgb,var(--warning) 14%,transparent);border-color:color-mix(in srgb,var(--warning) 34%,transparent)}
     .asis-badge.info{color:var(--info);background:color-mix(in srgb,var(--info) 14%,transparent);border-color:color-mix(in srgb,var(--info) 34%,transparent)}
 
-    /* Los chips de estado del encabezado, en UNA sola fila.
-       En movil (`.movil`) las etiquetas son cortas (E / F·M / P / A / J), no
-       llevan icono y la fila se reparte el ancho: `flex-wrap:nowrap` +
-       `space-between` (ver `.sin-titulo`). El scroll horizontal queda solo como
-       red de seguridad para numeros de 4 cifras, que no entran de ninguna
-       forma. */
+    /* Los chips de estado del encabezado, en UNA sola fila y JUNTOS, uno tras
+       otro (mismo criterio que los chips de resumen de EstudiantesPage).
+       En movil (`.movil`) las etiquetas son cortas (F·M / E / P / A / J), no
+       llevan icono y el ancho es el del contenido: no se reparten la fila.
+       El scroll horizontal queda solo como red de seguridad para numeros de 4
+       cifras, que no entran de ninguna forma. */
     .asis-header-badges.movil{flex-wrap:nowrap;overflow-x:auto;width:100%;
       scrollbar-width:none;-ms-overflow-style:none;padding-bottom:1px}
     .asis-header-badges.movil::-webkit-scrollbar{display:none}
-    .asis-header-badges.movil .asis-badge{flex:0 1 auto;min-width:0;font-size:11px;
-      padding:.22rem .4rem;gap:0;font-variant-numeric:tabular-nums}
+    .asis-header-badges.movil .asis-badge{flex:0 0 auto;min-width:0;font-size:11px;
+      padding:.22rem .55rem;gap:0;font-variant-numeric:tabular-nums}
     /* Separador del chip combinado F · M. */
     .asis-badge-sep{margin:0 .18rem;opacity:.45}
     /* Encabezado sin titulo (movil): el bloque de titulo/subtitulo no se
        renderiza, asi que el padding superior se recorta para no dejar aire.
        Los chips quedan pegados a la barra de filtros, con una linea tenue. */
     .asis-header.sin-titulo{align-items:center;padding:.35rem .6rem .25rem}
-    .asis-header.sin-titulo .asis-header-badges{justify-content:space-between}
+    .asis-header.sin-titulo .asis-header-badges{justify-content:flex-start}
     /* En movil los chips con `stats` abren el modal de resumen: se nota al
        tocarlos (el resto del sistema usa el mismo feedback). */
     .asis-header-badges.movil .asis-badge.tocable{cursor:pointer;transition:transform .12s ease,background .12s ease}
@@ -3212,7 +3213,7 @@ $effect(() => {
       esta en la barra de filtros, y los contadores estan en las tarjetas de
       resumen de abajo. En Android, en cambio, no hay tarjetas: los chips son
       el unico resumen, asi que siguen siendo utiles (en una sola fila, con la
-      forma corta E / F-M / P / A / J).
+      forma corta F/M / E / P / A / J).
     -->
     <header class="asis-header sin-titulo">
       <div class="asis-header-badges movil">
