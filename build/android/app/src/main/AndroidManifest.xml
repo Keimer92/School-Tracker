@@ -100,6 +100,12 @@
             android:name=".AttendanceDismissReceiver"
             android:exported="false" />
 
+        <!-- Respaldo automatico local: la alarma la dispara el sistema aunque
+             la app este cerrada (ver LocalBackupScheduler). -->
+        <receiver
+            android:name=".LocalBackupAlarmReceiver"
+            android:exported="false" />
+
         <!-- Reprograma la alarma tras reiniciar el dispositivo. -->
         <receiver
             android:name=".AttendanceBootReceiver"

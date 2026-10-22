@@ -107,6 +107,19 @@ public class MainActivity extends AppCompatActivity {
         // classes. No import needed: same package (com.wails.app).
         SchoolTracker.init(this);
 
+        // Rearma la alarma del respaldo automatico local si estaba activa.
+        //
+        // Android CANCELA las alarmas cuando la app se detiene a la fuerza
+        // ("forzar detencion") y tambien se pierden con el proceso. Sin esto,
+        // despues de un "forzar detencion" el respaldo automatico local
+        // dejaria de correr para siempre (la unica otra occasion en que se
+        // rearma es al arrancar el dispositivo y al cambiar el ajuste).
+        try {
+            LocalBackupScheduler.onBoot(this);
+        } catch (Throwable t) {
+            Log.w("MainActivity", "no se pudo rearmar la alarma de backup: " + t);
+        }
+
         // Set up WebView
         setupWebView();
 

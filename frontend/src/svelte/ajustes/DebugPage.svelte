@@ -450,7 +450,10 @@ void checkForUpdate();
         // tiene escritura en la carpeta publica de Descargas (scoped storage).
         // La ruta correcta es escribir en el sandbox y dejar que
         // `guardar_en_descargas` la copie a Descargas via MediaStore.
-        const nombre = backupFileName("sqlite");
+        // `.db` y no `.sqlite`: es lo que espera el import (el filtro del
+        // dialogo y `ImportDBFromFile` solo aceptan `.db`), asi que un
+        // respaldo con otra extension no se podria reimportar nunca.
+        const nombre = backupFileName("db");
         const ruta = await bridge.invoke<string>("guardar_en_descargas", {
           path: dbFile,
           mime: "application/vnd.sqlite3",

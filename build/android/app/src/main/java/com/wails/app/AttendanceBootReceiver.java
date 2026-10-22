@@ -27,5 +27,9 @@ public class AttendanceBootReceiver extends BroadcastReceiver {
             AttendanceScheduler.schedule(context);
             Log.i(TAG, "Alarma reprogramada tras boot");
         }
+        // El respaldo automatico local tambien es una alarma del sistema: sin
+        // reprogramarla, el respaldo automatico dejaria de correr para siempre
+        // en el primer reinicio del dispositivo.
+        LocalBackupScheduler.onBoot(context);
     }
 }

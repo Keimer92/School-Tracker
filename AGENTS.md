@@ -667,6 +667,60 @@ querer. La salida sigue existiendo, pero pide **dos toques seguidos** (menos de
 ⚠️ **`App.Quit()` NO cierra la app en Android**: `platformQuit()` es un no-op en
 `application_android.go`. Por eso existe `finish_app` y no se usa `App.Quit`.
 
+### El respaldo automático local en Android
+
+El original (Tauri) lo tenía en Kotlin (`LocalBackupScheduler`, `LocalBackupPrefs`,
+`LocalBackupAlarmReceiver`) y el port **no lo tenía**: `set_local_backup_config` solo
+guardaba el ajuste en SQLite y el `DebugPage` hacía `if (isAndroid) return;` con el
+comentario *"en Android manda la alarma nativa"* — una alarma que no existía. O sea:
+**en Android el respaldo automático local nunca ocurría**.
+
+Ahora (todo en Java, en `build/android/app/src/main/java/com/wails/app/`):
+
+| Pieza | Rol |
+|---|---|
+| `LocalBackupPrefs.java` | SharedPreferences: activo / intervalo / última corrida |
+| `LocalBackupScheduler.java` | `AlarmManager.setInexactRepeating` (la alarma la dispara el sistema con la app **cerrada**) |
+| `LocalBackupAlarmReceiver.java` | Al recibir la alarma: re-programa, hace checkpoint WAL, copia a Descargas vía MediaStore y rota |
+| `SchoolTracker.call("configureLocalBackup")` | Lo llama Go desde `set_local_backup_config` (`internal/api/appcmds.go`) |
+
+Detalles que importan:
+
+- ⚠️ La alarma se **re-programa en tres momentos**: al cambiar el ajuste
+  (`configureLocalBackup`), al arrancar el dispositivo (`AttendanceBootReceiver` →
+  `LocalBackupScheduler.onBoot`) y al **abrir la app** (`MainActivity.onCreate`).
+  Android cancela las alarmas cuando la app se detiene a la fuerza, así que sin
+  la tercera el respaldo dejaría de correr para siempre.
+- El receptor hace **`PRAGMA wal_checkpoint(TRUNCATE)`** antes de copiar: la base
+  está en WAL y sin eso la copia saldría sin los últimos cambios. (El original
+  Kotlin no lo hacía.)
+- El archivo se llama `Backup_<fecha>_<hora>.db` y va a `Descargas/School Tracker/Backups`
+  con MIME `application/vnd.sqlite3`; se conservan 5 (el `MAX_BACKUPS_LOCALES` de Go).
+- En **escritorio** no hay alarma: el respaldo lo agenda el frontend mientras la app
+  está abierta (`DebugPage.agendarBackupEscritorio`).
+
+### El respaldo local al cerrar la app (escritorio)
+
+El original lo hacía en el `CloseRequested` de Rust (`lib.rs:2643`): copiaba la base a
+`School Tracker/Backups` antes de cerrar. Va en **Go** y no en el frontend por el
+mismo motivo que en el original: al cerrar, el WebView ya se desmonta y un `invoke`
+en vuelo puede no resolver nunca.
+
+Está en `internal/db/backup.go` (`BackupOnClose`) y se engancha en `main.go` en **dos**
+puntos, con un `sync.Once` para no respaldar dos veces:
+
+- `window.RegisterHook(events.Common.WindowClosing, …)`: los **hooks** corren de
+  forma **sincrónica** antes de que la ventana se destruya (los *listeners* corren
+  en goroutines y llegan tarde).
+- `app.OnShutdown(…)`: cubre el apagado por otras vías.
+
+Solo en escritorio: en Android el respaldo lo hace la alarma nativa.
+
+⚠️ **El respaldo de Android se exportaba como `.sqlite`** (`DebugPage.handleExportDB`
+usaba `backupFileName("sqlite")`), y el import solo acepta `.db` (filtro del diálogo
+y `ImportDBFromFile`): un respaldo hecho en el teléfono **no se podía reimportar
+nunca**. Corregido a `.db`.
+
 ### El Taskfile de Android en Windows
 
 `wails3 task android:build` y `android:package` funcionan en Windows, pero el

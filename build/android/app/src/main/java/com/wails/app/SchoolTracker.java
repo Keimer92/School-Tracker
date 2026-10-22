@@ -130,6 +130,8 @@ public class SchoolTracker {
                     return ok(requestDriveToken(in));
                 case "finishApp":
                     return ok(finishApp());
+                case "configureLocalBackup":
+                    return ok(configureLocalBackup(in));
                 default:
                     return error("metodo desconocido: " + method);
             }
@@ -140,6 +142,22 @@ public class SchoolTracker {
     }
 
     // ---- Metodos ----------------------------------------------------------
+
+    /**
+     * Configura el RESPALDO AUTOMATICO LOCAL (la alarma que el sistema dispara
+     * aunque la app este cerrada).
+     *
+     * La llama Go desde el comando `set_local_backup_config`: el intervalo y el
+     * estado activo se guardan en SharedPreferences (los SharedPreferences los
+     * lee el receiver, que corre sin WebView) y la alarma se programa o se
+     * cancela.
+     */
+    private static String configureLocalBackup(JSONObject in) {
+        boolean activo = in.optBoolean("activo", false);
+        int intervaloMin = in.optInt("intervaloMin", LocalBackupPrefs.DEFAULT_INTERVALO_MIN);
+        LocalBackupScheduler.configure(requireActivity(), activo, intervaloMin);
+        return "";
+    }
 
     /**
      * Cierra la app. La usa el boton "atras" cuando ya no queda nada que

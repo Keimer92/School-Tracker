@@ -150,6 +150,23 @@ func FinishApp() error {
 	return err
 }
 
+// ConfigureLocalBackup programa (o cancela) la alarma del RESPALDO AUTOMATICO
+// LOCAL.
+//
+// El respaldo lo hace el sistema con la app CERRADA (el receiver
+// `LocalBackupAlarmReceiver` corre sin WebView), asi que la configuracion
+// vive en SharedPreferences y la alarma es la que decide.
+//
+// En escritorio no hay alarma: ahi el respaldo lo agenda el frontend mientras
+// la app esta abierta.
+func ConfigureLocalBackup(activo bool, intervaloMin int) error {
+	_, err := callJavaRaw("configureLocalBackup", mustJSON(map[string]any{
+		"activo":       activo,
+		"intervaloMin": intervaloMin,
+	}))
+	return err
+}
+
 // CancelAlarm cancela la alarma de asistencia.
 func CancelAlarm() error {
 	_, err := callJavaRaw("cancelAlarm", "{}")

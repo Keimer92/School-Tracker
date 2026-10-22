@@ -4,10 +4,14 @@ import (
 	"embed"
 	"log"
 	"os"
+	"runtime"
+	"sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"schooltracker/internal/api"
+	"schooltracker/internal/db"
 	"schooltracker/internal/platform"
 	"schooltracker/internal/updater"
 )
@@ -40,7 +44,7 @@ func main() {
 		},
 	})
 
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
+	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:     "School Tracker",
 		Width:     1280,
 		Height:    820,
@@ -54,6 +58,31 @@ func main() {
 		BackgroundColour: application.NewRGB(242, 242, 245),
 		URL:              "/",
 	})
+
+	// Respaldo local al cerrar la app.
+	//
+	// Es el equivalente del `CloseRequested` del proyecto Tauri (Rust), que
+	// copiaba la base a `School Tracker/Backups` antes de cerrar. Va en Go y
+	// no en el frontend porque al cerrar el WebView ya se esta desmontando y
+	// un `invoke` en vuelo puede no resolver nunca.
+	//
+	// Se engancha en DOS puntos porque cada uno cubre un caso distinto:
+	//  - `RegisterHook(WindowClosing)`: corre de forma SINCRONA en el hilo de
+	//    la UI, justo antes de que la ventana se destruya.
+	//  - `app.OnShutdown`: corre si la app se apaga por otra via (senal del
+	//    sistema, `Quit()`, etc).
+	// El `sync.Once` evita que se hagan dos respaldos.
+	//
+	// Solo en escritorio: en Android el respaldo lo hace la alarma nativa
+	// (`LocalBackupScheduler`), que ademas corre con la app CERRADA.
+	if runtime.GOOS != "android" {
+		var backupOnce sync.Once
+		backupLocal := func() { backupOnce.Do(db.BackupOnClose) }
+		window.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
+			backupLocal()
+		})
+		app.OnShutdown(backupLocal)
+	}
 
 	// El servicio necesita la app para (a) traer la ventana al frente cuando
 	// vuelve del login de Google y (b) cerrar la app (`gd_salir_app`).

@@ -14,6 +14,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"log"
 	"runtime"
 
 	native "schooltracker/internal/android"
@@ -108,6 +109,15 @@ func registerAppCmds(s *Service) {
 		}
 		if err := db.SetLocalBackupConfig(conn, a.Activo, a.IntervaloMin); err != nil {
 			return nil, err
+		}
+		// En Android el respaldo lo dispara la ALARMA del sistema (para que
+		// corra con la app cerrada), asi que hay que avisarle a Java que
+		// reprograme la alarma. En escritorio no hay alarma: ahi lo agenda el
+		// frontend mientras la app esta abierta, y el puente nativo no existe.
+		if runtime.GOOS == "android" {
+			if err := native.ConfigureLocalBackup(a.Activo, int(a.IntervaloMin)); err != nil {
+				log.Printf("[Backup] no se pudo configurar la alarma nativa: %v", err)
+			}
 		}
 		return nil, nil
 	})
