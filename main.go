@@ -47,7 +47,7 @@ func main() {
 		},
 	})
 
-	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
+	windowOptions := application.WebviewWindowOptions{
 		Title:     "School Tracker",
 		Width:     1280,
 		Height:    820,
@@ -60,7 +60,21 @@ func main() {
 		},
 		BackgroundColour: application.NewRGB(242, 242, 245),
 		URL:              "/",
-	})
+	}
+
+	// En Windows la app arranca MAXIMIZADA.
+	//
+	// Solo Windows: en macOS el "botón verde" ya maximiza (y `StartState` ahí
+	// controla el zoom de la ventana de macOS, no el de Windows), y en Linux
+	// el gestor de ventanas decide. En Windows el comportamiento por defecto
+	// era una ventana de 1280x820 en una esquina, que en pantallas con
+	// escalado >100% deja el ancho real por debajo de 1024 CSS px: la app cae
+	// en el layout "estrecho" (769-1024) y el sidebar se come toda la ventana.
+	if runtime.GOOS == "windows" {
+		windowOptions.StartState = application.WindowStateMaximised
+	}
+
+	window := app.Window.NewWithOptions(windowOptions)
 
 	// Respaldo local al cerrar la app.
 	//

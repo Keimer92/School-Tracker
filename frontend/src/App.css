@@ -1087,6 +1087,19 @@ label,
   .sticky-filters .filter-select { padding: 0.25rem 0.35rem !important; font-size: 0.7rem !important; height: 26px !important; }
 }
 
+/*
+  Rango 769-1024 px (ventana de escritorio estrecha): el layout pasa a columna
+  y el sidebar se vuelve drawer (lo abre el botón hamburguesa). El padding de
+  `--topbar-h` lo reserva la `MobileTopBar`, que en este rango NO se monta
+  (solo en móvil real, <=768): sin esta corrección el contenido arranca 52px
+  más abajo, con una franja vacía arriba.
+*/
+@media (min-width: 769px) and (max-width: 1024px) {
+  .app-layout {
+    padding-top: 0 !important;
+  }
+}
+
 @media (max-height: 800px) {
   .sticky-filters { padding: 0.4rem !important; }
   .sticky-filters .filters-row { gap: 0.3rem; }
@@ -3085,13 +3098,37 @@ input:checked + .slider:before {
   justify-content: center;
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  /* Sin `backdrop-filter`: en WebView2 el SVG de dentro no se pinta (el botón
+     queda vacío). Mismo problema que el botón de idioma. */
 }
 
 .narrow-menu-btn:hover {
   background: var(--bg-hover, rgba(255,255,255,0.08));
   border-color: var(--primary-color, #818cf8);
+}
+
+/*
+  Las tres rayas del botón hamburguesa se dibujan con CSS, no con un SVG.
+
+  En WebView2 (Windows) el SVG inline de este botón se quedaba SIN PINTAR
+  (el botón salía como un cuadrado vacío) cuando la ventana se redimensionaba:
+  el DOM estaba bien (namespace SVG, `d` con geometría, stroke correcto) pero
+  el compositor no lo rasterizaba. Con tres `span` la línea se dibuja siempre.
+*/
+.hamb-icon {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  width: 18px;
+  height: 18px;
+}
+.hamb-icon > span {
+  display: block;
+  width: 18px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
 }
 
 /* ==========================================================================

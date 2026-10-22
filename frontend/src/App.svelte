@@ -715,19 +715,29 @@
       onmousedown={startResize}
     ></div>
 
-  <main class="main-content">
-    {#if isNarrow}
-      <!-- Botón hamburguesa para abrir el sidebar en ventanas 769-1024px -->
-      <button
-        class="narrow-menu-btn"
-        onclick={toggleDrawer}
-        aria-label="Abrir menú"
-        type="button"
-      ><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-      {#if drawerOpen}
-        <div class="drawer-backdrop" onclick={closeDrawer}></div>
-      {/if}
+  <!--
+    Botón hamburguesa (rango 769-1024 px) y fondo del drawer.
+
+    Van FUERA de `<main class="main-content">` a propósito: ese contenedor
+    tiene `overflow-y: auto` (es el que scrollea) y un hijo `position: fixed`
+    dentro de él queda en una capa propia que, al redimensionar la ventana,
+    WebView2 no repinta bien (el ícono SVG del botón salía invisible). Como
+    hermano directo de `<main>` el botón vive en la capa de la ventana y
+    siempre pinta.
+  -->
+  {#if isNarrow}
+    <button
+      class="narrow-menu-btn"
+      onclick={toggleDrawer}
+      aria-label="Abrir menú"
+      type="button"
+    ><span class="hamb-icon" aria-hidden="true"><span></span><span></span><span></span></span></button>
+    {#if drawerOpen}
+      <div class="drawer-backdrop" onclick={closeDrawer}></div>
     {/if}
+  {/if}
+
+  <main class="main-content">
     {#if visitedTabs.has('dashboard')}
       <div style="display: {activeTab === 'dashboard' ? 'block' : 'none'}; width: 100%; height: 100%;"><DashboardPage onNavigate={handleTabChange} /></div>
     {/if}

@@ -7,14 +7,23 @@
 
   const isAndroid = /Android/i.test(navigator.userAgent);
   const isWindows = /Windows/i.test(navigator.userAgent);
-  const isMobile = window.innerWidth <= 768;
   let sidebarWidth = $state(Math.min(Math.max(220, Math.floor(Number(window.innerWidth) * 0.16)), 260));
 
   // Nube y Cuenta ya no son tabs ni secciones: la nube se abre en modales desde
   // las cards de abajo y la página de Cuenta se eliminó.
   type Tab = "dashboard" | "notas" | "estudiantes" | "ajustes" | "asistencia";
 
-  let { activeTab, drawerOpen, onTabChange, toggleDrawer, onDrawerClose } = $props<{
+  /**
+   * `isMobile` VIENE como prop (`App.svelte` lo pasa como `isMobile || isNarrow`).
+   *
+   * Antes NO se sacaba de `$props()`: el template usaba una `const` local
+   * (`window.innerWidth <= 768`) evaluada UNA sola vez al cargar, así que el
+   * sidebar NUNCA se volvía drawer. Con el CSS de 769-1024 px el `.app-layout`
+   * pasa a ser una columna flex y el sidebar, sin la clase `drawer`, quedaba
+   * como un item a ancho completo: se veía SOLO el sidebar y el contenido
+   * quedaba empujado hacia abajo.
+   */
+  let { activeTab, drawerOpen, isMobile, onTabChange, toggleDrawer, onDrawerClose } = $props<{
     activeTab: Tab;
     drawerOpen: boolean;
     isMobile: boolean;
@@ -263,9 +272,15 @@
     </div>
   </div>
 
-  {#if !isMobile}
-    <CloudCards />
-  {/if}
+  <!--
+    Las cards de nube (D1 / Drive) se muestran SIEMPRE dentro del sidebar.
+
+    Antes estaban dentro de un `{#if !isMobile}`: en el móvil real el
+    `Sidebar` no se monta (lo reemplaza la `MobileTopBar`), así que ese cond
+    solo afectaba al rango 769-1024 px y dejaba al usuario SIN acceso a la
+    nube en una ventana de escritorio estrecha.
+  -->
+  <CloudCards />
 </nav>
 
 <style>
