@@ -1085,3 +1085,26 @@ Reglas:
   Rust vs valor Go) antes de tocar el Go. Solo se corrige el Go si la
   diferencia es un bug del port, y el fix va con el diff de la referencia en el
   reporte.
+
+### Cobertura actual: 84 invocaciones (lecturas + MUTACIONES)
+
+La spec (`cmd/paridad/comandos.json`) ya no es solo de lecturas: incluye **26
+mutaciones** (crear/editar/borrar estudiantes, asistencia, notas, colegio,
+grado, seccion, asignatura, relaciones grado-asignatura, indicadores,
+criterios, días sin clases y multiplicadores), y **cada mutación va seguida de
+una lectura que verifica el efecto** (con `clave` propia para poder repetir la
+lectura).
+
+Regla de la spec: **solo se comparan comandos cuya salida no dependa del
+reloj**. Por eso no se relee `get_estudiantes_retirados` (trae `fecha_retiro`)
+ni las plantillas de instrumento (traen `updated_at`).
+
+Al agregar una mutación hay que tocar **tres** cosas:
+
+1. `cmd/paridad/comandos.json` (la spec compartida).
+2. `scripts/rust/parity.rs`: la constante `COMANDOS` **y** el
+   `generate_handler!` (el comando tiene que estar registrado en el mock de
+   Tauri para que el IPC lo encuentre).
+3. El `fixture.sql`, si el comando necesita datos que no están.
+
+Estado (2026-10-21): **84 comandos comparados, 0 diferencias**.

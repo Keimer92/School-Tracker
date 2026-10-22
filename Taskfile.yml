@@ -71,5 +71,7 @@ tasks:
 
   paridad:
     summary: Verifica que el backend Go devuelva lo mismo que el backend Rust del proyecto original
+    # powershell (Windows PowerShell 5.1) y no pwsh: en esta maquina no
+    # esta instalado PowerShell 7. Con pwsh tambien funciona.
     cmds:
-      - pwsh -NoProfile -File ./scripts/paridad.ps1
+      - powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/paridad.ps1
