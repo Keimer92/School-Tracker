@@ -27,10 +27,14 @@
    * Icono de "idioma" (A + glifo de traducción).
    *
    * Se inyecta con `{@html}` en vez de escribir los `<path>` sueltos dentro del
-   * `<svg>`: con los paths written a mano Svelte 5 los compilaba a un
-   * template string donde el SVG quedaba sin pintar (el boton se veia como un
-   * circulo VACIO). El patron `{@html}` es el mismo que usa `WelcomePage`
-   * (su snippet `icon`), que si dibuja bien.
+   * `<svg>`: con los paths escritos a mano Svelte 5 los compilaba a un
+   * template string donde el SVG quedaba sin pintar (el botón se veía como un
+   * círculo VACÍO). El patrón `{@html}` es el mismo que usa `WelcomePage`
+   * (su snippet `icon`), que sí dibuja bien.
+   *
+   * OJO: NO se puede envolver en un `{#snippet}` propio: al invocarlo dentro
+   * del `{#if flotante}` Svelte 5 lanza `invalid_snippet_arguments` y la
+   * app se queda clavada en el splash. Va escrito en línea, dos veces.
    */
   const ICONO_IDIOMA =
     '<path d="M2.5 5.5h9"/><path d="M7 3v2.5"/><path d="M9.2 5.5c0 4-2.6 7.4-6.2 8.8"/>' +
@@ -64,20 +68,6 @@
   });
 </script>
 
-{#snippet iconoIdioma()}
-  <svg
-    class="ic-idioma"
-    viewBox="0 0 24 24"
-    width="17"
-    height="17"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="1.8"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true">{@html ICONO_IDIOMA}</svg>
-{/snippet}
-
 {#if flotante}
   <!-- El botón va con `position: fixed` (ver la nota en el CSS): así queda
        anclado aunque la vista haga scroll. El popover es `absolute` contra
@@ -91,12 +81,32 @@
       aria-label={t('idioma.titulo')}
       aria-expanded={expandido}
     >
-      {iconoIdioma()}
+      <svg
+        class="ic-idioma"
+        viewBox="0 0 24 24"
+        width="18"
+        height="18"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true">{@html ICONO_IDIOMA}</svg>
     </button>
     {#if expandido}
       <div class="lang-popover" role="dialog" aria-label={t('idioma.titulo')}>
         <div class="lang-pop-head">
-          <span class="lang-pop-ico">{iconoIdioma()}</span>
+          <span class="lang-pop-ico"><svg
+            class="ic-idioma"
+            viewBox="0 0 24 24"
+            width="17"
+            height="17"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true">{@html ICONO_IDIOMA}</svg></span>
           <span>{t('idioma.titulo')}</span>
         </div>
         <div class="lang-pop-list">
@@ -154,11 +164,12 @@
     justify-content: center;
     font-size: 1rem;
     cursor: pointer;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    /* Sin `backdrop-filter`: en WebView2 (Windows) el filtro hacia que el SVG
+       de dentro NO se pintara (el boton se veia como un aro vacio). Se
+       compensa con un fondo translucido mas opaco. */
+    background: rgba(28, 28, 30, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.16);
     color: #cbd5e1;
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
     transition: all 0.2s ease;
   }
