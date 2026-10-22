@@ -1042,6 +1042,29 @@ teléfono y el enlace profundo llega solo.
 Usa `qrcode-generator` (sin dependencias) y devuelve **SVG** (nítido a cualquier
 tamaño, sin canvas). Es la única dependencia nueva del frontend.
 
+## El aviso flotante (toast) y las superficies
+
+**El toast salia como un cartelito verde chiquito y sin texto.** Dos causas:
+
+1. `show-toast` llega de DOS fuentes con dos formas: el bus local del frontend
+   (plano: `{message, type}`) y el eco de Wails (envuelto: `{payload: {...}}`).
+   El listener leia `payload.message` a pelo, asi que el eco (que llega
+   despues) BORRABA el texto y dejaba el cartelito vacio. Ahora el payload se
+   normaliza (desenvuelve `{payload}`) y, si no hay mensaje, **no se abre
+   nada**.
+2. La "capa macOS" de `App.css` le ponia `border-radius: 999px` (pastilla) y el
+   unico color era un `border-left` de 3 px: con un mensaje corto quedaba un
+   bache verde. Ahora es una tarjeta con **icono por tipo** (exito / error /
+   aviso / info), sin borde de color.
+
+El toast va **portalizado a `<body>`** (`use:portalToBody`): dentro de
+`.app-layout` el `position: fixed` queda atrapado por el `backdrop-filter` de
+algun ancestro y se ancla abajo a la izquierda en vez de centrarse.
+
+**Las superficies (modales, popovers, menus) eran demasiado transparentes.**
+`--bg-elevated` (el fondo de `.modal-content`, `.pop-panel` y los menus) sube a
+0.95 (oscuro) / 0.97 (claro) y `--modal-overlay` a 0.55 / 0.38. Si alguna vez
+hay que bajar la opacidad, se ajusta el token, no cada componente.
 ## Enlaces profundos (deep links)
 
 Esquema: `schooltracker://conectar?key=<schoolKey>&worker=<workerUrl>`

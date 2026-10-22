@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, onDestroy } from "svelte";
   import { bridge } from "./lib/bridge";
+  import { portalToBody } from "./lib/portalToBody";
   import { handleBack, isBackAuthInProgress, setBackAuthInProgress } from "./lib/androidBack";
   import { syncService } from "./lib/syncService";
   import { isD1Configured, d1SyncManager } from "./lib/syncService";
@@ -750,7 +751,7 @@
       izquierdo (que era lo unico que se ve) no diferenciaba nada y el cartelito
       quedaba como un bache verde.
     -->
-    <div class="toast-notification {toast.type}" role="status" aria-live="polite">
+    <div use:portalToBody class="toast-notification {toast.type}" role="status" aria-live="polite">
       <span class="toast-ico" aria-hidden="true">{@html TOAST_ICON[toast.type] ?? TOAST_ICON.info}</span>
       <span class="toast-msg">{toast.message}</span>
     </div>
