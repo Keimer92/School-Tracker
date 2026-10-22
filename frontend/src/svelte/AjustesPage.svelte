@@ -224,7 +224,7 @@
   la activa marcada con el borde del acento.
 -->
 {#snippet appearanceSettings()}
-  <section class="cfg-card">
+  <section class="cfg-card cfg-alto">
     <div class="cfg-head">
       <span class="cfg-icon" style="--c: var(--primary-color)">{@html ICON.apariencia}</span>
       <div class="cfg-head-text">
@@ -284,11 +284,18 @@
     <div class="ajustes-grid">
       <!-- CONFIGURACIÓN -->
       {#if !filtro || filtro === "configuracion"}
+        <!--
+          Rejilla PROPIA de la seccion General: seis columnas para poder
+          EMPAREJAR las tarjetas por tamano (las dos altas ocupan media fila cada
+          una y las tres bajas un tercio). Con la rejilla general (auto-fit) el
+          alto de una tarjeta dejaba huecos enormes al lado de las cortas.
+        -->
+        <div class="cfg-config-grid">
         <!-- Apariencia (tema + tono de énfasis) -->
         {@render appearanceSettings()}
 
         <!-- Color de resaltado de la tabla de notas -->
-        <section class="cfg-card">
+        <section class="cfg-card cfg-alto">
           <div class="cfg-head">
             <span class="cfg-icon" style="--c: var(--success)">{@html ICON.marcador}</span>
             <div class="cfg-head-text">
@@ -337,7 +344,7 @@
              Afecta a las tablas y paneles de Notas, Asistencia y Estudiantes.
              Los defaults son los que ya usaba la app: azul masculino, rosa
              femenino. -->
-        <section class="cfg-card">
+        <section class="cfg-card cfg-bajo">
           <div class="cfg-head">
             <span class="cfg-icon" style="--c: var(--info)">{@html ICON.paleta}</span>
             <div class="cfg-head-text">
@@ -356,7 +363,7 @@
              instalarse, así que esa asociación suele seguir apuntando a Edge.
              Acá se elige con qué navegador se hace el login, sin depender de
              eso. Si el elegido no está instalado se cae al del sistema. -->
-        <section class="cfg-card">
+        <section class="cfg-card cfg-bajo">
           <div class="cfg-head">
             <span class="cfg-icon" style="--c: var(--primary-color)">{@html ICON.globo}</span>
             <div class="cfg-head-text">
@@ -372,7 +379,7 @@
         <!-- ── Idioma de la aplicación ──
              También en el WelcomePage: el idioma tiene que poder elegirse
              ANTES de entrar a la app (ver LanguagePicker.svelte). -->
-        <section class="cfg-card">
+        <section class="cfg-card cfg-bajo">
           <div class="cfg-head">
             <span class="cfg-icon" style="--c: var(--info)">{@html ICON.globo}</span>
             <div class="cfg-head-text">
@@ -384,6 +391,7 @@
             <LanguagePicker />
           </div>
         </section>
+        </div>
       {/if}
 
 <!-- DEBUGGING -->
@@ -579,6 +587,30 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
     gap: 1rem;
     align-items: start;
+  }
+  /* ---------- Rejilla de la seccion General ----------
+     Seis columnas para EMPAREJAR las tarjetas por tamano: las dos altas
+     (Apariencia y Color de resaltado) ocupan media fila cada una y las tres
+     bajas un tercio. Con la rejilla general (auto-fit) una tarjeta alta
+     dejaba un hueco enorme al lado de las cortas. `align-items: stretch`
+     para que las dos de una fila terminen con la MISMA altura. */
+  .cfg-config-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 1rem;
+    align-items: stretch;
+  }
+  .cfg-alto { grid-column: span 3; }
+  .cfg-bajo { grid-column: span 2; }
+
+  /* Sin espacio para seis columnas: dos por fila y las tarjetas sueltas. */
+  @media (max-width: 1100px) {
+    .cfg-config-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cfg-alto, .cfg-bajo { grid-column: span 1; }
+  }
+  /* Telefono: una sola columna. */
+  @media (max-width: 640px) {
+    .cfg-config-grid { grid-template-columns: 1fr; }
   }
 
   /* ---------- Tarjeta macOS ---------- */

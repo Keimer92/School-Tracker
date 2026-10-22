@@ -76,11 +76,11 @@
         <div class="info-grid">
           <div>
             <div class="info-stack-titulo">{t('info.stack.core')}</div>
-            <ul class="info-lista info-lista-sm"><li>Tauri v2 (Rust)</li><li>React 19</li><li>TypeScript</li></ul>
+            <ul class="info-lista info-lista-sm"><li>Go 1.26 + Wails v3</li><li>Svelte 5</li><li>TypeScript</li></ul>
           </div>
           <div>
             <div class="info-stack-titulo info-stack-titulo-alt">{t('info.stack.dataCloud')}</div>
-            <ul class="info-lista info-lista-sm"><li>{t('info.stack.sqlite')}</li><li>{t('info.stack.drive')}</li></ul>
+            <ul class="info-lista info-lista-sm"><li>{t('info.stack.sqlite')}</li><li>{t('info.stack.drive')}</li><li>{t('info.stack.d1')}</li></ul>
           </div>
         </div>
       </div>

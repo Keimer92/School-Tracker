@@ -1124,45 +1124,6 @@ function cambiarModo(id: string) {
         <h1 class="est-title">{t('sb.estudiantes')}</h1>
         <p class="est-sub">{t('est.sub.enFiltro', { n: stats.total })}</p>
       </div>
-      <div class="est-header-actions">
-        {#if esRetirados}
-          <BotonMod opts={{
-            onclick: abrirModalExport, disabled: exportando,
-            icono: '', etiqueta: exportando ? t('est.btn.exportando') : t('est.btn.exportar'), tono: 'azul',
-            sub: exportando ? t('est.sub.generandoLibros') : t('est.sub.estudiantes', { n: stats.total }),
-            title: t('est.title.exportar'),
-          }} />
-        {:else}
-          <BotonMod opts={{
-            onclick: openAddModal,
-            icono: '', etiqueta: t('est.btn.nuevo'), tono: 'azul',
-            sub: t('est.sub.enFiltro', { n: stats.total }), title: t('est.title.agregar'),
-          }} />
-          <BotonMod opts={{
-            onclick: handleImportExcel, disabled: isImporting,
-            icono: isImporting ? '⏳' : '',
-            etiqueta: isImporting ? t('est.btn.importando') : t('est.btn.importar'), tono: 'verde',
-            sub: isImporting ? t('est.sub.leyendo') : t('est.sub.enBase', { n: students.length }),
-            title: t('est.title.importarExcel'),
-          }} />
-          <BotonMod opts={{
-            onclick: handleDownloadTemplate,
-            icono: '', etiqueta: t('est.btn.plantilla'), tono: 'violeta',
-            sub: t('est.sub.formato'), title: t('est.title.plantilla'),
-          }} />
-          <BotonMod opts={{
-            onclick: abrirModalExport, disabled: exportando,
-            icono: '', etiqueta: exportando ? t('est.btn.exportando') : t('est.btn.exportar'), tono: 'azul',
-            sub: exportando ? t('est.sub.generandoLibros') : t('est.sub.estudiantes', { n: stats.total }),
-            title: t('est.title.exportar'),
-          }} />
-          <BotonMod opts={{
-            onclick: () => showImportHelp = true,
-            icono: '', etiqueta: t('est.btn.ayuda'), tono: 'ambar',
-            sub: t('est.sub.formatoExcel'), title: t('est.title.ayuda'),
-          }} />
-        {/if}
-      </div>
     </header>
   {/if}
   {#if !isAndroidMobile}<SearchFab bind:value={searchTerm} placeholder={t('est.buscarPh')} />{/if}
@@ -1289,6 +1250,11 @@ function cambiarModo(id: string) {
 
   {:else}
   <FilterContainer {isMobile}>
+      <!-- Fila unica de filtros + acciones: los desplegables van primero y las
+           acciones van JUSTO DESPUES, en la misma fila (no en un encabezado
+           aparte arriba). El flex-wrap deja que las acciones bajen
+           a la linea siguiente si no entran, sin salirse por la derecha. -->
+      <div style="display:flex;flex-wrap:wrap;gap:0.4rem;width:100%;align-items:flex-end">
       <!-- Activos / Retirados: mismo toggle segmentado que usa AsistenciaPage.
            Va primero porque decide de dónde sale la lista. -->
       <FilterGroup label={t('comun.modo')} {isMobile}>
@@ -1335,9 +1301,52 @@ function cambiarModo(id: string) {
               { value: 'F', label: t('est.femenino') },
             ]} />
       </FilterGroup>
-      <!-- Las acciones de escritorio viven en el encabezado de pagina (arriba),
-           no en la barra de filtros: asi la barra queda solo con filtros y el
-           encabezado con las acciones. En el telefono siguen en el BtnRail. -->
+      <!--
+        Acciones de escritorio: van en la MISMA fila que los desplegables,
+        justo despues del ultimo. Antes vivian en el encabezado de pagina
+        (arriba del todo), separadas de los filtros a los que se aplican.
+        En el telefono siguen en el `BtnRail` de la rama movil.
+      -->
+      <div class="est-acciones-fila">
+        {#if esRetirados}
+          <BotonMod opts={{
+            onclick: abrirModalExport, disabled: exportando,
+            icono: '', etiqueta: exportando ? t('est.btn.exportando') : t('est.btn.exportar'), tono: 'azul',
+            sub: exportando ? t('est.sub.generandoLibros') : t('est.sub.estudiantes', { n: stats.total }),
+            title: t('est.title.exportar'),
+          }} />
+        {:else}
+          <BotonMod opts={{
+            onclick: openAddModal,
+            icono: '', etiqueta: t('est.btn.nuevo'), tono: 'azul',
+            sub: t('est.sub.enFiltro', { n: stats.total }), title: t('est.title.agregar'),
+          }} />
+          <BotonMod opts={{
+            onclick: handleImportExcel, disabled: isImporting,
+            icono: isImporting ? '?' : '',
+            etiqueta: isImporting ? t('est.btn.importando') : t('est.btn.importar'), tono: 'verde',
+            sub: isImporting ? t('est.sub.leyendo') : t('est.sub.enBase', { n: students.length }),
+            title: t('est.title.importarExcel'),
+          }} />
+          <BotonMod opts={{
+            onclick: handleDownloadTemplate,
+            icono: '', etiqueta: t('est.btn.plantilla'), tono: 'violeta',
+            sub: t('est.sub.formato'), title: t('est.title.plantilla'),
+          }} />
+          <BotonMod opts={{
+            onclick: abrirModalExport, disabled: exportando,
+            icono: '', etiqueta: exportando ? t('est.btn.exportando') : t('est.btn.exportar'), tono: 'azul',
+            sub: exportando ? t('est.sub.generandoLibros') : t('est.sub.estudiantes', { n: stats.total }),
+            title: t('est.title.exportar'),
+          }} />
+          <BotonMod opts={{
+            onclick: () => showImportHelp = true,
+            icono: '', etiqueta: t('est.btn.ayuda'), tono: 'ambar',
+            sub: t('est.sub.formatoExcel'), title: t('est.title.ayuda'),
+          }} />
+        {/if}
+      </div>
+      </div>
   </FilterContainer>
   {/if}
 
@@ -1936,10 +1945,15 @@ function cambiarModo(id: string) {
     color: var(--text-secondary);
   }
 
-  .est-header-actions {
+  /* Acciones de escritorio: van en la barra de filtros, justo despues de los
+     desplegables (no en un encabezado aparte). `flex:0 0 auto` para que la
+     fila no las encoja: si cedieran espacio, el texto de los botones se
+     cortaria en vez de bajar enteros a la linea siguiente. */
+  .est-acciones-fila {
     display: flex;
-    align-items: center;
-    gap: 0.4rem;
+    align-items: stretch;
+    gap: 0.35rem;
+    flex: 0 0 auto;
     flex-wrap: wrap;
   }
 

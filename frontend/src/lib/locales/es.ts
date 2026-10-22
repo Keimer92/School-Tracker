@@ -1805,7 +1805,7 @@ imprimir. Se guarda en Documentos/SchoolTrackerPro/Instrumentos.`,
   // "React 19", "TypeScript", "Keimer".
   'info.titulo': 'Acerca de la Aplicación',
   'info.subtitulo': 'Sistema de Gestión Académica Profesional',
-  'info.badge': 'v1.2.0 - Edición Android y Nube',
+  'info.badge': 'v0.1.1 · Go + Wails v3 · Windows y Android',
   'info.features.gestion.titulo': 'Gestión Académica',
   'info.features.gestion.desc':
     'Organiza años lectivos, colegios, grados, secciones y asignaturas. Crea y administra catálogos completos con relaciones entre grados y asignaturas por colegio.',
@@ -1823,20 +1823,27 @@ imprimir. Se guarda en Documentos/SchoolTrackerPro/Instrumentos.`,
     'Respaldo completo en Google Drive y sincronización bilateral en tiempo real con Cloudflare D1. Múltiples dispositivos siempre actualizados.',
   'info.features.multi.titulo': 'Multiplataforma',
   'info.features.multi.desc':
-    'Funciona en Windows, Android y navegadores web. Datos almacenados localmente en SQLite — no requiere conexión constante a internet.',
-  'info.changelog.titulo': '🚀 Últimas Actualizaciones (v1.2.0)',
-  'info.changelog.1': '📱 Rediseño Android: Nueva navegación de Ajustes optimizada.',
-  'info.changelog.2': '☁️ Sync Real-time: Estado de sincronización en vivo.',
-  'info.changelog.3': '⭐ Calificaciones Flexibles: Configuración dinámica de colores.',
-  'info.changelog.4': '🎨 Motor de Temas: Soporte para múltiples esquemas.',
-  'info.changelog.5': '🔄 Gestión de Orientación: Control de rotación en Android.',
-  'info.stack.titulo': 'Tecnologías de Vanguardia',
-  'info.stack.core': 'Core System',
-  'info.stack.dataCloud': 'Data & Cloud',
-  'info.stack.sqlite': 'SQLite Local',
+    'Funciona en Windows y Android. Los datos se guardan en SQLite dentro del equipo: no hace falta conexión constante a internet.',
+  'info.changelog.titulo': 'Últimas Actualizaciones (v0.1.1)',
+  'info.changelog.1':
+    'Aplicación reescrita en Go con Wails v3: arranca más rápido y ya no depende de un runtime web.',
+  'info.changelog.2':
+    'Respaldo automático local en Android, con alarma propia: corre aunque la app esté cerrada.',
+  'info.changelog.3':
+    'Respaldo automático al cerrar la app en escritorio, antes de salir.',
+  'info.changelog.4':
+    'Conexión con la nube sin escribir la clave: login con Google o código QR (enlace profundo).',
+  'info.changelog.5':
+    'Auto-actualizador: la app se actualiza sola descargando la versión nueva.',
+  'info.stack.titulo': 'Tecnologías',
+  'info.stack.core': 'Núcleo',
+  'info.stack.dataCloud': 'Datos y Nube',
+  'info.stack.sqlite': 'SQLite local',
   'info.stack.drive': 'Google Drive',
-  'info.credito': 'Desarrollado con ❤️ por Keimer - v1.2.0',
+  'info.stack.d1': 'Cloudflare D1',
+  'info.credito': 'Desarrollado por Keimer - v0.1.1',
   'info.modal.cerrar': 'Cerrar',
+
 
   // ── CloudCards (cards del sidebar/drawer) ──
   // Los chips cortos (Sync/OK/Err/Off/Esp) NO se traducen: abreviaturas casi

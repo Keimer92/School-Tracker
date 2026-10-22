@@ -899,22 +899,6 @@ $effect(() => {
     ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'][mesSeleccionado - 1] ?? ''
   );
 
-  /* ── Encabezado: contexto de lo que se está viendo ─────────────────────── */
-  const nombreColegioSel = $derived(colegios.find(c => c.id === selectedColegio)?.nombre ?? '');
-  const nombreGradoSel = $derived(grados.find(g => g.id === selectedGrado)?.nombre ?? '');
-  const nombreSeccionSel = $derived(secciones.find(s => s.id === selectedSeccion)?.nombre ?? '');
-  /** Subtítulo: colegio · grado sección · período (según el modo de la vista). */
-  let subtituloAsistencia = $derived(
-    [
-      nombreColegioSel,
-      [nombreGradoSel, nombreSeccionSel].filter(Boolean).join(' '),
-      periodoEfectivo === 'diario'
-        ? fmtFecha(selectedFecha, { weekday: 'long', day: 'numeric', month: 'long' })
-        : periodoEfectivo === 'semanal'
-          ? `${t('asis.sinClases.semanaN', { n: semanaActiva })} · ${semanasOpts.find(s => s.n === semanaActiva)?.rango ?? ''}`
-          : nombreMesSel,
-    ].filter(Boolean).join(' · ')
-  );
   /** Contadores del encabezado: los del modo diario o los de la grilla. */
   let resumenEncabezado = $derived(
     periodoEfectivo === 'diario'
@@ -2522,14 +2506,10 @@ $effect(() => {
 <div class="page-container" style="height:100%;min-height:0">
   {#if !isAndroidMobile}<SearchFab bind:value={searchTerm} placeholder={t('asis.filtro.buscar')} />{/if}
   <style>
-    /* ══ Encabezado de la página ═══════════════════════════════════════════
-       Título + subtítulo + badges de estado, con la tipografía del sistema
+    /* Encabezado: SOLO en Android, y solo con los contadores (los chips).
+       En escritorio las tarjetas de resumen de abajo ya llevan esa info. */
        (SF Pro / Inter) y los tokens del design system. */
-    .asis-header{display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem;flex-wrap:wrap;padding:.55rem .9rem .1rem;flex-shrink:0}
-    .asis-header-titulo{margin:0;font-size:1.3rem;font-weight:700;letter-spacing:-.02em;line-height:1.2;color:var(--text-primary);
-      font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter',sans-serif}
-    .asis-header-sub{margin:.15rem 0 0;font-size:.78rem;line-height:1.35;color:var(--text-secondary);
-      font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter',sans-serif}
+    .asis-header{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;padding:.35rem .6rem .25rem;flex-shrink:0}
     .asis-header-badges{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap}
     .asis-badge{display:inline-flex;align-items:center;gap:.3rem;padding:.22rem .55rem;border-radius:999px;font-size:11px;font-weight:600;
       background:var(--bg-tertiary);border:1px solid var(--border);color:var(--text-secondary);white-space:nowrap;
@@ -2822,7 +2802,7 @@ $effect(() => {
   <PageLayout>
     {#snippet filters()}
       <FilterContainer {isMobile} style="padding:{isAndroidMobile ? '0.5rem' : '0.4rem'}">
-        <div style="display:flex;{isAndroidMobile ? 'flex-wrap:wrap' : 'flex-wrap:nowrap'};gap:0.4rem;width:100%;align-items:flex-end">
+        <div style="display:flex;flex-wrap:wrap;gap:0.4rem;width:100%;align-items:flex-end">
           <!-- El modo va PRIMERO porque es lo que define todo lo demás (en informe
                no hay borradores ni marcado). En Android no se renderiza: ahí el
                modo lo lleva la píldora flotante del wrapper. -->
@@ -3055,7 +3035,7 @@ $effect(() => {
          flex-wrap:wrap pueda bajar Imprimir/PDF a la siguiente línea en vez de
          salirse por la derecha. Los botones NO encogen (flex-shrink:0 +
          white-space:nowrap en .btn-mod): bajan enteros. -->
-            <div style="display:flex;gap:0.3rem;align-items:stretch;{isAndroidMobile ? 'width:100%;flex-shrink:0;flex-wrap:wrap' : 'flex-shrink:1;min-width:0;flex-wrap:wrap;padding-right:0.3rem'}">
+            <div style="display:flex;gap:0.3rem;align-items:stretch;width:100%;flex-shrink:0;min-width:0;flex-wrap:wrap;padding-right:0.3rem">
               {#if !isAndroidMobile}
                 <button onclick={handlePrintWithIframe} disabled={filteredEstudiantesMulti.length === 0 || loading}
                   style="height:42px;padding:0 1.25rem;font-size:0.85rem;background:var(--success);display:flex;align-items:center;justify-content:center;flex-shrink:0;gap:6px;border:none;border-radius:var(--radius-sm);color:#fff;font-weight:700;cursor:{filteredEstudiantesMulti.length === 0 || loading ? 'default' : 'pointer'};transition:all .14s ease;box-shadow:var(--shadow);letter-spacing:.02em;white-space:nowrap;opacity:{filteredEstudiantesMulti.length === 0 || loading ? 0.7 : 1}"
@@ -3093,7 +3073,7 @@ $effect(() => {
           <div class="android-actions" class:acc-grid={isAndroidMobile}
             style="{isAndroidMobile
               ? 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;width:100%;flex-shrink:0;align-items:stretch;'
-              : 'display:flex;gap:0.3rem;align-items:stretch;flex-shrink:1;min-width:0;flex-wrap:wrap;padding-right:0.3rem;overflow-x:visible'}">
+              : 'display:flex;gap:0.3rem;align-items:stretch;width:100%;flex-shrink:0;min-width:0;flex-wrap:wrap;padding-right:0.3rem;overflow-x:visible'}">
           {#if isAndroidMobile}
             <!-- Guardar va SIEMPRE en Android (diario, semanal y mensual): antes solo
                  se renderizaba en diario, así que en semanal/mensual el borrador de
@@ -3219,39 +3199,30 @@ $effect(() => {
           {#if !isAndroidMobile}
             <BotonMod opts={optsGuardar} />
           {/if}
-          {#if !isAndroidMobile}
-          <div style="flex:1;min-width:100px">
-          </div>
-          {/if}
           </div>
           {/if}
         </div>
       </FilterContainer>
     {/snippet}
 
+    {#if isAndroidMobile}
     <!--
-      Encabezado: titulo + subtitulo con el contexto (colegio / grado-seccion /
-      periodo) y los chips de estado. En movil el titulo y el subtitulo NO se
-      muestran: el grado y la seccion ya estan en la barra de filtros, y esas
-      dos lineas robaban alto util. Alli quedan solo los chips, en una fila.
+      Encabezado SOLO en Android, y SOLO con los contadores.
+
+      En escritorio no se muestra nada: el titulo ("Asistencia") repetia el
+      nombre de la pestana, el contexto (colegio / grado-seccion / periodo) ya
+      esta en la barra de filtros, y los contadores estan en las tarjetas de
+      resumen de abajo. En Android, en cambio, no hay tarjetas: los chips son
+      el unico resumen, asi que siguen siendo utiles (en una sola fila, con la
+      forma corta E / F-M / P / A / J).
     -->
-    <header class="asis-header" class:sin-titulo={isAndroidMobile}>
-      {#if !isAndroidMobile}
-        <div style="min-width:0">
-          <h1 class="asis-header-titulo">{t('asis.col.asistencia')}</h1>
-          <p class="asis-header-sub">{subtituloAsistencia}</p>
-        </div>
-      {/if}
-      <!-- Los chips van en UNA sola fila: en movil usan la forma corta
-           (E / F-M / P / A / J) y sin icono; en escritorio, la etiqueta
-           completa con icono. `flex-wrap:nowrap` + `space-between` reparten el
-           ancho disponible para que no haga falta scroll. -->
-      <div class="asis-header-badges" class:movil={isAndroidMobile}>
+    <header class="asis-header sin-titulo">
+      <div class="asis-header-badges movil">
         {#each chipsResumen as c (c.id)}
           <span
             class="asis-badge {c.estilo}"
-            class:tocable={isAndroidMobile && !!c.stats}
-            onclick={isAndroidMobile && c.stats ? () => handleCardClick(c.titulo, c.stats!) : undefined}
+            class:tocable={!!c.stats}
+            onclick={c.stats ? () => handleCardClick(c.titulo, c.stats!) : undefined}
           >
             {#if c.sexo}
               <!-- F y M en un chip: cada letra con su color de sexo. -->
@@ -3259,13 +3230,13 @@ $effect(() => {
               <span class="asis-badge-sep">·</span>
               <b style="color:{colorSexo('M')}">M</b>&nbsp;{c.sexo.m}
             {:else}
-              {#if !isAndroidMobile}{@html c.icono}{/if}
-              {#if isAndroidMobile}{c.corta}&nbsp;{c.valor}{:else}{c.larga}: {c.valor}{/if}
+              {c.corta}&nbsp;{c.valor}
             {/if}
           </span>
         {/each}
       </div>
     </header>
+    {/if}
 
     {#if periodoEfectivo === "diario"}
 

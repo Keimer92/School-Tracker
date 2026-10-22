@@ -1781,7 +1781,7 @@ to print. It is saved in Documents/SchoolTrackerPro/Instruments.`,
   // "React 19", "TypeScript", "Keimer".
   'info.titulo': 'About the Application',
   'info.subtitulo': 'Professional Academic Management System',
-  'info.badge': 'v1.2.0 - Android & Cloud Edition',
+  'info.badge': 'v0.1.1 · Go + Wails v3 · Windows and Android',
   'info.features.gestion.titulo': 'Academic Management',
   'info.features.gestion.desc':
     'Organize school years, schools, grades, sections and subjects. Create and manage full catalogs with grade/subject relationships per school.',
@@ -1799,20 +1799,27 @@ to print. It is saved in Documents/SchoolTrackerPro/Instruments.`,
     'Full backup on Google Drive and real-time bidirectional sync with Cloudflare D1. Multiple devices always up to date.',
   'info.features.multi.titulo': 'Cross-platform',
   'info.features.multi.desc':
-    'Runs on Windows, Android and web browsers. Data stored locally in SQLite — no constant internet connection required.',
-  'info.changelog.titulo': '🚀 Latest Updates (v1.2.0)',
-  'info.changelog.1': '📱 Android redesign: new optimized Settings navigation.',
-  'info.changelog.2': '☁️ Real-time Sync: live synchronization status.',
-  'info.changelog.3': '⭐ Flexible Grades: dynamic color configuration.',
-  'info.changelog.4': '🎨 Theme Engine: support for multiple schemes.',
-  'info.changelog.5': '🔄 Orientation Management: rotation control on Android.',
-  'info.stack.titulo': 'Cutting-edge Technology',
-  'info.stack.core': 'Core System',
+    'Runs on Windows and Android. Data is stored locally in SQLite: no constant internet connection required.',
+  'info.changelog.titulo': 'Latest Updates (v0.1.1)',
+  'info.changelog.1':
+    'The app was rewritten in Go with Wails v3: it starts faster and no longer depends on a web runtime.',
+  'info.changelog.2':
+    'Automatic local backup on Android, with its own alarm: it runs even when the app is closed.',
+  'info.changelog.3':
+    'Automatic backup when closing the app on desktop, right before it exits.',
+  'info.changelog.4':
+    'Connect to the cloud without typing the key: sign in with Google or scan a QR code (deep link).',
+  'info.changelog.5':
+    'Auto-updater: the app updates itself by downloading the new version.',
+  'info.stack.titulo': 'Technologies',
+  'info.stack.core': 'Core',
   'info.stack.dataCloud': 'Data & Cloud',
   'info.stack.sqlite': 'Local SQLite',
   'info.stack.drive': 'Google Drive',
-  'info.credito': 'Made with ❤️ by Keimer - v1.2.0',
+  'info.stack.d1': 'Cloudflare D1',
+  'info.credito': 'Made by Keimer - v0.1.1',
   'info.modal.cerrar': 'Close',
+
 
   // ── CloudCards (sidebar/drawer cards) ──
   // Short chips (Sync/OK/Err/Off/Esp) are NOT translated: near-universal
