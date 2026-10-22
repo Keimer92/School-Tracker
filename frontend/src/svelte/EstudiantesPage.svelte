@@ -2544,9 +2544,6 @@ function cambiarModo(id: string) {
   .pi-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
   .pi-tit { font-size: 0.76rem; font-weight: 700; line-height: 1.2; color: var(--text-primary); }
   .pi-sub { font-size: 0.62rem; font-weight: 500; line-height: 1.25; color: var(--text-secondary); }
-  .pop-item.azul .pi-ico { color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 14%, transparent); }
-  .pop-item.verde .pi-ico { color: var(--success); background: color-mix(in srgb, var(--success) 14%, transparent); }
-  .pop-item.info .pi-ico { color: var(--info); background: color-mix(in srgb, var(--info) 14%, transparent); }
   .pop-item.violeta .pi-ico { color: #a78bfa; background: color-mix(in srgb, #a78bfa 14%, transparent); }
   .pop-item.ambar .pi-ico { color: var(--warning); background: color-mix(in srgb, var(--warning) 14%, transparent); }
 
