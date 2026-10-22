@@ -14,6 +14,21 @@ vars:
   # Docker image for cross-compilation with CGO (used when CGO_ENABLED=1 on non-Windows)
   CROSS_IMAGE: wails-cross
 
+  # NSIS (para el instalador de Windows).
+  #
+  # `winget install NSIS.NSIS` lo deja en "C:\Program Files (x86)\NSIS" pero NO
+  # lo agrega al PATH, asi que el `makensis` a secas falla. Por eso se busca en el
+  # PATH y, si no esta, en las rutas estandar de instalacion.
+  #
+  # Las rutas van con el estilo de Windows (el shell de task en Windows no
+  # entiende los "/c/..." de MSYS).
+  MAKENSIS:
+    sh: >-
+      if command -v makensis >/dev/null 2>&1; then command -v makensis;
+      elif [ -f 'C:\Program Files (x86)\NSIS\makensis.exe' ]; then
+      echo 'C:\Program Files (x86)\NSIS\makensis.exe';
+      else echo 'C:\Program Files\NSIS\makensis.exe'; fi
+
 tasks:
   build:
     summary: Builds the application for Windows
@@ -125,9 +140,9 @@ tasks:
       - wails3 generate webview2bootstrapper -dir "{{.ROOT_DIR}}/build/windows/nsis"
       - |
         {{if eq OS "windows"}}
-        makensis {{if eq .INSTALL_SCOPE "user"}}-DWAILS_INSTALL_SCOPE=user -DREQUEST_EXECUTION_LEVEL=user {{end}}-DARG_WAILS_{{.ARG_FLAG}}_BINARY="{{.ROOT_DIR}}\{{.BIN_DIR}}\{{.APP_NAME}}.exe" project.nsi
+        "{{.MAKENSIS}}" {{if eq .INSTALL_SCOPE "user"}}-DWAILS_INSTALL_SCOPE=user -DREQUEST_EXECUTION_LEVEL=user {{end}}-DARG_WAILS_{{.ARG_FLAG}}_BINARY="{{.ROOT_DIR}}\{{.BIN_DIR}}\{{.APP_NAME}}.exe" project.nsi
         {{else}}
-        makensis {{if eq .INSTALL_SCOPE "user"}}-DWAILS_INSTALL_SCOPE=user -DREQUEST_EXECUTION_LEVEL=user {{end}}-DARG_WAILS_{{.ARG_FLAG}}_BINARY="{{.ROOT_DIR}}/{{.BIN_DIR}}/{{.APP_NAME}}.exe" project.nsi
+        "{{.MAKENSIS}}" {{if eq .INSTALL_SCOPE "user"}}-DWAILS_INSTALL_SCOPE=user -DREQUEST_EXECUTION_LEVEL=user {{end}}-DARG_WAILS_{{.ARG_FLAG}}_BINARY="{{.ROOT_DIR}}/{{.BIN_DIR}}/{{.APP_NAME}}.exe" project.nsi
         {{end}}
     vars:
       ARCH: '{{.ARCH | default ARCH}}'

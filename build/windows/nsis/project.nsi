@@ -31,6 +31,18 @@ Unicode true
 ## !define REQUEST_EXECUTION_LEVEL "admin"            # Default "admin"  see also https://nsis.sourceforge.io/Docs/Chapter4.html
 ## !define WAILS_INSTALL_SCOPE     "user"             # Default "machine" - set to "user" for per-user install ($LOCALAPPDATA) without UAC prompt
 ####
+## Identidad y version de la app.
+##
+## Sobrescriben los valores por defecto de `wails_tools.nsh` (que quedaron en
+## "0.1.0" y "My Company"). La version tiene que estar en SINCRONIA con:
+##   - `version` en `main.go` (la que usa el auto-actualizador),
+##   - el manifiesto publicado en el worker (`publicar-release.mjs`).
+!define INFO_COMPANYNAME "Keimer Labs"
+!define INFO_PRODUCTNAME "School Tracker"
+!define INFO_PRODUCTVERSION "0.1.1"
+!define INFO_COPYRIGHT "c 2026, Keimer Labs"
+
+####
 ## Include the wails tools
 ####
 !include "wails_tools.nsh"

@@ -979,7 +979,6 @@ dispositivo" llega al pull local y se aplica con el upsert por clave de negocio,
 conservando el id local.
 
 ## Auto-actualización (el updater)
-
 `internal/updater` implementa el ciclo `check → download → install` con el
 `pkg/updater` de Wails v3. **El manifiesto de releases lo sirve el WORKER**, en
 el KV `RELEASES`:

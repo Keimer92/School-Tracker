@@ -1,15 +1,16 @@
 {
 	"fixed": {
-		"file_version": "0.1.0"
+		"file_version": "0.1.1.0",
+		"product_version": "0.1.1.0"
 	},
 	"info": {
 		"0409": {
-			"ProductVersion": "0.1.0",
+			"ProductVersion": "0.1.1",
 			"CompanyName": "Keimer Labs",
-			"FileDescription": "A school-tracker application",
-			"LegalCopyright": "© 2026, My Company",
+			"FileDescription": "School Tracker",
+			"LegalCopyright": "c 2026, Keimer Labs",
 			"ProductName": "School Tracker",
-			"Comments": "This is a comment"
+			"Comments": "Gestion escolar"
 		}
 	}
 }
