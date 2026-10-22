@@ -320,7 +320,7 @@
   .sidebar .sidebar-header-integrated:hover {
     background: var(--bg-elevated);
     border-color: var(--border);
-    transform: none;
+
     box-shadow: var(--shadow-sm);
   }
 
@@ -391,7 +391,7 @@
   .sidebar .sidebar-button:hover {
     background: var(--bg-hover);
     color: var(--text-primary);
-    transform: none;
+
   }
 
   /* Activo: relleno de acento + texto blanco (macOS sidebar). */
@@ -423,7 +423,7 @@
   .sidebar .sidebar-button .nav-ico svg { width: 18px; height: 18px; }
   .sidebar .sidebar-button:hover .nav-ico {
     background: var(--bg-active);
-    transform: none;
+
   }
   .sidebar .sidebar-button.active .nav-ico { background: transparent; }
 

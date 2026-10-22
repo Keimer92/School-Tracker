@@ -2001,7 +2001,6 @@
   .welcome-card:hover:not(:disabled) {
     border-color: var(--card-hover-border);
     box-shadow: var(--shadow-lg);
-    transform: translateY(-1px);
   }
   .welcome-card:active:not(:disabled) { transform: translateY(1px); }
   .welcome-card:focus-visible { border-color: var(--card-hover-border); }

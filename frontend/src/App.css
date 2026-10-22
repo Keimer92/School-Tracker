@@ -453,7 +453,6 @@ body {
 .sidebar-header-integrated:hover {
   background: linear-gradient(135deg, var(--bg-active) 0%, var(--bg-hover) 100%);
   border-color: var(--primary-color);
-  transform: translateY(-2px);
   box-shadow: 0 8px 25px -5px rgba(0, 0, 0, 0.3);
 }
 
@@ -533,7 +532,7 @@ body {
 
 .sidebar-header-integrated:hover .mode-switch-indicator {
   color: var(--primary-color);
-  transform: rotate(180deg);
+
   opacity: 1;
 }
 
@@ -696,7 +695,6 @@ body {
 .sidebar-button:hover {
   background: var(--bg-hover);
   color: var(--text-bright);
-  transform: translateX(4px);
 }
 
 .sidebar-button:hover::before {
@@ -730,7 +728,6 @@ body {
 
 .sidebar-button:hover span:first-child {
   background: var(--bg-active);
-  transform: scale(1.05);
 }
 
 .sidebar-button.active span:first-child {
@@ -1196,7 +1193,6 @@ label,
 }
 
 .obs-toggle-btn:hover {
-  transform: translateY(-2px);
   background: rgba(255, 255, 255, 0.1);
   box-shadow: 0 4px 10px rgba(0,0,0,0.3);
 }
@@ -1570,7 +1566,7 @@ h1 {
 }
 
 .category-card:hover {
-  transform: translateY(-5px);
+
   box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.4);
   border-color: var(--card-hover-border);
 }
@@ -1712,7 +1708,6 @@ button.cancel:hover {
 
 .auth-submit-button:hover:not(:disabled) {
   background: var(--primary-hover);
-  transform: translateY(-1px);
 }
 
 .auth-submit-button:disabled {
@@ -1749,7 +1744,6 @@ button.cancel:hover {
 
 .auth-google-button:hover:not(:disabled) {
   background: #f8fafc;
-  transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
@@ -1805,7 +1799,6 @@ button.cancel:hover {
 
 .auth-signout-button:hover {
   background: rgba(239, 68, 68, 0.2);
-  transform: translateY(-1px);
 }
 
 .auth-help-section {
@@ -2563,7 +2556,6 @@ input:checked + .slider:before {
 }
 
 .indicador-card:hover {
-  transform: translateY(-2px);
   box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
 }
 
@@ -2809,7 +2801,6 @@ input:checked + .slider:before {
 }
 
 .refined-card:hover {
-  transform: translateY(-2px);
   box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
 }
 
@@ -3022,7 +3013,6 @@ input:checked + .slider:before {
   box-shadow: 0 6px 18px var(--b-shadow, transparent);
   transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
-.btn-mod:not(:disabled):hover { transform: translateY(-1px); }
 .btn-mod:not(:disabled):active { transform: translateY(1px); }
 .btn-mod:disabled { opacity: 0.5; cursor: default; }
 .btn-mod .chip {
@@ -3144,6 +3134,15 @@ input:checked + .slider:before {
    NOTA: los componentes con estilos propios (scoped) se migran uno por uno a
    los mismos tokens; cuando termines, las reglas legacy que quedan aquí
    pueden borrarse.
+
+   REGLA: EN `:hover` NO SE MUEVE NI SE ESCALA NADA.
+   En macOS una tarjeta, una fila de tabla o un panel no "saltan" al pasar el
+   mouse: solo cambian de color (fondo, borde, sombra). Por eso en todo el
+   proyecto las reglas `:hover` NO llevan `transform` (ni `translate*` ni
+   `scale()`), ni en el elemento ni en sus hijos. El feedback de pulsación
+   (`:active`, el control se hunde 1px) sí está permitido: es el gesto del
+   clic, no un efecto flotante. Al agregar estilos, NO escribir transforms en
+   `:hover`.
    ========================================================================== */
 
 :root {
@@ -3270,7 +3269,6 @@ button.primary {
 
 button.primary:hover {
   background: var(--primary-hover);
-  transform: translateY(-1px);
 }
 
 button.primary:active {

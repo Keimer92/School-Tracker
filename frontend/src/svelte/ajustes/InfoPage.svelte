@@ -146,7 +146,7 @@
     background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
     border-radius: 12px; transition: all 0.2s ease; min-width: 0;
   }
-  .info-feature:hover { background: rgba(255,255,255,0.07); border-color: var(--primary-color); transform: translateY(-2px); }
+  .info-feature:hover { background: rgba(255,255,255,0.07); border-color: var(--primary-color);}
   .info-feature-icon { font-size: 1.5rem; }
   .info-feature-title { font-size: 0.8rem; font-weight: 600; color: #e2e8f0; }
 

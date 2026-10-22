@@ -472,8 +472,7 @@ import SelectChip from "./SelectChip.svelte";
     box-shadow: var(--shadow-lg);
   }
   .summary-card.clickable { cursor: pointer; }
-  .summary-card.clickable:hover { transform: translateY(-2px); }
-  .card-icon {
+    .card-icon {
     width: 38px;
     height: 38px;
     flex-shrink: 0;

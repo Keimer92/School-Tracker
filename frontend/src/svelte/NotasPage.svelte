@@ -5025,7 +5025,7 @@ import { primerColegio } from "../lib/catalogo";
        pelado. Se define acá, para que en ambos dispositivos aparezcan como
        tarjetas glass compactas. */
     .summary-card{background:var(--card-bg);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid var(--card-border);border-radius:var(--radius);box-shadow:var(--shadow-sm);padding:.6rem .35rem;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-width:0;position:relative;overflow:hidden;transition:all .25s cubic-bezier(.4,0,.2,1)}
-    .summary-card:hover{background:var(--bg-hover);border-color:var(--card-hover-border);transform:translateY(-2px)}
+    .summary-card:hover{background:var(--bg-hover);border-color:var(--card-hover-border);}
     .summary-label{font-size:.63rem;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
     .summary-value{font-size:1.05rem;font-weight:700;line-height:1.15;color:var(--text-primary)}
     .gender-labels{display:flex;gap:.5rem;justify-content:center;margin-top:2px;font-size:.6rem;color:var(--text-secondary)}

@@ -755,8 +755,7 @@
     transition: transform 0.12s ease, box-shadow 0.12s ease;
   }
 
-  .cfg-swatch:hover { transform: scale(1.04); }
-
+  
   .cfg-swatch input {
     position: absolute;
     inset: -25%;
@@ -785,8 +784,7 @@
     transition: transform 0.12s ease, box-shadow 0.12s ease;
   }
 
-  .preset-dot:hover { transform: scale(1.08); }
-
+  
   .preset-dot.on {
     border: 2px solid var(--primary-color);
     box-shadow: 0 0 0 3px var(--primary-light);
@@ -835,8 +833,7 @@
     transition: border-color 0.13s ease, box-shadow 0.13s ease, transform 0.13s ease;
   }
 
-  .accent-dot:hover { transform: scale(1.06); }
-
+  
   .accent-dot.on {
     border-color: var(--primary-color);
     box-shadow: 0 0 0 3px var(--primary-light);
@@ -884,7 +881,6 @@
   .tab-item:hover {
     background: var(--bg-hover);
     border-color: color-mix(in srgb, var(--tab-color, var(--primary-color)) 45%, var(--card-border));
-    transform: translateY(-1px);
   }
 
   .tab-item:active { background: var(--bg-active); }

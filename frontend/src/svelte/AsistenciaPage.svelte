@@ -2551,7 +2551,7 @@ $effect(() => {
       border-radius:var(--radius-lg);box-shadow:var(--shadow);padding:.6rem .3rem;display:flex;flex-direction:column;align-items:center;
       justify-content:center;text-align:center;min-height:74px;min-width:0;transition:transform .14s ease,border-color .14s ease,box-shadow .14s ease;
       user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;position:relative;overflow:hidden;cursor:pointer}
-    .summary-card:hover{transform:translateY(-2px);border-color:var(--card-hover-border);box-shadow:var(--shadow-lg)}
+    .summary-card:hover{border-color:var(--card-hover-border);box-shadow:var(--shadow-lg)}
     .card-accent{position:absolute;top:0;left:0;right:0;height:3px;border-radius:var(--radius-lg) var(--radius-lg) 0 0}
     .card-icon{display:flex;align-items:center;justify-content:center;margin-bottom:3px;line-height:1;color:var(--text-secondary)}
     .card-icon :global(svg){width:16px;height:16px}

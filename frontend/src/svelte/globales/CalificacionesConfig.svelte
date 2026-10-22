@@ -305,8 +305,7 @@
     box-shadow: var(--shadow-sm);
     transition: transform 0.12s ease;
   }
-  .cc-color-btn:hover { transform: scale(1.05); }
-  .cc-color input[type='color'] {
+    .cc-color input[type='color'] {
     position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none;
   }
   .cc-hex {
@@ -324,8 +323,7 @@
     border-radius: var(--radius-sm); border: 1px solid var(--border);
     transition: transform 0.12s ease, box-shadow 0.12s ease;
   }
-  .cc-preset:hover { transform: scale(1.18); }
-  .cc-preset-on {
+    .cc-preset-on {
     box-shadow: 0 0 0 2px var(--bg-primary);
     transform: scale(1.12);
   }

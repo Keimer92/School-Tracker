@@ -255,6 +255,14 @@ Reglas:
 - **Acento de categoría**: en un ícono pequeño o una barra de 3px, **nunca** en el
   fondo ni en un borde grueso.
 - **Radios**: 7px (controles), 12px (menús), 18px (tarjetas). Nunca 2-4px.
+- **SIN rebote en `:hover`**: en `hover` **nunca** se mueve ni se escala nada
+  (`transform: translate*` / `scale()`), ni el elemento ni sus hijos. En macOS
+  una tarjeta no "salta" al pasar el mouse: solo cambia el fondo, el borde o la
+  sombra. Si el hover necesita un cambio de estado, es de **color**. El
+  feedback de **pulsación** (`:active`) sí se permite (el control se hunde un
+  píxel), porque es el gesto del clic y no un efecto flotante.
+  ⚠️ No agregar `transform` en `:hover` ni en `:hover span/span:first-child`:
+  es el "efecto rebote" que el usuario pidió quitar en TODO el código.
 
 ### Componentes ya migrados al design system
 
