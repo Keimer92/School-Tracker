@@ -1042,6 +1042,26 @@ teléfono y el enlace profundo llega solo.
 Usa `qrcode-generator` (sin dependencias) y devuelve **SVG** (nítido a cualquier
 tamaño, sin canvas). Es la única dependencia nueva del frontend.
 
+## La lista de estudiantes en el teléfono (tarjetas, no tabla)
+
+En `EstudiantesPage` la lista del teléfono es de **TARJETAS**, no la tabla de
+escritorio: la tabla tiene 6 columnas y en un teléfono obligaba a **deslizar en
+horizontal** para llegar a los botones de accion (editar / retirar), que
+quedaban fuera de la pantalla.
+
+Cada tarjeta lleva en dos lineas:
+
+1. casilla · **numero (`#1`) ANTES del nombre** · avatar · nombre · chip de sexo
+2. grado/seccion + colegio (a la izquierda) · acciones (a la derecha, siempre
+   visibles)
+
+La numeracion va antes del nombre porque es el dato que ordena la lista (grado,
+seccion, apellido) y de nada sirve al final, donde la tapaba el nombre.
+
+**Las acciones masivas** (seleccionar todo / retirar / reactivar) van en el
+**mismo riel** que el resto de los botones, justo despues de los desplegables:
+en una fila aparte, abajo de las tarjetas de resumen, quedaban desconectadas de
+la lista a la que afectan.
 ## El aviso flotante (toast) y las superficies
 
 **El toast salia como un cartelito verde chiquito y sin texto.** Dos causas:

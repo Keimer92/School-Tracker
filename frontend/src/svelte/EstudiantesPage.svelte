@@ -1112,6 +1112,64 @@ function cambiarModo(id: string) {
     };
   });
 </script>
+
+<!--
+  Acciones masivas (seleccionar todo / retirar / reactivar).
+
+  Van en el MISMO riel que los filtros, justo despues de los desplegables: en
+  una fila aparte, abajo de las tarjetas de resumen, quedaban desconectadas de
+  la lista a la que afectan.
+-->
+{#snippet accionesMasivas()}
+  {#if filteredStudents.length > 0}
+    <div class="est-masivas">
+      {#if esRetirados}
+        <!-- En retirados la unica accion masiva es reactivar. -->
+        <BotonMod opts={{
+          onclick: () => selectedIds.size > 0 ? reactivarSeleccionados() : reactivarTodos(),
+          disabled: reactivando,
+          icono: reactivando ? '⏳' : '', etiqueta: t('est.retirado.reactivar'), tono: 'verde',
+          sub: selectedIds.size > 0
+            ? t('est.sub.seleccionados', { a: selectedIds.size, b: stats.total })
+            : t('est.sub.delFiltro', { n: filteredStudents.length }),
+          title: t('est.retirado.reactivarTodos'), compacto: true
+        }} />
+        <BotonMod opts={{
+          onclick: clearSelection,
+          icono: '', etiqueta: t('est.btn.deseleccionar'), tono: 'ambar',
+          sub: t('est.sub.quitarSel'),
+          title: t('est.title.deseleccionar'), compacto: true
+        }} />
+      {:else if selectedIds.size > 0}
+        <BotonMod opts={{
+          onclick: deleteSelected, disabled: isDeletingSelected,
+          icono: isDeletingSelected ? '⏳' : '', etiqueta: t('est.retirado.btn'), tono: 'ambar',
+          sub: t('est.sub.seleccionados', { a: selectedIds.size, b: stats.total }),
+          title: t('est.title.eliminarSel'), compacto: true
+        }} />
+        <BotonMod opts={{
+          onclick: clearSelection,
+          icono: '', etiqueta: t('est.btn.deseleccionar'), tono: 'ambar',
+          sub: t('est.sub.quitarSel'),
+          title: t('est.title.deseleccionar'), compacto: true
+        }} />
+      {:else}
+        <BotonMod opts={{
+          onclick: selectAllFiltered,
+          icono: '', etiqueta: t('est.btn.seleccionar'), tono: 'azul',
+          sub: t('est.sub.enFiltro', { n: stats.total }),
+          title: t('est.title.seleccionar'), compacto: true
+        }} />
+        <BotonMod opts={{
+          onclick: handleBatchDelete, disabled: isDeleting,
+          icono: isDeleting ? '⏳' : '', etiqueta: t('est.btn.retirarTodos'), tono: 'ambar',
+          sub: t('est.sub.delFiltro', { n: filteredStudents.length }),
+          title: t('est.title.eliminarFiltro'), compacto: true
+        }} />
+      {/if}
+    </div>
+  {/if}
+{/snippet}
 <div class="page-container" id="estudiantes-page" style="height: 100%; min-height: 0;">
   <!--
     Encabezado de página (escritorio). En el teléfono NO se muestra: ahí las
@@ -1246,6 +1304,8 @@ function cambiarModo(id: string) {
           sub: t('est.sub.formatoCorto'), title: t('est.title.ayuda'), compacto: true
         }} />
       {/if}
+      <!-- Acciones masivas: en el mismo riel que el resto de las acciones. -->
+      {@render accionesMasivas()}
     </BtnRail>
 
   {:else}
@@ -1345,6 +1405,8 @@ function cambiarModo(id: string) {
             sub: t('est.sub.formatoExcel'), title: t('est.title.ayuda'),
           }} />
         {/if}
+        <!-- Acciones masivas: van aqui, con los filtros, no en una fila aparte. -->
+        {@render accionesMasivas()}
       </div>
       </div>
   </FilterContainer>
@@ -1494,56 +1556,6 @@ function cambiarModo(id: string) {
     </div>
   </ModalBase>
 
-  {#if filteredStudents.length > 0}
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; margin-top: 0.2rem; flex-wrap: wrap; gap: 0.4rem;">
-      <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
-        {#if esRetirados}
-          <!-- En retirados la única acción masiva es reactivar. -->
-          <BotonMod opts={{
-            onclick: () => selectedIds.size > 0 ? reactivarSeleccionados() : reactivarTodos(),
-            disabled: reactivando,
-            icono: reactivando ? '⏳' : '', etiqueta: t('est.retirado.reactivar'), tono: 'verde',
-            sub: selectedIds.size > 0
-              ? t('est.sub.seleccionados', { a: selectedIds.size, b: stats.total })
-              : t('est.sub.delFiltro', { n: filteredStudents.length }),
-            title: t('est.retirado.reactivarTodos'), compacto: true
-          }} />
-          <BotonMod opts={{
-            onclick: clearSelection,
-            icono: '', etiqueta: t('est.btn.deseleccionar'), tono: 'ambar',
-            sub: t('est.sub.quitarSel'),
-            title: t('est.title.deseleccionar'), compacto: true
-          }} />
-        {:else if selectedIds.size > 0}
-          <BotonMod opts={{
-            onclick: deleteSelected, disabled: isDeletingSelected,
-            icono: isDeletingSelected ? '⏳' : '', etiqueta: t('est.retirado.btn'), tono: 'ambar',
-            sub: t('est.sub.seleccionados', { a: selectedIds.size, b: stats.total }),
-            title: t('est.title.eliminarSel'), compacto: true
-          }} />
-          <BotonMod opts={{
-            onclick: clearSelection,
-            icono: '', etiqueta: t('est.btn.deseleccionar'), tono: 'ambar',
-            sub: t('est.sub.quitarSel'),
-            title: t('est.title.deseleccionar'), compacto: true
-          }} />
-        {:else}
-          <BotonMod opts={{
-            onclick: selectAllFiltered,
-            icono: '', etiqueta: t('est.btn.seleccionar'), tono: 'azul',
-            sub: t('est.sub.enFiltro', { n: stats.total }),
-            title: t('est.title.seleccionar'), compacto: true
-          }} />
-          <BotonMod opts={{
-            onclick: handleBatchDelete, disabled: isDeleting,
-            icono: isDeleting ? '⏳' : '', etiqueta: t('est.btn.retirarTodos'), tono: 'ambar',
-            sub: t('est.sub.delFiltro', { n: filteredStudents.length }),
-            title: t('est.title.eliminarFiltro'), compacto: true
-          }} />
-        {/if}
-      </div>
-    </div>
-  {/if}
 
 <div class="list-scroll">
     {#if filteredStudents.length === 0}
@@ -1556,6 +1568,115 @@ function cambiarModo(id: string) {
         {#if searchTerm}
           <button class="btn-mac-sec" onclick={() => searchTerm = ""} type="button">{t('est.vacio.limpiar')}</button>
         {/if}
+      </div>
+    {:else if isAndroidMobile}
+      <!--
+        Teléfono: LISTA DE TARJETAS, no tabla.
+
+        La tabla de escritorio tiene 6 columnas y en un teléfono obligaba a
+        DESLIZAR EN HORIZONTAL para llegar a los botones de acción (editar /
+        retirar), que quedaban fuera de la pantalla. Cada tarjeta lleva todo en
+        dos líneas y las acciones siempre visibles.
+      -->
+      <div class="est-cards">
+        {#each filteredStudents as st, index}
+          {@const gradoName = allGrados.find(g => g.id === st.gradoId)?.nombre || ''}
+          {@const seccionName = allSecciones.find(s => s.id === st.seccionId)?.nombre || ''}
+          {@const colegioName = colegios.find(c => c.id === st.colegioId)?.nombre || ''}
+          {@const marcado = selectedIds.has(st.id!)}
+          <div class="est-card" class:sel={marcado}>
+            <div class="est-card-fila">
+              <button
+                type="button"
+                class="check"
+                class:on={marcado}
+                aria-pressed={marcado}
+                aria-label={st.nombre}
+                onclick={(e) => { e.stopPropagation(); toggleSelect(st.id!); }}
+              >
+                {#if marcado}
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" width="12" height="12" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+                {/if}
+              </button>
+              <span class="est-idx">#{index + 1}</span>
+              <span class="avatar" style="--c: {colorSexo(st.sexo)}">
+                {#if st.foto}
+                  <img src={st.foto} alt={st.nombre} />
+                {:else}
+                  {iniciales(st.nombre)}
+                {/if}
+              </span>
+              <span class="est-nombre" style="color: {colorSexo(st.sexo)}">{st.nombre}</span>
+              <span
+                class="sexo-chip"
+                class:f={st.sexo === 'F'}
+                style="--c: {st.sexo === 'F' ? 'var(--sexo-f, #f472b6)' : 'var(--sexo-m, #60a5fa)'}"
+              >{etiquetaSexo(st.sexo)}</span>
+            </div>
+            <div class="est-card-fila est-card-datos">
+              <div class="est-card-info">
+                {#if gradoName}
+                  <span class="est-sub-item">
+                    <span class="est-sub-ico" aria-hidden="true">{@html ICON.libro}</span>
+                    {gradoName}{#if seccionName} · {seccionName}{/if}
+                  </span>
+                {/if}
+                {#if colegioName}
+                  <span class="est-sub-item">
+                    <span class="est-sub-ico" aria-hidden="true">{@html ICON.colegio}</span>
+                    {colegioName}
+                  </span>
+                {/if}
+                {#if esRetirados && (st.fecha_retiro || st.motivo_retiro)}
+                  {#if st.fecha_retiro}
+                    <span class="est-extra-item">
+                      <span class="est-extra-ico" aria-hidden="true">{@html ICON.calendario}</span>
+                      {t('est.retirado.fecha')} {fmtFecha(st.fecha_retiro)}
+                    </span>
+                  {/if}
+                  {#if st.motivo_retiro}
+                    <span class="est-extra-item">
+                      <span class="est-extra-ico" aria-hidden="true">{@html ICON.mensaje}</span>
+                      {st.motivo_retiro}
+                    </span>
+                  {/if}
+                {/if}
+              </div>
+              <div class="acc-cell">
+                <button
+                  type="button"
+                  class="icon-btn"
+                  title={t('est.card.editar')}
+                  aria-label={t('est.card.editar')}
+                  onclick={() => { openMenuStudentId = null; openEditModal(st); }}
+                >
+                  <span aria-hidden="true">{@html ICON.lapiz}</span>
+                </button>
+                {#if esRetirados}
+                  <button
+                    type="button"
+                    class="icon-btn ok"
+                    title={t('est.retirado.reactivar')}
+                    aria-label={t('est.retirado.reactivar')}
+                    onclick={() => { openMenuStudentId = null; handleReactivar(st.id!); }}
+                  >
+                    <span aria-hidden="true">{@html ICON.reactivar}</span>
+                  </button>
+                {:else}
+                  <button
+                    type="button"
+                    class="icon-btn danger"
+                    title={t('est.card.retirar')}
+                    aria-label={t('est.card.retirar')}
+                    onclick={() => { openMenuStudentId = null; handleDelete(st.id!); }}
+                  >
+                    <span aria-hidden="true">{@html ICON.borrar}</span>
+                  </button>
+                {/if}
+              </div>
+            </div>
+          </div>
+        {/each}
       </div>
     {:else}
       <div class="est-table-wrap">
@@ -1600,8 +1721,8 @@ function cambiarModo(id: string) {
                         {iniciales(st.nombre)}
                       {/if}
                     </span>
-                    <span class="est-nombre" style="color: {colorSexo(st.sexo)}">{st.nombre}</span>
                     <span class="est-idx">#{index + 1}</span>
+                    <span class="est-nombre" style="color: {colorSexo(st.sexo)}">{st.nombre}</span>
                   </div>
                   <!-- Grado y colegio en una línea auxiliar: en el teléfono las
                        columnas de grado y colegio se ocultan y queda esto. -->
@@ -2809,6 +2930,60 @@ function cambiarModo(id: string) {
     gap: 0.6rem;
     margin-top: 1rem;
   }
+
+  /* ---------- Tarjetas de estudiantes (teléfono) ----------
+     En el teléfono la lista es de tarjetas y NO de tabla: la tabla de
+     escritorio tiene 6 columnas y obligaba a deslizar en horizontal para
+     llegar a los botones de acción. Cada tarjeta lleva la numeración, el
+     avatar, el nombre, el sexo y el grado/colegio en dos líneas, con las
+     acciones SIEMPRE visibles a la derecha. */
+  .est-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: 100%;
+  }
+
+  .est-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 0.6rem 0.7rem;
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    background: var(--card-bg);
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: var(--blur);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .est-card.sel {
+    border-color: color-mix(in srgb, var(--primary-color) 45%, transparent);
+    background: color-mix(in srgb, var(--primary-color) 10%, var(--card-bg));
+  }
+
+  .est-card-fila {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+  }
+
+  /* La segunda línea: datos a la izquierda, acciones a la derecha. */
+  .est-card-datos { align-items: flex-end; }
+
+  .est-card-info {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* En la tarjeta el nombre puede ocupar lo que quede: no se cutea a media
+     palabra como en la tabla, y la accion queda siempre a mano. */
+  .est-card .est-nombre { flex: 1; min-width: 0; }
 
   /* ---------- Adaptación a pantallas chicas ---------- */
   @media (max-width: 768px) {
