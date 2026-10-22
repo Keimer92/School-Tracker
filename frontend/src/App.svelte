@@ -70,6 +70,16 @@
   let isResizing = $state(false);
   let toast: { message: string; type: string; isOpen: boolean } = $state({ message: "", type: "info", isOpen: false });
   let unlisten: (() => void)[] = [];
+  /**
+   * Iconos del aviso flotante, uno por tipo. Sin icono, el unico rasgo que
+   * distinguia un error de un exito era el color del borde.
+   */
+  const TOAST_ICON: Record<string, string> = {
+    success: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7"/></svg>',
+    error: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.6v5.2"/><path d="M12 16.2h.01"/></svg>',
+    warning: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.6 2.9 19.4h18.2z"/><path d="M12 10v4.2"/><path d="M12 17h.01"/></svg>',
+    info: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M12 11.2v5"/><path d="M12 7.8h.01"/></svg>',
+  };
   /** Sección de Configuración abierta (deep-link). */
   let ajustesSeccion = $state<string>('evaluaciones');
 
@@ -293,8 +303,21 @@
     showToast(t("app.salirAtras"), "info");
   }
 
-  function showToast(message: string, type: "success" | "error" | "info" = "success") {
-    toast = { message, type, isOpen: true };
+  /** Tipos de toast que la app usa. */
+  type TipoToast = "success" | "error" | "info" | "warning";
+
+  /**
+   * Abre el aviso flotante.
+   *
+   * `message` vacio NO abre nada: un cartelito sin texto se ve como un bache
+   * verde suelto (pasaba con los eventos que llegan envueltos).
+   */
+  function showToast(message: string, type: TipoToast | string = "success") {
+    const texto = String(message ?? "").trim();
+    if (!texto) return;
+    const t: TipoToast =
+      type === "error" || type === "warning" || type === "info" ? type : "success";
+    toast = { message: texto, type: t, isOpen: true };
     setTimeout(() => { toast = { ...toast, isOpen: false }; }, 3000);
   }
 
@@ -546,9 +569,21 @@
       window.addEventListener("mousemove", onResize);
       window.addEventListener("mouseup", stopResize);
 
-      // Toast listener
-      bridge.on("show-toast", (payload: any) => {
-        showToast(payload.message, payload.type);
+      // Toast listener.
+      //
+      // El payload llega de DOS fuentes con dos formas distintas: el bus local
+      // (plano: {message, type}) y el eco de Wails (envuelto: {payload: {...}}).
+      // Antes se leia `payload.message` a pelo y el eco arriving tarde BORRABA
+      // el texto: el toast quedaba como un cartelito verde vacio. Por eso se
+      // normaliza y, si no hay mensaje, no se abre nada.
+      bridge.on("show-toast", (raw: any) => {
+        let p: any = raw;
+        if (p && typeof p === "object" && "payload" in p) p = p.payload;
+        if (typeof p === "string") p = { message: p };
+        if (!p || typeof p !== "object") return;
+        const message = p.message ?? p.text ?? p.msg ?? "";
+        if (!String(message).trim()) return;
+        showToast(String(message), String(p.type ?? p.kind ?? "info"));
       }).then(u => unlisten.push(u));
 
       // Deep-link: cualquier página pide abrir una sección de Configuración.
@@ -710,7 +745,15 @@
   </main>
 
   {#if toast.isOpen}
-    <div class="toast-notification {toast.type}">{toast.message}</div>
+    <!--
+      Aviso flotante (toast). Va con un icono por tipo: el color del borde
+      izquierdo (que era lo unico que se ve) no diferenciaba nada y el cartelito
+      quedaba como un bache verde.
+    -->
+    <div class="toast-notification {toast.type}" role="status" aria-live="polite">
+      <span class="toast-ico" aria-hidden="true">{@html TOAST_ICON[toast.type] ?? TOAST_ICON.info}</span>
+      <span class="toast-msg">{toast.message}</span>
+    </div>
   {/if}
 </div>
 

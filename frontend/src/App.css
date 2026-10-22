@@ -257,36 +257,6 @@ button.primary:hover {
 }
 
 /* Snackbar Notification (inferior) */
-.toast-notification {
-  position: fixed;
-  bottom: calc(24px + var(--sab, env(safe-area-inset-bottom, 0px)));
-  left: 50%;
-  transform: translate(-50%, 0);
-  background: var(--toast-bg);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  color: var(--text-primary);
-  padding: 10px 16px;
-  border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-  z-index: 10000;
-  max-width: min(500px, 90vw);
-  border: 1px solid var(--border);
-  animation: slideUpToast 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-  font-size: 0.85rem;
-  font-weight: 500;
-  text-align: center;
-}
-
-.toast-notification.success {
-  border-left: 3px solid #10b981;
-}
-.toast-notification.error {
-  border-left: 3px solid #ef4444;
-}
-.toast-notification.info {
-  border-left: 3px solid var(--primary-color);
-}
 
 @keyframes slideUpToast {
   from {
@@ -3368,15 +3338,50 @@ select:focus {
 }
 
 /* ---------- Toasts ---------- */
-.toast-notification {
-  background: var(--toast-bg);
-  backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  box-shadow: var(--shadow-lg);
-  color: var(--text-primary);
-}
+  /* ---------- Aviso flotante (toast) ----------
+     Estilo macOS: tarjeta con icono por tipo (exito / error / aviso / info).
+     Antes el unico rasgo de color era un borde izquierdo de 3 px, que con un
+     mensaje corto dejaba un bache verde sin texto; y el radio 999 px la
+     conviertia en una pastilla diminuta. */
+  .toast-notification {
+    position: fixed;
+    bottom: calc(26px + var(--sab, env(safe-area-inset-bottom, 0px)));
+    left: 50%;
+    transform: translate(-50%, 0);
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 240px;
+    max-width: min(460px, 88vw);
+    padding: 0.7rem 0.95rem;
+    border-radius: var(--radius, 12px);
+    background: var(--bg-elevated);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-lg);
+    color: var(--text-primary);
+    font-size: 0.84rem;
+    font-weight: 500;
+    line-height: 1.35;
+    text-align: left;
+    z-index: 10000;
+    animation: slideUpToast 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .toast-msg { min-width: 0; }
+  .toast-ico {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .toast-notification.success .toast-ico { background: color-mix(in srgb, var(--success) 22%, transparent); color: var(--success); }
+  .toast-notification.error .toast-ico { background: color-mix(in srgb, var(--danger) 22%, transparent); color: var(--danger); }
+  .toast-notification.warning .toast-ico { background: color-mix(in srgb, var(--warning) 24%, transparent); color: var(--warning); }
+  .toast-notification.info .toast-ico { background: color-mix(in srgb, var(--primary-color) 22%, transparent); color: var(--primary-color); }
 
 /* ---------- Selectores nativos ---------- */
 .filter-select,
