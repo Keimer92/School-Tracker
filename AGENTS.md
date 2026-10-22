@@ -667,6 +667,26 @@ querer. La salida sigue existiendo, pero pide **dos toques seguidos** (menos de
 ⚠️ **`App.Quit()` NO cierra la app en Android**: `platformQuit()` es un no-op en
 `application_android.go`. Por eso existe `finish_app` y no se usa `App.Quit`.
 
+### Los assets de Android y `update:build-assets` (BOMBA)
+
+⚠️ `wails3 task common:update:build-assets` **reescribe sin preguntar** los
+archivos que el template de Wails trae (`gosod.Extract`): `MainActivity.java`,
+`AndroidManifest.xml`, `strings.xml`, `file_paths.xml`, `build.gradle` y los
+iconos. Si se corre, se pierden el **deep link**, el **botón atrás**, el nombre
+de la app y su icono.
+
+Por eso hay una copia en `build/android/custom/` y tres tareas:
+
+```bash
+wails3 task android:snapshot-assets   # tras editar uno de esos archivos
+wails3 task android:restore-assets    # después de un update:build-assets
+wails3 task android:check-assets      # avisa si la copia quedó vieja
+```
+
+⚠️ `build/android/Taskfile.yml` **no** se guarda en esa copia (se edita seguido
+y una copia vieja revertiría cambios sin avisar): si el `update:build-assets` lo
+pisa, se recupera con `git checkout build/android/Taskfile.yml`.
+
 ### El respaldo automático local en Android
 
 El original (Tauri) lo tenía en Kotlin (`LocalBackupScheduler`, `LocalBackupPrefs`,
@@ -1018,8 +1038,13 @@ comparando la salida JSON de los MISMOS comandos entre las dos
 implementaciones, sobre la MISMA base de datos.
 
 ```bash
-pwsh -File scripts/paridad.ps1        # o: wails3 task paridad
+powershell -NoProfile -File scripts/paridad.ps1    # o: wails3 task paridad
 ```
+
+⚠️ En esta máquina **no hay `pwsh`**, solo Windows PowerShell 5.1: por eso el
+comando de arriba (y la tarea `paridad` del `Taskfile`) usan `powershell`. Con
+`pwsh` (PowerShell 7) también funciona. `cargo` tiene que estar en el PATH
+(`%USERPROFILE%\.cargo\bin`).
 
 Qué hace, en orden:
 

@@ -414,6 +414,32 @@ tasks:
       - '"{{.ADB}}" install "{{.BIN_DIR}}/{{.APP_NAME}}.apk"'
       - '"{{.ADB}}" shell am start -n {{.APP_ID}}/com.wails.app.MainActivity'
 
+  # ---------------------------------------------------------------------
+  # Copia de seguridad de los assets que el template de Wails pisa
+  # ---------------------------------------------------------------------
+  #
+  # `wails3 task common:update:build-assets` reescribe (sin preguntar) el
+  # `MainActivity.java`, el `AndroidManifest.xml`, el `strings.xml`, los
+  # iconos, el `build.gradle` y el `file_paths.xml` con los del template: se
+  # perderian el deep link, el boton "atras", el nombre de la app y su icono.
+  #
+  # Estas tareas guardan y restauran una copia de esos archivos.
+
+  snapshot-assets:
+    summary: Copia los assets de Android personalizados a build/android/custom/
+    cmds:
+      - powershell -NoProfile -ExecutionPolicy Bypass -File scripts/android-assets.ps1 -Snapshot
+
+  restore-assets:
+    summary: Restaura los assets de Android desde build/android/custom/
+    cmds:
+      - powershell -NoProfile -ExecutionPolicy Bypass -File scripts/android-assets.ps1 -Restore
+
+  check-assets:
+    summary: Avisa si los assets de Android y su copia estan desincronizados
+    cmds:
+      - powershell -NoProfile -ExecutionPolicy Bypass -File scripts/android-assets.ps1 -Check
+
   dev:
     summary: >
       HMR en Android: compila el .so con el proxy al Vite de la PC, publica el

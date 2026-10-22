@@ -1,11 +1,26 @@
 {
   "_comentario": [
-    "Especificación COMÚN de la paridad: es la lista de comandos que se invocan",
+    "Especificación COMUN de la paridad: es la lista de comandos que se invocan",
     "en las DOS implementaciones (Rust y Go), con los MISMOS argumentos y en el",
     "MISMO orden. El orden importa: algunos comandos mutan la base (por ejemplo",
     "get_evaluation_config puede auto-sembrar indicadores) y el frontend asume el",
     "orden de la consulta de las listas.",
     "Los argumentos van en camelCase, como los manda el frontend."
+  ],
+  "_mutaciones": [
+    "A partir de acá van MUTACIONES: comandos que escriben en la base. Cada",
+    "mutación va seguida de una lectura que verifica el efecto, con una clave",
+    "propia (`clave`) para poder invocar el mismo comando de lectura otra vez.",
+    "",
+    "Regla: solo se comparan comandos cuya salida NO dependa del reloj. Por eso",
+    "NO se relee `get_estudiantes_retirados` (trae `fecha_retiro`) ni se releen",
+    "las plantillas de instrumento (traen `updated_at`).",
+    "",
+    "Los ids que usan las mutaciones son los del fixture: los estudiantes van del",
+    "1 al 6, los grados del 1 al 4, las asignaturas del 1 al 4, los colegios del",
+    "1 al 2 y los cortes del 1 al 4. Los ids NUEVOS (7, 5, 3...) son los que",
+    "devuelven los `add_*`, y coinciden en las dos implementaciones porque las",
+    "dos bases arrancan del mismo fixture."
   ],
   "comandos": [
     { "nombre": "get_anos", "args": {} },
@@ -41,6 +56,69 @@
     { "nombre": "get_dias_sin_clases", "args": { "colegioId": 1, "gradoId": 1, "seccionId": 1, "fechaInicio": "2026-03-01", "fechaFin": "2026-03-31" }, "clave": "get_dias_sin_clases#grado-seccion" },
     { "nombre": "get_grados_by_colegio", "args": { "colegioId": 2, "anoLectivoId": 1 }, "clave": "get_grados_by_colegio#colegio2" },
     { "nombre": "get_subjects_by_grade", "args": { "gradoId": 4 }, "clave": "get_subjects_by_grade#grado4" },
-    { "nombre": "get_evaluation_config", "args": { "gradoId": 2, "asignaturaId": 1, "corteEvaluativoId": 1, "anoLectivoId": 1 }, "clave": "get_evaluation_config#grado2" }
+    { "nombre": "get_evaluation_config", "args": { "gradoId": 2, "asignaturaId": 1, "corteEvaluativoId": 1, "anoLectivoId": 1 }, "clave": "get_evaluation_config#grado2" },
+
+    { "nombre": "add_student", "clave": "add_student", "args": { "student": { "nombre": "Estudiante Paridad", "codigo": "PAR-100", "sexo": "M", "anoLectivoId": 1, "gradoId": 1, "seccionId": 1, "colegioId": 1, "foto": null } } },
+    { "nombre": "get_students", "clave": "get_students#tras-add", "args": {} },
+    { "nombre": "update_student", "clave": "update_student", "args": { "student": { "id": 7, "nombre": "Estudiante Paridad Editado", "codigo": "PAR-100", "sexo": "F", "anoLectivoId": 1, "gradoId": 1, "seccionId": 2, "colegioId": 1, "foto": null } } },
+    { "nombre": "get_students", "clave": "get_students#tras-update", "args": {} },
+    { "nombre": "delete_student", "clave": "delete_student", "args": { "id": 7, "motivo": "prueba de paridad" } },
+    { "nombre": "get_students", "clave": "get_students#tras-delete", "args": {} },
+    { "nombre": "reactivar_estudiante", "clave": "reactivar_estudiante", "args": { "id": 7 } },
+    { "nombre": "get_students", "clave": "get_students#tras-reactivar", "args": {} },
+
+    { "nombre": "save_asistencia", "clave": "save_asistencia", "args": { "records": [ { "estudianteId": 1, "fecha": "2026-03-04", "estado": "A", "observacion": "prueba de paridad" }, { "estudianteId": 2, "fecha": "2026-03-04", "estado": "P", "observacion": null } ] } },
+    { "nombre": "get_asistencia_rango", "clave": "get_asistencia_rango#tras-save", "args": { "fechaInicio": "2026-03-01", "fechaFin": "2026-03-05", "anoLectivoId": 1, "colegioId": 1, "gradoId": 1, "seccionId": 1 } },
+    { "nombre": "delete_asistencia_rango", "clave": "delete_asistencia_rango", "args": { "estudianteIds": [1], "fechaInicio": "2026-03-04", "fechaFin": "2026-03-04" } },
+    { "nombre": "get_asistencia_rango", "clave": "get_asistencia_rango#tras-delete", "args": { "fechaInicio": "2026-03-01", "fechaFin": "2026-03-05", "anoLectivoId": 1, "colegioId": 1, "gradoId": 1, "seccionId": 1 } },
+
+    { "nombre": "save_notas_estudiantes", "clave": "save_notas_estudiantes", "args": { "notas": [ { "estudianteId": 1, "notas": [ { "criterioId": 1, "valor": 77.5 } ] } ], "corteId": 1, "asignaturaId": 1 } },
+    { "nombre": "get_notas_by_filters", "clave": "get_notas_by_filters#tras-save", "args": { "gradoId": 1, "seccionId": 1, "corteId": 1, "asignaturaId": 1, "anoLectivoId": 1 } },
+
+    { "nombre": "add_colegio", "clave": "add_colegio", "args": { "nombre": "Colegio Paridad Nuevo" } },
+    { "nombre": "get_colegios", "clave": "get_colegios#tras-add", "args": {} },
+    { "nombre": "update_colegio", "clave": "update_colegio", "args": { "id": 3, "nombre": "Colegio Paridad Renombrado", "cualitativo": true, "tipo": "Secundaria" } },
+    { "nombre": "get_colegios", "clave": "get_colegios#tras-update", "args": {} },
+    { "nombre": "delete_colegio", "clave": "delete_colegio", "args": { "id": 3 } },
+    { "nombre": "get_colegios", "clave": "get_colegios#tras-delete", "args": {} },
+
+    { "nombre": "add_grado", "clave": "add_grado", "args": { "nombre": "5to grado" } },
+    { "nombre": "get_grados", "clave": "get_grados#tras-add", "args": {} },
+    { "nombre": "update_grado", "clave": "update_grado", "args": { "id": 5, "nombre": "5to grado editado", "cualitativo": true } },
+    { "nombre": "get_grados", "clave": "get_grados#tras-update", "args": {} },
+    { "nombre": "delete_grado", "clave": "delete_grado", "args": { "id": 5 } },
+    { "nombre": "get_grados", "clave": "get_grados#tras-delete", "args": {} },
+
+    { "nombre": "add_asignatura", "clave": "add_asignatura", "args": { "nombre": "Ciencias" } },
+    { "nombre": "get_all_subjects", "clave": "get_all_subjects#tras-add", "args": {} },
+    { "nombre": "add_seccion", "clave": "add_seccion", "args": { "nombre": "D" } },
+    { "nombre": "get_secciones_by_grado_colegio", "clave": "get_secciones_by_grado_colegio#tras-add", "args": { "gradoId": 1, "colegioId": 1, "anoLectivoId": 1 } },
+
+    { "nombre": "set_colegio_grado", "clave": "set_colegio_grado", "args": { "colegioId": 1, "gradoId": 4, "activo": false, "cualitativo": true } },
+    { "nombre": "get_grados_by_colegio", "clave": "get_grados_by_colegio#tras-set", "args": { "colegioId": 1, "anoLectivoId": 1 } },
+    { "nombre": "delete_colegio_grado", "clave": "delete_colegio_grado", "args": { "colegioId": 1, "gradoId": 4 } },
+    { "nombre": "get_grados_by_colegio", "clave": "get_grados_by_colegio#tras-delete", "args": { "colegioId": 1, "anoLectivoId": 1 } },
+
+    { "nombre": "assign_subject_to_grade", "clave": "assign_subject_to_grade", "args": { "gradoId": 4, "asignaturaId": 3 } },
+    { "nombre": "get_subjects_by_grade", "clave": "get_subjects_by_grade#tras-assign", "args": { "gradoId": 4 } },
+    { "nombre": "unassign_subject_from_grade", "clave": "unassign_subject_from_grade", "args": { "gradoId": 4, "asignaturaId": 3 } },
+    { "nombre": "get_subjects_by_grade", "clave": "get_subjects_by_grade#tras-unassign", "args": { "gradoId": 4 } },
+
+    { "nombre": "update_indicador", "clave": "update_indicador", "args": { "id": 1, "descripcion": "Indicador Alpha editado", "activo": true, "instrumento": "Rubrica" } },
+    { "nombre": "get_evaluation_config", "clave": "get_evaluation_config#tras-update-indicador", "args": { "gradoId": 1, "asignaturaId": 1, "corteEvaluativoId": 1, "anoLectivoId": 1 } },
+    { "nombre": "update_indicador", "clave": "update_indicador#instrumento-vacio", "args": { "id": 2, "descripcion": "Indicador Beta editado", "activo": true, "instrumento": "" } },
+    { "nombre": "update_criterio", "clave": "update_criterio", "args": { "id": 1, "descripcion": "Criterio A1 editado", "puntajeMaximo": 15 } },
+    { "nombre": "get_evaluation_config", "clave": "get_evaluation_config#tras-update-criterio", "args": { "gradoId": 1, "asignaturaId": 1, "corteEvaluativoId": 1, "anoLectivoId": 1 } },
+    { "nombre": "delete_criterio", "clave": "delete_criterio", "args": { "id": 4 } },
+    { "nombre": "get_notas_by_filters", "clave": "get_notas_by_filters#tras-delete-criterio", "args": { "gradoId": 1, "seccionId": 1, "corteId": 1, "asignaturaId": 1, "anoLectivoId": 1 } },
+
+    { "nombre": "set_indicador_colegio_seccion_activo", "clave": "set_indicador_colegio_seccion_activo", "args": { "colegioId": 1, "seccionId": 2, "indicadorId": 1, "activo": true } },
+    { "nombre": "reset_indicadores_colegio_seccion", "clave": "reset_indicadores_colegio_seccion", "args": { "colegioId": 1, "seccionId": 2, "gradoId": 1, "asignaturaId": 1, "corteEvaluativoId": 1 } },
+
+    { "nombre": "set_dias_sin_clases", "clave": "set_dias_sin_clases", "args": { "colegioId": 1, "gradoId": null, "seccionId": null, "fechas": [ "2026-03-10" ], "descripcion": "Prueba de paridad", "activo": true } },
+    { "nombre": "get_dias_sin_clases", "clave": "get_dias_sin_clases#tras-set", "args": { "colegioId": 1, "fechaInicio": "2026-03-01", "fechaFin": "2026-03-31" } },
+
+    { "nombre": "update_multiplicador", "clave": "update_multiplicador", "args": { "id": "AA", "multiplicador": 1.25 } },
+    { "nombre": "get_multiplicadores", "clave": "get_multiplicadores#tras-update", "args": {} }
   ]
 }
