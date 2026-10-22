@@ -1378,36 +1378,6 @@ function cambiarModo(id: string) {
         {/if}
       </div>
     </FiltroRail>
-    <!--
-      Selección masiva (Android): enlaces mínimos en su PROPIA fila, alineados a
-      la derecha. Es una acción sobre la lista, no un destino de la página: no
-      puede robarle altura a los filtros ni mezclarse con los chips de resumen.
-    -->
-    {#if filteredStudents.length > 0}
-      <div class="est-mini-fila">
-        <div class="est-mini">
-          {#if esRetirados}
-            <button class="mini-btn go" type="button" disabled={reactivando}
-              onclick={() => selectedIds.size > 0 ? reactivarSeleccionados() : reactivarTodos()}>
-              {t('est.retirado.reactivar')}{#if selectedIds.size > 0} ({selectedIds.size}){/if}
-            </button>
-          {:else if selectedIds.size > 0}
-            <button class="mini-btn danger" type="button" disabled={isDeletingSelected} onclick={deleteSelected}>
-              {t('est.retirado.btn')} ({selectedIds.size})
-            </button>
-          {:else}
-            <button class="mini-btn danger" type="button" disabled={isDeleting} onclick={handleBatchDelete}>
-              {t('est.btn.retirarTodos')}
-            </button>
-          {/if}
-          {#if selectedIds.size > 0}
-            <button class="mini-btn" type="button" onclick={clearSelection}>{t('est.btn.deseleccionar')}</button>
-          {:else}
-            <button class="mini-btn" type="button" onclick={selectAllFiltered}>{t('est.btn.seleccionar')}</button>
-          {/if}
-        </div>
-      </div>
-    {/if}
 
   {:else}
   <FilterContainer {isMobile}>
@@ -1643,6 +1613,34 @@ function cambiarModo(id: string) {
         <span class="rchip m" title={t('est.resumen.mascTitle')}>
           <b>M</b>{stats.m}
         </span>
+      </div>
+      <!--
+        Selección masiva (Android): enlaces mínimos en su PROPIA fila, alineados
+        a la derecha y pegados a la lista que modifican. Es una acción sobre la
+        lista, no un destino de la página: no puede competir con los filtros.
+      -->
+      <div class="est-mini-fila">
+        <div class="est-mini">
+          {#if esRetirados}
+            <button class="mini-btn go" type="button" disabled={reactivando}
+              onclick={() => selectedIds.size > 0 ? reactivarSeleccionados() : reactivarTodos()}>
+              {t('est.retirado.reactivar')}{#if selectedIds.size > 0} ({selectedIds.size}){/if}
+            </button>
+          {:else if selectedIds.size > 0}
+            <button class="mini-btn danger" type="button" disabled={isDeletingSelected} onclick={deleteSelected}>
+              {t('est.retirado.btn')} ({selectedIds.size})
+            </button>
+          {:else}
+            <button class="mini-btn danger" type="button" disabled={isDeleting} onclick={handleBatchDelete}>
+              {t('est.btn.retirarTodos')}
+            </button>
+          {/if}
+          {#if selectedIds.size > 0}
+            <button class="mini-btn" type="button" onclick={clearSelection}>{t('est.btn.deseleccionar')}</button>
+          {:else}
+            <button class="mini-btn" type="button" onclick={selectAllFiltered}>{t('est.btn.seleccionar')}</button>
+          {/if}
+        </div>
       </div>
     {:else}
       <div class="summary-row">
@@ -2386,7 +2384,7 @@ function cambiarModo(id: string) {
     gap: 0.3rem;
     flex-wrap: nowrap;
     overflow-x: auto;
-    margin: 0 0 0.4rem;
+    margin: 0 0 0.25rem;
     padding-bottom: 1px;
     scrollbar-width: none;
     -ms-overflow-style: none;
@@ -2482,7 +2480,7 @@ function cambiarModo(id: string) {
   .est-mini-fila {
     display: flex;
     justify-content: flex-end;
-    margin: -0.15rem 0 0.4rem;
+    margin: 0 0 0.45rem;
   }
   .est-mini {
     display: flex;
