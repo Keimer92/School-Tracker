@@ -3947,7 +3947,10 @@ import { primerColegio } from "../lib/catalogo";
           ahorra el rodeo Filtros → elegir → Aplicar. El riel ocupa lo mismo
           que ocupaba el botón que abría el modal.
         -->
-        <FiltroRail estilo="margin-top:0.3rem">
+        <!-- Tres columnas fijas: el riel de Notas se lee igual que el de
+             Asistencia (3 + 3 + Sexo/acciones) en vez de 4 + 3, que dejaba la
+             última fila a medias. -->
+        <FiltroRail estilo="margin-top:0.3rem;grid-template-columns:repeat(3,minmax(0,1fr))">
           {#if showAnoDropdown}
             <div title={t('notas.filtro.anoLectivo')} style="min-width:0">
               <FilterSelect
@@ -3990,19 +3993,17 @@ import { primerColegio } from "../lib/catalogo";
               onChange={(v) => { selectedAsignatura = Number(v); localStorage.setItem('notas-last-asignatura', String(selectedAsignatura)); }}
               options={asignaturas} />
           </div>
-        </FiltroRail>
-        <!--
-          Última fila: Sexo + las cuatro acciones (Guardar / Deshacer / Rehacer /
-          ⋯) como chips compactos, igual que en EstudiantesPage y AsistenciaPage.
-          Antes eran cuatro `BotonMod` de dos líneas en una rejilla 4×1: una barra
-          entera de ~42 px para acciones que caben en 32.
+          <!--
+            Sexo + las cuatro acciones (Guardar / Deshacer / Rehacer / ⋯) en la
+            MISMA fila, y dentro del riel: los botones ocupan las dos celdas que
+            quedan libres a la derecha de Sexo, así que la barra mide lo mismo
+            que en Asistencia y no aparece una cuarta fila.
 
-          Las acciones de administración (Instrumentos, Distribuir, Eliminar
-          notas) siguen detrás del `⋯`, con el MISMO popover de escritorio
-          (`popAcciones`), no una copia.
-        -->
-        <div class="notas-rail-acciones">
-          <div class="notas-sexo-celda" title={t('notas.filtro.sexo')}>
+            Las acciones de administración (Instrumentos, Distribuir, Eliminar
+            notas) siguen detrás del `⋯`, con el MISMO popover de escritorio
+            (`popAcciones`), no una copia.
+          -->
+          <div title={t('notas.filtro.sexo')} style="min-width:0">
             <SelectMac
               label=""
               value={selectedSexo}
@@ -4013,26 +4014,28 @@ import { primerColegio } from "../lib/catalogo";
               ]}
               onchange={(v) => { selectedSexo = String(v); }} />
           </div>
-          <button class="rail-btn verde" type="button"
-            disabled={!hasUnsavedChanges || saving || estudiantes.length === 0}
-            onclick={handleGuardarNotas} title={t('notas.btn.guardar')}>
-            {saving ? t('notas.btn.guardando') : t('notas.btn.guardarCorto')}
-          </button>
-          <button class="rail-btn ambar" type="button" disabled={history.length === 0}
-            onclick={undo} title={t('notas.deshacer')}>
-            {t('notas.btn.deshacer')}
-          </button>
-          <button class="rail-btn ambar" type="button" disabled={redoStack.length === 0}
-            onclick={redo} title={t('notas.rehacer')}>
-            {t('notas.btn.rehacer')}
-          </button>
-          <button class="rail-btn icono" type="button" bind:this={popAccionesBtn}
-            onclick={togglePopAcciones} aria-label={t('notas.acciones')}
-            aria-haspopup="menu" aria-expanded={!!popAcciones}
-            title={t('notas.btn.acciones')}>
-            {@html ICONO.puntos}
-          </button>
-        </div>
+          <div class="notas-rail-acciones">
+            <button class="rail-btn verde" type="button"
+              disabled={!hasUnsavedChanges || saving || estudiantes.length === 0}
+              onclick={handleGuardarNotas} title={t('notas.btn.guardar')}>
+              {saving ? t('notas.btn.guardando') : t('notas.btn.guardarCorto')}
+            </button>
+            <button class="rail-btn ambar" type="button" disabled={history.length === 0}
+              onclick={undo} title={t('notas.deshacer')}>
+              {t('notas.btn.deshacer')}
+            </button>
+            <button class="rail-btn ambar" type="button" disabled={redoStack.length === 0}
+              onclick={redo} title={t('notas.rehacer')}>
+              {t('notas.btn.rehacer')}
+            </button>
+            <button class="rail-btn icono" type="button" bind:this={popAccionesBtn}
+              onclick={togglePopAcciones} aria-label={t('notas.acciones')}
+              aria-haspopup="menu" aria-expanded={!!popAcciones}
+              title={t('notas.btn.acciones')}>
+              {@html ICONO.puntos}
+            </button>
+          </div>
+        </FiltroRail>
 
       {/if}
 
@@ -5218,21 +5221,15 @@ import { primerColegio } from "../lib/catalogo";
     .rep-tabla tbody tr:nth-child(even){background:var(--table-row-even)}
     .rep-tabla tbody tr{transition:background-color .13s ease}
 
-    /* Android: Sexo + Guardar / Deshacer / Rehacer / ⋯ en UNA fila de chips de
-       32 px, igual que EstudiantesPage y AsistenciaPage. Los `.rail-btn` viven
-       en `App.css` (compartidos por las tres páginas). */
+    /* Android: Sexo + Guardar / Deshacer / Rehacer / ⋯ en la última fila del
+       riel. Sexo ocupa una celda y este bloque las dos restantes, así que la
+       barra queda de tres columnas igual que en Asistencia. Los `.rail-btn`
+       viven en `App.css` (compartidos por las tres páginas). */
     .notas-rail-acciones{
+      grid-column:span 2;
       display:flex;
       align-items:center;
       gap:0.18rem;
-      width:100%;
-      flex-wrap:wrap;
-      margin-top:0.3rem;
-    }
-    .notas-sexo-celda{
-      flex:0 0 92px;
       min-width:0;
-      display:flex;
-      align-items:center;
     }
   </style>

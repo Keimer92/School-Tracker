@@ -28,6 +28,11 @@ export interface Env {
   GOOGLE_CLIENT_ID: string;
   ADMIN_EMAILS: string; // lista separada por comas
   ALLOWED_EMAILS: string; // cuentas Google autorizadas a INICIAR SESIÓN (vacío = usar ADMIN_EMAILS)
+  /** Cloudflare Access (Zero Trust): dominio del equipo, p. ej.
+   *  `micolegio.cloudflareaccess.com`, y el AUD de la aplicación Access.
+   *  Si faltan, `/access/connect` responde 501 y la app sigue usando Google. */
+  CF_ACCESS_TEAM_DOMAIN?: string;
+  CF_ACCESS_AUD?: string;
 }
 
 /**
@@ -564,6 +569,130 @@ async function verifyGoogleIdToken(env: Env, idToken: string): Promise<GoogleCla
   return claims;
 }
 
+// ═══════════════════ Verificación Cloudflare Access (OTP) ═══════════════════
+//
+// Cloudflare Access protege una ruta del Worker (`/access/*`) y, una vez que el
+// usuario completa el login por correo (One-time PIN), agrega a la request el
+// header `Cf-Access-Jwt-Assertion` firmado por Cloudflare. NO hace falta OAuth
+// de Google ni un cliente OIDC propio: Access es el proveedor de identidad.
+//
+// El JWT se valida con el JWKS público del equipo y con el AUD de la aplicación
+// Access. Con eso el email del claim es confiable y se puede usar como
+// identidad para devolver (o crear) la schoolKey.
+
+interface AccessClaims {
+  email: string;
+  sub: string;
+  aud: string | string[];
+  iss: string;
+  exp: number;
+  iat?: number;
+}
+
+function accessTeamDomain(env: Env): string {
+  return (env.CF_ACCESS_TEAM_DOMAIN || '').replace(/^https?:\/\//, '').replace(/\/+$/, '');
+}
+
+async function verifyAccessJwt(env: Env, token: string): Promise<AccessClaims> {
+  const team = accessTeamDomain(env);
+  if (!team || !env.CF_ACCESS_AUD) throw new Error('Cloudflare Access no está configurado');
+
+  const parts = token.split('.');
+  if (parts.length !== 3) throw new Error('JWT de Access malformado');
+  const header = JSON.parse(new TextDecoder().decode(b64urlToBytes(parts[0])));
+  if (header.alg !== 'RS256') throw new Error('Algoritmo no soportado');
+
+  // JWKS del equipo (caché por isolate).
+  const cacheKey = `__accessJwks:${team}`;
+  let jwks: any = (globalThis as any)[cacheKey];
+  if (!jwks) {
+    const res = await fetch(`https://${team}/cdn-cgi/access/certs`);
+    if (!res.ok) throw new Error('No se pudo obtener el JWKS de Access');
+    jwks = await res.json();
+    (globalThis as any)[cacheKey] = jwks;
+  }
+  const jwk = (jwks.keys || []).find((k: any) => k.kid === header.kid);
+  if (!jwk) throw new Error('kid desconocido en el JWT de Access');
+
+  const key = await crypto.subtle.importKey(
+    'jwk', jwk,
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+    false, ['verify'],
+  );
+  const signedPart = new TextEncoder().encode(`${parts[0]}.${parts[1]}`);
+  const sig = b64urlToBytes(parts[2]);
+  const valid = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, sig, signedPart);
+  if (!valid) throw new Error('Firma del JWT de Access inválida');
+
+  const claims: AccessClaims = JSON.parse(new TextDecoder().decode(b64urlToBytes(parts[1])));
+  const now = Math.floor(Date.now() / 1000);
+  if (claims.exp < now - 60) throw new Error('JWT de Access expirado');
+  if (claims.iss !== `https://${team}`) throw new Error('Issuer de Access inválido');
+  const auds = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+  if (!auds.includes(env.CF_ACCESS_AUD)) throw new Error('Audience de Access inválido');
+  if (!claims.email) throw new Error('El JWT de Access no trae email');
+  return claims;
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, c => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>
+  )[c]);
+}
+
+/**
+ * Página que entrega la schoolKey después del login por OTP.
+ *
+ * Intenta abrir la app con el deep link y, si el sistema no tiene registrado el
+ * esquema (caso típico en escritorio), deja la clave visible y copiable. Así el
+ * mismo endpoint sirve en Android/iOS y en Windows/macOS/Linux.
+ */
+function accessKeyPage(email: string, key: string, worker: string, recienCreada: boolean): Response {
+  const deep = 'schooltracker://conectar?key=' + encodeURIComponent(key) +
+    '&worker=' + encodeURIComponent(worker);
+  const html = `<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>School Tracker · Conectar</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px;
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+    background:#0b0b0d; color:#f5f5f7; }
+  @media (prefers-color-scheme: light) { body { background:#f2f2f7; color:#1c1c1e; } }
+  .card { width:min(440px,100%); border-radius:18px; padding:26px;
+    border:1px solid rgba(128,128,128,.28); background:rgba(128,128,128,.12);
+    backdrop-filter:saturate(180%) blur(20px); }
+  h1 { font-size:1.15rem; margin:0 0 4px; }
+  p { margin:0 0 16px; opacity:.72; font-size:.86rem; }
+  .key { font: 600 .82rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+    word-break:break-all; padding:10px 12px; border-radius:10px;
+    border:1px solid rgba(128,128,128,.3); background:rgba(128,128,128,.14); }
+  .row { display:flex; gap:8px; margin-top:14px; }
+  button, a.btn { flex:1; text-align:center; text-decoration:none; cursor:pointer;
+    padding:10px 12px; border-radius:10px; border:1px solid rgba(10,132,255,.45);
+    background:rgba(10,132,255,.16); color:#0a84ff; font:600 .82rem/1 inherit; }
+  .note { margin-top:14px; font-size:.74rem; opacity:.6; }
+</style></head>
+<body><main class="card">
+  <h1>${recienCreada ? 'Tu nube está lista' : 'Ya estás conectado'}</h1>
+  <p>Cuenta: <strong>${escapeHtml(email)}</strong></p>
+  <div class="key" id="k">${escapeHtml(key)}</div>
+  <div class="row">
+    <a class="btn" href="${escapeHtml(deep)}">Abrir School Tracker</a>
+    <button type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('k').textContent).then(()=>{this.textContent='Copiada';})">Copiar clave</button>
+  </div>
+  <div class="note">Si la app no se abre sola, usá «Copiar clave» y pegala en
+    «Conectar con una clave».</div>
+</main>
+<script>setTimeout(function(){ try { location.href = ${JSON.stringify(deep)}; } catch (e) {} }, 700);</script>
+</body></html>`;
+  return new Response(html, {
+    status: 200,
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+  });
+}
+
 function isAdminEmail(env: Env, email: string): boolean {
   return (env.ADMIN_EMAILS || '').split(',').map(e => e.trim().toLowerCase()).includes(email.toLowerCase());
 }
@@ -690,6 +819,73 @@ async function route(req: Request, env: Env): Promise<Response> {
             'Cache-Control': 'no-store',
           },
         });
+      }
+
+      // -- Alta / recuperación de la schoolKey con Cloudflare Access ---------
+      //
+      // Ruta protegida por una aplicación de Cloudflare Access (One-time PIN por
+      // email). El navegador del sistema abre esta URL, Access pide el correo,
+      // envía el PIN y, al validarlo, deja pasar la request con el header
+      // `Cf-Access-Jwt-Assertion`. Acá se verifica ese JWT y se devuelve la
+      // schoolKey del email (creándola si es la primera vez).
+      //
+      // No depende de Google: el único proveedor de identidad es Access. La app
+      // recibe la clave por el deep link `schooltracker://conectar?...`.
+      if (req.method === 'GET' && path === '/access/connect') {
+        if (!accessTeamDomain(env) || !env.CF_ACCESS_AUD) {
+          return new Response(
+            'Cloudflare Access no esta configurado en este Worker ' +
+            '(faltan CF_ACCESS_TEAM_DOMAIN y CF_ACCESS_AUD).',
+            { status: 501, headers: { 'Content-Type': 'text/plain; charset=utf-8' } },
+          );
+        }
+        const jwt = req.headers.get('Cf-Access-Jwt-Assertion') || '';
+        if (!jwt) {
+          return new Response(
+            'Falta el login de Cloudflare Access. Abri esta URL desde la app ' +
+            'para que Access pida el codigo por correo.',
+            { status: 401, headers: { 'Content-Type': 'text/plain; charset=utf-8' } },
+          );
+        }
+
+        const claims = await verifyAccessJwt(env, jwt);
+        const email = claims.email.toLowerCase();
+        if (!isAllowedEmail(env, email)) {
+          console.log(`[access] cuenta NO autorizada: ${email}`);
+          return new Response('Esta cuenta no esta autorizada para usar la nube.', {
+            status: 403,
+            headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+          });
+        }
+
+        let user = await loadUserByEmail(env, email);
+        let recienCreada = false;
+        if (!user) {
+          const schoolKey = randomSchoolKey();
+          user = {
+            sub: claims.sub || `access:${email}`,
+            email,
+            nombre: email,
+            foto: '',
+            schoolKey,
+            rol: isAdminEmail(env, email) ? 'admin' : 'user',
+            creado: nowSqlite(),
+          };
+          await saveUser(env, user);
+          await env.SCHOOL_ROUTING.put(schoolKey, 'primary');
+          recienCreada = true;
+          console.log(`[access] registrado: ${email} (${user.rol})`);
+        } else {
+          if (user.suspendido) {
+            return new Response('Cuenta suspendida. Contacta al administrador.', {
+              status: 403,
+              headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+            });
+          }
+          console.log(`[access] login: ${email}`);
+        }
+
+        return accessKeyPage(email, user.schoolKey, url.origin, recienCreada);
       }
 
       // -- Releases del auto-actualizador --------------------------------

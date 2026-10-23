@@ -23,8 +23,6 @@ import SelectChip from "./SelectChip.svelte";
   import FilterSelect from "./FilterSelect.svelte";
   import SelectMac from "./SelectMac.svelte";
   import ModalBase from "./modales/ModalBase.svelte";
-  import { portalToBody } from "../lib/portalToBody";
-
   /* ------------------------------------------------------------------ *
    * Iconos SVG (nada de emojis).
    *
@@ -48,6 +46,8 @@ import SelectChip from "./SelectChip.svelte";
     excel: SVG('<path d="M5 4.6A1.6 1.6 0 0 1 6.6 3H19v15H6.6A1.6 1.6 0 0 0 5 19.6z"/><path d="M9 3v15"/><path d="m11.8 12.4 1.6 1.6 3-3.4"/>'),
     carpeta: SVG('<path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h3.2l1.8 2.4h8a2 2 0 0 1 2 2v8.6a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>'),
     mas: SVG('<path d="M12 5.5v13M5.5 12h13"/>'),
+    plantilla: SVG('<path d="M12 3.5v11"/><path d="m7.8 10.4 4.2 4.2 4.2-4.2"/><path d="M4.5 16.5v2.2a1.8 1.8 0 0 0 1.8 1.8h11.4a1.8 1.8 0 0 0 1.8-1.8v-2.2"/>'),
+    ayuda: SVG('<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2.9-1.2 1.7v.4"/><path d="M12 17h.01"/>'),
     lapiz: SVG('<path d="M16.6 3.9 20 7.3 8.6 18.7 4 20l1.3-4.6z"/><path d="m14.6 5.9 3.5 3.5"/>'),
     borrar: SVG('<path d="M4 7h16"/><path d="M9.5 7V5.2A1.2 1.2 0 0 1 10.7 4h2.6a1.2 1.2 0 0 1 1.2 1.2V7"/><path d="M6.5 7.8 7.4 19a1.6 1.6 0 0 0 1.6 1.5h6a1.6 1.6 0 0 0 1.6-1.5l.9-11.2"/><path d="M10.5 11v6M13.5 11v6"/>'),
     reactivar: SVG('<path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1"/><path d="M20.5 3.5V9H15"/>'),
@@ -178,71 +178,6 @@ import SelectChip from "./SelectChip.svelte";
   let selectedIds = $state<Set<number>>(new Set());
   let selectMode = $state(false);
   let isDeletingSelected = $state(false);
-
-  // ── Popover de acciones (solo Android) ──
-  //
-  // En el teléfono los cinco botones de la página en rejilla ocupaban dos filas
-  // y empujaban la lista hacia abajo. Ahora los TRES que se usan a diario
-  // (Nuevo, Importar, Exportar) viven como botones compactos en el riel de
-  // filtros, en la misma fila del último desplegable, y solo Plantilla y Ayuda
-  // quedan detrás de este popover, que sigue el patrón del de `NotasPage`:
-  // anclaje por coordenadas del disparador, panel portalizado a `<body>`
-  // (GOTCHA de `position: fixed` dentro de superficies glass), cierre al pulsar
-  // fuera, Escape, resize y botón atrás de Android.
-  let popAcciones = $state<{ x: number; y: number } | null>(null);
-  let popAccionesPanelEl = $state<HTMLDivElement | null>(null);
-  let popAccionesBtn = $state<HTMLElement | null>(null);
-  /** Se pone a true si el pointerdown ya cerró el popover: el click que viene
-   *  después (el del propio disparador) no debe volver a abrirlo. */
-  let cerradoPorEsteClick = false;
-
-  function togglePopAcciones() {
-    if (cerradoPorEsteClick) { cerradoPorEsteClick = false; return; }
-    if (popAcciones) { cerrarPopAcciones(); return; }
-    const r = popAccionesBtn?.getBoundingClientRect();
-    if (!r) { console.warn('[Acciones] botón sin referencia; no se puede anclar el popover'); return; }
-    // Dos filas de ~42 px + padding: si no cabe abajo, abre hacia arriba.
-    const alto = 108;
-    const ancho = 236;
-    const abreArriba = r.bottom + alto > window.innerHeight && r.top > alto;
-    popAcciones = {
-      x: Math.max(8, Math.min(Math.round(r.left), window.innerWidth - ancho - 8)),
-      y: Math.round(abreArriba ? r.top - alto - 4 : r.bottom + 4),
-    };
-  }
-
-  function cerrarPopAcciones() { popAcciones = null; }
-
-  /** Ejecuta una acción del popover y lo cierra. */
-  function accionPop(fn: () => void) { cerrarPopAcciones(); fn(); }
-
-  $effect(() => {
-    if (!popAcciones) return;
-    const onPointerDown = (ev: PointerEvent) => {
-      // `nodo` y NUNCA `t`: una variable `t` taparía la función de traducción
-      // (ver AGENTS.md, trampas del i18n).
-      const nodo = ev.target as Node | null;
-      if (nodo && popAccionesBtn?.contains(nodo)) return;
-      if (nodo && popAccionesPanelEl?.contains(nodo)) return;
-      cerradoPorEsteClick = true;
-      cerrarPopAcciones();
-      setTimeout(() => { cerradoPorEsteClick = false; }, 0);
-    };
-    const onKey = (ev: KeyboardEvent) => { if (ev.key === 'Escape') cerrarPopAcciones(); };
-    window.addEventListener('pointerdown', onPointerDown, true);
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('resize', cerrarPopAcciones);
-    return () => {
-      window.removeEventListener('pointerdown', onPointerDown, true);
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('resize', cerrarPopAcciones);
-    };
-  });
-
-  $effect(() => {
-    if (!popAcciones) return;
-    return registerBackHandler(() => { cerrarPopAcciones(); return true; });
-  });
 
   let filters = $state({ anoLectivoId: 0, colegioId: 0, gradoId: 0, seccionId: 0, sexo: "" });
 
@@ -1294,7 +1229,7 @@ function cambiarModo(id: string) {
       modal Filtros → elegir → Aplicar. El resumen inline del botón desaparece
       con él: el estado de cada filtro se lee directamente en su select.
     -->
-    <FiltroRail estilo="margin-bottom:0.4rem">
+    <FiltroRail estilo="margin-bottom:0.4rem;grid-template-columns:repeat(3,minmax(0,1fr))">
       <div title={t('est.filtro.ano')} style="min-width:0">
         <FilterSelect
           value={filters.anoLectivoId}
@@ -1331,18 +1266,14 @@ function cambiarModo(id: string) {
           onchange={(v) => setFilter('sexo', String(v))} />
       </div>
       <!--
-        Acciones de la página (Android), EN EL RIEL y en la MISMA fila que el
-        último desplegable: en un teléfono de 360 px los cinco filtros dejan la
-        última celda de la rejilla libre, y ahí entran los tres botones que se
-        usan a diario (Nuevo, Importar, Exportar) más el disparador del popover
-        con el resto (Plantilla, Ayuda).
+        Acciones de la página (Android) en la TERCERA fila del riel: tres
+        columnas fijas → los cinco filtros ocupan dos filas (3 + 2) y esta
+        ocupa el ancho completo, así que los cinco botones entran en una sola
+        fila.
 
-        `grid-column: span 3` ocupa justo las celdas que sobran a la derecha del
-        último filtro; si el ancho de pantalla cambia el número de columnas y no
-        hay hueco, cae en su propia fila, que sigue siendo un lugar razonable.
-
-        Antes eran cinco `BotonMod` en rejilla (dos filas) o un solo botón
-        "Acciones" (todo escondido): las acciones principales no se descubrían.
+        Plantilla y Ayuda antes vivían en un popover `⋯`; ahora son chips como
+        el resto (icono + etiqueta) porque la fila tiene espacio y así no hay
+        acciones escondidas.
       -->
       <div class="est-rail-acciones">
         {#if esRetirados}
@@ -1367,13 +1298,15 @@ function cambiarModo(id: string) {
             <span class="rb-ico" aria-hidden="true">{@html ICON.excel}</span>
             {exportando ? t('est.btn.exportando') : t('est.btn.exportar')}
           </button>
-          <!-- Plantilla y Ayuda: se consultan de vez en cuando, no en cada
-               sesión, así que viven detrás de este disparador. -->
-          <button class="rail-btn icono" type="button" bind:this={popAccionesBtn}
-            onclick={togglePopAcciones} aria-label={t('est.btn.acciones')}
-            aria-haspopup="menu" aria-expanded={!!popAcciones}
-            title={t('est.title.acciones')}>
-            {@html ICON.puntos}
+          <button class="rail-btn violeta" type="button"
+            onclick={handleDownloadTemplate} title={t('est.title.plantilla')}>
+            <span class="rb-ico" aria-hidden="true">{@html ICON.plantilla}</span>
+            {t('est.btn.plantilla')}
+          </button>
+          <button class="rail-btn ambar" type="button"
+            onclick={() => showImportHelp = true} title={t('est.title.ayuda')}>
+            <span class="rb-ico" aria-hidden="true">{@html ICON.ayuda}</span>
+            {t('est.btn.ayuda')}
           </button>
         {/if}
       </div>
@@ -1481,44 +1414,6 @@ function cambiarModo(id: string) {
       </div>
       </div>
   </FilterContainer>
-  {/if}
-
-  <!--
-    Popover de acciones de Android (Plantilla / Ayuda). Los botones de uso
-    diario (Nuevo, Importar, Exportar) están en el riel de filtros; acá solo
-    queda lo que se consulta de vez en cuando. Va portalizado a `<body>` y
-    anclado a las coordenadas del disparador: así no lo recorta ningún
-    `overflow` ni lo confina el `backdrop-filter` de una superficie glass (ver
-    GOTCHA `position: fixed`).
-  -->
-  {#if popAcciones}
-    <div
-      bind:this={popAccionesPanelEl}
-      use:portalToBody
-      role="menu"
-      aria-label={t('est.btn.acciones')}
-      style="position: fixed; z-index: 99995; left: {popAcciones.x}px; top: {popAcciones.y}px; width: 236px;
-        background: var(--bg-elevated); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
-        border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-lg);
-        padding: 0.35rem; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px;"
-    >
-      <button class="pop-item violeta" role="menuitem" type="button"
-        onclick={() => accionPop(handleDownloadTemplate)} title={t('est.title.plantilla')}>
-        <span class="pi-ico" aria-hidden="true">{@html ICON.libro}</span>
-        <span class="pi-txt">
-          <span class="pi-tit">{t('est.btn.plantilla')}</span>
-          <span class="pi-sub">{t('est.sub.formatoCorto')}</span>
-        </span>
-      </button>
-      <button class="pop-item ambar" role="menuitem" type="button"
-        onclick={() => accionPop(() => showImportHelp = true)} title={t('est.title.ayuda')}>
-        <span class="pi-ico" aria-hidden="true">{@html ICON.alerta}</span>
-        <span class="pi-txt">
-          <span class="pi-tit">{t('est.btn.ayuda')}</span>
-          <span class="pi-sub">{t('est.sub.formatoExcel')}</span>
-        </span>
-      </button>
-    </div>
   {/if}
 
   {#if showPromoteBanner && promoteFromAno && promoteToAno}
@@ -2440,13 +2335,24 @@ function cambiarModo(id: string) {
      El acento va SOLO en el icono: el texto se queda en el color primario, que
      es la regla del design system (nada de fondos ni textos de color). */
   .est-rail-acciones {
-    grid-column: span 3;
+    grid-column: 1 / -1;
     display: flex;
     align-items: center;
     gap: 0.18rem;
     min-width: 0;
+    /* Red de seguridad: si en otro idioma los cinco rótulos no entran, bajan a
+       una segunda línea en vez de salirse por la derecha. */
     flex-wrap: wrap;
   }
+  /* Cinco chips en una fila de 360 dp: un punto menos de cuerpo y de relleno
+     que los de Asistencia/Notas (que llevan cuatro) para que "Plantilla" y
+     "Exportar" entren completos en español. */
+  .est-rail-acciones .rail-btn {
+    padding: 0 0.25rem;
+    font-size: 0.62rem;
+    gap: 0.12rem;
+  }
+  .est-rail-acciones :global(.rb-ico svg) { width: 12px; height: 12px; }
   /* Los `.rail-btn` (chips de acción) viven en `App.css`: los comparten
      Estudiantes, Asistencia y Notas para que midan y se vean igual. */
 
@@ -2481,40 +2387,6 @@ function cambiarModo(id: string) {
   .mini-btn.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 10%, transparent); border-color: color-mix(in srgb, var(--danger) 46%, transparent); }
   .mini-btn.go { color: var(--success); border-color: color-mix(in srgb, var(--success) 30%, transparent); }
   .mini-btn.go:hover:not(:disabled) { background: color-mix(in srgb, var(--success) 10%, transparent); border-color: color-mix(in srgb, var(--success) 46%, transparent); }
-
-  /* ---------- Popover de acciones ---------- */
-  .pop-item {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-    padding: 0.36rem 0.45rem;
-    border-radius: var(--radius-sm);
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--text-primary);
-    font-family: inherit;
-    text-align: left;
-    cursor: pointer;
-    transition: background 0.12s ease, border-color 0.12s ease;
-  }
-  .pop-item:hover:not(:disabled) { background: var(--bg-hover); border-color: var(--border); }
-  .pop-item:disabled { opacity: 0.45; cursor: default; }
-  .pi-ico {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 26px;
-    height: 26px;
-    border-radius: var(--radius-sm);
-    flex-shrink: 0;
-  }
-  .pi-ico :global(svg) { width: 15px; height: 15px; }
-  .pi-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-  .pi-tit { font-size: 0.76rem; font-weight: 700; line-height: 1.2; color: var(--text-primary); }
-  .pi-sub { font-size: 0.62rem; font-weight: 500; line-height: 1.25; color: var(--text-secondary); }
-  .pop-item.violeta .pi-ico { color: #a78bfa; background: color-mix(in srgb, #a78bfa 14%, transparent); }
-  .pop-item.ambar .pi-ico { color: var(--warning); background: color-mix(in srgb, var(--warning) 14%, transparent); }
 
   /* ---------- Estado vacío ---------- */
   .empty-state {
