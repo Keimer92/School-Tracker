@@ -1369,7 +1369,7 @@ function cambiarModo(id: string) {
           </button>
           <!-- Plantilla y Ayuda: se consultan de vez en cuando, no en cada
                sesión, así que viven detrás de este disparador. -->
-          <button class="rail-btn solo" type="button" bind:this={popAccionesBtn}
+          <button class="rail-btn icono" type="button" bind:this={popAccionesBtn}
             onclick={togglePopAcciones} aria-label={t('est.btn.acciones')}
             aria-haspopup="menu" aria-expanded={!!popAcciones}
             title={t('est.title.acciones')}>
@@ -1600,26 +1600,27 @@ function cambiarModo(id: string) {
         Van juntos, uno tras otro, y en UNA sola fila (`nowrap`): el scroll
         horizontal es solo la red de seguridad para cifras de 4 dígitos.
       -->
-      <div class="resumen-chips">
-        <span class="rchip gen" title={t('est.resumen.totalTitle')}>
-          <b>{t('est.resumen.generalCorto')}</b>{students.length}
-        </span>
-        <span class="rchip info" title={t('est.resumen.totalTitleFiltro')}>
-          <b>{t('est.resumen.totalCorto')}</b>{stats.total}
-        </span>
-        <span class="rchip f" title={t('est.resumen.femTitle')}>
-          <b>F</b>{stats.f}
-        </span>
-        <span class="rchip m" title={t('est.resumen.mascTitle')}>
-          <b>M</b>{stats.m}
-        </span>
-      </div>
-      <!--
-        Selección masiva (Android): enlaces mínimos en su PROPIA fila, alineados
-        a la derecha y pegados a la lista que modifican. Es una acción sobre la
-        lista, no un destino de la página: no puede competir con los filtros.
-      -->
-      <div class="est-mini-fila">
+      <div class="est-resumen-fila">
+        <div class="resumen-chips">
+          <span class="rchip gen" title={t('est.resumen.totalTitle')}>
+            <b>{t('est.resumen.generalCorto')}</b>{students.length}
+          </span>
+          <span class="rchip info" title={t('est.resumen.totalTitleFiltro')}>
+            <b>{t('est.resumen.totalCorto')}</b>{stats.total}
+          </span>
+          <span class="rchip f" title={t('est.resumen.femTitle')}>
+            <b>F</b>{stats.f}
+          </span>
+          <span class="rchip m" title={t('est.resumen.mascTitle')}>
+            <b>M</b>{stats.m}
+          </span>
+        </div>
+        <!--
+          Selección masiva (Android): enlaces mínimos a la DERECHA de los chips,
+          en la misma fila. Son la acción que se aplica a la lista que empieza
+          justo abajo; si el ancho no alcanza (teléfonos muy angostos o textos
+          largos) caen solos a la línea siguiente gracias al `flex-wrap`.
+        -->
         <div class="est-mini">
           {#if esRetirados}
             <button class="mini-btn go" type="button" disabled={reactivando}
@@ -2378,13 +2379,26 @@ function cambiarModo(id: string) {
      Mismo lenguaje que `.asis-badge` de AsistenciaPage: pastilla de 999px,
      11 px, borde de 1px y color del dato con `color-mix` al 14/34 %. Juntos,
      uno tras otro, en una sola fila. */
+  /* ---------- Resumen en chips + selección masiva (Android) ----------
+     Los chips van a la IZQUIERDA y los enlaces de selección a la DERECHA, en la
+     MISMA fila: ambos hablan de la lista que empieza justo abajo y así ocupan
+     una sola línea en vez de dos. */
+  .est-resumen-fila {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+    margin: 0 0 0.45rem;
+  }
   .resumen-chips {
     display: flex;
     align-items: center;
     gap: 0.3rem;
+    flex: 0 1 auto;
+    min-width: 0;
     flex-wrap: nowrap;
     overflow-x: auto;
-    margin: 0 0 0.25rem;
+    margin: 0;
     padding-bottom: 1px;
     scrollbar-width: none;
     -ms-overflow-style: none;
@@ -2433,60 +2447,17 @@ function cambiarModo(id: string) {
     min-width: 0;
     flex-wrap: wrap;
   }
-  .rail-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.18rem;
-    height: 32px;
-    min-width: 0;
-    padding: 0 0.35rem;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
-    background: var(--bg-tertiary);
-    color: var(--text-primary);
-    font-family: inherit;
-    font-size: 0.64rem;
-    font-weight: 600;
-    line-height: 1;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
-  }
-  .rail-btn:hover:not(:disabled) { border-color: var(--border-hover); background: var(--bg-hover); }
-  .rail-btn:active:not(:disabled) { background: var(--bg-tertiary); }
-  .rail-btn:disabled { opacity: 0.45; cursor: default; }
-  .rb-ico { display: flex; align-items: center; }
-  .rb-ico :global(svg) { width: 13px; height: 13px; }
-  .rail-btn.azul .rb-ico { color: var(--primary-color); }
-  .rail-btn.verde .rb-ico { color: var(--success); }
-  .rail-btn.info .rb-ico { color: var(--info); }
-  /* Disparador del popover (Plantilla / Ayuda): solo el icono de puntos, sin
-     caja, para que no compita con los tres botones de verdad. */
-  .rail-btn.solo {
-    width: 28px;
-    padding: 0;
-    border-color: transparent;
-    background: transparent;
-    color: var(--text-secondary);
-  }
-  .rail-btn.solo:hover:not(:disabled) { color: var(--text-primary); border-color: var(--border); }
-  .rail-btn.solo :global(svg) { width: 16px; height: 16px; stroke-width: 2.4; }
+  /* Los `.rail-btn` (chips de acción) viven en `App.css`: los comparten
+     Estudiantes, Asistencia y Notas para que midan y se vean igual. */
 
   /* ---------- Selección masiva (Android) ----------
-     Su PROPIA fila, alineada a la derecha: son enlaces mínimos que actúan sobre
-     la lista, no destinos de la página. Compartir fila con los filtros los
-     volvía ilegibles y separarlos de la lista los hacía invisibles. */
-  .est-mini-fila {
-    display: flex;
-    justify-content: flex-end;
-    margin: 0 0 0.45rem;
-  }
+     Enlaces mínimos alineados a la derecha de los chips. Nunca se encogen: si no
+     entran, bajan a la línea siguiente (flex-wrap del contenedor). */
   .est-mini {
     display: flex;
     align-items: center;
     gap: 0.3rem;
-    flex-wrap: wrap;
+    flex: 0 0 auto;
     margin-left: auto;
   }
   .mini-btn {

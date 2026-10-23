@@ -193,6 +193,8 @@ export const es = {
   'asis.guardado.sinGuardar': 'Cambios sin guardar',
   'asis.guardado.limpio': 'Sin cambios',
   'asis.btn.guardar': 'Guardar asistencia',
+  'asis.btn.guardarCorto': 'Guardar',
+  'asis.btn.guardandoCorto': 'Guardando',
   'asis.btn.listo': '✓ Listo',
   'asis.btn.limpiar': 'Limpiar',
   'asis.masivo.titulo': '¿Qué días marcar?',

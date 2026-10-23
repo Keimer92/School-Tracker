@@ -3450,3 +3450,63 @@ select {
   background: var(--scrollbar-thumb);
   background-clip: content-box;
 }
+
+/* ---------- Chips de acción del riel móvil ----------
+   Botones compactos que comparten fila con el último desplegable del riel
+   (Estudiantes: Nuevo/Importar/Exportar/⋯, Asistencia: Guardar/Sin clases/
+   Limpiar/Marcar, Notas: Guardar/Deshacer/Rehacer/⋯). Viven acá y NO en cada
+   página para que los cuatro tengan exactamente el mismo alto (32 px, el de los
+   `SelectMac` del riel), el mismo radio y el mismo hover. El acento va en el
+   texto, nunca en el fondo (regla del design system). */
+.rail-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  height: 32px;
+  min-width: 0;
+  padding: 0 0.4rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.64rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+.rail-btn:hover:not(:disabled) {
+  border-color: var(--border-hover);
+  background: var(--bg-hover);
+}
+.rail-btn:active:not(:disabled) { background: var(--bg-tertiary); }
+.rail-btn:disabled { opacity: 0.45; cursor: default; }
+.rail-btn .rb-ico { display: flex; align-items: center; }
+.rail-btn .rb-ico svg { width: 13px; height: 13px; }
+
+.rail-btn.azul   { color: var(--primary-color); border-color: color-mix(in srgb, var(--primary-color) 34%, transparent); }
+.rail-btn.verde  { color: var(--success); border-color: color-mix(in srgb, var(--success) 34%, transparent); }
+.rail-btn.info   { color: var(--info); border-color: color-mix(in srgb, var(--info) 34%, transparent); }
+.rail-btn.violeta{ color: #a78bfa; border-color: color-mix(in srgb, #a78bfa 34%, transparent); }
+.rail-btn.ambar  {
+  color: var(--warning);
+  border-color: color-mix(in srgb, var(--warning) 42%, transparent);
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+}
+
+/* Solo icono (el disparador del popover de acciones): mismo cuerpo de chip que
+   los demás, sin etiqueta. */
+.rail-btn.icono {
+  width: 30px;
+  padding: 0;
+  color: var(--text-secondary);
+}
+.rail-btn.icono:hover:not(:disabled) { color: var(--text-primary); }
+.rail-btn.icono svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.6;
+}

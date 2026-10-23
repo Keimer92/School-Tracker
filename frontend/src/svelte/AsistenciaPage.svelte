@@ -2800,6 +2800,27 @@ $effect(() => {
     {/if}
   {/snippet}
 
+  <!--
+    Celda del filtro Sexo en Android. Vive en la MISMA fila que las acciones
+    (Guardar / Sin clases / Limpiar / Marcar todo) en vez de en el riel: así los
+    botones de acción quedan al lado del último filtro y no en una barra aparte.
+    Se declara como snippet porque el `filters()` de `PageLayout` no permite
+    declaraciones dentro.
+  -->
+  {#snippet sexoCelda()}
+    <div class="asis-sexo-celda" title={t('asis.filtro.sexo')}>
+      <SelectMac
+        label=""
+        value={selectedSexo}
+        options={[
+          { id: '', nombre: t('asis.filtro.todos') },
+          { id: 'M', nombre: t('asis.filtros.masculino') },
+          { id: 'F', nombre: t('asis.filtros.femenino') },
+        ]}
+        onchange={(v) => handleFilterChange((s: string) => selectedSexo = s, String(v))} />
+    </div>
+  {/snippet}
+
   <PageLayout>
     {#snippet filters()}
       <FilterContainer {isMobile} style="padding:{isAndroidMobile ? '0.5rem' : '0.4rem'}">
@@ -2905,19 +2926,25 @@ $effect(() => {
               Orden IGUAL al de escritorio: Año → Período → [fecha/semana/mes] →
               Colegio → Grado → Sección → Sexo.
             -->
-            <div style="width:100%">
-              <ModoToggle
-                grande
-                valor={modo}
-                etiquetaGrupo={t('comun.modo')}
-                onchange={(id) => onModoChange(id as "tomar" | "informe")}
-                opciones={[
-                  { id: "tomar", etiqueta: t('subtab.tomarCorto'), titulo: t('subtab.tomarAsistencia') },
-                  { id: "informe", etiqueta: t('subtab.informe') },
-                ]} />
-            </div>
-            <div style="width:100%;padding:0.3rem 0 0.2rem;">
-              <SearchFab bind:value={searchTerm} placeholder={t('asis.filtro.buscar')} conMargen={false} />
+            <!-- Modo (Asistencia / Informe) + buscador en la MISMA fila, igual
+                 que EstudiantesPage: el toggle decide el modo de la página y el
+                 buscador filtra la lista, así que compartir renglón ahorra una
+                 barra completa en un teléfono. -->
+            <div style="width:100%;display:flex;gap:0.4rem;align-items:center">
+              <div style="flex:0 0 auto">
+                <ModoToggle
+                  grande
+                  valor={modo}
+                  etiquetaGrupo={t('comun.modo')}
+                  onchange={(id) => onModoChange(id as "tomar" | "informe")}
+                  opciones={[
+                    { id: "tomar", etiqueta: t('subtab.tomarCorto'), titulo: t('subtab.tomarAsistencia') },
+                    { id: "informe", etiqueta: t('subtab.informe') },
+                  ]} />
+              </div>
+              <div style="flex:1 1 auto;min-width:0">
+                <SearchFab bind:value={searchTerm} placeholder={t('asis.filtro.buscar')} conMargen={false} />
+              </div>
             </div>
             <FiltroRail estilo="width:100%;margin-bottom:0.3rem">
               {#if showAnoDropdown}
@@ -2984,17 +3011,6 @@ $effect(() => {
                   onChange={(v) => handleFilterChange((n: number) => selectedSeccion = n, Number(v))}
                   options={secciones} />
               </div>
-              <div title={t('asis.filtro.sexo')} style="min-width:0">
-                <SelectMac
-                  label=""
-                  value={selectedSexo}
-                  options={[
-                    { id: '', nombre: t('asis.filtro.todos') },
-                    { id: 'M', nombre: t('asis.filtros.masculino') },
-                    { id: 'F', nombre: t('asis.filtros.femenino') },
-                  ]}
-                  onchange={(v) => handleFilterChange((s: string) => selectedSexo = s, String(v))} />
-              </div>
             </FiltroRail>
           {:else}
             <FilterGroup label={t('inf.filtro.colegio')} {isMobile}>
@@ -3037,6 +3053,7 @@ $effect(() => {
          salirse por la derecha. Los botones NO encogen (flex-shrink:0 +
          white-space:nowrap en .btn-mod): bajan enteros. -->
             <div style="display:flex;gap:0.3rem;align-items:stretch;flex:0 0 auto;min-width:0;flex-wrap:nowrap;padding-right:0.3rem">
+              {#if isAndroidMobile}{@render sexoCelda()}{/if}
               {#if !isAndroidMobile}
                 <button onclick={handlePrintWithIframe} disabled={filteredEstudiantesMulti.length === 0 || loading}
                   style="height:42px;padding:0 1.25rem;font-size:0.85rem;background:var(--success);display:flex;align-items:center;justify-content:center;flex-shrink:0;gap:6px;border:none;border-radius:var(--radius-sm);color:#fff;font-weight:700;cursor:{filteredEstudiantesMulti.length === 0 || loading ? 'default' : 'pointer'};transition:all .14s ease;box-shadow:var(--shadow);letter-spacing:.02em;white-space:nowrap;opacity:{filteredEstudiantesMulti.length === 0 || loading ? 0.7 : 1}"
@@ -3071,16 +3088,43 @@ $effect(() => {
                lateral. El control de fecha/semana/mes vive en el `FiltroRail` de
                arriba —es un filtro, igual que en escritorio—, así que acá NO se
                repite. -->
-          <div class="android-actions" class:acc-grid={isAndroidMobile}
+          <div class="android-actions"
             style="{isAndroidMobile
-              ? 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;width:100%;flex-shrink:0;align-items:stretch;'
+              ? 'display:flex;gap:0.18rem;align-items:center;width:100%;flex-shrink:0;flex-wrap:wrap;'
               : 'display:flex;gap:0.3rem;align-items:stretch;flex:0 0 auto;min-width:0;flex-wrap:nowrap;padding-right:0.3rem;overflow-x:visible'}">
           {#if isAndroidMobile}
-            <!-- Guardar va SIEMPRE en Android (diario, semanal y mensual): antes solo
-                 se renderizaba en diario, así que en semanal/mensual el borrador de
-                 `draftMulti` no tenía forma de persistirse desde el teléfono. -->
-            <BotonMod opts={optsGuardar} />
-          {/if}
+            <!--
+              Android: Sexo y las CUATRO acciones en una sola fila, con el mismo
+              lenguaje que los botones del riel de EstudiantesPage (32 px, texto
+              corto, acento solo en el color). Antes eran cuatro `BotonMod` de dos
+              líneas en una rejilla 4×1: 44 px de alto para decir "Guardar".
+            -->
+            {@render sexoCelda()}
+            <button class="rail-btn verde" type="button"
+              disabled={!hasUnsavedChanges || saving}
+              onclick={handleManualSave} title={t('asis.btn.guardar')}>
+              {saving ? t('asis.btn.guardandoCorto') : t('asis.btn.guardarCorto')}
+            </button>
+            <div class="pop-wrap" bind:this={popSinClasesEl} style="flex:0 0 auto;width:auto">
+              <button class="rail-btn" class:ambar={sinClasesActivo} type="button"
+                disabled={sinClasesGuardando || !selectedSeccion}
+                onclick={handleSinClasesClick}
+                title={periodoEfectivo === 'mensual' ? t('asis.sinClases.descSemana') : t('asis.sinClases.descPeriodo')}>
+                {t('asis.sinClases.chip')}
+              </button>
+            </div>
+            <button class="rail-btn" type="button"
+              disabled={getActiveStudentCount() === 0}
+              onclick={limpiarAsistencia} title={t('asis.limpiar.diario')}>
+              {t('asis.btn.limpiar')}
+            </button>
+            <button class="rail-btn violeta" type="button" bind:this={popSelBtnEl}
+              disabled={getActiveStudentCount() === 0}
+              onclick={() => { if (popSelBtnEl) togglePopSel(popSelBtnEl, 'rellenar'); }}
+              title={t('asis.masivo.todos')}>
+              {t('asis.masivo.marcarTodos')}
+            </button>
+          {:else}
           <!-- El boton de "Sin clases" va en un pop-wrap (es el ancla del
                popover) y ese pop-wrap mide 100% por defecto: por eso lleva
                width:auto, o se quedaba solo en la fila y empujaba los demas
@@ -3097,6 +3141,7 @@ $effect(() => {
               title: periodoEfectivo === 'mensual' ? t('asis.sinClases.descSemana') : t('asis.sinClases.descPeriodo'),
             }} />
           </div>
+          {/if}
           {#if popSinClasesAbierta}
             <div use:portalToBody class="modal-overlay" onclick={(e) => { if (e.target === e.currentTarget) cerrarPopSinClases(); }}
               style="z-index:2000;{isAndroidMobile ? '' : 'background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;align-items:center;justify-content:center;padding-top:14vh;'}">
@@ -3166,7 +3211,7 @@ $effect(() => {
               </div>
             </div>
           {/if}
-          {#if esEscritorio}
+          {#if !isAndroidMobile}
             <BotonMod bind:ref={popLimpiarBtnEl} opts={{
               onclick: () => { if (popLimpiarBtnEl) togglePopSel(popLimpiarBtnEl, 'limpiar'); },
               disabled: getActiveStudentCount() === 0 || !hayLimpables,
@@ -3175,27 +3220,15 @@ $effect(() => {
               title: t('asis.limpiar.diarioDesc'),
               compacto: false,
             }} />
-          {:else}
-            <BotonMod opts={{
-              onclick: limpiarAsistencia,
-              disabled: getActiveStudentCount() === 0,
-              icono: '', etiqueta: t('asis.btn.limpiar'), tono: 'pizarra',
-              sub: getActiveStudentCount() === 0 ? t('asis.limpiar.mensual') : t('asis.limpiar.conEstado', { n: getActiveStudentCount() }),
-              title: t('asis.limpiar.diario'),
+            <BotonMod bind:ref={popSelBtnEl} opts={{
+              onclick: () => { if (popSelBtnEl) togglePopSel(popSelBtnEl, 'rellenar'); },
+              disabled: getActiveStudentCount() === 0 || !hayPendientes,
+              icono: popSel ? '' : '',
+              etiqueta: t('asis.btn.rellenar'),
+              tono: 'violeta',
+              sub: !hayPendientes ? t('asis.masivo.completo') : t('asis.rellenar.sinMarcar', { n: totalPendientes }),
+              title: t('asis.masivo.todosDesc'),
             }} />
-          {/if}
-          <BotonMod bind:ref={popSelBtnEl} opts={{
-            onclick: () => { if (popSelBtnEl) togglePopSel(popSelBtnEl, 'rellenar'); },
-            disabled: getActiveStudentCount() === 0 || (esEscritorio && !hayPendientes),
-            icono: popSel ? '' : '',
-            etiqueta: esEscritorio ? t('asis.btn.rellenar') : t('asis.masivo.marcarTodos'),
-            tono: 'violeta',
-            sub: esEscritorio
-              ? (!hayPendientes ? t('asis.masivo.completo') : t('asis.rellenar.sinMarcar', { n: totalPendientes }))
-              : t('asis.rellenar.estudiantes', { n: getActiveStudentCount() }),
-            title: esEscritorio ? t('asis.masivo.todosDesc') : t('asis.masivo.todos'),
-          }} />
-          {#if !isAndroidMobile}
             <BotonMod opts={optsGuardar} />
           {/if}
           </div>
@@ -3937,11 +3970,20 @@ $effect(() => {
 </div>
 
 <style>
-  /* Android: Guardar + Sin Clases + Limpiar + Rellenar en UNA sola fila de 4
-     columnas (antes 2×2). Para que quepan, cada botón se apila (icono arriba,
-     etiqueta abajo), pierde la línea de detalle (`sub`) y reduce tipografía/
-     padding: la fila pasa de 2×42px a ~36px y el alto liberado queda para el
-     panel de asistencia. En escritorio la fila sigue siendo un flex que envuelve. */
+  /* Android: Sexo + Guardar / Sin clases / Limpiar / Marcar todo en UNA sola
+     fila y a 32 px de alto, con el mismo lenguaje que los botones del riel de
+     EstudiantesPage. Antes eran cuatro `BotonMod` de dos líneas (icono arriba,
+     etiqueta abajo) en una rejilla 4×1: 36 px para decir "Guardar" y una barra
+     entera de la pantalla. */
+  .asis-sexo-celda {
+    flex: 0 0 92px;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+  }
+  /* Los `.rail-btn` (chips de acción) viven en `App.css`: los comparten
+     Estudiantes, Asistencia y Notas para que midan y se vean igual. */
+
   .android-actions{scrollbar-width:none;-ms-overflow-style:none;}
   /* El pop-wrap del boton "Sin clases" mide 100% por defecto (ancho de la
      columna), y eso lo dejaba SOLO en la fila: empujaba Limpiar, Rellenar y
@@ -3949,26 +3991,6 @@ $effect(() => {
      ocupa. */
   .android-actions :global(.pop-wrap) { width: auto; }
   .android-actions::-webkit-scrollbar{display:none;width:0;height:0;}
-  /* Rejilla Android. Se replica acá —en vez de reusar <BtnRail>— porque esta
-     fila comparte markup con escritorio y lleva el `pop-wrap` de Sin Clases con
-     su popover portalado. `:global` porque `.btn-mod` es el nodo raíz de
-     `BotonMod` y no lleva el hash de scope de esta página. */
-  .android-actions.acc-grid :global(.btn-mod){
-    width:100%; min-width:0;
-    flex-direction:column; justify-content:center;
-    gap:0.1rem; min-height:36px; height:auto; padding:0.28rem 0.2rem;
-    border-radius:var(--radius-sm); font-size:0.62rem;
-  }
-  .android-actions.acc-grid :global(.btn-mod .chip){ width:18px; height:18px; border-radius:var(--radius-sm); font-size:0.7rem; }
-  .android-actions.acc-grid :global(.btn-mod .txt){ align-items:center; min-width:0; overflow:hidden; }
-  .android-actions.acc-grid :global(.btn-mod .txt > span:first-child){ max-width:100%; overflow:hidden; text-overflow:ellipsis; }
-  /* La línea de detalle no entra en 1/4 de pantalla: se oculta. */
-  .android-actions.acc-grid :global(.btn-mod .sub){ display:none; }
-  /* `pop-wrap` trae width:100% (pensado para filtros verticales); como ítem de
-     rejilla se estira a la columna. Se vuelve flex para que su botón llene el
-     alto (los ítems de rejilla se estiran, pero no sus nietos). */
-  .android-actions.acc-grid :global(.pop-wrap){ min-width:0; display:flex; }
-  .android-actions.acc-grid :global(.pop-wrap .btn-mod){ flex:1; }
   /* El DatePicker del riel va como una celda más: iguala altura y tipografía de
      los `<select>` (32px / 0.72rem) para no estirar la fila ni recortar
      "dd/mm/aaaa". La clase la pone AsistenciaPage; `:global` porque el `<button>`

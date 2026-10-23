@@ -186,6 +186,8 @@ export const en: Record<Clave, string> = {
   'asis.guardado.sinGuardar': 'Unsaved changes',
   'asis.guardado.limpio': 'No changes',
   'asis.btn.guardar': 'Save attendance',
+  'asis.btn.guardarCorto': 'Save',
+  'asis.btn.guardandoCorto': 'Saving',
   'asis.btn.listo': '✓ Done',
   'asis.btn.limpiar': 'Clear',
   'asis.masivo.titulo': 'Which days to mark?',
