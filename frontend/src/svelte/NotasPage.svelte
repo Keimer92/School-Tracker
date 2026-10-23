@@ -5062,9 +5062,8 @@ import { primerColegio } from "../lib/catalogo";
 </div>
 
 {#if reporteHtml}
-  <div style="position:fixed;top:0;left:0;width:100vw;height:100vh;background-color:var(--modal-overlay);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:99999;padding:20px"
-    onpointerdown={(e) => { if (e.target === e.currentTarget) reporteHtml = null; }}>
-    <div style="background-color:var(--bg-elevated);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);width:100%;max-width:900px;height:90vh;display:flex;flex-direction:column;overflow:hidden">
+  <div class="modal-overlay" use:portalToBody onpointerdown={(e) => { if (e.target === e.currentTarget) reporteHtml = null; }} role="presentation">
+    <div class="modal-content" style="max-width:900px;width:100%;height:90vh;display:flex;flex-direction:column;overflow:hidden">
       <div style="padding:15px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background-color:var(--bg-tertiary);gap:10px;flex-wrap:wrap">
         <span style="font-size:16px;font-weight:600;color:var(--text-primary)">Vista previa - Reporte de Notas</span>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { bridge } from "../lib/bridge";
+  import { portalToBody } from "../lib/portalToBody";
   import { syncService } from "../lib/syncService";
   import { onDataChange } from "../lib/autoSync";
   import { registerBackHandler } from "../lib/androidBack";
@@ -167,6 +168,8 @@ import SelectChip from "./SelectChip.svelte";
   });
   let searchTerm = $state("");
   let isMobile = $state(false);
+  let estudiantesHtml: string | null = $state(null);
+  let estudiantesZoom = $state(1);
   const isAndroid = /Android/i.test(navigator.userAgent);
   const isWindows = /Windows/i.test(navigator.userAgent);
   const isAndroidMobile = $derived(isAndroid || (isMobile && !isWindows));
@@ -970,6 +973,28 @@ function cambiarModo(id: string) {
     selectMode = true;
   }
 
+  function verEstudiantesHtml() {
+    if (filteredStudents.length === 0) return;
+    estudiantesZoom = 1;
+    const rows = filteredStudents.map((est, i) => {
+      return `<tr><td>${i + 1}</td><td style="text-align:left">${est.nombre}</td><td>${est.codigo || '-'}</td><td>${est.sexo === 'F' ? 'F' : 'M'}</td></tr>`;
+    }).join('');
+    estudiantesHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
+      body{font-family:Helvetica,Arial,sans-serif;padding:12px;color:#111827}
+      .titulo{font-size:18px;font-weight:700;margin-bottom:4px}
+      .sub{font-size:11px;color:#4b5563;margin-bottom:8px}
+      table{border-collapse:collapse;width:100%;font-size:10px}
+      th,td{border:1px solid #cbd5e1;padding:4px 6px;text-align:center}
+      th{background:#e0f2fe;color:#075985;font-weight:700}
+      td:nth-child(2){text-align:left}
+      tbody tr:nth-child(even){background:#f8fafc}
+    </style></head><body>
+      <div class="titulo">Estudiantes</div>
+      <div class="sub">${filteredStudents.length} estudiantes</div>
+      <table><thead><tr><th>#</th><th>Nombre</th><th>Código</th><th>Sexo</th></tr></thead><tbody>${rows}</tbody></table>
+    </body></html>`;
+  }
+
   function clearSelection() {
     selectedIds = new Set();
     selectMode = false;
@@ -1289,6 +1314,13 @@ function cambiarModo(id: string) {
           <span class="rb-ico" aria-hidden="true">{@html ICON.excel}</span>
           {exportando ? t('est.btn.exportando') : t('est.btn.exportar')}
         </button>
+        <div style="grid-column:1 / -1; min-width:0;">
+          <button class="rail-btn info" type="button" disabled={filteredStudents.length === 0}
+            onclick={verEstudiantesHtml} title="Ver"
+            style="min-width:0; width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+            Ver
+          </button>
+        </div>
       {:else}
         <button class="rail-btn azul" type="button"
           onclick={openAddModal} title={t('est.title.agregar')}
@@ -1309,6 +1341,11 @@ function cambiarModo(id: string) {
       -->
       {#if !esRetirados}
       <div class="est-rail-acciones">
+          <button class="rail-btn info" type="button" disabled={filteredStudents.length === 0}
+            onclick={verEstudiantesHtml} title="Ver">
+            <span class="rb-ico" aria-hidden="true">{@html ICON.mas}</span>
+            Ver
+          </button>
           <button class="rail-btn verde" type="button" disabled={isImporting}
             onclick={handleImportExcel} title={t('est.title.importarExcelCorto')}>
             <span class="rb-ico" aria-hidden="true">{@html ICON.carpeta}</span>
@@ -2107,6 +2144,26 @@ function cambiarModo(id: string) {
     </div>
   </ModalBase>
 </div>
+
+{#if estudiantesHtml}
+  <div class="modal-overlay" use:portalToBody onpointerdown={(e) => { if (e.target === e.currentTarget) estudiantesHtml = null; }} role="presentation">
+    <div class="modal-content" style="max-width:900px;width:100%;height:90vh;display:flex;flex-direction:column;overflow:hidden">
+      <div style="padding:15px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background-color:var(--bg-tertiary);gap:10px;flex-wrap:wrap">
+        <span style="font-size:16px;font-weight:600;color:var(--text-primary)">Vista previa - Estudiantes</span>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button onclick={() => estudiantesZoom = Math.max(0.5, +(estudiantesZoom - 0.1).toFixed(2))} style="padding:6px 10px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">-</button>
+          <span style="min-width:52px;text-align:center;font-size:0.85rem;color:var(--text-secondary)">{Math.round(estudiantesZoom * 100)}%</span>
+          <button onclick={() => estudiantesZoom = Math.min(2, +(estudiantesZoom + 0.1).toFixed(2))} style="padding:6px 10px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">+</button>
+          <button onclick={() => estudiantesZoom = 1} style="padding:6px 10px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">100%</button>
+          <button onclick={() => estudiantesHtml = null} style="padding:8px 16px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">{t('comun.cerrar')}</button>
+        </div>
+      </div>
+      <div style="flex:1;overflow:auto;display:flex;justify-content:center;padding:12px;background:var(--bg-tertiary)">
+        <iframe srcdoc={estudiantesHtml} style="width:100%;height:100%;border:none;transform:scale({estudiantesZoom});transform-origin:top center" title="Vista previa estudiantes" />
+      </div>
+    </div>
+  </div>
+{/if}
 
 <style>
   /* ==================================================================
