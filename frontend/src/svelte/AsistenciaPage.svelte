@@ -3090,7 +3090,7 @@ $effect(() => {
                repite. -->
           <div class="android-actions"
             style="{isAndroidMobile
-              ? 'display:flex;gap:0.18rem;align-items:center;width:100%;flex-shrink:0;flex-wrap:wrap;'
+              ? 'display:flex;gap:0.22rem;align-items:center;width:100%;flex-shrink:0;min-width:0;flex-wrap:nowrap;'
               : 'display:flex;gap:0.3rem;align-items:stretch;flex:0 0 auto;min-width:0;flex-wrap:nowrap;padding-right:0.3rem;overflow-x:visible'}">
           {#if isAndroidMobile}
             <!--
@@ -3990,6 +3990,20 @@ $effect(() => {
      Guardar contra el borde derecho. En la fila de acciones ocupa lo que
      ocupa. */
   .android-actions :global(.pop-wrap) { width: auto; }
+  .android-actions .rail-btn {
+    flex:1 1 0;
+    min-width:0;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .android-actions :global(.pop-wrap) {
+    flex:1 1 0;
+    min-width:0;
+  }
+  :global(.android-actions .pop-wrap .rail-btn) {
+    width:100%;
+  }
   .android-actions::-webkit-scrollbar{display:none;width:0;height:0;}
   /* El DatePicker del riel va como una celda más: iguala altura y tipografía de
      los `<select>` (32px / 0.72rem) para no estirar la fila ni recortar

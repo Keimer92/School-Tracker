@@ -1254,16 +1254,26 @@ function cambiarModo(id: string) {
           onChange={(v) => setFilter('seccionId', Number(v))}
           options={seccionesOpciones} />
       </div>
-      <div title={t('est.filtro.sexo')} style="min-width:0">
-        <SelectMac
-          label=""
-          value={filters.sexo}
-          options={[
-            { id: '', nombre: t('est.todos') },
-            { id: 'M', nombre: t('est.masculino') },
-            { id: 'F', nombre: t('est.femenino') },
-          ]}
-          onchange={(v) => setFilter('sexo', String(v))} />
+      <div title={t('est.filtro.sexo')} style="min-width:0; display:flex; gap:0.18rem; align-items:center;">
+        <div style="flex:0 0 auto; min-width:0;">
+          <SelectMac
+            label=""
+            value={filters.sexo}
+            options={[
+              { id: '', nombre: t('est.todos') },
+              { id: 'M', nombre: t('est.masculino') },
+              { id: 'F', nombre: t('est.femenino') },
+            ]}
+            onchange={(v) => setFilter('sexo', String(v))} />
+        </div>
+        {#if !esRetirados}
+          <button class="rail-btn azul" type="button"
+            onclick={openAddModal} title={t('est.title.agregar')}
+            style="flex:1 1 0; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+            <span class="rb-ico" aria-hidden="true">{@html ICON.mas}</span>
+            {t('est.btn.nuevo')}
+          </button>
+        {/if}
       </div>
       <!--
         Acciones de la página (Android) en la TERCERA fila del riel: tres
@@ -1283,11 +1293,6 @@ function cambiarModo(id: string) {
             {exportando ? t('est.btn.exportando') : t('est.btn.exportar')}
           </button>
         {:else}
-          <button class="rail-btn azul" type="button"
-            onclick={openAddModal} title={t('est.title.agregar')}>
-            <span class="rb-ico" aria-hidden="true">{@html ICON.mas}</span>
-            {t('est.btn.nuevo')}
-          </button>
           <button class="rail-btn verde" type="button" disabled={isImporting}
             onclick={handleImportExcel} title={t('est.title.importarExcelCorto')}>
             <span class="rb-ico" aria-hidden="true">{@html ICON.carpeta}</span>
@@ -2334,24 +2339,27 @@ function cambiarModo(id: string) {
      `SelectMac` del riel (32 px) para que la fila se lea como una sola barra.
      El acento va SOLO en el icono: el texto se queda en el color primario, que
      es la regla del design system (nada de fondos ni textos de color). */
-  .est-rail-acciones {
+      .est-rail-acciones {
     grid-column: 1 / -1;
     display: flex;
     align-items: center;
     gap: 0.18rem;
     min-width: 0;
-    /* Red de seguridad: si en otro idioma los cinco rótulos no entran, bajan a
-       una segunda línea en vez de salirse por la derecha. */
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
   }
   /* Cinco chips en una fila de 360 dp: un punto menos de cuerpo y de relleno
      que los de Asistencia/Notas (que llevan cuatro) para que "Plantilla" y
      "Exportar" entren completos en español. */
-  .est-rail-acciones .rail-btn {
-    padding: 0 0.25rem;
-    font-size: 0.62rem;
-    gap: 0.12rem;
-  }
+      .est-rail-acciones .rail-btn {
+      flex:1 1 0;
+      min-width:0;
+      padding: 0 0.25rem;
+      font-size: 0.62rem;
+      gap: 0.12rem;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
   .est-rail-acciones :global(.rb-ico svg) { width: 12px; height: 12px; }
   /* Los `.rail-btn` (chips de acción) viven en `App.css`: los comparten
      Estudiantes, Asistencia y Notas para que midan y se vean igual. */
