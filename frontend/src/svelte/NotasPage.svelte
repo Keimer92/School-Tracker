@@ -3423,12 +3423,12 @@ import { primerColegio } from "../lib/catalogo";
   
       <div class="category-card sticky-filters" style="margin-bottom:0.3rem;padding:0.8rem;position:sticky;top:0;z-index:999;background:var(--bg-elevated);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:var(--shadow-sm);border-radius:0 0 12px 12px;border:1px solid var(--border-light);border-top:none">
         {#if printHtml}
-          <div style="position:fixed;top:0;left:0;width:100vw;height:100vh;background-color:var(--modal-overlay);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:99999;padding:20px">
-            <div style="background-color:white;border-radius:var(--radius);width:100%;max-width:900px;height:90vh;display:flex;flex-direction:column;overflow:hidden">
-              <div style="padding:15px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background-color:var(--bg-tertiary)">
+          <div class="modal-overlay" use:portalToBody onpointerdown={(e) => { if (e.target === e.currentTarget) printHtml = null; }} role="presentation">
+            <div class="modal-content" style="max-width:900px;width:100%;height:90vh;display:flex;flex-direction:column;overflow:hidden">
+              <div style="padding:15px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background-color:var(--bg-tertiary);gap:10px;flex-wrap:wrap">
                 <span style="font-size:16px;font-weight:600;color:var(--text-primary)">{t('inf.print.titulo')}</span>
                 <div style="display:flex;gap:10px">
-                  <button onclick={() => { const iframe = document.querySelector('iframe'); if (iframe?.contentWindow) iframe.contentWindow.print(); }}
+                  <button onclick={() => { const iframe = document.querySelector('iframe[srcdoc]'); if (iframe instanceof HTMLIFrameElement && iframe.contentWindow) iframe.contentWindow.print(); }}
                     style="padding:8px 16px;background-color:var(--primary-color);color:white;border:none;border-radius:var(--radius-sm);cursor:pointer;font-weight:500">{t('inf.print.imprimir')}</button>
                   <button onclick={() => printHtml = null} style="padding:8px 16px;background-color:var(--bg-tertiary);border:1px solid var(--border);color:var(--text-primary);border-radius:var(--radius-sm);cursor:pointer;font-weight:500">{t('comun.cerrar')}</button>
                 </div>
@@ -5062,6 +5062,8 @@ import { primerColegio } from "../lib/catalogo";
     </div>
 </div>
 
+{/if}
+
 {#if mostrarReporteHtml && reporteHtml}
   <div class="modal-overlay" use:portalToBody onpointerdown={(e) => { if (e.target === e.currentTarget) { reporteHtml = null; mostrarReporteHtml = false; } }} role="presentation">
     <div class="modal-content" style="max-width:900px;width:100%;height:90vh;display:flex;flex-direction:column;overflow:hidden">
@@ -5082,7 +5084,6 @@ import { primerColegio } from "../lib/catalogo";
   </div>
 {/if}
 
-{/if}
 <style>
     /*
       Tabla del reporte de notas, en pantallas angostas.
