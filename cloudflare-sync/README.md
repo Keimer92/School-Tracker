@@ -46,6 +46,7 @@ Tracker. Define el contrato HTTP que consume el cliente Go (`internal/d1/`).
 | ---------------------- | ------ | ----------------------------------------------------------- |
 | `/ping`                | GET    | Heartbeat, sin auth.                                          |
 | `/auth`                | POST   | Login/registro con Google (`{ idToken }`) → devuelve `schoolKey`. |
+| `/access/connect`      | GET    | Login/registro con **Cloudflare Access** (OTP por correo) → página con la `schoolKey` y deep link. |
 | `/push`                | POST   | Sube filas changed: `{ since, deviceId, data, deletions }`.   |
 | `/pull`                | POST   | Trae filas changed: `{ since, deviceId }` → `{ rows, deleted }`. |
 | `/ids`                 | POST   | Reserva bloques de ids por tabla.                            |
@@ -169,6 +170,49 @@ D1/Analytics; lo usa la ruta `/usage` para mostrar el consumo. Se define como
 2. `Crear credenciales → ID de cliente OAuth 2.0 → Aplicación web`.
 3. URI de redirección autorizado: `https://<tu-worker>.workers.dev/auth`.
 4. Copiá el **Client ID** a `GOOGLE_CLIENT_ID` en `wrangler.toml` y redesplegá.
+
+### 6 bis. Cloudflare Access (obtener/recuperar la clave sin Google)
+
+`GET /access/connect` es la vía **sin Google** para que la app obtenga o
+recupere la `schoolKey`: el navegador del sistema abre esa URL, Cloudflare
+Access pide el correo, manda un **código de un solo uso (One-time PIN)** y, al
+validarlo, el Worker responde con una página que muestra la clave y ofrece el
+deep link `schooltracker://conectar?...`.
+
+Requisitos (todos en el dashboard de Cloudflare, no en el código):
+
+1. **Zero Trust → Settings → Authentication → Login methods**: activar
+   **One-time PIN**.
+2. **Zero Trust → Access → Applications → Add an application → Self-hosted**:
+   - Application domain: el del Worker
+     (`schooltracker-go-wails-v3.pedroluisnfc.workers.dev`).
+   - **Path: `access`** (imprescindible: así Access solo intercepta
+     `/access/*` y NO rompe `/push`, `/pull`, `/admin` ni `/ws`).
+   - Policy: `Allow` + `Include → Emails` con las cuentas autorizadas (o
+     `Emails ending in @tudominio`).
+   - Copiar el **Application Audience (AUD) Tag** de la aplicación.
+3. Guardar los dos secretos y desplegar:
+
+   ```bash
+   npx wrangler secret put CF_ACCESS_TEAM_DOMAIN   # micolegio.cloudflareaccess.com
+   npx wrangler secret put CF_ACCESS_AUD           # el AUD Tag del paso 2
+   npm run deploy
+   ```
+
+4. Probar en el navegador: `https://<worker>/access/connect` → correo → PIN →
+   página con la clave. Si `CF_ACCESS_TEAM_DOMAIN` o `CF_ACCESS_AUD` faltan, la
+   ruta responde **501** (la app sigue funcionando con las otras vías).
+
+Notas:
+
+- El JWT (`Cf-Access-Jwt-Assertion`) se verifica contra el JWKS del equipo
+  (`/cdn-cgi/access/certs`), el `iss` y el `aud`; el email del claim es la
+  identidad. No hay ningún token de Google en este camino.
+- `ALLOWED_EMAILS` se sigue respetando: Access autentica, pero la lista decide
+  quién puede tener namespace. El primer email de `ADMIN_EMAILS` queda admin.
+- En Android, Chrome puede bloquear el salto automático a un esquema propio: la
+  página deja un botón **Abrir School Tracker** y la clave visible para
+  copiarla. En escritorio, si el esquema no está registrado, se pega a mano.
 
 ### 7. Probar
 
