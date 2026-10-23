@@ -5292,7 +5292,17 @@ import { primerColegio } from "../lib/catalogo";
       grid-column:span 2;
       display:flex;
       align-items:center;
-      gap:0.18rem;
+      gap:0.22rem;
       min-width:0;
+    }
+    .notas-rail-acciones .rail-btn:not(.icono){
+      flex:1 1 0;
+      min-width:0;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+    .notas-rail-acciones .rail-btn.icono{
+      flex:0 0 34px;
     }
   </style>
