@@ -3441,19 +3441,21 @@ import { primerColegio } from "../lib/catalogo";
         {#if repIsAndroidMobile}
           <!-- Mismo control que en `registrar`: un único ModoToggle visible en
                Android, sin swipe. Ver el comentario gemelo en esa rama. -->
-          <div style="width:100%;padding:0 0 0.4rem;">
-            <ModoToggle
-              grande
-              valor={modo}
-              etiquetaGrupo={t('comun.modo')}
-              onchange={(id) => onModoChange(id as "registrar" | "reportes")}
-              opciones={[
-                { id: "registrar", etiqueta: t('subtab.registrarCorto'), titulo: t('subtab.registrar') },
-                { id: "reportes", etiqueta: t('subtab.reportes') },
-              ]} />
-          </div>
-          <div style="width:100%;padding:0 0 0.3rem;">
-            <SearchFab bind:value={searchTerm} placeholder={t('inf.buscar')} conMargen={false} />
+          <div style="width:100%;display:flex;gap:0.4rem;align-items:center;padding:0 0 0.4rem;">
+            <div style="flex:0 0 auto">
+              <ModoToggle
+                grande
+                valor={modo}
+                etiquetaGrupo={t('comun.modo')}
+                onchange={(id) => onModoChange(id as "registrar" | "reportes")}
+                opciones={[
+                  { id: "registrar", etiqueta: t('subtab.registrarCorto'), titulo: t('subtab.registrar') },
+                  { id: "reportes", etiqueta: t('subtab.reportes') },
+                ]} />
+            </div>
+            <div style="flex:1 1 auto;min-width:0">
+              <SearchFab bind:value={searchTerm} placeholder={t('inf.buscar')} conMargen={false} />
+            </div>
           </div>
           <!--
             FILTROS INLINE (Android): en el WebView un `<select>` abre el popup
