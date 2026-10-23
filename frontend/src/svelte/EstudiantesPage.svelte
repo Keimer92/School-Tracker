@@ -1255,7 +1255,7 @@ function cambiarModo(id: string) {
           options={seccionesOpciones} />
       </div>
       <div title={t('est.filtro.sexo')} style="min-width:0; display:flex; gap:0.18rem; align-items:center;">
-        <div style="flex:0 0 auto; min-width:0;">
+        <div style="flex:0 0 auto; min-width:0; width:max-content;">
           <SelectMac
             label=""
             value={filters.sexo}
@@ -1266,7 +1266,14 @@ function cambiarModo(id: string) {
             ]}
             onchange={(v) => setFilter('sexo', String(v))} />
         </div>
-        {#if !esRetirados}
+        {#if esRetirados}
+          <button class="rail-btn info" type="button" disabled={exportando}
+            onclick={abrirModalExport} title={t('est.title.exportarCorto')}
+            style="flex:1 1 0; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+            <span class="rb-ico" aria-hidden="true">{@html ICON.excel}</span>
+            {exportando ? t('est.btn.exportando') : t('est.btn.exportar')}
+          </button>
+        {:else}
           <button class="rail-btn azul" type="button"
             onclick={openAddModal} title={t('est.title.agregar')}
             style="flex:1 1 0; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
@@ -1285,14 +1292,8 @@ function cambiarModo(id: string) {
         el resto (icono + etiqueta) porque la fila tiene espacio y así no hay
         acciones escondidas.
       -->
+      {#if !esRetirados}
       <div class="est-rail-acciones">
-        {#if esRetirados}
-          <button class="rail-btn info" type="button" disabled={exportando}
-            onclick={abrirModalExport} title={t('est.title.exportarCorto')}>
-            <span class="rb-ico" aria-hidden="true">{@html ICON.excel}</span>
-            {exportando ? t('est.btn.exportando') : t('est.btn.exportar')}
-          </button>
-        {:else}
           <button class="rail-btn verde" type="button" disabled={isImporting}
             onclick={handleImportExcel} title={t('est.title.importarExcelCorto')}>
             <span class="rb-ico" aria-hidden="true">{@html ICON.carpeta}</span>
@@ -1313,8 +1314,8 @@ function cambiarModo(id: string) {
             <span class="rb-ico" aria-hidden="true">{@html ICON.ayuda}</span>
             {t('est.btn.ayuda')}
           </button>
-        {/if}
       </div>
+      {/if}
     </FiltroRail>
 
   {:else}
