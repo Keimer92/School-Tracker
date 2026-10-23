@@ -1272,34 +1272,31 @@ function cambiarModo(id: string) {
           onChange={(v) => setFilter('seccionId', Number(v))}
           options={seccionesOpciones} />
       </div>
-      <div title={t('est.filtro.sexo')} style="min-width:0; display:flex; gap:0.18rem; align-items:center;">
-        <div style="flex:0 0 auto; min-width:0; width:124px;">
-          <SelectMac
-            label=""
-            value={filters.sexo}
-            options={[
-              { id: '', nombre: t('est.todos') },
-              { id: 'M', nombre: t('est.masculino') },
-              { id: 'F', nombre: t('est.femenino') },
-            ]}
-            onchange={(v) => setFilter('sexo', String(v))} />
-        </div>
-        {#if esRetirados}
-          <button class="rail-btn info" type="button" disabled={exportando}
-            onclick={abrirModalExport} title={t('est.title.exportarCorto')}
-            style="flex:1 1 0; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-            <span class="rb-ico" aria-hidden="true">{@html ICON.excel}</span>
-            {exportando ? t('est.btn.exportando') : t('est.btn.exportar')}
-          </button>
-        {:else}
-          <button class="rail-btn azul" type="button"
-            onclick={openAddModal} title={t('est.title.agregar')}
-            style="flex:1 1 0; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-            <span class="rb-ico" aria-hidden="true">{@html ICON.mas}</span>
-            {t('est.btn.nuevo')}
-          </button>
-        {/if}
+      <div title={t('est.filtro.sexo')} style="min-width:0;">
+        <FilterSelect
+          value={filters.sexo}
+          onChange={(v) => setFilter('sexo', String(v))}
+          options={[
+            { id: '', nombre: t('est.todos') },
+            { id: 'M', nombre: t('est.masculino') },
+            { id: 'F', nombre: t('est.femenino') },
+          ]} />
       </div>
+      {#if esRetirados}
+        <button class="rail-btn info" type="button" disabled={exportando}
+          onclick={abrirModalExport} title={t('est.title.exportarCorto')}
+          style="min-width:0; width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+          <span class="rb-ico" aria-hidden="true">{@html ICON.excel}</span>
+          {exportando ? t('est.btn.exportando') : t('est.btn.exportar')}
+        </button>
+      {:else}
+        <button class="rail-btn azul" type="button"
+          onclick={openAddModal} title={t('est.title.agregar')}
+          style="min-width:0; width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+          <span class="rb-ico" aria-hidden="true">{@html ICON.mas}</span>
+          {t('est.btn.nuevo')}
+        </button>
+      {/if}
       <!--
         Acciones de la página (Android) en la TERCERA fila del riel: tres
         columnas fijas → los cinco filtros ocupan dos filas (3 + 2) y esta
