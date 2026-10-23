@@ -6,6 +6,12 @@
   import { iniciarSesionGoogleConNube } from "../lib/cloudLogin";
   import { getProfile, getCurrentEmail } from "../lib/accountProfiles";
   import { importarKeyDesdeArchivo, conectarConKeyManual } from "../lib/d1KeyImport";
+  import {
+    crearNubeNueva,
+    recuperarConCodigo,
+    textoCodigos,
+    WORKER_POR_DEFECTO,
+  } from "../lib/nubeSinCuenta";
   import appIcon from "../assets/app-icon.png";
   import BrowserPicker from "./BrowserPicker.svelte";
   import LanguagePicker from "./LanguagePicker.svelte";
@@ -52,6 +58,94 @@
   /** Datos para conectar a mano cuando no hay credencial guardada ni archivo .key. */
   let keyManual = $state('');
   let workerManual = $state('');
+  /** Recuperación por código de un solo uso. */
+  let codigoRecuperacion = $state('');
+  /** Alta recién hecha: hay que mostrar los códigos antes de entrar. */
+  let codigosNuevos = $state<{ schoolKey: string; codigos: string[] } | null>(null);
+
+  /** Crea una nube vacía sin cuenta y deja la clave configurada. */
+  async function crearNube() {
+    loading = true;
+    errorMsg = '';
+    errorMsgTecnico = '';
+    loadingMessage = t('welcome.nube.creando');
+    try {
+      const alta = await crearNubeNueva(WORKER_POR_DEFECTO);
+      const ok = await conectarConKeyManual(alta.worker, alta.schoolKey);
+      if (!ok) return;
+      // Los códigos se muestran UNA vez: el Worker solo guarda su hash.
+      codigosNuevos = { schoolKey: alta.schoolKey, codigos: alta.codigos };
+    } catch (e: any) {
+      errorMsg = e?.message || String(e);
+      errorMsgTecnico = e?.stack || String(e);
+      console.warn('[Welcome] crearNube falló:', e);
+    } finally {
+      loading = false;
+      loadingMessage = '';
+    }
+  }
+
+  /** Cierra la pantalla de códigos y entra: nube vacía → asistente. */
+  async function terminarAlta() {
+    codigosNuevos = null;
+    await detectarCredencialNube();
+    await continuarConNubeGuardada();
+  }
+
+  /** Canjea un código y restaura la base de esa nube. */
+  async function recuperarCodigo() {
+    const codigo = codigoRecuperacion.trim();
+    if (!codigo) {
+      errorMsg = t('welcome.nube.faltaCodigo');
+      return;
+    }
+    loading = true;
+    errorMsg = '';
+    errorMsgTecnico = '';
+    loadingMessage = t('welcome.nube.restaurando');
+    try {
+      const res = await recuperarConCodigo(codigo, WORKER_POR_DEFECTO);
+      const ok = await conectarConKeyManual(res.worker, res.schoolKey);
+      if (!ok) return;
+      codigoRecuperacion = '';
+      viewNube = false;
+      await detectarCredencialNube();
+      await continuarConNubeGuardada();
+    } catch (e: any) {
+      errorMsg = e?.message || String(e);
+      errorMsgTecnico = e?.stack || String(e);
+      console.warn('[Welcome] recuperarCodigo falló:', e);
+    } finally {
+      loading = false;
+      loadingMessage = '';
+    }
+  }
+
+  /** Descarga los códigos como .txt (en Android el WebView ignora `download`;
+   *  por eso también hay «Copiar»). */
+  function descargarCodigos() {
+    if (!codigosNuevos) return;
+    const blob = new Blob([textoCodigos(codigosNuevos.schoolKey, codigosNuevos.codigos)], {
+      type: 'text/plain;charset=utf-8',
+    });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'schooltracker-codigos.txt';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  async function copiarCodigos() {
+    if (!codigosNuevos) return;
+    try {
+      await navigator.clipboard.writeText(
+        textoCodigos(codigosNuevos.schoolKey, codigosNuevos.codigos),
+      );
+      await bridge.emit('show-toast', { message: t('welcome.nube.codigosCopiados'), type: 'success' });
+    } catch {
+      errorMsg = t('welcome.nube.codigosCopiarError');
+    }
+  }
 
   async function conectarDesdeViewNube() {
     const sk = keyManual.trim();
@@ -371,73 +465,6 @@
       errorMsg = e?.message || String(e);
       errorMsgTecnico = e?.stack || String(e);
       console.warn('[Welcome] handleDriveLogin lanzó:', e);
-    } finally {
-      loading = false;
-      loadingMessage = '';
-    }
-  }
-
-  /**
-   * Opcion 1 de la portada (CLOUDFLARE): iniciar sesion con Google en el
-   * NAVEGADOR y que el Worker devuelva la `schoolKey`.
-   *
-   * Es la forma AUTOMATICA de obtener la clave: el navegador hace el login y
-   * la app captura la clave sola, sin escribirla y sin necesitar el archivo
-   * `.key`. En escritorio `gd_open_auth_webview` abre el navegador del
-   * sistema; en Android, el selector nativo de Google.
-   *
-   * A diferencia de `handleDriveLogin` (que restaura el archivo de Drive),
-   * aqui NO se pone `skipSync`: lo que se quiere es dejar la nube
-   * configurada y sincronizada, y despues restaurar desde la nube.
-   */
-  /**
-   * Opcion 1 de la portada (CLOUDFLARE): iniciar sesion con Google en el
-   * NAVEGADOR y que el Worker devuelva la `schoolKey`.
-   *
-   * Es la forma AUTOMATICA de obtener la clave: el navegador hace el login y
-   * la app captura la clave sola, sin escribirla y sin necesitar el archivo
-   * `.key`. En escritorio `gd_open_auth_webview` abre el navegador del
-   * sistema; en Android, el selector nativo de Google.
-   *
-   * A diferencia de `handleDriveLogin` (que restaura el archivo de Drive),
-   * aqui NO se pone `skipSync`: lo que se quiere es dejar la nube
-   * configurada y sincronizada, y despues restaurar desde la nube.
-   */
-  async function handleNubeLogin() {
-    loading = true;
-    errorMsg = '';
-    errorMsgTecnico = '';
-    try {
-      const res = await iniciarSesionGoogleConNube({
-        onStatus: (m) => { loadingMessage = m; },
-        setBackAuth: setBackAuthInProgress,
-      });
-      if (res.status === 'sin-nube') {
-        // La cuenta de Google no esta en la lista ALLOWED_EMAILS del Worker:
-        // no hay namespace para ella, asi que no se puede seguir por aca.
-        errorMsg = t('welcome.nube.sinAcceso');
-        errorMsgTecnico = res.motivo || '';
-        return;
-      }
-      if (res.status === 'cancelled') {
-        errorMsg = t('welcome.nube.cancelado');
-        errorMsgTecnico = '';
-        return;
-      }
-      if (res.status !== 'ok') {
-        errorMsg = friendlyCloudError(res.error || 'error desconocido').body;
-        errorMsgTecnico = res.error || '';
-        console.warn('[Welcome] login de nube sin conexion:', res.status, res.error);
-        return;
-      }
-      // La clave ya quedo guardada: seguir por el camino de siempre.
-      await detectarCredencialNube();
-      viewNube = false;
-      await continuarConNubeGuardada();
-    } catch (e: any) {
-      errorMsg = e?.message || String(e);
-      errorMsgTecnico = e?.stack || String(e);
-      console.warn('[Welcome] handleNubeLogin lanzo:', e);
     } finally {
       loading = false;
       loadingMessage = '';
@@ -1512,6 +1539,35 @@
         </details>
       {/if}
 
+      {#if codigosNuevos}
+        <!--
+          Los códigos se muestran UNA sola vez: en el Worker solo queda el
+          SHA-256. Si el usuario cierra esta pantalla sin guardarlos, la única
+          copia es la clave que ya quedó configurada en este equipo.
+        -->
+        <div class="welcome-panel">
+          <h3 class="welcome-panel-title">{t('welcome.nube.codigosTitulo')}</h3>
+          <p class="welcome-panel-desc">{t('welcome.nube.codigosDesc')}</p>
+          <div class="welcome-clave">{codigosNuevos.schoolKey}</div>
+          <div class="welcome-codigos">
+            {#each codigosNuevos.codigos as c}
+              <div class="welcome-codigo">{c}</div>
+            {/each}
+          </div>
+          <div class="welcome-codigos-acciones">
+            <button class="btn-secundario" type="button" onclick={copiarCodigos}>
+              {t('welcome.nube.codigosCopiar')}
+            </button>
+            <button class="btn-secundario" type="button" onclick={descargarCodigos}>
+              {t('welcome.nube.codigosDescargar')}
+            </button>
+          </div>
+          <button class="btn-primary" type="button" onclick={terminarAlta} disabled={loading}>
+            {t('welcome.nube.codigosListo')}
+          </button>
+        </div>
+      {:else}
+
       <!-- Vía 1: credencial ya guardada. Es la del uso normal. -->
       {#if credencialNube}
         <div class="welcome-notice welcome-notice-ok">
@@ -1532,18 +1588,15 @@
       {/if}
 
       <!--
-        Vía 2: iniciar sesión con Google en el NAVEGADOR. El Worker devuelve la
-        `schoolKey` y la app la captura sola: es la forma automática de obtener
-        la clave (sin escribirla y sin tener el archivo .key).
-
-        Va después de la credencial guardada porque, si ya hay una, restaurar
-        es un toque y no hace falta loguearse.
+        Vía 2: crear una nube NUEVA sin cuenta. No pide Google, correo ni
+        tarjeta: el Worker crea el namespace vacío y devuelve la clave con sus
+        códigos de recuperación.
       -->
-      <button class="welcome-card card-drive" class:android={isAndroidMobile} onclick={handleNubeLogin} disabled={loading}>
-        <div class="welcome-card-icon">{@render icon('globe', 26)}</div>
+      <button class="welcome-card card-drive" class:android={isAndroidMobile} onclick={crearNube} disabled={loading}>
+        <div class="welcome-card-icon">{@render icon('cloud', 26)}</div>
         <div class="welcome-card-body">
-          <h3>{t('welcome.nube.googleTitulo')}</h3>
-          <p>{t('welcome.nube.googleDesc')}</p>
+          <h3>{t('welcome.nube.nuevaTitulo')}</h3>
+          <p>{t('welcome.nube.nuevaDesc')}</p>
         </div>
         <div class="welcome-card-arrow">{@render icon('chevronRight', 18)}</div>
       </button>
@@ -1567,7 +1620,23 @@
         <div class="welcome-card-arrow">{@render icon('chevronRight', 18)}</div>
       </button>
 
-      <!-- Vía 4: pegar la clave a mano, para cuando no hay archivo. -->
+      <!-- Vía 4: recuperar con un código de un solo uso (sin Google). -->
+      <div class="welcome-panel">
+        <h3 class="welcome-panel-title">{t('welcome.nube.codigoTitulo')}</h3>
+        <p class="welcome-panel-desc">{t('welcome.nube.codigoDesc')}</p>
+        <input
+          class="wizard-input"
+          placeholder="ST-XXXX-XXXX-XXXX"
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+          bind:value={codigoRecuperacion} />
+        <button class="btn-primary" onclick={recuperarCodigo} disabled={loading}>
+          {t('welcome.nube.codigoBoton')}
+        </button>
+      </div>
+
+      <!-- Vía 5: pegar la clave a mano, para cuando no hay archivo. -->
       <div class="welcome-panel">
         <h3 class="welcome-panel-title">{t('welcome.nube.manualTitulo')}</h3>
         <p class="welcome-panel-desc">{t('welcome.nube.manualDesc')}</p>
@@ -1583,6 +1652,7 @@
           {t('welcome.nube.manualBoton')}
         </button>
       </div>
+      {/if}
     </div>
 
   {:else if view === 'wizard'}
@@ -2116,6 +2186,39 @@
   }
   .welcome-panel-title { margin: 0; font-size: 0.95rem; font-weight: 600; color: var(--text-primary); }
   .welcome-panel-desc { margin: 0 0 0.35rem; font-size: 0.8rem; color: var(--text-secondary); }
+/* Clave y códigos de recuperación: tipografía monoespaciada para poder
+   dictarlos/copiarlos sin confundir 0/O ni 1/I. */
+.welcome-clave {
+  font: 600 0.8rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  word-break: break-all;
+  padding: 0.5rem 0.6rem;
+  margin: 0.5rem 0 0.55rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-tertiary);
+}
+.welcome-codigos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.35rem;
+  margin-bottom: 0.6rem;
+}
+.welcome-codigo {
+  font: 600 0.82rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.4px;
+  padding: 0.45rem 0.55rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in srgb, var(--primary-color) 32%, transparent);
+  background: color-mix(in srgb, var(--primary-color) 10%, transparent);
+  color: var(--text-primary);
+  text-align: center;
+}
+.welcome-codigos-acciones {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+}
+.welcome-codigos-acciones > * { flex: 1; }
 
   .welcome-back {
     align-self: flex-start;

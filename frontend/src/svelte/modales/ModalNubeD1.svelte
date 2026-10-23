@@ -23,6 +23,7 @@
   import { invalidateD1Cache, setD1Connected } from '../../lib/syncService';
   import { importarKeyDesdeArchivo } from '../../lib/d1KeyImport';
   import { qrSVG, urlDeConexion } from '../../lib/qr';
+  import { regenerarCodigos, textoCodigos } from '../../lib/nubeSinCuenta';
   import { d1Conectado } from '../../lib/d1Connection.svelte';
   import { isCloudPanelOpen, closeCloudPanel } from '../../lib/cloudPanels.svelte';
   import { t, getLocale } from '../../lib/i18n.svelte';
@@ -79,6 +80,53 @@
 
   /** Filled by `d1SyncService` in `window.__d1LastError`. */
   let d1ErrorDetalle = $state('');
+
+  // Códigos de recuperación: se muestran UNA vez y solo queda su hash en KV.
+  let codigosRecuperacion = $state<string[] | null>(null);
+  let regenerandoCodigos = $state(false);
+  let codigosCopiados = $state(false);
+
+  async function regenerarRecuperacion() {
+    if (!d1Cfg) return;
+    const ok = await bridge.dialog.ask(t('d1m.recovery.askMsg'), {
+      title: t('d1m.recovery.titulo'),
+      kind: 'warning',
+    });
+    if (!ok) return;
+    regenerandoCodigos = true;
+    try {
+      codigosRecuperacion = await regenerarCodigos(d1Cfg.workerUrl, d1Cfg.schoolKey);
+    } catch (e) {
+      console.warn('[nube] regenerar códigos falló:', e);
+      await bridge.emit('show-toast', { message: t('d1m.recovery.error'), type: 'error' });
+    } finally {
+      regenerandoCodigos = false;
+    }
+  }
+
+  function descargarCodigosRecuperacion() {
+    if (!d1Cfg || !codigosRecuperacion) return;
+    const blob = new Blob([textoCodigos(d1Cfg.schoolKey, codigosRecuperacion)], {
+      type: 'text/plain;charset=utf-8',
+    });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'schooltracker-codigos.txt';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  async function copiarCodigosRecuperacion() {
+    if (!d1Cfg || !codigosRecuperacion) return;
+    try {
+      await navigator.clipboard.writeText(textoCodigos(d1Cfg.schoolKey, codigosRecuperacion));
+      codigosCopiados = true;
+      setTimeout(() => (codigosCopiados = false), 1600);
+      await bridge.emit('show-toast', { message: t('d1m.recovery.copiados'), type: 'success' });
+    } catch (e) {
+      console.warn('[nube] copiar códigos falló:', e);
+    }
+  }
 
   /**
    * Iconos SVG inline.
@@ -550,6 +598,50 @@
         <span>{isImporting ? sinEmoji(t('d1m.importando')) : sinEmoji(t('d1m.importar'))}</span>
       </button>
     </section>
+
+    <!--
+      Códigos de recuperación. Sin Google, esta es la única vía para volver a
+      obtener la clave si se pierde el equipo. Se muestran UNA vez (en KV solo
+      queda su hash) y regenerar invalida los anteriores.
+    -->
+    <section class="tarjeta recuperacion">
+      <div class="seccion-titulo con-ic">
+        <span class="ic">{@html ICONO.llave}</span>
+        {t('d1m.recovery.titulo')}
+      </div>
+      <div class="uso-descripcion">{t('d1m.recovery.desc')}</div>
+
+      {#if codigosRecuperacion}
+        <div class="rec-aviso">{t('d1m.recovery.aviso')}</div>
+        <div class="rec-codigos">
+          {#each codigosRecuperacion as c}
+            <div class="rec-codigo">{c}</div>
+          {/each}
+        </div>
+        <div class="rec-acciones">
+          <button class="btn-secundario" type="button" onclick={copiarCodigosRecuperacion}>
+            <span class="ic" class:es-check={codigosCopiados}>{@html codigosCopiados ? ICONO.check : ICONO.copiar}</span>
+            <span>{t('d1m.recovery.copiar')}</span>
+          </button>
+          <button class="btn-secundario" type="button" onclick={descargarCodigosRecuperacion}>
+            <span>{t('d1m.recovery.descargar')}</span>
+          </button>
+        </div>
+        <button class="btn-secundario chico" type="button" onclick={() => (codigosRecuperacion = null)}>
+          {t('d1m.recovery.listo')}
+        </button>
+      {:else}
+        <button
+          class="btn-secundario importar"
+          type="button"
+          onclick={regenerarRecuperacion}
+          disabled={regenerandoCodigos}
+        >
+          <span class="ic" class:gira={regenerandoCodigos}>{@html ICONO.sync}</span>
+          <span>{regenerandoCodigos ? t('d1m.recovery.generando') : t('d1m.recovery.btn')}</span>
+        </button>
+      {/if}
+    </section>
   {:else}
     <div class="vacio">
       <div class="vacio-ico">{@html ICONO.nube}</div>
@@ -734,6 +826,41 @@
     font-size: 0.62rem;
     line-height: 1.4;
   }
+
+  /* ---------- Códigos de recuperación ---------- */
+  .tarjeta.recuperacion { margin-top: 0.6rem; }
+  .tarjeta.recuperacion .uso-descripcion { margin-bottom: 0.55rem; }
+  .rec-aviso {
+    margin-bottom: 0.5rem;
+    padding: 0.4rem 0.55rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid color-mix(in srgb, var(--warning) 38%, transparent);
+    background: color-mix(in srgb, var(--warning) 12%, transparent);
+    color: var(--text-primary);
+    font-size: 0.66rem;
+    line-height: 1.4;
+  }
+  .rec-codigos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 0.3rem;
+    margin-bottom: 0.5rem;
+  }
+  .rec-codigo {
+    font: 600 0.74rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+    letter-spacing: 0.3px;
+    text-align: center;
+    padding: 0.38rem 0.4rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid color-mix(in srgb, var(--primary-color) 32%, transparent);
+    background: color-mix(in srgb, var(--primary-color) 10%, transparent);
+    color: var(--text-primary);
+  }
+  .rec-acciones {
+    display: flex;
+    gap: 0.4rem;
+  }
+  .rec-acciones > .btn-secundario { flex: 1; justify-content: center; }
   .uso-refresh {
     width: 30px;
     height: 30px;

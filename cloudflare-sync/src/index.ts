@@ -629,6 +629,56 @@ function randomSchoolKey(): string {
   return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
+// ── Códigos de recuperación ──
+//
+// La `schoolKey` es la credencial, pero si se pierde no hay forma de volver a
+// entrar sin Google. Estos códigos son el respaldo: se entregan UNA vez al
+// crear la nube y en KV solo queda su SHA-256 (nunca el código en claro).
+//
+// - Seis códigos por emisión, formato `ST-XXXX-XXXX-XXXX`.
+// - De un solo uso: al recuperar se borra ese hash.
+// - El alfabeto excluye 0/O y 1/I para poder dictarlos por teléfono.
+const RECOVERY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function nuevoCodigoRecuperacion(): string {
+  const bytes = new Uint8Array(12);
+  crypto.getRandomValues(bytes);
+  const raw = Array.from(bytes).map(b => RECOVERY_ALPHABET[b % RECOVERY_ALPHABET.length]).join('');
+  return `ST-${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`;
+}
+
+/** Compara sin importar mayúsculas ni guiones/espacios (el usuario dicta el código). */
+function normalizarCodigo(codigo: string): string {
+  return (codigo || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+async function hashCodigo(codigo: string): Promise<string> {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(normalizarCodigo(codigo)));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Emite una tanda nueva y borra la anterior (regenerar invalida los viejos). */
+async function emitirCodigos(env: Env, schoolKey: string, cantidad = 6): Promise<string[]> {
+  const prev = await env.USERS.get(`recoverymeta:${schoolKey}`);
+  if (prev) {
+    try {
+      const hashes: string[] = JSON.parse(prev).hashes || [];
+      for (const h of hashes) await env.USERS.delete(`recovery:${h}`);
+    } catch { /* meta corrupta: se ignora */ }
+  }
+  const codigos: string[] = [];
+  const hashes: string[] = [];
+  for (let i = 0; i < cantidad; i++) {
+    const codigo = nuevoCodigoRecuperacion();
+    const hash = await hashCodigo(codigo);
+    codigos.push(codigo);
+    hashes.push(hash);
+    await env.USERS.put(`recovery:${hash}`, schoolKey);
+  }
+  await env.USERS.put(`recoverymeta:${schoolKey}`, JSON.stringify({ hashes, creado: nowSqlite() }));
+  return codigos;
+}
+
 interface UserRecord {
   sub: string; email: string; nombre: string; foto: string;
   schoolKey: string; rol: 'admin' | 'user';
@@ -736,6 +786,66 @@ async function route(req: Request, env: Env): Promise<Response> {
           headers['Content-Length'] = String(meta.size);
         }
         return new Response(objeto.value, { headers });
+      }
+
+      // ── Nube sin cuenta (alta y recuperación por código) ──
+      //
+      // Reemplazan al login con Google para quien solo necesita una schoolKey:
+      // no hay identidad de terceros ni tarjeta. La seguridad de la
+      // recuperación son los códigos (hash en KV, un solo uso).
+      if (req.method === 'POST' && path === '/nube/nueva') {
+        const schoolKey = randomSchoolKey();
+        await env.SCHOOL_ROUTING.put(schoolKey, 'primary');
+        await env.USERS.put(`anon:${schoolKey}`, JSON.stringify({
+          schoolKey, rol: 'user', creado: nowSqlite(),
+        }));
+        const codigos = await emitirCodigos(env, schoolKey);
+        console.log(`[nube] alta anonima: ${await skOf(schoolKey)}`);
+        return jsonCors({ ok: true, schoolKey, worker: url.origin, codigos });
+      }
+
+      if (req.method === 'POST' && path === '/nube/recuperar') {
+        const body: any = await req.json();
+        const codigo = String(body.codigo || '');
+        if (normalizarCodigo(codigo).length < 8) {
+          return jsonCors({ ok: false, error: 'Código inválido' }, 400);
+        }
+        // Límite por IP: un código tiene ~60 bits, pero igual se frena la fuerza bruta.
+        const ip = req.headers.get('CF-Connecting-IP') || 'anon';
+        const rlKey = `rl:recuperar:${ip}`;
+        const intentos = Number(await env.USERS.get(rlKey) || '0');
+        if (intentos >= 20) {
+          return jsonCors({ ok: false, error: 'Demasiados intentos. Esperá unos minutos.' }, 429);
+        }
+        await env.USERS.put(rlKey, String(intentos + 1), { expirationTtl: 600 });
+
+        const hash = await hashCodigo(codigo);
+        const schoolKey = await env.USERS.get(`recovery:${hash}`);
+        if (!schoolKey) {
+          return jsonCors({ ok: false, error: 'Código inválido o ya usado' }, 404);
+        }
+        // Un solo uso: se consume al recuperar.
+        await env.USERS.delete(`recovery:${hash}`);
+        const metaRaw = await env.USERS.get(`recoverymeta:${schoolKey}`);
+        if (metaRaw) {
+          try {
+            const meta = JSON.parse(metaRaw);
+            meta.hashes = (meta.hashes || []).filter((h: string) => h !== hash);
+            await env.USERS.put(`recoverymeta:${schoolKey}`, JSON.stringify(meta));
+          } catch { /* meta corrupta: se ignora */ }
+        }
+        console.log(`[nube] recuperacion: ${await skOf(schoolKey)}`);
+        return jsonCors({ ok: true, schoolKey, worker: url.origin });
+      }
+
+      if (req.method === 'POST' && path === '/nube/codigos') {
+        const schoolKey = (req.headers.get('X-School-Key') || '').trim();
+        if (!schoolKey) return jsonCors({ ok: false, error: 'Falta la clave' }, 401);
+        if (!(await env.SCHOOL_ROUTING.get(schoolKey))) {
+          return jsonCors({ ok: false, error: 'Clave inválida' }, 403);
+        }
+        const codigos = await emitirCodigos(env, schoolKey);
+        return jsonCors({ ok: true, codigos });
       }
 
       // ── Auth/registro NO requiere schoolKey ──
