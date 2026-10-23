@@ -9,6 +9,7 @@
   import {
     crearNubeNueva,
     recuperarConCodigo,
+    guardarCodigosComoArchivo,
     textoCodigos,
     WORKER_POR_DEFECTO,
   } from "../lib/nubeSinCuenta";
@@ -121,18 +122,17 @@
     }
   }
 
-  /** Descarga los códigos como .txt (en Android el WebView ignora `download`;
-   *  por eso también hay «Copiar»). */
-  function descargarCodigos() {
+  /** Descarga los códigos como .txt. En Android va por MediaStore
+   *  (`guardar_en_descargas`): un `<a download>` no hace nada en el WebView. */
+  async function descargarCodigos() {
     if (!codigosNuevos) return;
-    const blob = new Blob([textoCodigos(codigosNuevos.schoolKey, codigosNuevos.codigos)], {
-      type: 'text/plain;charset=utf-8',
-    });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'schooltracker-codigos.txt';
-    a.click();
-    URL.revokeObjectURL(a.href);
+    try {
+      await guardarCodigosComoArchivo(codigosNuevos.schoolKey, codigosNuevos.codigos);
+      await bridge.emit('show-toast', { message: t('welcome.nube.codigosGuardados'), type: 'success' });
+    } catch (e) {
+      console.warn('[Welcome] descargar códigos falló:', e);
+      errorMsg = t('welcome.nube.codigosGuardarError');
+    }
   }
 
   async function copiarCodigos() {

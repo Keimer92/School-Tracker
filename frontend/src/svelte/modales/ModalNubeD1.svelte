@@ -23,7 +23,7 @@
   import { invalidateD1Cache, setD1Connected } from '../../lib/syncService';
   import { importarKeyDesdeArchivo } from '../../lib/d1KeyImport';
   import { qrSVG, urlDeConexion } from '../../lib/qr';
-  import { regenerarCodigos, textoCodigos } from '../../lib/nubeSinCuenta';
+  import { regenerarCodigos, guardarCodigosComoArchivo, textoCodigos } from '../../lib/nubeSinCuenta';
   import { d1Conectado } from '../../lib/d1Connection.svelte';
   import { isCloudPanelOpen, closeCloudPanel } from '../../lib/cloudPanels.svelte';
   import { t, getLocale } from '../../lib/i18n.svelte';
@@ -104,16 +104,15 @@
     }
   }
 
-  function descargarCodigosRecuperacion() {
+  async function descargarCodigosRecuperacion() {
     if (!d1Cfg || !codigosRecuperacion) return;
-    const blob = new Blob([textoCodigos(d1Cfg.schoolKey, codigosRecuperacion)], {
-      type: 'text/plain;charset=utf-8',
-    });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'schooltracker-codigos.txt';
-    a.click();
-    URL.revokeObjectURL(a.href);
+    try {
+      await guardarCodigosComoArchivo(d1Cfg.schoolKey, codigosRecuperacion);
+      await bridge.emit('show-toast', { message: t('d1m.recovery.descargado'), type: 'success' });
+    } catch (e) {
+      console.warn('[nube] descargar códigos falló:', e);
+      await bridge.emit('show-toast', { message: t('d1m.recovery.descargarError'), type: 'error' });
+    }
   }
 
   async function copiarCodigosRecuperacion() {
