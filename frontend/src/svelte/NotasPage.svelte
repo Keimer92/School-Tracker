@@ -12,7 +12,6 @@ import { primerColegio } from "../lib/catalogo";
   import ModoToggle from "./ModoToggle.svelte";
   import SearchFab from "./SearchFab.svelte";
   import FiltroRail from "./FiltroRail.svelte";
-  import BtnRail from "./BtnRail.svelte";
   import AccionesRail from "./AccionesRail.svelte";
   import FilterSelect from "./FilterSelect.svelte";
   import SelectMac from "./SelectMac.svelte";
@@ -55,6 +54,8 @@ import { primerColegio } from "../lib/catalogo";
     grafico: SVG_ICON('<path d="M4 20v-9"/><path d="M10 20V4"/><path d="M16 20v-6"/><path d="M3 20h18"/>'),
     personas: SVG_ICON('<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5a5.5 5.5 0 0 1 11 0"/><path d="M16 5.6a3.2 3.2 0 0 1 0 5.6"/><path d="M17 14.2a5.5 5.5 0 0 1 3.5 5.3"/>'),
     libro: SVG_ICON('<path d="M4.5 19.2A2.7 2.7 0 0 1 7.2 16.5h12.3"/><path d="M7.2 3.5h12.3v17H7.2a2.7 2.7 0 0 1-2.7-2.7V6.2a2.7 2.7 0 0 1 2.7-2.7z"/>'),
+    /** Tres puntos del disparador del popover de acciones (⋯). */
+    puntos: SVG_ICON('<path d="M6 12h.01"/><path d="M12 12h.01"/><path d="M18 12h.01"/>'),
   };
 
   // `visible`: the container page is active AND this mode is the selected one.
@@ -3923,19 +3924,21 @@ import { primerColegio } from "../lib/catalogo";
           el gesto no. El estado sigue viviendo en el wrapper (`NotasMainPage`) y
           este control solo avisa por `onModoChange`.
         -->
-        <div style="width:100%;padding-top:0.4rem;">
-          <ModoToggle
-            grande
-            valor={modo}
-            etiquetaGrupo={t('comun.modo')}
-            onchange={(id) => onModoChange(id as "registrar" | "reportes")}
-            opciones={[
-              { id: "registrar", etiqueta: t('subtab.registrarCorto'), titulo: t('subtab.registrar') },
-              { id: "reportes", etiqueta: t('subtab.reportes') },
-            ]} />
-        </div>
-        <div style="width:100%;padding-top:0.4rem;">
-          <SearchFab bind:value={searchTerm} placeholder={t('notas.buscar.placeholder')} conMargen={false} />
+        <div style="width:100%;padding-top:0.4rem;display:flex;gap:0.4rem;align-items:center">
+          <div style="flex:0 0 auto">
+            <ModoToggle
+              grande
+              valor={modo}
+              etiquetaGrupo={t('comun.modo')}
+              onchange={(id) => onModoChange(id as "registrar" | "reportes")}
+              opciones={[
+                { id: "registrar", etiqueta: t('subtab.registrarCorto'), titulo: t('subtab.registrar') },
+                { id: "reportes", etiqueta: t('subtab.reportes') },
+              ]} />
+          </div>
+          <div style="flex:1 1 auto;min-width:0">
+            <SearchFab bind:value={searchTerm} placeholder={t('notas.buscar.placeholder')} conMargen={false} />
+          </div>
         </div>
         <!--
           FILTROS INLINE (Android): en el WebView un `<select>` abre el popup
@@ -3981,7 +3984,25 @@ import { primerColegio } from "../lib/catalogo";
               onChange={(v) => { selectedSeccion = Number(v); }}
               options={secciones} />
           </div>
-          <div title={t('notas.filtro.sexo')} style="min-width:0">
+          <div title={t('notas.filtro.asignatura')} style="min-width:0">
+            <FilterSelect
+              value={selectedAsignatura}
+              onChange={(v) => { selectedAsignatura = Number(v); localStorage.setItem('notas-last-asignatura', String(selectedAsignatura)); }}
+              options={asignaturas} />
+          </div>
+        </FiltroRail>
+        <!--
+          Última fila: Sexo + las cuatro acciones (Guardar / Deshacer / Rehacer /
+          ⋯) como chips compactos, igual que en EstudiantesPage y AsistenciaPage.
+          Antes eran cuatro `BotonMod` de dos líneas en una rejilla 4×1: una barra
+          entera de ~42 px para acciones que caben en 32.
+
+          Las acciones de administración (Instrumentos, Distribuir, Eliminar
+          notas) siguen detrás del `⋯`, con el MISMO popover de escritorio
+          (`popAcciones`), no una copia.
+        -->
+        <div class="notas-rail-acciones">
+          <div class="notas-sexo-celda" title={t('notas.filtro.sexo')}>
             <SelectMac
               label=""
               value={selectedSexo}
@@ -3992,51 +4013,26 @@ import { primerColegio } from "../lib/catalogo";
               ]}
               onchange={(v) => { selectedSexo = String(v); }} />
           </div>
-          <div title={t('notas.filtro.asignatura')} style="min-width:0">
-            <FilterSelect
-              value={selectedAsignatura}
-              onChange={(v) => { selectedAsignatura = Number(v); localStorage.setItem('notas-last-asignatura', String(selectedAsignatura)); }}
-              options={asignaturas} />
-          </div>
-        </FiltroRail>
-        <!--
-          UNA sola fila de 4 (Guardar / Deshacer / Rehacer / ⋯). Las tres acciones
-          que ocupaban una segunda fila (Instrumentos, Distribuir y Eliminar
-          notas) vuelven al popover `⋯`, igual que en escritorio: así la barra
-          queda en ~36px en vez de dos filas de ~42px y el alto liberado es para
-          el panel de notas. El popover es el MISMO de escritorio
-          (`popAcciones`), no una copia.
-        -->
-        <BtnRail columnas={4} compacto>
-          <!-- Guardar va antes que Deshacer/Rehacer: es la acción que se usa en
-               cada cambio de nota, así que queda a la vista sin abrir nada. El
-               orden de escritorio no cambia. -->
-          <BotonMod opts={{
-            onclick: handleGuardarNotas,
-            disabled: !hasUnsavedChanges || saving || estudiantes.length === 0,
-            icono: saving ? '⏳' : '', etiqueta: saving ? t('notas.btn.guardando') : t('notas.btn.guardarCorto'), tono: 'verde',
-            sub: saving ? t('notas.guardado.escribiendo') : (hasUnsavedChanges ? t('notas.cambiosPendientes', { n: cambiosPendientes }) : t('notas.guardado.limpio')),
-            title: t('notas.btn.guardar')
-          }} />
-          <BotonMod opts={{
-            onclick: undo, disabled: history.length === 0,
-            icono: '↩️', etiqueta: t('notas.btn.deshacer'), tono: 'ambar',
-            sub: history.length === 0 ? t('notas.guardado.limpio') : t('notas.historial', { n: history.length }),
-            title: t('notas.deshacer')
-          }} />
-          <BotonMod opts={{
-            onclick: redo, disabled: redoStack.length === 0,
-            icono: '↪️', etiqueta: t('notas.btn.rehacer'), tono: 'ambar',
-            sub: redoStack.length === 0 ? t('notas.rehacerNada') : t('notas.porRehacer', { n: redoStack.length }),
-            title: t('notas.rehacer')
-          }} />
-          <BotonMod bind:ref={popAccionesBtn} opts={{
-            onclick: togglePopAcciones,
-            icono: popAcciones ? '' : '⋯', etiqueta: t('notas.acciones'), tono: 'violeta',
-            sub: t('notas.activos', { n: activeIndicadores.length, m: filteredNotas.length }),
-            title: t('notas.btn.acciones'),
-          }} />
-        </BtnRail>
+          <button class="rail-btn verde" type="button"
+            disabled={!hasUnsavedChanges || saving || estudiantes.length === 0}
+            onclick={handleGuardarNotas} title={t('notas.btn.guardar')}>
+            {saving ? t('notas.btn.guardando') : t('notas.btn.guardarCorto')}
+          </button>
+          <button class="rail-btn ambar" type="button" disabled={history.length === 0}
+            onclick={undo} title={t('notas.deshacer')}>
+            {t('notas.btn.deshacer')}
+          </button>
+          <button class="rail-btn ambar" type="button" disabled={redoStack.length === 0}
+            onclick={redo} title={t('notas.rehacer')}>
+            {t('notas.btn.rehacer')}
+          </button>
+          <button class="rail-btn icono" type="button" bind:this={popAccionesBtn}
+            onclick={togglePopAcciones} aria-label={t('notas.acciones')}
+            aria-haspopup="menu" aria-expanded={!!popAcciones}
+            title={t('notas.btn.acciones')}>
+            {@html ICONO.puntos}
+          </button>
+        </div>
 
       {/if}
 
@@ -5221,4 +5217,22 @@ import { primerColegio } from "../lib/catalogo";
     .rep-tabla tbody tr:nth-child(odd){background:var(--table-row-odd)}
     .rep-tabla tbody tr:nth-child(even){background:var(--table-row-even)}
     .rep-tabla tbody tr{transition:background-color .13s ease}
+
+    /* Android: Sexo + Guardar / Deshacer / Rehacer / ⋯ en UNA fila de chips de
+       32 px, igual que EstudiantesPage y AsistenciaPage. Los `.rail-btn` viven
+       en `App.css` (compartidos por las tres páginas). */
+    .notas-rail-acciones{
+      display:flex;
+      align-items:center;
+      gap:0.18rem;
+      width:100%;
+      flex-wrap:wrap;
+      margin-top:0.3rem;
+    }
+    .notas-sexo-celda{
+      flex:0 0 92px;
+      min-width:0;
+      display:flex;
+      align-items:center;
+    }
   </style>
