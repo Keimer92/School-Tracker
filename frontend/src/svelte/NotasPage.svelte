@@ -5061,6 +5061,27 @@ import { primerColegio } from "../lib/catalogo";
     </div>
 </div>
 
+{#if reporteHtml}
+  <div style="position:fixed;top:0;left:0;width:100vw;height:100vh;background-color:var(--modal-overlay);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:99999;padding:20px"
+    onpointerdown={(e) => { if (e.target === e.currentTarget) reporteHtml = null; }}>
+    <div style="background-color:var(--bg-elevated);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);width:100%;max-width:900px;height:90vh;display:flex;flex-direction:column;overflow:hidden">
+      <div style="padding:15px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background-color:var(--bg-tertiary);gap:10px;flex-wrap:wrap">
+        <span style="font-size:16px;font-weight:600;color:var(--text-primary)">Vista previa - Reporte de Notas</span>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button onclick={() => reporteZoom = Math.max(0.5, +(reporteZoom - 0.1).toFixed(2))} style="padding:6px 10px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">-</button>
+          <span style="min-width:52px;text-align:center;font-size:0.85rem;color:var(--text-secondary)">{Math.round(reporteZoom * 100)}%</span>
+          <button onclick={() => reporteZoom = Math.min(2, +(reporteZoom + 0.1).toFixed(2))} style="padding:6px 10px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">+</button>
+          <button onclick={() => reporteZoom = 1} style="padding:6px 10px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">100%</button>
+          <button onclick={() => reporteHtml = null} style="padding:8px 16px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">{t('comun.cerrar')}</button>
+        </div>
+      </div>
+      <div style="flex:1;overflow:auto;display:flex;justify-content:center;padding:12px;background:var(--bg-tertiary)">
+        <iframe srcdoc={reporteHtml} style="width:100%;height:100%;border:none;transform:scale({reporteZoom});transform-origin:top center" title="Vista previa reporte" />
+      </div>
+    </div>
+  </div>
+{/if}
+
 {/if}
 <style>
     /*
