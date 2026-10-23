@@ -2236,6 +2236,7 @@ $effect(() => {
   let exportandoMasivo = $state(false);
   let progresoMasivo = $state('');
   let printHtml: string | null = $state(null);
+  let previewZoom = $state(1);
 
   /** Estado efectivo (borrador incluido) de un estudiante en una fecha. */
   function estadoEnFecha(est: EstudianteMulti, fecha: string): string {
@@ -2450,6 +2451,7 @@ $effect(() => {
           return `<td class="${cls}">${estado}</td>`;
         }).join('')}<td class="estado-P">${p}</td><td class="estado-A">${a}</td><td class="estado-J">${j}</td></tr>`;
       }).join('');
+      previewZoom = 1;
       printHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
         body{font-family:Helvetica,Arial,sans-serif;padding:12px;color:#111827}
         .cab{display:flex;gap:7px;align-items:flex-start;margin-bottom:5px}
@@ -3082,6 +3084,10 @@ $effect(() => {
                   {t('inf.btn.imprimir')}
                 </button>
               {/if}
+              <button onclick={handlePrintWithIframe} disabled={filteredEstudiantesMulti.length === 0 || loading}
+                style="height:{isMobile ? '36px' : '42px'};padding:0 {isMobile ? '0.45rem' : '0.95rem'};display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-tertiary);color:var(--text-primary);font-weight:700;font-size:{isMobile ? '0.68rem' : '0.8rem'};cursor:{filteredEstudiantesMulti.length === 0 || loading ? 'default' : 'pointer'};white-space:nowrap;opacity:{filteredEstudiantesMulti.length === 0 || loading ? 0.65 : 1};">
+                Ver
+              </button>
               {#if !isAndroidMobile}
               <button onclick={exportarPdfAsistencia} disabled={exportandoMasivo || !selectedAno}
                 title={t('inf.btn.exportarTitle')}
@@ -3977,15 +3983,21 @@ $effect(() => {
     <div style="position:fixed;top:0;left:0;width:100vw;height:100vh;background-color:var(--modal-overlay);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:99999;padding:20px"
       onpointerdown={(e) => { if (e.target === e.currentTarget) printHtml = null; }}>
       <div style="background-color:var(--bg-elevated);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);width:100%;max-width:900px;height:90vh;display:flex;flex-direction:column;overflow:hidden">
-        <div style="padding:15px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background-color:var(--bg-tertiary)">
+        <div style="padding:15px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background-color:var(--bg-tertiary);gap:10px;flex-wrap:wrap">
           <span style="font-size:16px;font-weight:600;color:var(--text-primary)">{t('inf.print.titulo')}</span>
-          <div style="display:flex;gap:10px">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <button onclick={() => previewZoom = Math.max(0.5, +(previewZoom - 0.1).toFixed(2))} style="padding:6px 10px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">-</button>
+            <span style="min-width:52px;text-align:center;font-size:0.85rem;color:var(--text-secondary)">{Math.round(previewZoom * 100)}%</span>
+            <button onclick={() => previewZoom = Math.min(2, +(previewZoom + 0.1).toFixed(2))} style="padding:6px 10px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">+</button>
+            <button onclick={() => previewZoom = 1} style="padding:6px 10px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">100%</button>
             <button onclick={() => { const iframe = document.querySelector('iframe[srcdoc]'); if (iframe instanceof HTMLIFrameElement && iframe.contentWindow) iframe.contentWindow.print(); }}
               style="padding:8px 16px;background-color:var(--primary-color);color:#fff;border:none;border-radius:var(--radius-sm);cursor:pointer;font-weight:600">{t('inf.print.imprimir')}</button>
             <button onclick={() => printHtml = null} style="padding:8px 16px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">{t('comun.cerrar')}</button>
           </div>
         </div>
-        <iframe srcdoc={printHtml} style="flex:1;width:100%;border:none" title="Print Preview" />
+        <div style="flex:1;overflow:auto;display:flex;justify-content:center;padding:12px;background:var(--bg-tertiary)">
+          <iframe srcdoc={printHtml} style="width:100%;height:100%;border:none;transform:scale({previewZoom});transform-origin:top center" title="Print Preview" />
+        </div>
       </div>
     </div>
   {/if}

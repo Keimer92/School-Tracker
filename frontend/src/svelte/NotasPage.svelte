@@ -2414,6 +2414,8 @@ import { primerColegio } from "../lib/catalogo";
   let activeSlide = $state<'estadisticas'>('estadisticas');
   let repIsMobile = $state(false);
   let repIsAndroid = $state(false);
+  let reporteHtml: string | null = $state(null);
+  let reporteZoom = $state(1);
   const repIsAndroidMobile = $derived(repIsAndroid || (repIsMobile && !isWindows));
   /**
    * Orientación real del dispositivo. En Android el evento `resize` se dispara
@@ -3170,6 +3172,29 @@ import { primerColegio } from "../lib/catalogo";
     showClipboardMenu = false;
   }
 
+  function verReporteHtml() {
+    if (filteredReporte.length === 0) return;
+    reporteZoom = 1;
+    const rows = filteredReporte.map((est, i) => {
+      const nota = (!est.notaFinalCualitativa || est.notaFinalCualitativa === '-') ? '-' : (repIsQualitative ? est.notaFinalCualitativa : `${Math.round(est.notaFinal)}${est.notaFinalCualitativa ? ` (${est.notaFinalCualitativa})` : ''}`);
+      return `<tr><td>${i + 1}</td><td style="text-align:left">${est.nombre}</td><td>${est.sexo === 'F' ? 'F' : 'M'}</td><td style="font-weight:700">${nota}</td></tr>`;
+    }).join('');
+    reporteHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
+      body{font-family:Helvetica,Arial,sans-serif;padding:12px;color:#111827}
+      .titulo{font-size:18px;font-weight:700;margin-bottom:4px}
+      .sub{font-size:11px;color:#4b5563;margin-bottom:8px}
+      table{border-collapse:collapse;width:100%;font-size:10px}
+      th,td{border:1px solid #cbd5e1;padding:4px 6px;text-align:center}
+      th{background:#e0f2fe;color:#075985;font-weight:700}
+      td:nth-child(2){text-align:left}
+      tbody tr:nth-child(even){background:#f8fafc}
+    </style></head><body>
+      <div class="titulo">Reporte de Notas</div>
+      <div class="sub">${filteredReporte.length} estudiantes</div>
+      <table><thead><tr><th>#</th><th>Estudiante</th><th>Sexo</th><th>Nota Final</th></tr></thead><tbody>${rows}</tbody></table>
+    </body></html>`;
+  }
+
   function getNotaFinalValue(est: EstudianteReporte): string {
     if (!est.notaFinalCualitativa || est.notaFinalCualitativa === '-') return '-';
     if (repIsQualitative) return est.notaFinalCualitativa;
@@ -3506,6 +3531,10 @@ import { primerColegio } from "../lib/catalogo";
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
               </button>
             {/if}
+            <button onclick={verReporteHtml} disabled={filteredReporte.length === 0 || repLoading}
+              style="height:42px;padding:0 {repIsMobile ? '0.55rem' : '0.95rem'};display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-tertiary);color:var(--text-primary);font-weight:700;font-size:{repIsMobile ? '0.78rem' : '0.8rem'};cursor:{filteredReporte.length === 0 || repLoading ? 'default' : 'pointer'};white-space:nowrap;opacity:{filteredReporte.length === 0 || repLoading ? 0.65 : 1};">
+              Ver
+            </button>
             <button onclick={() => exportarPdfs('colegio')} disabled={exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte}
               style="height:42px;padding:0 0.55rem;display:flex;align-items:center;gap:0.45rem;flex-shrink:0;border:1px solid color-mix(in srgb, var(--danger) 50%, transparent);border-radius:var(--radius-sm);background:linear-gradient(135deg,color-mix(in srgb, var(--danger) 26%, transparent),color-mix(in srgb, var(--warning) 20%, transparent));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--danger);font-weight:700;font-size:0.75rem;cursor:{exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte ? 'default' : 'pointer'};box-shadow:0 6px 18px color-mix(in srgb, var(--danger) 26%, transparent);white-space:nowrap;opacity:{exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte ? 0.65 : 1};transition:transform 0.15s ease,box-shadow 0.2s ease"
               title={t('rep.btn.pdfColegioTitle')}>
@@ -3607,6 +3636,10 @@ import { primerColegio } from "../lib/catalogo";
                 {#if !repIsMobile}{t('inf.btn.imprimir')}{/if}
               </button>
             {/if}
+            <button onclick={verReporteHtml} disabled={filteredReporte.length === 0 || repLoading}
+              style="height:42px;padding:0 {repIsMobile ? '0.55rem' : '0.95rem'};display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-tertiary);color:var(--text-primary);font-weight:700;font-size:{repIsMobile ? '0.78rem' : '0.8rem'};cursor:{filteredReporte.length === 0 || repLoading ? 'default' : 'pointer'};white-space:nowrap;opacity:{filteredReporte.length === 0 || repLoading ? 0.65 : 1};">
+              Ver
+            </button>
             <button onclick={() => exportarPdfs('colegio')} disabled={exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte}
               title={t('rep.btn.pdfColegioTitle')}
               style="height:42px;padding:0 {repIsMobile ? '0.55rem' : '0.95rem'};display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid color-mix(in srgb, var(--danger) 50%, transparent);border-radius:var(--radius-sm);background:linear-gradient(135deg,color-mix(in srgb, var(--danger) 26%, transparent),color-mix(in srgb, var(--warning) 20%, transparent));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--danger);font-weight:700;font-size:{repIsMobile ? '0.78rem' : '0.8rem'};cursor:{exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte ? 'default' : 'pointer'};box-shadow:0 6px 18px color-mix(in srgb, var(--danger) 26%, transparent);white-space:nowrap;opacity:{exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte ? 0.65 : 1};transition:transform 0.15s ease,box-shadow 0.2s ease"
