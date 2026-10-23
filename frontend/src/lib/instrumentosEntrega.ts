@@ -40,9 +40,18 @@ export async function carpetaInstrumento(sub?: string): Promise<string> {
  * - Desktop: lo lanza con la app predeterminada del sistema (`openUrl` + file://).
  * - Android: FileProvider + chooser (`share_file`, con el MIME correcto).
  */
-export async function abrirInstrumentoExportado(fullPath: string, mime: string): Promise<void> {
+export async function abrirInstrumentoExportado(fullPath: string, mime: string, subcarpeta?: string): Promise<void> {
+  const nombre = fullPath.split(/[\\/]/).pop() || 'archivo';
   if (esAndroid()) {
-    try { await bridge.invoke('share_file', { path: fullPath.replace(/\\/g, '/'), mime }); } catch {}
+    const carpeta = subcarpeta ? `Instrumentos/${subcarpeta}` : 'Instrumentos';
+    try {
+      await bridge.invoke('guardar_en_descargas', {
+        path: fullPath.replace(/\\/g, '/'),
+        mime,
+        carpeta,
+        nombre,
+      });
+    } catch {}
   } else {
     try { await bridge.open.url(aFileURL(fullPath)); } catch {}
   }

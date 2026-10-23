@@ -364,7 +364,7 @@ export async function generarInstrumentoXlsxDesdeDefinicion(
   // escribirLibroEnCarpeta agrega el .xlsx él mismo.
   const ruta = await escribirLibroEnCarpeta(wb, dir, fileNameBase);
   // Abre el archivo recién generado (desktop: app predeterminada; Android: chooser).
-  await abrirInstrumentoExportado(ruta, XLSX_MIME);
+  await abrirInstrumentoExportado(ruta, XLSX_MIME, subcarpetaInstrumento(input.meta.corte, input.meta.asignatura));
   return ruta;
 }
 
@@ -382,6 +382,6 @@ export async function generarInstrumentosTodosXlsx(
   const meta = items[0]?.input.meta;
   const dir = await carpetaInstrumento(meta ? subcarpetaInstrumento(meta.corte, meta.asignatura) : undefined);
   const ruta = await escribirLibroEnCarpeta(wb, dir, fileNameBase);
-  await abrirInstrumentoExportado(ruta, XLSX_MIME);
+  await abrirInstrumentoExportado(ruta, XLSX_MIME, meta ? subcarpetaInstrumento(meta.corte, meta.asignatura) : undefined);
   return { ruta, hojas: items.length };
 }

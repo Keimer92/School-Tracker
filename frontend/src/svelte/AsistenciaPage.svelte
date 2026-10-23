@@ -2410,7 +2410,6 @@ $effect(() => {
           carpeta: subcarpetaRelativa('asistencias', anoNombre), nombre: fileName,
         }).catch(() => "");
         if (ruta) {
-          try { await bridge.invoke('share_pdf', { path: ruta }); } catch { }
           await bridge.emit("show-toast", { message: t('inf.export.hojas', { n: tablas.length, destino }), type: 'success' });
         } else {
           await bridge.emit("show-toast", { message: t('inf.export.sinDescargas'), type: 'warning' });
@@ -3011,6 +3010,28 @@ $effect(() => {
                   onChange={(v) => handleFilterChange((n: number) => selectedSeccion = n, Number(v))}
                   options={secciones} />
               </div>
+              <div title={t('asis.filtro.sexo')} style="min-width:0">
+                <FilterSelect
+                  value={selectedSexo}
+                  onChange={(v) => handleFilterChange((s: string) => selectedSexo = s, String(v))}
+                  options={[
+                    { id: '', nombre: t('asis.filtro.todos') },
+                    { id: 'M', nombre: t('asis.filtros.masculino') },
+                    { id: 'F', nombre: t('asis.filtros.femenino') },
+                  ]} />
+              </div>
+              {#if enInforme}
+                <button type="button"
+                  onclick={exportarPdfAsistencia}
+                  disabled={exportandoMasivo || !selectedAno}
+                  title={t('inf.btn.exportarTitle')}
+                  style="min-width:0; width:100%; height:32px; padding:0 0.45rem; display:flex; align-items:center; justify-content:center; gap:0.35rem; border:1px solid color-mix(in srgb,var(--primary-color) 45%,transparent); border-radius:var(--radius-sm); background:color-mix(in srgb,var(--primary-color) 18%,transparent); color:var(--text-primary); font-weight:700; font-size:0.72rem; cursor:{exportandoMasivo || !selectedAno ? 'default' : 'pointer'}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; opacity:{exportandoMasivo || !selectedAno ? 0.65 : 1};">
+                  <span style="display:flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:var(--radius-sm);background:color-mix(in srgb,var(--primary-color) 24%,transparent);color:var(--primary-color);flex-shrink:0">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                  </span>
+                  {exportandoMasivo ? progresoMasivo : 'PDF'}
+                </button>
+              {/if}
             </FiltroRail>
           {:else}
             <FilterGroup label={t('inf.filtro.colegio')} {isMobile}>
@@ -3053,7 +3074,6 @@ $effect(() => {
          salirse por la derecha. Los botones NO encogen (flex-shrink:0 +
          white-space:nowrap en .btn-mod): bajan enteros. -->
             <div style="display:flex;gap:0.3rem;align-items:stretch;flex:0 0 auto;min-width:0;flex-wrap:nowrap;padding-right:0.3rem">
-              {#if isAndroidMobile}{@render sexoCelda()}{/if}
               {#if !isAndroidMobile}
                 <button onclick={handlePrintWithIframe} disabled={filteredEstudiantesMulti.length === 0 || loading}
                   style="height:42px;padding:0 1.25rem;font-size:0.85rem;background:var(--success);display:flex;align-items:center;justify-content:center;flex-shrink:0;gap:6px;border:none;border-radius:var(--radius-sm);color:#fff;font-weight:700;cursor:{filteredEstudiantesMulti.length === 0 || loading ? 'default' : 'pointer'};transition:all .14s ease;box-shadow:var(--shadow);letter-spacing:.02em;white-space:nowrap;opacity:{filteredEstudiantesMulti.length === 0 || loading ? 0.7 : 1}"
@@ -3062,6 +3082,7 @@ $effect(() => {
                   {t('inf.btn.imprimir')}
                 </button>
               {/if}
+              {#if !isAndroidMobile}
               <button onclick={exportarPdfAsistencia} disabled={exportandoMasivo || !selectedAno}
                 title={t('inf.btn.exportarTitle')}
                 style="height:{isMobile ? '36px' : '42px'};padding:0 {isMobile ? '0.45rem' : '0.95rem'};display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid color-mix(in srgb,var(--primary-color) 45%,transparent);border-radius:var(--radius-sm);background:color-mix(in srgb,var(--primary-color) 18%,transparent);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);color:var(--text-primary);font-weight:700;font-size:{isMobile ? '0.68rem' : '0.8rem'};cursor:{exportandoMasivo || !selectedAno ? 'default' : 'pointer'};box-shadow:var(--shadow);white-space:nowrap;opacity:{exportandoMasivo || !selectedAno ? 0.65 : 1};transition:transform .14s ease,box-shadow .14s ease,background .14s ease"
@@ -3081,6 +3102,7 @@ $effect(() => {
                   </span>
                 {/if}
               </button>
+              {/if}
             </div>
           {:else}
           <!-- Android: UNA sola fila de 4 (Guardar / Sin Clases / Limpiar /

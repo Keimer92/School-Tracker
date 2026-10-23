@@ -621,7 +621,7 @@ async function guardarYEntregar(doc: any, fileName: string, subfolder: string): 
   const fullPath = unirRuta(dir, fileName);
   await bridge.fs.writeFile(fullPath, new Uint8Array(pdfData));
   // Abre el PDF recién generado (desktop: app predeterminada; Android: chooser).
-  await abrirInstrumentoExportado(fullPath, 'application/pdf');
+  await abrirInstrumentoExportado(fullPath, 'application/pdf', subfolder);
   return fullPath;
 }
 
