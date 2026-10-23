@@ -41,6 +41,24 @@ export const ACCENT_PRESETS = [
     dark: { color: "#ffb340", hover: "#ffd60a", rgb: "255, 179, 64" },
     light: { color: "#ff9500", hover: "#c93400", rgb: "255, 149, 0" },
   },
+  {
+    id: "red",
+    label: "appearance.accent.red",
+    dark: { color: "#ff453a", hover: "#ff6961", rgb: "255, 69, 58" },
+    light: { color: "#d70015", hover: "#b00012", rgb: "215, 0, 21" },
+  },
+  {
+    id: "yellow",
+    label: "appearance.accent.yellow",
+    dark: { color: "#ffd60a", hover: "#ffe44d", rgb: "255, 214, 10" },
+    light: { color: "#b58900", hover: "#946f00", rgb: "181, 137, 0" },
+  },
+  {
+    id: "graphite",
+    label: "appearance.accent.graphite",
+    dark: { color: "#8e8e93", hover: "#a1a1a6", rgb: "142, 142, 147" },
+    light: { color: "#6e6e73", hover: "#55555a", rgb: "110, 110, 115" },
+  },
 ] as const;
 
 export type AccentId = (typeof ACCENT_PRESETS)[number]["id"];

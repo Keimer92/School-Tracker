@@ -1076,6 +1076,44 @@ import { primerColegio } from "../lib/catalogo";
     return Math.round((rawTotal / maxTotal) * 100);
   }
 
+  const GRADES_VALIDAS = new Set(['AA', 'AS', 'AF', 'AI']);
+
+  /**
+   * Regla de la nota final: solo se muestra si el estudiante tiene calificados
+   * TODOS los criterios de TODOS los indicadores activos (los 5 requeridos).
+   * Un total calculado con huecos (por ejemplo 2 de 5 indicadores) no es una
+   * nota: es un parcial y confunde. Mientras falte algo, la UI muestra
+   * "Incompleto".
+   */
+  function criteriosFaltantes(estudianteId: number): number {
+    let faltan = 0;
+    for (const ind of activeIndicadores) {
+      for (const c of ind.criterios) {
+        const qv = notasCualitativas[`${estudianteId}-${c.id}`];
+        if (!qv || !GRADES_VALIDAS.has(qv)) faltan++;
+      }
+    }
+    return faltan;
+  }
+
+  function estaCompleto(estudianteId: number): boolean {
+    if (activeIndicadores.length === 0) return false;
+    if (activeIndicadores.some(ind => ind.criterios.length === 0)) return false;
+    return criteriosFaltantes(estudianteId) === 0;
+  }
+
+  /** Letra final (cualitativa o derivada del porcentaje) de un estudiante. */
+  function letraFinalEstudiante(estudianteId: number): string {
+    if (isQualitative) {
+      return calcularNotaCualitativaFinal(
+        activeIndicadores.map(ind =>
+          calcularNotaCualitativaFinal(ind.criterios.map(c => notasCualitativas[`${estudianteId}-${c.id}`] || '')),
+        ),
+      );
+    }
+    return getGradeFromScore(calcularPctActual(estudianteId))?.id || 'AI';
+  }
+
   /**
    * Resumen de UN indicador para UN estudiante: total, máximo, escala 0-100,
    * sigla cualitativa y color. Lo usan las pestañas de indicador y el
@@ -4070,44 +4108,27 @@ import { primerColegio } from "../lib/catalogo";
 
           {#if filteredNotas[currentStudentIdx]}
             {@const est = filteredNotas[currentStudentIdx]}
+            {@const faltanFinal = criteriosFaltantes(est.estudianteId)}
+            {@const completoFinal = estaCompleto(est.estudianteId)}
             <div class="nf-est">
                   <div style="color: var(--text-secondary); font-weight: bold; font-size: 0.85rem;">{t('notas.col.notaFinal')}</div>
-                  <div style="display: flex; align-items: center; gap: 0.4rem;">
-                    {#if !isQualitative}
-                      <span title={t('notas.escala0a100')} style="font-size: 0.9rem; color: var(--text-primary);">{(() => {
-                        const rawFinal = activeIndicadores.reduce((sum, ind) => sum + ind.criterios.reduce((s, c) => {
-                          const qv = notasCualitativas[`${est.estudianteId}-${c.id}`];
-                          if (qv && ['AA','AS','AF','AI'].includes(qv)) return s + Math.round(c.puntajeMaximo * (notaMapping[qv] || 0));
-                          return s;
-                        }, 0), 0);
-                        const maxTotal = activeIndicadores.reduce((sum, i) => sum + i.criterios.reduce((s, c) => s + (c.puntajeMaximo || 0), 0), 0);
-                        return maxTotal > 0 ? Math.round((rawFinal / maxTotal) * 100) : 0;
-                      })()}</span>
-                    {/if}
-                    <div style="color: {(() => {
-                      const rawFinal = activeIndicadores.reduce((sum, ind) => sum + ind.criterios.reduce((s, c) => {
-                        const qv = notasCualitativas[`${est.estudianteId}-${c.id}`];
-                        if (qv && ['AA','AS','AF','AI'].includes(qv)) return s + Math.round(c.puntajeMaximo * (notaMapping[qv] || 0));
-                        return s;
-                      }, 0), 0);
-                      const maxTotal = activeIndicadores.reduce((sum, i) => sum + i.criterios.reduce((s, c) => s + (c.puntajeMaximo || 0), 0), 0);
-                      const escFinal = maxTotal > 0 ? (rawFinal / maxTotal) * 100 : 0;
-                      const qualFinal = isQualitative ? calcularNotaCualitativaFinal(activeIndicadores.map(i => calcularNotaCualitativaFinal(i.criterios.map(c => notasCualitativas[`${est.estudianteId}-${c.id}`] || '')))) : (getGradeFromScore(escFinal)?.id || 'AI');
-                      return qualFinal ? getGradeColor(qualFinal) : 'var(--text-secondary)';
-                    })()}; font-weight: bold; font-size: 1.1rem;">
-                      {(() => {
-                        const rawFinal = activeIndicadores.reduce((sum, ind) => sum + ind.criterios.reduce((s, c) => {
-                          const qv = notasCualitativas[`${est.estudianteId}-${c.id}`];
-                          if (qv && ['AA','AS','AF','AI'].includes(qv)) return s + Math.round(c.puntajeMaximo * (notaMapping[qv] || 0));
-                          return s;
-                        }, 0), 0);
-                        const maxTotal = activeIndicadores.reduce((sum, i) => sum + i.criterios.reduce((s, c) => s + (c.puntajeMaximo || 0), 0), 0);
-                        const escFinal = maxTotal > 0 ? (rawFinal / maxTotal) * 100 : 0;
-                        const qualFinal = isQualitative ? calcularNotaCualitativaFinal(activeIndicadores.map(i => calcularNotaCualitativaFinal(i.criterios.map(c => notasCualitativas[`${est.estudianteId}-${c.id}`] || '')))) : (getGradeFromScore(escFinal)?.id || 'AI');
-                        return qualFinal;
-                      })()}
+                  {#if completoFinal}
+                    {@const letraFinal = letraFinalEstudiante(est.estudianteId)}
+                    <div style="display: flex; align-items: center; gap: 0.4rem;">
+                      {#if !isQualitative}
+                        <span title={t('notas.escala0a100')} style="font-size: 0.9rem; color: var(--text-primary);">
+                          {calcularPctActual(est.estudianteId)}
+                        </span>
+                      {/if}
+                      <div style="color: {letraFinal ? getGradeColor(letraFinal) : 'var(--text-secondary)'}; font-weight: bold; font-size: 1.1rem;">
+                        {letraFinal}
+                      </div>
                     </div>
-                  </div>
+                  {:else}
+                    <div class="nf-incompleto" title={t('notas.incompletoTooltip', { n: faltanFinal })}>
+                      {t('notas.incompleto')}
+                    </div>
+                  {/if}
                 </div>
             {/if}
         </div>
@@ -4142,7 +4163,10 @@ import { primerColegio } from "../lib/catalogo";
                 title={ind.activo ? t('notas.indicador', { n: ind.orden }) : `${t('notas.indicador', { n: ind.orden })} ${t('notas.noSuma')}`}>
                 <span class="ind-tab-dot" style="background: {ind.activo ? r.color : 'var(--text-muted)'}"></span>
                 <span>{ind.orden}</span>
-                {#if !isQualitative}<span class="ind-tab-val">{Math.round(r.total)}</span>{/if}
+                {#if !isQualitative}
+                  <span class="ind-tab-sep" aria-hidden="true">·</span>
+                  <span class="ind-tab-val">{Math.round(r.total)}</span>
+                {/if}
               </button>
             {/each}
           </div>
@@ -4426,12 +4450,18 @@ import { primerColegio } from "../lib/catalogo";
                       {@const totalFinal = Math.round(rawTotalFinal)}
                       {@const maximoTotal = activeIndicadores.reduce((sum, i) => sum + i.criterios.reduce((s, c) => s + (c.puntajeMaximo || 0), 0), 0)}
                       {@const totalEscaladoFinal = maximoTotal > 0 ? (rawTotalFinal / maximoTotal) * 100 : 0}
-                      {@const gradeConfig = getGradeFromScore(totalEscaladoFinal)}
-                      {@const qualitativeFinal = isQualitative ? calcularNotaCualitativaFinal(activeIndicadores.map(i => calcularNotaCualitativaFinal(i.criterios.map(c => notasCualitativas[`${est.estudianteId}-${c.id}`] || '')))) : (gradeConfig?.id || 'AI')}
-                      {@const displayColor = qualitativeFinal ? getGradeColor(qualitativeFinal) : 'var(--text-secondary)'}
-                      <div title={t('notas.tooltip.total', { a: totalFinal, b: maximoTotal })} style="color: {displayColor}; font-size: 0.8rem; font-weight: bold; padding: 0.15rem 0.3rem; border-radius:var(--radius-sm); display: inline-block;">
-                        {isQualitative ? qualitativeFinal : `${Math.round(totalEscaladoFinal)}${qualitativeFinal ? ` (${qualitativeFinal})` : ''}`}
-                      </div>
+                      {@const qualitativeFinal = isQualitative ? calcularNotaCualitativaFinal(activeIndicadores.map(i => calcularNotaCualitativaFinal(i.criterios.map(c => notasCualitativas[`${est.estudianteId}-${c.id}`] || '')))) : (getGradeFromScore(totalEscaladoFinal)?.id || 'AI')}
+                      {@const faltanFinal = criteriosFaltantes(est.estudianteId)}
+                      {#if !estaCompleto(est.estudianteId)}
+                        <span class="nota-incompleta" title={t('notas.incompletoTooltip', { n: faltanFinal })}>
+                          {t('notas.incompleto')}
+                        </span>
+                      {:else}
+                        {@const displayColor = qualitativeFinal ? getGradeColor(qualitativeFinal) : 'var(--text-secondary)'}
+                        <div title={t('notas.tooltip.total', { a: totalFinal, b: maximoTotal })} style="color: {displayColor}; font-size: 0.8rem; font-weight: bold; padding: 0.15rem 0.3rem; border-radius:var(--radius-sm); display: inline-block;">
+                          {isQualitative ? qualitativeFinal : `${Math.round(totalEscaladoFinal)}${qualitativeFinal ? ` (${qualitativeFinal})` : ''}`}
+                        </div>
+                      {/if}
                     {/each}
                   </td>
                 </tr>
@@ -5161,6 +5191,17 @@ import { primerColegio } from "../lib/catalogo";
       width:100%;display:flex;align-items:center;justify-content:center;gap:.4rem;padding:.3rem .5rem;
       border-radius:var(--radius-sm);background:color-mix(in srgb, var(--success) 8%, transparent);border:1px solid color-mix(in srgb, var(--success) 30%, transparent);
     }
+    .nf-incompleto{
+      font-size:.82rem;font-weight:700;color:var(--warning);
+    }
+
+    /* Nota final incompleta (escritorio): mensaje, no un total parcial. */
+    .nota-incompleta{
+      display:inline-block;padding:.12rem .35rem;border-radius:999px;
+      font-size:.62rem;font-weight:700;color:var(--warning);
+      background:color-mix(in srgb, var(--warning) 12%, transparent);
+      border:1px solid color-mix(in srgb, var(--warning) 30%, transparent);
+    }
 
     /* Pestañas de indicador: un solo indicador visible, sin scroll vertical. */
     .ind-tabs{
@@ -5175,6 +5216,7 @@ import { primerColegio } from "../lib/catalogo";
     .ind-tab.activo{background:rgba(var(--primary-rgb),.16);border-color:rgba(var(--primary-rgb),.55);color:var(--text-primary)}
     .ind-tab.sin-suma{opacity:.55}
     .ind-tab-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+    .ind-tab-sep{font-size:.72rem;color:var(--text-muted);opacity:.75;margin:0 -1px}
     .ind-tab-val{font-size:.68rem;color:var(--text-secondary);font-weight:600}
 
     @keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
