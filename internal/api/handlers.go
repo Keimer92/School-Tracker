@@ -407,12 +407,24 @@ func registerDomain(s *Service) {
 		return nil, nil
 	})
 
-	s.Register("get_recommended_colegio", func(_ context.Context, _ map[string]any) (any, error) {
+	s.Register("get_recommended_colegio", func(_ context.Context, args map[string]any) (any, error) {
+		var a struct {
+			Fecha string `json:"fecha"`
+		}
+		if err := Decode(args, &a); err != nil {
+			return nil, err
+		}
 		conn, err := db.Default()
 		if err != nil {
 			return nil, err
 		}
-		column := weekdayColumn(time.Now().Weekday())
+		day := time.Now()
+		if a.Fecha != "" {
+			if t, err := time.Parse("2006-01-02", a.Fecha); err == nil {
+				day = t
+			}
+		}
+		column := weekdayColumn(day.Weekday())
 		var id int64
 		err = conn.QueryRow(
 			"SELECT c.id FROM colegio c " +

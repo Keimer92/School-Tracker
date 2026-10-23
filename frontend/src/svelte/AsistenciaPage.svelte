@@ -1672,7 +1672,7 @@ $effect(() => {
       const [anosData, colegiosData, recommendedColegioId] = await Promise.all([
         bridge.invoke<CategoryItem[]>("get_anos"),
         bridge.invoke<CategoryItem[]>("get_colegios"),
-        bridge.invoke<number>("get_recommended_colegio"),
+        bridge.invoke<number>("get_recommended_colegio", { fecha: selectedFecha }),
       ]);
       const activeAno = anosData.find(a => a.activo)?.id || (anosData.length > 0 ? anosData[0].id : 0);
       // Colegio: primero el que tenga clases HOY (`get_recommended_colegio` ya

@@ -222,6 +222,18 @@ import SelectChip from "./SelectChip.svelte";
   );
   let gradosOpciones = $derived(gradoOpciones.map(g => ({ id: g.value, nombre: g.label })));
   let seccionesOpciones = $derived(seccionOpciones.map(s => ({ id: s.value, nombre: s.label })));
+  // En RETIRADOS el colegio tambien puede quedar en "Todos" (0 = sin filtro),
+  // igual que grado/seccion: asi se ven los retirados de todos los colegios.
+  let colegiosFilterOpciones = $derived(
+    esRetirados
+      ? [{ id: 0, nombre: t('est.todos') }, ...colegios.map(c => ({ id: c.id, nombre: c.nombre }))]
+      : colegios
+  );
+  let colegiosChipOpciones = $derived(
+    esRetirados
+      ? [{ value: 0, label: t('est.todos') }, ...colegios.map(c => ({ value: c.id, label: c.nombre }))]
+      : colegios.map(c => ({ value: c.id, label: c.nombre }))
+  );
 
   // ── Exportar estudiantes a Excel (1 libro por colegio) ──
   let showExportModal = $state(false);
@@ -542,7 +554,7 @@ async function fetchData(preserveFilters = false) {
     const activeColegio = primerColegio(colData);
     const activeColegioId = activeColegio?.id ?? 0;
     if (!preserveFilters) {
-      filters = { ...filters, anoLectivoId: activeYearId, colegioId: activeColegioId, gradoId: 0, seccionId: 0 };
+      filters = { ...filters, anoLectivoId: activeYearId, colegioId: esRetirados ? 0 : activeColegioId, gradoId: 0, seccionId: 0 };
     }
     if (!isEditing) formData = { ...formData, anoLectivoId: formData.anoLectivoId || activeYearId, colegioId: formData.colegioId || activeColegioId };
     checkPromotionEligibility();
@@ -682,7 +694,13 @@ function setFilter(campo: 'anoLectivoId' | 'colegioId' | 'gradoId' | 'seccionId'
  *  secciones encadena detrás. */
 function cambiarModo(id: string) {
   modo = id as ModoEstudiantes;
-  if (modo === "retirados") filters = { ...filters, gradoId: 0, seccionId: 0 };
+  if (modo === "retirados") {
+    filters = { ...filters, colegioId: 0, gradoId: 0, seccionId: 0 };
+  } else {
+    const activeColegio = primerColegio(colegios);
+    const activeColegioId = activeColegio?.id ?? 0;
+    filters = { ...filters, colegioId: filters.colegioId || activeColegioId, gradoId: filters.gradoId || 0, seccionId: filters.seccionId || 0 };
+  }
   fetchData(true);
 }
 
@@ -1240,7 +1258,7 @@ function cambiarModo(id: string) {
         <FilterSelect
           value={filters.colegioId}
           onChange={(v) => setFilter('colegioId', Number(v))}
-          options={colegios} />
+          options={colegiosFilterOpciones} />
       </div>
       <div title={t('est.filtro.grado')} style="min-width:0">
         <FilterSelect
@@ -1255,7 +1273,7 @@ function cambiarModo(id: string) {
           options={seccionesOpciones} />
       </div>
       <div title={t('est.filtro.sexo')} style="min-width:0; display:flex; gap:0.18rem; align-items:center;">
-        <div style="flex:0 0 auto; min-width:0; width:max-content;">
+        <div style="flex:0 0 auto; min-width:0; width:124px;">
           <SelectMac
             label=""
             value={filters.sexo}
@@ -1347,7 +1365,7 @@ function cambiarModo(id: string) {
           <SelectChip
             value={filters.colegioId}
             onchange={(v) => setFilter('colegioId', v)}
-            options={colegios.map(c => ({ value: c.id, label: c.nombre }))} />
+            options={colegiosChipOpciones} />
       </FilterGroup>
       <FilterGroup label={t('est.filtro.grado')} {isMobile}>
           <SelectChip
