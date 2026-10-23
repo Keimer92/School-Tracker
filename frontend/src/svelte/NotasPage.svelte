@@ -1404,6 +1404,37 @@ import { primerColegio } from "../lib/catalogo";
   }
 
   /**
+   * Manejo rápido de calificación con mouse sobre el input de notas (escritorio):
+   * botón 0 (izquierdo) = AA
+   * botón 2 (derecho)   = AS
+   * botón 1 (centro)    = AF
+   * Toggle: si ya tiene la misma nota asignada, la limpia.
+   */
+  function handleMouseNotaClick(e: MouseEvent, estudianteId: number, criterioId: number, criterioIndex: number) {
+    if (!isQualitative) return;
+    const mapBoton: Record<number, string> = { 0: 'AA', 2: 'AS', 1: 'AF' };
+    const targetNota = mapBoton[e.button];
+    if (!targetNota) return;
+    e.preventDefault();
+
+    const key = `${estudianteId}-${criterioId}`;
+    const actual = (notasCualitativas[key] || '').toUpperCase();
+    const nueva = actual === targetNota ? '' : targetNota;
+
+    if (actual !== nueva) {
+      pushHistory({ ...notasCualitativas });
+      handleNotaChange(estudianteId, criterioId, nueva);
+      cellSnapshot = null;
+      const inputEl = inputsRef.get(`row-${estudianteId}-col-${criterioIndex}`);
+      if (inputEl) {
+        inputEl.value = nueva;
+        inputEl.focus();
+        inputEl.select();
+      }
+    }
+  }
+
+  /**
    * Cierra la edición en curso de una celda (blur o Ctrl+Z): compara el valor
    * actual contra el snapshot del focus y, si cambió, guarda el estado previo
    * en el historial. Si el valor quedó igual, no hay nada que deshacer.
@@ -1447,9 +1478,21 @@ import { primerColegio } from "../lib/catalogo";
     if (isQualitative && /^[aAsSfFiI]$/.test(e.key)) {
       const currentCriterio = allCriterios[criterioIndex];
       if (currentCriterio) {
-        const key = `${estudianteId}-${currentCriterio.id}`;
-        const currentVal = (notasCualitativas[key] || '').toUpperCase();
-        if (currentVal.length >= 2) handleNotaChange(estudianteId, currentCriterio.id, '');
+        const k = e.key.toUpperCase();
+        const mapK: Record<string, string> = { 'A': 'AA', 'S': 'AS', 'F': 'AF', 'I': 'AI' };
+        const notaK = mapK[k];
+        if (notaK) {
+          e.preventDefault();
+          commitCellEdit(estudianteId, criterioIndex);
+          pushHistory({ ...notasCualitativas });
+          handleNotaChange(estudianteId, currentCriterio.id, notaK);
+          const inputEl = e.target as HTMLInputElement;
+          if (inputEl) {
+            inputEl.value = notaK;
+            inputEl.select();
+          }
+          cellSnapshot = null;
+        }
       }
       return;
     }
@@ -4407,6 +4450,10 @@ import { primerColegio } from "../lib/catalogo";
                         <input
                           type="text"
                           value={currentQualitativeValue}
+                          onmousedown={(e) => handleMouseNotaClick(e, est.estudianteId, crit.id, criterioIndex)}
+                          onauxclick={(e) => e.preventDefault()}
+                          oncontextmenu={(e) => { if (isQualitative) e.preventDefault(); }}
+                          title={isQualitative ? "Clic izq: AA | Clic der: AS | Botón central: AF (teclas A, S, F, I o AI)" : undefined}
                           oninput={(e) => {
                             hasUnsavedRef = true;
                             let rawVal = (e.target as HTMLInputElement).value.toUpperCase();
