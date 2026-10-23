@@ -23,6 +23,7 @@
   import { invalidateD1Cache, setD1Connected } from '../../lib/syncService';
   import { importarKeyDesdeArchivo } from '../../lib/d1KeyImport';
   import { qrSVG, urlDeConexion } from '../../lib/qr';
+  import { iconoCloudflare } from '../../lib/iconosMarca';
   import { regenerarCodigos, guardarCodigosComoArchivo, textoCodigos } from '../../lib/nubeSinCuenta';
   import { d1Conectado } from '../../lib/d1Connection.svelte';
   import { isCloudPanelOpen, closeCloudPanel } from '../../lib/cloudPanels.svelte';
@@ -137,7 +138,6 @@
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="${size}" height="${size}" aria-hidden="true">${paths}</svg>`;
 
   const ICONO = {
-    nube: SVG('<path d="M6.9 18.5h10.2a3.9 3.9 0 0 0 .4-7.78 5.6 5.6 0 0 0-10.7-1.1A4.4 4.4 0 0 0 6.9 18.5z"/>', 26),
     sync: SVG('<path d="M20.4 12a8.4 8.4 0 0 1-14.8 5.6M3.6 12a8.4 8.4 0 0 1 14.8-5.6"/><path d="M18.4 3.2v3.6h-3.6M5.6 20.8v-3.6h3.6"/>', 17),
     copiar: SVG('<rect x="9" y="9" width="11" height="11" rx="2.6"/><path d="M5.5 15H5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5h8.5A1.5 1.5 0 0 1 15 5v.5"/>', 16),
     check: SVG('<path d="m4.6 12.6 4.9 4.9L19.4 6.6"/>', 16),
@@ -643,7 +643,7 @@
     </section>
   {:else}
     <div class="vacio">
-      <div class="vacio-ico">{@html ICONO.nube}</div>
+      <div class="vacio-ico">{@html iconoCloudflare(34)}</div>
       <p class="vacio-txt">{t('d1m.vacio')}</p>
       <button class="btn-primario grande" onclick={importarKey} disabled={isImporting} type="button">
         <span class="ic">{@html ICONO.llave}</span>

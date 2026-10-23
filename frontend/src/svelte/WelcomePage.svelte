@@ -13,6 +13,7 @@
     textoCodigos,
     WORKER_POR_DEFECTO,
   } from "../lib/nubeSinCuenta";
+  import { iconoCloudflare, iconoDrive } from "../lib/iconosMarca";
   import appIcon from "../assets/app-icon.png";
   import BrowserPicker from "./BrowserPicker.svelte";
   import LanguagePicker from "./LanguagePicker.svelte";
@@ -1437,7 +1438,7 @@
           En las cuatro, la `schoolKey` es la credencial. Google no aparece.
         -->
         <button class="welcome-card card-nube" class:android={isAndroidMobile} onclick={() => { viewNube = true; errorMsg = ''; }} disabled={loading}>
-          <div class="welcome-card-icon">{@render icon('cloud', 26)}</div>
+          <div class="welcome-card-icon">{@html iconoCloudflare(26)}</div>
           <div class="welcome-card-body">
             <h3>{t('welcome.cardNube.title')}</h3>
             <p>{t('welcome.cardNube.desc')}</p>
@@ -1454,7 +1455,7 @@
         <!-- 2. Google Drive: respaldo de archivo. Servicio aparte de la nube. -->
 
         <button class="welcome-card card-drive" class:android={isAndroidMobile} onclick={() => handleDriveLogin()} disabled={loading}>
-          <div class="welcome-card-icon">{@render icon('download', 26)}</div>
+          <div class="welcome-card-icon">{@html iconoDrive(26)}</div>
           <div class="welcome-card-body">
             <h3>{t("welcome.cardGoogle.title")}</h3>
             <p>{t("welcome.cardGoogle.desc")}</p>
@@ -1526,7 +1527,7 @@
       <button class="welcome-back" onclick={() => { viewNube = false; errorMsg = ''; }}>{t("welcome.wizard.volverBoton")}</button>
 
       <div class="welcome-hero">
-        <div class="welcome-hero-icon">{@render icon('cloud', 28)}</div>
+        <div class="welcome-hero-icon">{@html iconoCloudflare(28)}</div>
         <h1 class="welcome-title">{t('welcome.nube.vistaTitulo')}</h1>
         <p class="welcome-subtitle">{t('welcome.nube.vistaSubtitulo')}</p>
       </div>
@@ -1578,7 +1579,7 @@
           </div>
         </div>
         <button class="welcome-card card-nube" class:android={isAndroidMobile} onclick={() => continuarConNubeGuardada()} disabled={loading}>
-          <div class="welcome-card-icon">{@render icon('download', 26)}</div>
+          <div class="welcome-card-icon">{@html iconoCloudflare(26)}</div>
           <div class="welcome-card-body">
             <h3>{t('welcome.nube.restaurar')}</h3>
             <p>{t('welcome.nube.restaurarDesc')}</p>
@@ -1593,7 +1594,7 @@
         códigos de recuperación.
       -->
       <button class="welcome-card card-drive" class:android={isAndroidMobile} onclick={crearNube} disabled={loading}>
-        <div class="welcome-card-icon">{@render icon('cloud', 26)}</div>
+        <div class="welcome-card-icon">{@html iconoCloudflare(26)}</div>
         <div class="welcome-card-body">
           <h3>{t('welcome.nube.nuevaTitulo')}</h3>
           <p>{t('welcome.nube.nuevaDesc')}</p>
@@ -1957,7 +1958,7 @@
           </button>
           {#if isDriveLinked()}
             <button class="btn-secondary" onclick={restoreFromDrive}>
-              {@render icon('download', 15)} Restaurar desde Drive
+              {@html iconoDrive(15)} Restaurar desde Drive
             </button>
           {/if}
           <button class="btn-secondary" onclick={forceManualSetup}>

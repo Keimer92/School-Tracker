@@ -33,6 +33,7 @@
   import { t, getLocale } from '../../lib/i18n.svelte';
   import { fmtFechaHoraNica, fmtHoraNica } from '../../lib/fecha';
   import ModalBase from './ModalBase.svelte';
+  import { iconoDrive } from '../../lib/iconosMarca';
 
   const DEFAULT_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
   const STORAGE_KEY = 'schooltracker-google-drive-settings';
@@ -153,7 +154,6 @@ const isConnected = $derived(isDriveSettingsLive(settings));
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="${size}" height="${size}" aria-hidden="true">${paths}</svg>`;
 
   const ICONO = {
-    nube: SVG('<path d="M6.9 18.5h10.2a3.9 3.9 0 0 0 .4-7.78 5.6 5.6 0 0 0-10.7-1.1A4.4 4.4 0 0 0 6.9 18.5z"/>', 30),
     aviso: SVG('<path d="M12 4.3 2.9 20h18.2z"/><path d="M12 10.2v4"/><path d="M12 17.2h.01"/>', 16),
     error: SVG('<circle cx="12" cy="12" r="8.8"/><path d="M12 7.6v5"/><path d="M12 16.1h.01"/>', 16),
     llave: SVG('<circle cx="8" cy="12" r="3.6"/><path d="M11.6 12H21M18 12v3.2M15.2 12v2.4"/>', 16),
@@ -769,7 +769,7 @@ const isConnected = $derived(isDriveSettingsLive(settings));
 
   {#if !isConnected}
     <div class="vacio">
-      <div class="vacio-ico">{@html ICONO.nube}</div>
+      <div class="vacio-ico">{@html iconoDrive(34)}</div>
       <p class="vacio-txt">{t('cloud.driveDesc')}</p>
       {#if mostrarDiagnostico}
         <p class="vacio-txt dbg">[dbg] {porQueNoConectado}</p>
@@ -874,7 +874,7 @@ const isConnected = $derived(isDriveSettingsLive(settings));
     <div class="tarjeta resumen">
       <div class="resumen-head">
         <span class="resumen-titulo">
-          <span class="ic">{@html ICONO.nube}</span>
+          <span class="ic">{@html iconoDrive(16)}</span>
           {sinEmoji(t('cloud.ultimoRespaldo'))}
         </span>
         <button class="btn-secundario chico" onclick={refreshFiles} disabled={isFetchingFiles} type="button">

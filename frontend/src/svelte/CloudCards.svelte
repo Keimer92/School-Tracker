@@ -6,6 +6,7 @@
   import { d1Conectado } from '../lib/d1Connection.svelte';
   import { t, getLocale } from '../lib/i18n.svelte';
   import { fmtHoraNica } from '../lib/fecha';
+  import { iconoCloudflare, iconoDrive } from '../lib/iconosMarca';
   import type { D1Status } from '../lib/syncService';
 
   let {
@@ -165,6 +166,7 @@
     title={t('ccards.irNube')}
   >
     <div class="cloud-head">
+      <span class="cloud-marca">{@html iconoCloudflare(compact ? 15 : 17)}</span>
       <span class="cloud-dot {d1ConectadoAhora ? d1.status : 'd1-off'}"></span>
       <span class="cloud-title">{t('ccards.nubeD1')}</span>
       <span class="cloud-chip {d1ConectadoAhora ? d1.status : 'd1-off'}">{compact ? d1ChipShort : d1Chip}</span>
@@ -204,6 +206,7 @@
       : (drive.lastUploadBytes ? t('ccards.ultimoRespaldo', { tam: fmtBytes(drive.lastUploadBytes), titulo: driveCardTitle() }) : driveCardTitle())}
   >
     <div class="cloud-head">
+      <span class="cloud-marca">{@html iconoDrive(compact ? 15 : 17)}</span>
       <span class="cloud-dot drive" class:active={!!drive.lastUpload}></span>
       <span class="cloud-title">{respaldando ? t('ccards.subiendo') : (compact || ocultarD1 ? t('ccards.drive') : t('ccards.respaldoDrive'))}</span>
       {#if drive.uploadProgress}
@@ -280,6 +283,17 @@
     align-items: center;
     gap: 0.5rem;
   }
+
+  /* Marca real del servicio (Cloudflare / Drive), a color. */
+  .cloud-marca {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 18px;
+    height: 18px;
+  }
+  .cloud-widget.compact .cloud-marca { width: 16px; height: 16px; }
 
   .cloud-title {
     flex: 1;

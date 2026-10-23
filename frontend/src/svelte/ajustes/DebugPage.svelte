@@ -17,6 +17,7 @@ import { t, getLocale } from "../../lib/i18n.svelte";
 import { fmtFechaHoraNica } from "../../lib/fecha";
 import { onDataChange } from "../../lib/autoSync";
 import { consultarActualizacion, descargarYInstalar, ignorarVersion, soporteActualizacion, type InfoActualizacion } from "../../lib/updateService";
+import { iconoDrive } from "../../lib/iconosMarca";
 
   const isAndroid = /Android/i.test(navigator.userAgent);
   const ACCENT = "var(--danger)";
@@ -39,7 +40,6 @@ import { consultarActualizacion, descargarYInstalar, ignorarVersion, soporteActu
     actualizar: SVG('<path d="M20 11.5a8 8 0 1 0-.6 4.5"/><path d="M20.5 5.5v5h-5"/>'),
     sistema: SVG('<path d="M4 3.5v16.5h16"/><path d="M8.5 16.5v-5M12.5 16.5V7.5M16.5 16.5v-8"/>'),
     llave: SVG('<circle cx="8.2" cy="15.8" r="3.7"/><path d="m10.9 13.1 7.6-7.6"/><path d="m16 8 2 2"/><path d="m14 10 2 2"/>'),
-    nube: SVG('<path d="M17.5 18.5a4 4 0 0 0 .3-8 5.5 5.5 0 0 0-10.6 1.4A3.6 3.6 0 0 0 7.5 18.5z"/>'),
     cerrar: SVG('<path d="M6 6l12 12M18 6 6 18"/>', 14),
     chevron: SVG('<path d="m9 6 6 6-6 6"/>', 16),
   };
@@ -749,7 +749,7 @@ void checkForUpdate();
 
       <!-- RESPALDO AUTOMATICO A GOOGLE DRIVE -->
       <div class="dbg-box">
-        <div class="dbg-box-head"><span class="dbg-box-ico" aria-hidden="true">{@html ICONO.nube}</span><h5>{t('dbg.drive.titulo')}</h5></div>
+        <div class="dbg-box-head"><span class="dbg-box-ico" aria-hidden="true">{@html iconoDrive(20)}</span><h5>{t('dbg.drive.titulo')}</h5></div>
         {#if !abEstado}
           <p class="dbg-desc">{t('dbg.drive.cargando')}</p>
         {:else}
