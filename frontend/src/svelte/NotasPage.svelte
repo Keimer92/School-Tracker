@@ -2415,6 +2415,7 @@ import { primerColegio } from "../lib/catalogo";
   let repIsMobile = $state(false);
   let repIsAndroid = $state(false);
   let reporteHtml: string | null = $state(null);
+  let mostrarReporteHtml = $state(false);
   let reporteZoom = $state(1);
   const repIsAndroidMobile = $derived(repIsAndroid || (repIsMobile && !isWindows));
   /**
@@ -3193,6 +3194,7 @@ import { primerColegio } from "../lib/catalogo";
       <div class="sub">${filteredReporte.length} estudiantes</div>
       <table><thead><tr><th>#</th><th>Estudiante</th><th>Sexo</th><th>Nota Final</th></tr></thead><tbody>${rows}</tbody></table>
     </body></html>`;
+    mostrarReporteHtml = true;
   }
 
   function getNotaFinalValue(est: EstudianteReporte): string {
@@ -3470,20 +3472,19 @@ import { primerColegio } from "../lib/catalogo";
               </div>
             {/if}
             <div title={t('rep.filtro.corte')} style="min-width:0">
-              <SelectMac
-                label=""
-                value={String(specialCorte || repSelectedCorte)}
+              <FilterSelect
+                value={specialCorte || repSelectedCorte}
+                onChange={(v) => {
+                  const val = String(v);
+                  if (val === "1S" || val === "2S" || val === "NF") { specialCorte = val; repSelectedCorte = 0; }
+                  else { specialCorte = ""; repSelectedCorte = Number(val); }
+                }}
                 options={[
                   ...repCortes.map(c => ({ id: c.id, nombre: c.nombre })),
                   { id: '1S', nombre: t('rep.corte.1s') },
                   { id: '2S', nombre: t('rep.corte.2s') },
                   { id: 'NF', nombre: t('rep.corte.nf') },
-                ]}
-                onchange={(v) => {
-                  const val = String(v);
-                  if (val === "1S" || val === "2S" || val === "NF") { specialCorte = val; repSelectedCorte = 0; }
-                  else { specialCorte = ""; repSelectedCorte = Number(val); }
-                }} />
+                ]} />
             </div>
             <div title={t('inf.filtro.colegio')} style="min-width:0">
               <FilterSelect
@@ -3504,23 +3505,21 @@ import { primerColegio } from "../lib/catalogo";
                 options={repSecciones} />
             </div>
             <div title={t('inf.filtro.sexo')} style="min-width:0">
-              <SelectMac
-                label=""
+              <FilterSelect
                 value={repSelectedSexo}
+                onChange={(v) => { repSelectedSexo = String(v); }}
                 options={[
                   { id: '', nombre: t('asis.filtro.todos') },
                   { id: 'M', nombre: t('asis.filtros.masculino') },
                   { id: 'F', nombre: t('asis.filtros.femenino') },
-                ]}
-                onchange={(v) => { repSelectedSexo = String(v); }} />
+                ]} />
             </div>
             <div title={t('rep.filtro.asignatura')} style="min-width:0">
-              <SelectMac
-                label=""
+              <FilterSelect
                 disabled={repAsignaturas.length === 0}
-                value={String(repSelectedAsignatura)}
-                options={repAsignaturas.map(a => ({ id: a.id, nombre: a.nombre }))}
-                onchange={(v) => { repSelectedAsignatura = Number(v); }} />
+                value={repSelectedAsignatura}
+                onChange={(v) => { repSelectedAsignatura = Number(v); }}
+                options={repAsignaturas.map(a => ({ id: a.id, nombre: a.nombre }))} />
             </div>
           </FiltroRail>
           <AccionesRail estilo="margin-bottom:0.3rem">
@@ -3533,7 +3532,7 @@ import { primerColegio } from "../lib/catalogo";
             {/if}
             <button onclick={verReporteHtml} disabled={filteredReporte.length === 0 || repLoading}
               style="height:42px;padding:0 {repIsMobile ? '0.55rem' : '0.95rem'};display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-tertiary);color:var(--text-primary);font-weight:700;font-size:{repIsMobile ? '0.78rem' : '0.8rem'};cursor:{filteredReporte.length === 0 || repLoading ? 'default' : 'pointer'};white-space:nowrap;opacity:{filteredReporte.length === 0 || repLoading ? 0.65 : 1};">
-              Ver
+              {t('rep.btn.vistaPrevia')}
             </button>
             <button onclick={() => exportarPdfs('colegio')} disabled={exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte}
               style="height:42px;padding:0 0.55rem;display:flex;align-items:center;gap:0.45rem;flex-shrink:0;border:1px solid color-mix(in srgb, var(--danger) 50%, transparent);border-radius:var(--radius-sm);background:linear-gradient(135deg,color-mix(in srgb, var(--danger) 26%, transparent),color-mix(in srgb, var(--warning) 20%, transparent));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--danger);font-weight:700;font-size:0.75rem;cursor:{exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte ? 'default' : 'pointer'};box-shadow:0 6px 18px color-mix(in srgb, var(--danger) 26%, transparent);white-space:nowrap;opacity:{exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte ? 0.65 : 1};transition:transform 0.15s ease,box-shadow 0.2s ease"
@@ -3638,7 +3637,7 @@ import { primerColegio } from "../lib/catalogo";
             {/if}
             <button onclick={verReporteHtml} disabled={filteredReporte.length === 0 || repLoading}
               style="height:42px;padding:0 {repIsMobile ? '0.55rem' : '0.95rem'};display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-tertiary);color:var(--text-primary);font-weight:700;font-size:{repIsMobile ? '0.78rem' : '0.8rem'};cursor:{filteredReporte.length === 0 || repLoading ? 'default' : 'pointer'};white-space:nowrap;opacity:{filteredReporte.length === 0 || repLoading ? 0.65 : 1};">
-              Ver
+              {t('rep.btn.vistaPrevia')}
             </button>
             <button onclick={() => exportarPdfs('colegio')} disabled={exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte}
               title={t('rep.btn.pdfColegioTitle')}
@@ -5061,8 +5060,8 @@ import { primerColegio } from "../lib/catalogo";
     </div>
 </div>
 
-{#if reporteHtml}
-  <div class="modal-overlay" use:portalToBody onpointerdown={(e) => { if (e.target === e.currentTarget) reporteHtml = null; }} role="presentation">
+{#if mostrarReporteHtml && reporteHtml}
+  <div class="modal-overlay" use:portalToBody onpointerdown={(e) => { if (e.target === e.currentTarget) { reporteHtml = null; mostrarReporteHtml = false; } }} role="presentation">
     <div class="modal-content" style="max-width:900px;width:100%;height:90vh;display:flex;flex-direction:column;overflow:hidden">
       <div style="padding:15px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background-color:var(--bg-tertiary);gap:10px;flex-wrap:wrap">
         <span style="font-size:16px;font-weight:600;color:var(--text-primary)">Vista previa - Reporte de Notas</span>
@@ -5071,7 +5070,7 @@ import { primerColegio } from "../lib/catalogo";
           <span style="min-width:52px;text-align:center;font-size:0.85rem;color:var(--text-secondary)">{Math.round(reporteZoom * 100)}%</span>
           <button onclick={() => reporteZoom = Math.min(2, +(reporteZoom + 0.1).toFixed(2))} style="padding:6px 10px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">+</button>
           <button onclick={() => reporteZoom = 1} style="padding:6px 10px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">100%</button>
-          <button onclick={() => reporteHtml = null} style="padding:8px 16px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">{t('comun.cerrar')}</button>
+          <button onclick={() => { reporteHtml = null; mostrarReporteHtml = false; }} style="padding:8px 16px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">{t('comun.cerrar')}</button>
         </div>
       </div>
       <div style="flex:1;overflow:auto;display:flex;justify-content:center;padding:12px;background:var(--bg-tertiary)">

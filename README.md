@@ -56,4 +56,18 @@ Take a moment to familiarize yourself with your project structure:
 3. Use `wails3 dev` to see your changes in real-time.
 4. When ready, build your application with `wails3 build`.
 
+## Convencion Android (reportes)
+
+En el modo reporte de Android, los filtros y acciones siguen la convencion de
+AsistenciaPage:
+
+- Los dropdowns se renderizan con `FilterSelect` (mismo ancho/estilo que el
+  resto del riel), no con `SelectMac` suelto.
+- Sexo y las acciones principales (PDF, Vista Previa) comparten la misma fila
+  que Seccion cuando el riel tiene espacio disponible.
+- Los botones de accion usan `rail-btn` y ocupan el ancho disponible sin
+  saltar de fila.
+- Las exportaciones se guardan en `Downloads/School Tracker/...` mediante
+  `guardar_en_descargas`, sin abrir el chooser de compartir.
+
 Happy coding with Wails3! If you encounter any issues or have questions, don't hesitate to consult the documentation or reach out to the Wails community.

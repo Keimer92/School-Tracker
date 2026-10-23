@@ -3086,7 +3086,7 @@ $effect(() => {
               {/if}
               <button onclick={handlePrintWithIframe} disabled={filteredEstudiantesMulti.length === 0 || loading}
                 style="height:{isMobile ? '36px' : '42px'};padding:0 {isMobile ? '0.45rem' : '0.95rem'};display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-tertiary);color:var(--text-primary);font-weight:700;font-size:{isMobile ? '0.68rem' : '0.8rem'};cursor:{filteredEstudiantesMulti.length === 0 || loading ? 'default' : 'pointer'};white-space:nowrap;opacity:{filteredEstudiantesMulti.length === 0 || loading ? 0.65 : 1};">
-                Ver
+                {t('rep.btn.vistaPrevia')}
               </button>
               {#if !isAndroidMobile}
               <button onclick={exportarPdfAsistencia} disabled={exportandoMasivo || !selectedAno}

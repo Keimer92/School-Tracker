@@ -1318,7 +1318,7 @@ function cambiarModo(id: string) {
           <button class="rail-btn info" type="button" disabled={filteredStudents.length === 0}
             onclick={verEstudiantesHtml} title="Ver"
             style="min-width:0; width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-            Ver
+            {t('rep.btn.vistaPrevia')}
           </button>
         </div>
       {:else}
@@ -1344,7 +1344,7 @@ function cambiarModo(id: string) {
           <button class="rail-btn info" type="button" disabled={filteredStudents.length === 0}
             onclick={verEstudiantesHtml} title="Ver">
             <span class="rb-ico" aria-hidden="true">{@html ICON.mas}</span>
-            Ver
+            {t('rep.btn.vistaPrevia')}
           </button>
           <button class="rail-btn verde" type="button" disabled={isImporting}
             onclick={handleImportExcel} title={t('est.title.importarExcelCorto')}>

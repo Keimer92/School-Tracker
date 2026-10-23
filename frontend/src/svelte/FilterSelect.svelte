@@ -17,13 +17,14 @@
 <script lang="ts">
   import SelectMac from './SelectMac.svelte';
 
-  let { value, onChange, options, placeholder, isMobile = false, style = '' }: {
+  let { value, onChange, options, placeholder, isMobile = false, style = '', disabled = false }: {
     value: number | string;
     onChange: (v: number | string) => void;
     options: { id: number | string; nombre: string }[];
     placeholder?: string;
     isMobile?: boolean;
     style?: string;
+    disabled?: boolean;
   } = $props();
 
   /**
@@ -62,6 +63,7 @@
     value={String(value)}
     options={opts}
     placeholder={placeholder ?? 'Seleccionar…'}
+    disabled={disabled}
     onchange={handle}
   />
 </div>
