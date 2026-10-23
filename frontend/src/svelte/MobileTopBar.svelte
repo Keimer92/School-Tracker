@@ -26,6 +26,7 @@
   import { openCloudPanel } from "../lib/cloudPanels.svelte";
   import { t, getLocale } from "../lib/i18n.svelte";
   import { fmtFechaHoraNica } from "../lib/fecha";
+  import { iconoCloudflare, iconoDrive } from "../lib/iconosMarca";
 
   type Tab = "dashboard" | "asistencia" | "notas" | "estudiantes" | "ajustes";
 
@@ -63,8 +64,8 @@
     notas: SVG('<rect x="5" y="4.2" width="14" height="16.3" rx="2.6"/><path d="M9 4.2h6v3.1H9z"/><path d="M8.8 12h6.4M8.8 15.6h4.4"/>'),
     estudiantes: SVG('<circle cx="9.3" cy="8.2" r="3.1"/><path d="M3.6 19.6a5.7 5.7 0 0 1 11.4 0"/><path d="M16.1 5.6a3.1 3.1 0 0 1 0 5.9M17.6 19.6a5.6 5.6 0 0 0-2.3-4.5"/>'),
     ajustes: SVG('<circle cx="12" cy="12" r="3.1"/><path d="M19.2 14.6a1.5 1.5 0 0 0 .3 1.7l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.5 1.5 0 0 0-1.7-.3 1.5 1.5 0 0 0-.9 1.4v.2a1.9 1.9 0 1 1-3.8 0v-.1a1.5 1.5 0 0 0-1-1.4 1.5 1.5 0 0 0-1.7.3l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.5 1.5 0 0 0 .3-1.7 1.5 1.5 0 0 0-1.4-.9h-.2a1.9 1.9 0 1 1 0-3.8h.1a1.5 1.5 0 0 0 1.4-1 1.5 1.5 0 0 0-.3-1.7l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.5 1.5 0 0 0 1.7.3h.1a1.5 1.5 0 0 0 .9-1.4v-.2a1.9 1.9 0 1 1 3.8 0v.1a1.5 1.5 0 0 0 .9 1.4 1.5 1.5 0 0 0 1.7-.3l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.5 1.5 0 0 0-.3 1.7v.1a1.5 1.5 0 0 0 1.4.9h.2a1.9 1.9 0 1 1 0 3.8h-.1a1.5 1.5 0 0 0-1.4.9z"/>'),
-    nube: SVG('<path d="M6.6 19a4.4 4.4 0 0 1 .4-8.8 6 6 0 0 1 11.2 1.5A3.9 3.9 0 0 1 17.6 19z"/>'),
-    disco: SVG('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 12h18"/><path d="M6.8 8.5h.01M6.8 15.5h.01"/>'),
+    nube: iconoCloudflare(18),
+    disco: iconoDrive(18),
   };
 
   let driveUp = $state<{ loaded: number; total: number; pct: number } | null>(null);
