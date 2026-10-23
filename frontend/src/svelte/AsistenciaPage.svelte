@@ -3012,16 +3012,6 @@ $effect(() => {
                   onChange={(v) => handleFilterChange((n: number) => selectedSeccion = n, Number(v))}
                   options={secciones} />
               </div>
-              <div title={t('asis.filtro.sexo')} style="min-width:0">
-                <FilterSelect
-                  value={selectedSexo}
-                  onChange={(v) => handleFilterChange((s: string) => selectedSexo = s, String(v))}
-                  options={[
-                    { id: '', nombre: t('asis.filtro.todos') },
-                    { id: 'M', nombre: t('asis.filtros.masculino') },
-                    { id: 'F', nombre: t('asis.filtros.femenino') },
-                  ]} />
-              </div>
               {#if enInforme}
                 <button type="button"
                   onclick={exportarPdfAsistencia}
