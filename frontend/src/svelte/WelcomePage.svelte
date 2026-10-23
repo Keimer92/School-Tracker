@@ -391,44 +391,54 @@
    * configurada y sincronizada, y despues restaurar desde la nube.
    */
   /**
-   * Opcion 1 de la portada (CLOUDFLARE ACCESS): obtener o recuperar la
-   * `schoolKey` SIN Google.
+   * Opcion 1 de la portada (CLOUDFLARE): iniciar sesion con Google en el
+   * NAVEGADOR y que el Worker devuelva la `schoolKey`.
    *
-   * Abre en el navegador del sistema `GET <worker>/access/connect`, una ruta
-   * protegida por una aplicación de Cloudflare Access con política One-time PIN.
-   * Access pide el correo, manda un código de un solo uso y, al validarlo,
-   * responde con una página que devuelve la clave por el deep link
-   * `schooltracker://conectar?key=...`.
-   *
-   * Ese deep link ya lo maneja `App.svelte` (guarda la config con
-   * `conectarConKeyManual`) y avisa a esta pantalla con el evento
-   * `schooltracker:deep-link`, que corre `continuarConNubeGuardada()`.
+   * Es la forma AUTOMATICA de obtener la clave: el navegador hace el login y
+   * la app captura la clave sola, sin escribirla y sin necesitar el archivo
+   * `.key`. En escritorio `gd_open_auth_webview` abre el navegador del
+   * sistema; en Android, el selector nativo de Google.
    *
    * A diferencia de `handleDriveLogin` (que restaura el archivo de Drive),
-   * aqui lo que se quiere es dejar la nube configurada y sincronizada.
+   * aqui NO se pone `skipSync`: lo que se quiere es dejar la nube
+   * configurada y sincronizada, y despues restaurar desde la nube.
    */
   async function handleNubeLogin() {
     loading = true;
     errorMsg = '';
     errorMsgTecnico = '';
     try {
-      loadingMessage = t('welcome.nube.accessAbriendo');
-      await bridge.invoke('gd_open_url_browser', {
-        url: `${DEFAULT_WORKER}/access/connect`,
+      const res = await iniciarSesionGoogleConNube({
+        onStatus: (m) => { loadingMessage = m; },
+        setBackAuth: setBackAuthInProgress,
       });
-      // La respuesta llega por deep link, no por el retorno de `invoke`. Si el
-      // navegador no vuelve (usuario que cerró la pestaña, deep link sin
-      // registrar en escritorio), el spinner no puede quedar para siempre.
-      setTimeout(() => {
-        if (!loading) return;
-        loading = false;
-        loadingMessage = '';
-        errorMsg = t('welcome.nube.accessSinRetorno');
-      }, 240_000);
+      if (res.status === 'sin-nube') {
+        // La cuenta de Google no esta en la lista ALLOWED_EMAILS del Worker:
+        // no hay namespace para ella, asi que no se puede seguir por aca.
+        errorMsg = t('welcome.nube.sinAcceso');
+        errorMsgTecnico = res.motivo || '';
+        return;
+      }
+      if (res.status === 'cancelled') {
+        errorMsg = t('welcome.nube.cancelado');
+        errorMsgTecnico = '';
+        return;
+      }
+      if (res.status !== 'ok') {
+        errorMsg = friendlyCloudError(res.error || 'error desconocido').body;
+        errorMsgTecnico = res.error || '';
+        console.warn('[Welcome] login de nube sin conexion:', res.status, res.error);
+        return;
+      }
+      // La clave ya quedo guardada: seguir por el camino de siempre.
+      await detectarCredencialNube();
+      viewNube = false;
+      await continuarConNubeGuardada();
     } catch (e: any) {
       errorMsg = e?.message || String(e);
       errorMsgTecnico = e?.stack || String(e);
       console.warn('[Welcome] handleNubeLogin lanzo:', e);
+    } finally {
       loading = false;
       loadingMessage = '';
     }
@@ -1532,8 +1542,8 @@
       <button class="welcome-card card-drive" class:android={isAndroidMobile} onclick={handleNubeLogin} disabled={loading}>
         <div class="welcome-card-icon">{@render icon('globe', 26)}</div>
         <div class="welcome-card-body">
-          <h3>{t('welcome.nube.otpTitulo')}</h3>
-          <p>{t('welcome.nube.otpDesc')}</p>
+          <h3>{t('welcome.nube.googleTitulo')}</h3>
+          <p>{t('welcome.nube.googleDesc')}</p>
         </div>
         <div class="welcome-card-arrow">{@render icon('chevronRight', 18)}</div>
       </button>
