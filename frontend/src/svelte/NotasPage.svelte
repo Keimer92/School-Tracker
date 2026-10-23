@@ -4130,6 +4130,9 @@ import { primerColegio } from "../lib/catalogo";
                     </div>
                   {/if}
                 </div>
+                <div style="text-align:center; font-size:0.72rem; color:var(--primary-color); font-weight:600; margin-top:0.25rem;">
+                  {t('notas.col.acumulado')}: {calcularPctActual(est.estudianteId)}%
+                </div>
             {/if}
         </div>
       {/if}
@@ -4320,6 +4323,10 @@ import { primerColegio } from "../lib/catalogo";
                     </div>
                   </th>
                 {/each}
+                <th title={t('notas.col.acumuladoTitulo')} style="padding: 0.3rem; text-align: center; font-weight: bold; color: var(--primary-color); background: var(--bg-secondary); border-bottom: 2px solid color-mix(in srgb, var(--primary-color) 35%, transparent); position: sticky; right: 60px; z-index: 110; width: 62px;">
+                  <div style="font-weight: bold; font-size: 0.7rem;">{t('notas.col.acumulado')}</div>
+                  <div style="font-size: 0.55rem; color: var(--text-secondary);">{isQualitative ? 'pts' : '%'}</div>
+                </th>
                 <th title={t('notas.col.finalTitulo')} style="padding: 0.3rem; text-align: center; font-weight: bold; color: var(--success); background: var(--bg-secondary); border-bottom: 2px solid color-mix(in srgb, var(--success) 40%, transparent); position: sticky; right: 0; z-index: 110; width: 60px;">
                   <div style="font-weight: bold; font-size: 0.7rem;">{t('notas.col.final')}</div>
                   <div style="font-size: 0.55rem; color: var(--text-secondary);">{isQualitative ? 'Cual.' : '100'}</div>
@@ -4440,6 +4447,20 @@ import { primerColegio } from "../lib/catalogo";
                       {/each}
                     </td>
                   {/each}
+                  <td style="padding: 0.2rem; text-align: center; font-weight: bold; background: var(--bg-secondary); position: sticky; right: 60px; z-index: 5; border-bottom: 1px solid color-mix(in srgb, var(--primary-color) 20%, transparent); white-space: nowrap; min-width: 62px;">
+                    {#each [{ id: 0 }]}
+                      {@const rawTotalFinal = activeIndicadores.reduce((sum, ind) => sum + ind.criterios.reduce((s, c) => {
+                        const qualValue = notasCualitativas[`${est.estudianteId}-${c.id}`];
+                        if (qualValue && ['AA','AS','AF','AI'].includes(qualValue)) return s + Math.round(c.puntajeMaximo * (notaMapping[qualValue] || 0));
+                        return s;
+                      }, 0), 0)}
+                      {@const maximoTotal = activeIndicadores.reduce((sum, i) => sum + i.criterios.reduce((s, c) => s + (c.puntajeMaximo || 0), 0), 0)}
+                      {@const acumulado = maximoTotal > 0 ? Math.round((rawTotalFinal / maximoTotal) * 100) : 0}
+                      <div title={t('notas.tooltip.acumulado', { a: rawTotalFinal, b: maximoTotal })} style="color: var(--primary-color); font-size: 0.78rem; font-weight: bold; padding: 0.15rem 0.3rem; border-radius:var(--radius-sm); display: inline-block;">
+                        {acumulado}%
+                      </div>
+                    {/each}
+                  </td>
                   <td style="padding: 0.2rem; text-align: center; font-weight: bold; background: var(--bg-secondary); position: sticky; right: 0; z-index: 5; border-bottom: 1px solid color-mix(in srgb, var(--success) 20%, transparent); white-space: nowrap; min-width: 50px;">
                     {#each [{ id: 0 }]}
                       {@const rawTotalFinal = activeIndicadores.reduce((sum, ind) => sum + ind.criterios.reduce((s, c) => {

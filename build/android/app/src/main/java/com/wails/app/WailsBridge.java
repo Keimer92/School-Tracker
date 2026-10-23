@@ -236,12 +236,32 @@ public class WailsBridge {
         if (!initialized) {
             return "application/octet-stream";
         }
+        String lower = path.toLowerCase();
+        // .ts es TypeScript, pero MimeTypeMap lo asocia a video/mp2ts (MPEG-2 TS).
+        if (lower.endsWith(".ts") || lower.endsWith(".tsx")) {
+            return "application/javascript";
+        }
+        int dot = lower.lastIndexOf('.');
+        if (dot >= 0 && dot < lower.length() - 1) {
+            String ext = lower.substring(dot + 1);
+            String mime = android.webkit.MimeTypeMap.getSingleton()
+                    .getMimeTypeFromExtension(ext);
+            if (mime != null && !mime.isEmpty()) {
+                return mime;
+            }
+        }
+        if (lower.endsWith(".svelte") || lower.endsWith(".vue") || lower.contains("@vite")) {
+            return "application/javascript";
+        }
         try {
             String mimeType = nativeGetAssetMimeType(path);
-            return mimeType != null ? mimeType : "application/octet-stream";
+            if (mimeType != null && !mimeType.equals("application/octet-stream")) {
+                return mimeType;
+            }
         } catch (Exception e) {
-            return "application/octet-stream";
+            // fall through to the default below
         }
+        return "application/octet-stream";
     }
 
     /**
@@ -757,7 +777,7 @@ public class WailsBridge {
     /**
      * Backing store for secure storage. Uses EncryptedSharedPreferences (AES via
      * the Android Keystore). Requires API 23+. Returns null if secure storage
-     * cannot be initialized — callers MUST check for null and report the error.
+     * cannot be initialized ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â callers MUST check for null and report the error.
      * The result is cached after the first call.
      */
     private SharedPreferences securePrefs() {
@@ -1221,7 +1241,7 @@ public class WailsBridge {
 
     // MARK: - Mobile features (Phase E: camera & background)
 
-    /** Capture a photo with the system camera. Result → "common:capture" event. */
+    /** Capture a photo with the system camera. Result ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ "common:capture" event. */
     public void capturePhoto(final String json) {
         mainHandler.post(() -> {
             if (activity instanceof MainActivity) {
@@ -1232,7 +1252,7 @@ public class WailsBridge {
         });
     }
 
-    /** Capture a video with the system camera. Result → "common:capture" event. */
+    /** Capture a video with the system camera. Result ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ "common:capture" event. */
     public void captureVideo(final String json) {
         mainHandler.post(() -> {
             if (activity instanceof MainActivity) {
