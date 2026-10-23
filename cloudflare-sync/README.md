@@ -170,7 +170,24 @@ D1/Analytics; lo usa la ruta `/usage` para mostrar el consumo. Se define como
 3. URI de redirección autorizado: `https://<tu-worker>.workers.dev/auth`.
 4. Copiá el **Client ID** a `GOOGLE_CLIENT_ID` en `wrangler.toml` y redesplegá.
 
-### 7. Probar
+### 7. Nube sin cuenta (alta y códigos de recuperación)
+
+La app puede crear un espacio nuevo sin Google, sin correo y sin tarjeta. La
+seguridad para volver a entrar son **6 códigos de un solo uso**:
+
+| Ruta | Cuerpo | Respuesta |
+| --- | --- | --- |
+| `POST /nube/nueva` | — | `{schoolKey, worker, codigos[]}` |
+| `POST /nube/recuperar` | `{codigo}` | `{schoolKey, worker}` |
+| `POST /nube/codigos` | header `X-School-Key` | `{codigos[]}` |
+
+- En KV solo queda el **SHA-256** de cada código (`recovery:<hash>`), nunca el
+  código en claro. Se muestran una sola vez.
+- Al recuperar, ese código se borra (un solo uso).
+- `/nube/codigos` invalida la tanda anterior y emite una nueva.
+- `/nube/recuperar` tiene un límite de 20 intentos por IP cada 10 minutos.
+
+### 8. Probar
 
 ```bash
 curl -X POST https://<tu-worker>.workers.dev/hello \
@@ -189,7 +206,7 @@ curl https://<tu-worker>.workers.dev/ping
 # → {"ok":true,"serverTime":"..."}
 ```
 
-### 8. (Opcional) Conectar la app
+### 9. (Opcional) Conectar la app
 
 ```bash
 node scripts/generate-key.mjs --url https://<tu-worker>.workers.dev
@@ -199,9 +216,9 @@ Genera `schooltracker-nube.key` en la raíz del repo: es el archivo que la app
 importa desde **Ajustes → General → ☁️ Nube D1 → Importar .key**. Lleva el
 `schoolKey` adentro: **es una credencial, no lo commitees**.
 
-> ⚠️ El frontend tiene la URL del worker hardcodeada en
-> `frontend/src/lib/cloudAuth.ts` (`DEFAULT_WORKER_URL`), que hoy apunta a la
-> instancia vieja. Hay que actualizarla a `https://<tu-worker>.workers.dev`.
+> ⚠️ El frontend tiene la URL del worker por defecto en
+> `frontend/src/lib/nubeSinCuenta.ts` (`WORKER_POR_DEFECTO`), que puede
+> sobreescribirse con `VITE_D1_WORKER_URL` en `frontend/.env`.
 
 ---
 
