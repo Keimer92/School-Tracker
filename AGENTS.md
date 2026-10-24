@@ -698,6 +698,25 @@ querer. La salida sigue existiendo, pero pide **dos toques seguidos** (menos de
 ⚠️ **`App.Quit()` NO cierra la app en Android**: `platformQuit()` es un no-op en
 `application_android.go`. Por eso existe `finish_app` y no se usa `App.Quit`.
 
+### Bloqueo de la app y escudo antitoques (Android)
+
+Tres capacidades nativas añadidas sobre el puente JNI:
+
+- **Permisos de notificaciones**: `SchoolTracker.requestNotificationPermission` /
+  `notificationPermissionStatus` (Android 13+). El frontend lo pide al entrar al
+  `WelcomePage` (una vez por instalación, guardado en `localStorage`) y desde la
+  tarjeta de Ajustes. Comandos: `gd_request_notification_permission`,
+  `notification_permission_status`.
+- **Bloqueo de la app** (PIN o patrón): `AppLock.java` guarda el secreto como
+  hash PBKDF2WithHmacSHA1 + sal en `SharedPreferences` privadas (nunca en claro),
+  con 5 intentos y bloqueo de 30 s con backoff. Comandos: `applock_status`,
+  `applock_set`, `applock_verify`, `applock_disable`. El frontend (`appLock.svelte.ts`,
+  `LockScreen.svelte`) bloquea al arrancar y al volver del segundo plano (gracia de
+  5 s) y permite configurarlo en Ajustes.
+- **Escudo antitoques** (`TouchShield.svelte`): overlay a pantalla completa que
+  bloquea todos los toques; se activa desde el botón de la barra superior y se
+  desbloquea deslizando una barra (gesto deliberado).
+
 ### Los assets de Android y `update:build-assets` (BOMBA)
 
 ⚠️ `wails3 task common:update:build-assets` **reescribe sin preguntar** los

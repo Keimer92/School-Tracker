@@ -1,73 +1,68 @@
-# Welcome to Your New Wails3 Project!
+# School Tracker (Go + Wails v3)
 
-Congratulations on generating your Wails3 application! This README will guide you through the next steps to get your project up and running.
+Aplicación de gestión escolar (años lectivos, colegios, grados, secciones,
+asignaturas, estudiantes, evaluaciones, asistencia e informes/PDF). Port a
+**Go + Wails v3** del proyecto original (Tauri 2 + Rust), reutilizando el
+frontend Svelte 5 y rediseñando la UI con estilo macOS.
 
-## Getting Started
+## Stack
 
-1. Navigate to your project directory in the terminal.
+- Shell: **Wails v3** (beta.34) sobre Go 1.26+
+- Frontend: **Svelte 5** (runes) + TypeScript + Vite 7
+- BD local: **SQLite** vía `modernc.org/sqlite` (Go puro, sin CGO)
+- Nube: Google Drive (OAuth) + Cloudflare D1 (sync bilateral)
+- Exportes: `jspdf`, `jspdf-autotable`, `exceljs` (100 % en el frontend)
+- Estilo: CSS puro con design tokens (`frontend/public/style.css`)
 
-2. To run your application in development mode, use the following command:
+## Comandos
 
-   ```
-   wails3 dev
-   ```
+```bash
+# Desarrollo (hot reload frontend + backend)
+wails3 task dev
 
-   This will start your application and enable hot-reloading for both frontend and backend changes.
+# Compilar para la plataforma actual
+wails3 build
 
-3. To build your application for production, use:
+# Ejecutar el binario compilado
+wails3 task run
 
-   ```
-   wails3 build
-   ```
+# Android (requiere Android SDK/NDK + JDK 17)
+wails3 task android:build
+wails3 task android:install
+wails3 task android:dev   # HMR con Vite en la PC
 
-   This will create a production-ready executable in the `build` directory.
+# Regenerar bindings TS tras tocar un servicio Go
+wails3 generate bindings -ts -clean=true
 
-## Exploring Wails3 Features
+# Chequeo de tipos del frontend
+cd frontend && npx svelte-check --tsconfig ./tsconfig.json
+```
 
-Now that you have your project set up, it's time to explore the features that Wails3 offers:
+## Estructura
 
-1. **Check out the examples**: The best way to learn is by example. Visit the `examples` directory in the `v3/examples` directory to see various sample applications.
+```
+school-tracker/
+├── main.go
+├── internal/        # db, d1, drive, platform, backup, android, api
+├── build/           # config de build por plataforma (incl. Android)
+└── frontend/
+    ├── public/style.css   # design system (tokens, light/dark)
+    ├── bindings/          # generado (no versionar)
+    └── src/               # Svelte 5 + TS
+```
 
-2. **Run an example**: To run any of the examples, navigate to the example's directory and use:
+## Funcionalidades destacadas (Android)
 
-   ```
-   go run .
-   ```
+- Permisos de notificaciones (Android 13+) solicitados al entrar al WelcomePage.
+- Bloqueo de la app con PIN o patrón (configurable en Ajustes), con auto-bloqueo al volver del segundo plano.
+- Escudo antitoques ("Bloquear toques" en la barra superior): bloquea la pantalla para evitar cambios accidentales; se desbloquea deslizando una barra.
+- Alarmas de asistencia, respaldo automático local, deep links (`schooltracker://`), respaldo a Descargas.
 
-   Note: Some examples may be under development during the alpha phase.
+## Convenciones
 
-3. **Explore the documentation**: Visit the [Wails3 documentation](https://v3.wails.io/) for in-depth guides and API references.
+- Identificadores y API en inglés; comentarios, docs y UI en español.
+- Estilo macOS obligatorio: tokens CSS, superficies translúcidas, modales con `portalToBody`, selectores propios (`SelectMac`), iconos SVG (sin emojis).
+- El repo original (`D:\Mis Proyectos\Tauri\School Tracker`) es referencia de solo lectura.
+- No se hacen commits desde el agente; los gestiona el usuario.
 
-4. **Join the community**: Have questions or want to share your progress? Join the [Wails Discord](https://discord.gg/JDdSxwjhGf) or visit the [Wails discussions on GitHub](https://github.com/wailsapp/wails/discussions).
-
-## Project Structure
-
-Take a moment to familiarize yourself with your project structure:
-
-- `frontend/`: Contains your frontend code (HTML, CSS, JavaScript/TypeScript)
-- `main.go`: The entry point of your Go backend
-- `app.go`: Define your application structure and methods here
-- `wails.json`: Configuration file for your Wails project
-
-## Next Steps
-
-1. Modify the frontend in the `frontend/` directory to create your desired UI.
-2. Add backend functionality in `main.go`.
-3. Use `wails3 dev` to see your changes in real-time.
-4. When ready, build your application with `wails3 build`.
-
-## Convencion Android (reportes)
-
-En el modo reporte de Android, los filtros y acciones siguen la convencion de
-AsistenciaPage:
-
-- Los dropdowns se renderizan con `FilterSelect` (mismo ancho/estilo que el
-  resto del riel), no con `SelectMac` suelto.
-- Sexo y las acciones principales (PDF, Vista Previa) comparten la misma fila
-  que Seccion cuando el riel tiene espacio disponible.
-- Los botones de accion usan `rail-btn` y ocupan el ancho disponible sin
-  saltar de fila.
-- Las exportaciones se guardan en `Downloads/School Tracker/...` mediante
-  `guardar_en_descargas`, sin abrir el chooser de compartir.
-
-Happy coding with Wails3! If you encounter any issues or have questions, don't hesitate to consult the documentation or reach out to the Wails community.
+Ver `AGENTS.md` y `PLAN_MIGRACION.md` para el detalle por fases, GOTCHAs y reglas del proyecto.
