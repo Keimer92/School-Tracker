@@ -85,7 +85,7 @@
   /** Canales de secciones de Configuración, para el acordeón del sidebar. */
   const SECCIONES_AJUSTES = $derived([
     // General primero.
-    { grupo: t('cfg.grupo.general'), items: [
+    { grupo: t('cfg.grupo.aplicacion'), items: [
       { id: 'general', label: t('cfg.sec.general'), icono: 'general', color: 'var(--primary-color)' },
       ...(isAndroid ? [{ id: 'notificaciones', label: t('cfg.sec.notificaciones'), icono: 'notificaciones', color: 'var(--primary-color)' }] : []),
     ]},

@@ -64,7 +64,7 @@
   }
   // Los grupos son claves de dominio (se usan para agrupar `s.grupo`); la
   // etiqueta visible va aparte en GRUPO_LABEL para poder traducirla.
-  const GRUPOS = ['Académico', 'Aplicación', 'Sistema'] as const;
+  const GRUPOS = ['Aplicación', 'Académico', 'Sistema'] as const;
 
   /* ------------------------------------------------------------------ *
    * Iconos SVG de las secciones (nada de emojis).
