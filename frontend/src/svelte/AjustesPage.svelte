@@ -493,7 +493,6 @@ import { appLock } from "../lib/appLock.svelte";
           <div class="cfg-block">
             <LanguagePicker />
           </div>
-        {/if}
         </section>
         </div>
       {/if}
@@ -548,7 +547,7 @@ import { appLock } from "../lib/appLock.svelte";
         {/if}
 
         <!-- CONFIGURACIÓN -->
-        {#if tabActual === "configuracion" || tabActual === "apariencia" || tabActual === "colores" || tabActual === "idioma" || tabActual === "bloqueo"}
+        {#if tabActual === "configuracion" || tabActual === "apariencia" || tabActual === "colores" || tabActual === "idioma" || tabActual === "bloqueo" || tabActual === "notificaciones"}
           <!-- Una tarjeta glass por bloque, con el padding de la propia tarjeta.
                Antes todo iba dentro de un `category-card` con `padding:2rem` y
                cada bloque con `padding:1.5rem`: en un teléfono quedaban ~200px
@@ -666,6 +665,7 @@ import { appLock } from "../lib/appLock.svelte";
               </div>
               <LanguagePicker />
             </div>
+        {/if}
           </section>
         {/if}
 
