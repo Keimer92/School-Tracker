@@ -251,6 +251,7 @@ import { appLock } from "../lib/appLock.svelte";
   async function submitLock() {
     if (lockBusy) return;
     lockBusy = true; lockError = '';
+    console.log('[applock] submitLock step=', lockStep, 'input=', lockInput.length, 'first=', lockFirst.length);
     try {
       if (lockStep === 'create') {
         if (lockFirst === '') {
@@ -259,7 +260,7 @@ import { appLock } from "../lib/appLock.svelte";
           lockBusy = false; return;
         }
         if (lockInput !== lockFirst) { lockError = t('applock.noCoincide'); lockFirst = ''; lockInput = ''; lockStep = 'create'; lockBusy = false; return; }
-        const r = await appLock.setCredential(lockMode, lockInput, '', lockRecovery);
+        const r = await appLock.setCredential(lockMode, lockInput, lockRecovery);
         if (!r.ok) { lockError = r.error ?? t('applock.errorGenerico'); }
         else { lockModalOpen = false; await bridge.emit('show-toast', { message: t('applock.activado'), type: 'success' }); }
       } else if (lockStep === 'disable') {
@@ -1280,11 +1281,11 @@ import { appLock } from "../lib/appLock.svelte";
   .lock-modal-overlay {
     position: fixed; inset: 0; z-index: 200000;
     display: flex; align-items: center; justify-content: center;
-    background: rgba(0,0,0,0.55); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+    background: rgba(0,0,0,0.7); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
   }
   .lock-modal {
     width: min(360px, 92vw); padding: 24px 20px; border-radius: var(--radius-lg);
-    background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-lg);
+    background: var(--bg-elevated); border: 1px solid var(--border); box-shadow: var(--shadow-lg);
     text-align: center; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
     display: flex; flex-direction: column; gap: 10px;
   }

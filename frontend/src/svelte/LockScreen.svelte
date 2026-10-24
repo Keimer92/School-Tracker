@@ -145,11 +145,11 @@
   .lock-overlay {
     position: fixed; inset: 0; z-index: 200000;
     display: flex; align-items: center; justify-content: center;
-    background: rgba(0,0,0,0.55); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+    background: rgba(0,0,0,0.7); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
   }
   .lock-card {
     width: min(360px, 92vw); padding: 28px 22px; border-radius: var(--radius-lg);
-    background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-lg);
+    background: var(--bg-elevated); border: 1px solid var(--border); box-shadow: var(--shadow-lg);
     text-align: center; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
   }
   .lock-icon { color: var(--primary-color); margin-bottom: 8px; }
