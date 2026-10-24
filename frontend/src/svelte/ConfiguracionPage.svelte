@@ -404,7 +404,7 @@
 {#if isAndroidMobile}
   <div class="page-container">
     {#if !activa}
-      <div style="padding:1rem;" bind:this={listaRef}>
+      <div style="padding:0.5rem 0.75rem;" bind:this={listaRef}>
         <h1 class="cfg-titulo">{t('cfg.titulo')}</h1>
         <div style="display:flex;flex-direction:column;gap:0.75rem;">
           {#each GRUPOS as grupo (grupo)}
