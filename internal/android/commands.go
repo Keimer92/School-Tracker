@@ -327,11 +327,21 @@ func AppLockStatus() (string, error) {
 }
 
 // AppLockSet habilita o cambia el bloqueo (tipo: "pin" o "pattern").
-func AppLockSet(tipo, secret, current string) (string, error) {
+func AppLockSet(tipo, secret, current, recovery string) (string, error) {
 	return callJavaRaw("appLockSet", mustJSON(map[string]any{
-		"type":    tipo,
-		"secret":  secret,
-		"current": current,
+		"type":     tipo,
+		"secret":   secret,
+		"current":  current,
+		"recovery": recovery,
+	}))
+}
+
+// AppLockResetWithRecovery restablece el bloqueo usando la palabra de recuperación.
+func AppLockResetWithRecovery(recovery, tipo, secret string) (string, error) {
+	return callJavaRaw("appLockResetWithRecovery", mustJSON(map[string]any{
+		"recovery": recovery,
+		"type":     tipo,
+		"secret":   secret,
 	}))
 }
 

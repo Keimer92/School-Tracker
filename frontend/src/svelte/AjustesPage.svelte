@@ -234,16 +234,17 @@ import { appLock } from "../lib/appLock.svelte";
     }
   }
   let lockMode = $state<'pin' | 'pattern'>('pin');
-  let lockStep = $state<'create' | 'confirm' | 'disable'>('create');
+  let lockStep = $state<'create' | 'confirm' | 'disable' | 'recover'>('create');
   let patternDragging = $state(false);
   let lockFirst = $state('');
   let lockInput = $state('');
+  let lockRecovery = $state('');
   let lockError = $state('');
   let lockBusy = $state(false);
 
-  function openLockModal(mode: 'create' | 'disable' = 'create') {
-    lockStep = mode === 'disable' ? 'disable' : 'create';
-    lockFirst = ''; lockInput = ''; lockError = '';
+  function openLockModal(mode: 'create' | 'disable' | 'recover' = 'create') {
+    lockStep = mode;
+    lockFirst = ''; lockInput = ''; lockRecovery = ''; lockError = '';
     lockModalOpen = true;
   }
 
@@ -258,13 +259,23 @@ import { appLock } from "../lib/appLock.svelte";
           lockBusy = false; return;
         }
         if (lockInput !== lockFirst) { lockError = t('applock.noCoincide'); lockFirst = ''; lockInput = ''; lockStep = 'create'; lockBusy = false; return; }
-        const r = await appLock.setCredential(lockMode, lockInput, '');
+        const r = await appLock.setCredential(lockMode, lockInput, '', lockRecovery);
         if (!r.ok) { lockError = r.error ?? t('applock.errorGenerico'); }
         else { lockModalOpen = false; await bridge.emit('show-toast', { message: t('applock.activado'), type: 'success' }); }
       } else if (lockStep === 'disable') {
         const r = await appLock.disable(lockInput);
         if (!r.ok) { lockError = r.error ?? t('applock.errorGenerico'); }
         else { lockModalOpen = false; await bridge.emit('show-toast', { message: t('applock.desactivado'), type: 'success' }); }
+      } else if (lockStep === 'recover') {
+        if (lockRecovery.trim() === '') { lockError = t('applock.recoveryRequired'); lockBusy = false; return; }
+        if (lockFirst === '') {
+          if (lockInput.length < 4) { lockError = t('applock.min'); lockBusy = false; return; }
+          lockFirst = lockInput; lockInput = ''; lockStep = 'confirm'; lockBusy = false; return;
+        }
+        if (lockInput !== lockFirst) { lockError = t('applock.noCoincide'); lockFirst = ''; lockInput = ''; lockStep = 'recover'; lockBusy = false; return; }
+        const r = await appLock.resetWithRecovery(lockRecovery, lockMode, lockInput);
+        if (!r.ok) { lockError = r.error ?? t('applock.errorGenerico'); }
+        else { lockModalOpen = false; await bridge.emit('show-toast', { message: t('applock.restablecido'), type: 'success' }); }
       }
     } catch (e) { lockError = String(e); }
     lockBusy = false;
@@ -601,6 +612,7 @@ import { appLock } from "../lib/appLock.svelte";
                   <button class="and-btn" onclick={() => { lockMode = appLock.type ?? 'pin'; openLockModal('create'); }} type="button">{t('applock.cambiar')}</button>
                   <button class="and-btn" onclick={() => appLock.lock()} type="button">{t('applock.bloquearAhora')}</button>
                 </div>
+                <button class="and-btn" onclick={() => { lockMode = appLock.type ?? 'pin'; openLockModal('recover'); }} type="button" style="margin-top:8px">{t('applock.olvide')}</button>
               {:else}
                 <div class="and-row">
                   <button class="and-btn" class:on={lockMode==='pin'} onclick={() => { lockMode='pin'; openLockModal('create'); }} type="button">{t('applock.usarPin')}</button>
@@ -662,7 +674,13 @@ import { appLock } from "../lib/appLock.svelte";
     <div use:portalToBody class="lock-modal-overlay" role="dialog" aria-modal="true">
       <div class="lock-modal">
         <h3>{lockStep === 'disable' ? t('applock.desactivar') : (lockStep === 'confirm' ? t('applock.confirmar') : t('applock.crear'))}</h3>
-        <p class="lock-modal-sub">{lockStep === 'confirm' ? t('applock.repite') : (lockStep === 'disable' ? t('applock.ingresaActual') : (lockMode === 'pin' ? t('applock.ingresaPin') : t('applock.ingresaPatron')))}</p>
+        <p class="lock-modal-sub">{lockStep === 'confirm' ? t('applock.repite') : (lockStep === 'disable' ? t('applock.ingresaActual') : (lockStep === 'recover' ? (lockFirst === '' ? t('applock.ingresaRecovery') : t('applock.repite')) : (lockMode === 'pin' ? t('applock.ingresaPin') : t('applock.ingresaPatron'))))}</p>
+        {#if lockStep === 'create' && lockFirst === ''}
+          <input class="lock-recovery-input" type="text" placeholder={t('applock.recoveryPlaceholder')} bind:value={lockRecovery} />
+        {/if}
+        {#if lockStep === 'recover' && lockFirst === ''}
+          <input class="lock-recovery-input" type="text" placeholder={t('applock.recoveryPlaceholder')} bind:value={lockRecovery} />
+        {/if}
         <div class="lock-modal-dots">
           {#each Array(Math.max(4, lockInput.length)) as _, i}
             <span class="dot" class:filled={i < lockInput.length}></span>
@@ -1258,4 +1276,34 @@ import { appLock } from "../lib/appLock.svelte";
     .cfg-card { padding: 0.85rem 0.9rem 0.95rem; }
     .pag-title { font-size: 20px; }
   }
+
+  .lock-modal-overlay {
+    position: fixed; inset: 0; z-index: 200000;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(0,0,0,0.55); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+  }
+  .lock-modal {
+    width: min(360px, 92vw); padding: 24px 20px; border-radius: var(--radius-lg);
+    background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-lg);
+    text-align: center; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .lock-modal h3 { margin: 0; font-size: 1.15rem; font-weight: 700; color: var(--text-primary); }
+  .lock-modal-sub { margin: 0; font-size: 0.85rem; color: var(--text-secondary); }
+  .lock-modal-dots { display: flex; justify-content: center; gap: 10px; }
+  .lock-modal-dots .dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--border); background: transparent; }
+  .lock-modal-dots .dot.filled { background: var(--primary-color); border-color: var(--primary-color); }
+  .lock-modal-err { color: var(--danger); font-size: 0.85rem; margin: 0; }
+  .lock-modal-hint { color: var(--text-secondary); font-size: 0.78rem; margin: 0; }
+  .lock-modal-actions { display: flex; gap: 8px; justify-content: center; }
+  .lock-recovery-input {
+    width: 100%; padding: 8px 10px; border-radius: var(--radius); border: 1px solid var(--border);
+    background: var(--bg-tertiary); color: var(--text-primary); font-size: 0.9rem;
+  }
+  .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 240px; margin: 0 auto; }
+  .key { height: 48px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--bg-tertiary); color: var(--text-primary); font-size: 1.3rem; font-weight: 600; cursor: pointer; }
+  .key:active { transform: scale(0.94); }
+  .pattern-grid { position: relative; width: 200px; height: 200px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; touch-action: none; }
+  .pdot { width: 100%; aspect-ratio: 1; border-radius: 50%; border: 2px solid var(--border); background: var(--bg-tertiary); cursor: pointer; }
+  .pdot.active { background: var(--primary-color); border-color: var(--primary-color); }
 </style>

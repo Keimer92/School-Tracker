@@ -77,7 +77,7 @@ public class AppLock {
         }
     }
 
-    public static String setEnabled(Context ctx, String type, String secret, String current) {
+    public static String setEnabled(Context ctx, String type, String secret, String current, String recovery) {
         SharedPreferences p = prefs(ctx);
         boolean enabled = p.getBoolean("enabled", false);
         if (enabled) {
@@ -100,14 +100,20 @@ public class AppLock {
         if (h.isEmpty()) {
             return "{\"ok\":false,\"error\":\"no se pudo generar el hash\"}";
         }
-        p.edit()
+        android.content.SharedPreferences.Editor ed = p.edit()
             .putBoolean("enabled", true)
             .putString("type", type)
             .putString("salt", b64(salt))
             .putString("hash", h)
             .putInt("attempts", 0)
-            .putLong("lockout_until", 0)
-            .apply();
+            .putLong("lockout_until", 0);
+        if (recovery != null && !recovery.trim().isEmpty()) {
+            byte[] rsalt = new byte[16];
+            new SecureRandom().nextBytes(rsalt);
+            ed.putString("recovery_salt", b64(rsalt));
+            ed.putString("recovery_hash", hash(recovery.trim().toLowerCase(), rsalt));
+        }
+        ed.apply();
         return "{\"ok\":true}";
     }
 
@@ -151,6 +157,38 @@ public class AppLock {
             return "{\"ok\":false,\"error\":\"codigo actual incorrecto\"}";
         }
         p.edit().clear().apply();
+        return "{\"ok\":true}";
+    }
+
+    public static String resetWithRecovery(Context ctx, String recovery, String type, String secret) {
+        SharedPreferences p = prefs(ctx);
+        String rhash = p.getString("recovery_hash", "");
+        byte[] rsalt = unb64(p.getString("recovery_salt", ""));
+        if (rhash.isEmpty() || !rhash.equals(hash(recovery == null ? "" : recovery.trim().toLowerCase(), rsalt))) {
+            return "{\"ok\":false,\"error\":\"palabra de recuperación incorrecta\"}";
+        }
+        // Reutiliza setEnabled validando con el código actual (que no tenemos);
+        // por eso se hace directo aquí.
+        if (type == null || (!type.equals("pin") && !type.equals("pattern"))) {
+            return "{\"ok\":false,\"error\":\"tipo inválido\"}";
+        }
+        if (secret == null || secret.length() < 4) {
+            return "{\"ok\":false,\"error\":\"código demasiado corto\"}";
+        }
+        byte[] salt = new byte[16];
+        new SecureRandom().nextBytes(salt);
+        String h = hash(secret, salt);
+        if (h.isEmpty()) {
+            return "{\"ok\":false,\"error\":\"no se pudo generar el hash\"}";
+        }
+        p.edit()
+            .putBoolean("enabled", true)
+            .putString("type", type)
+            .putString("salt", b64(salt))
+            .putString("hash", h)
+            .putInt("attempts", 0)
+            .putLong("lockout_until", 0)
+            .apply();
         return "{\"ok\":true}";
     }
 }

@@ -144,9 +144,12 @@ public class SchoolTracker {
                     return ok(AppLock.status(requireContext()));
                 case "appLockSet":
                     return ok(AppLock.setEnabled(requireContext(),
-                            in.optString("type", ""), in.optString("secret", ""), in.optString("current", "")));
+                            in.optString("type", ""), in.optString("secret", ""), in.optString("current", ""), in.optString("recovery", "")));
                 case "appLockVerify":
                     return ok(AppLock.verify(requireContext(), in.optString("secret", "")));
+                case "appLockResetWithRecovery":
+                    return ok(AppLock.resetWithRecovery(requireContext(),
+                            in.optString("recovery", ""), in.optString("type", ""), in.optString("secret", "")));
                 case "appLockDisable":
                     return ok(AppLock.disable(requireContext(), in.optString("secret", "")));
                 default:

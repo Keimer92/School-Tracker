@@ -55,10 +55,17 @@ export const appLock = {
     return r;
   },
 
-  async setCredential(t: LockType, secret: string, current: string): Promise<{ ok: boolean; error?: string }> {
-    const raw = await bridge.invoke<string>('applock_set', { type: t, secret, current });
+  async setCredential(t: LockType, secret: string, current: string, recovery: string = ''): Promise<{ ok: boolean; error?: string }> {
+    const raw = await bridge.invoke<string>('applock_set', { type: t, secret, current, recovery });
     const r = JSON.parse(raw) as { ok: boolean; error?: string };
     if (r.ok) { enabled = true; type = t; attemptsLeft = 5; lockoutSeconds = 0; }
+    return r;
+  },
+
+  async resetWithRecovery(recovery: string, t: LockType, secret: string): Promise<{ ok: boolean; error?: string }> {
+    const raw = await bridge.invoke<string>('applock_reset_with_recovery', { recovery, type: t, secret });
+    const r = JSON.parse(raw) as { ok: boolean; error?: string };
+    if (r.ok) { enabled = true; type = t; attemptsLeft = 5; lockoutSeconds = 0; locked = false; }
     return r;
   },
 

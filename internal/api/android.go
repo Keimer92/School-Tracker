@@ -240,14 +240,27 @@ func registerAndroid(s *Service) {
 
 	s.Register("applock_set", func(_ context.Context, args map[string]any) (any, error) {
 		var a struct {
-			Type    string `json:"type"`
-			Secret  string `json:"secret"`
-			Current string `json:"current"`
+			Type     string `json:"type"`
+			Secret   string `json:"secret"`
+			Current  string `json:"current"`
+			Recovery string `json:"recovery"`
 		}
 		if err := Decode(args, &a); err != nil {
 			return nil, err
 		}
-		return native.AppLockSet(a.Type, a.Secret, a.Current)
+		return native.AppLockSet(a.Type, a.Secret, a.Current, a.Recovery)
+	})
+
+	s.Register("applock_reset_with_recovery", func(_ context.Context, args map[string]any) (any, error) {
+		var a struct {
+			Recovery string `json:"recovery"`
+			Type     string `json:"type"`
+			Secret   string `json:"secret"`
+		}
+		if err := Decode(args, &a); err != nil {
+			return nil, err
+		}
+		return native.AppLockResetWithRecovery(a.Recovery, a.Type, a.Secret)
 	})
 
 	s.Register("applock_verify", func(_ context.Context, args map[string]any) (any, error) {
