@@ -60,7 +60,7 @@
 
   interface Seccion {
     id: string; label: string; icono: string; color: string; grupo: string;
-    cat?: CategoryConfig; contador?: string; soloAndroid?: boolean;
+    cat?: CategoryConfig; contador?: string; soloAndroid?: boolean; soloEscritorio?: boolean;
   }
   // Los grupos son claves de dominio (se usan para agrupar `s.grupo`); la
   // etiqueta visible va aparte en GRUPO_LABEL para poder traducirla.
@@ -141,13 +141,17 @@
     { id: 'colegios', label: t('cfg.sec.colegios'), icono: 'colegios', color: '#34d399', grupo: 'Académico', cat: CATEGORIES[3], contador: 'get_colegios' },
     { id: 'grados', label: t('cfg.sec.grados'), icono: 'grados', color: '#fb923c', grupo: 'Académico', cat: CATEGORIES[4], contador: 'get_grados' },
     { id: 'secciones', label: t('cfg.sec.secciones'), icono: 'secciones', color: '#a78bfa', grupo: 'Académico', cat: CATEGORIES[5], contador: 'get_secciones' },
-    { id: 'general', label: t('cfg.sec.general'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación' },
-    { id: 'notificaciones', label: t('cfg.sec.notificaciones'), icono: 'notificaciones', color: '#fbbf24', grupo: 'Aplicación', soloAndroid: true },
+    { id: 'general', label: t('cfg.sec.general'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación', soloEscritorio: true },
+     { id: 'apariencia', label: t('cfg.sec.apariencia'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación', soloAndroid: true },
+     { id: 'colores', label: t('cfg.sec.colores'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación', soloAndroid: true },
+     { id: 'notificaciones', label: t('cfg.sec.notificaciones'), icono: 'notificaciones', color: '#fbbf24', grupo: 'Aplicación', soloAndroid: true },
+     { id: 'idioma', label: t('cfg.sec.idioma'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación', soloAndroid: true },
+     { id: 'bloqueo', label: t('cfg.sec.bloqueo'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación', soloAndroid: true },
     { id: 'debug', label: t('cfg.sec.debug'), icono: 'debug', color: '#ef4444', grupo: 'Sistema' },
     { id: 'info', label: t('cfg.sec.info'), icono: 'info', color: '#a78bfa', grupo: 'Sistema' },
   ]);
 
-  const seccionesVisibles = $derived(SECCIONES.filter(s => !s.soloAndroid || isAndroid));
+  const seccionesVisibles = $derived(SECCIONES.filter(s => (!s.soloAndroid || isAndroid) && !(s.soloEscritorio && isAndroid)));
   /** Sección que se abre siempre que se entra a Configuración. */
   const SECCION_POR_DEFECTO = 'evaluaciones';
   // En escritorio se abre directamente la sección pedida (por defecto Notas):
