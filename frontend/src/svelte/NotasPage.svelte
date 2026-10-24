@@ -3506,8 +3506,13 @@ import { primerColegio } from "../lib/catalogo";
             del "cierre fantasma" (ese bug era del overlay, no del select) y
             ahorra el rodeo Filtros → elegir → Aplicar. El riel ocupa lo mismo
             que ocupaba el botón que abría el modal.
+
+            Tres columnas fijas: el riel del modo reporte va por la MISMA rejilla
+            que el del modo registrar y el de Asistencia (3 dropdowns por fila,
+            nunca 4). El default del FiltroRail es `auto-fit`, que en anchos
+            intermedios armaba filas de 4 y dejaba la última fila a medias.
           -->
-          <FiltroRail estilo="margin-bottom:0.3rem">
+          <FiltroRail estilo="margin-bottom:0.3rem;grid-template-columns:repeat(3,minmax(0,1fr))">
             {#if showAnoDropdown}
               <div title={t('rep.filtro.ano')} style="min-width:0">
                 <FilterSelect
