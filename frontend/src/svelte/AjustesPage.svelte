@@ -253,13 +253,13 @@ import { appLock } from "../lib/appLock.svelte";
     lockBusy = true; lockError = '';
     console.log('[applock] submitLock step=', lockStep, 'input=', lockInput.length, 'first=', lockFirst.length);
     try {
-      if (lockStep === 'create') {
+      if (lockStep === 'create' || lockStep === 'confirm') {
         if (lockFirst === '') {
           if (lockInput.length < 4) { lockError = t('applock.min'); lockBusy = false; return; }
           lockFirst = lockInput; lockInput = ''; lockStep = 'confirm';
           lockBusy = false; return;
         }
-        if (lockInput !== lockFirst) { lockError = t('applock.noCoincide'); lockFirst = ''; lockInput = ''; lockStep = 'create'; lockBusy = false; return; }
+        if (lockInput !== lockFirst) { console.warn('[applock] mismatch', JSON.stringify(lockInput), JSON.stringify(lockFirst)); lockError = t('applock.noCoincide'); lockFirst = ''; lockInput = ''; lockStep = 'create'; lockBusy = false; return; }
         const r = await appLock.setCredential(lockMode, lockInput, lockRecovery);
         console.log('[applock] setCredential result=', r);
         if (!r.ok) { lockError = r.error ?? t('applock.errorGenerico'); }
@@ -279,7 +279,7 @@ import { appLock } from "../lib/appLock.svelte";
         if (!r.ok) { lockError = r.error ?? t('applock.errorGenerico'); }
         else { lockModalOpen = false; await bridge.emit('show-toast', { message: t('applock.restablecido'), type: 'success' }); }
       }
-    } catch (e) { lockError = String(e); }
+    } catch (e) { console.error('[applock] submitLock threw:', e); lockError = String(e); }
     lockBusy = false;
   }
 
