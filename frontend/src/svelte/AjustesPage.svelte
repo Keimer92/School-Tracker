@@ -259,10 +259,10 @@ import { appLock } from "../lib/appLock.svelte";
           lockFirst = lockInput; lockInput = ''; lockStep = 'confirm';
           lockBusy = false; return;
         }
-        if (lockInput !== lockFirst) { console.warn('[applock] mismatch', JSON.stringify(lockInput), JSON.stringify(lockFirst)); lockError = t('applock.noCoincide'); lockFirst = ''; lockInput = ''; lockStep = 'create'; lockBusy = false; return; }
+        if (lockInput !== lockFirst) { console.warn('[applock] mismatch', JSON.stringify(lockInput), JSON.stringify(lockFirst)); lockError = t('applock.noCoincide'); void bridge.emit('show-toast', { message: t('applock.noCoincide'), type: 'error' }); lockFirst = ''; lockInput = ''; lockStep = 'create'; lockBusy = false; return; }
         const r = await appLock.setCredential(lockMode, lockInput, lockRecovery);
         console.log('[applock] setCredential result=', r);
-        if (!r.ok) { lockError = r.error ?? t('applock.errorGenerico'); }
+        if (!r.ok) { lockError = r.error ?? t('applock.errorGenerico'); void bridge.emit('show-toast', { message: lockError, type: 'error' }); }
         else { lockModalOpen = false; lockFirst = ''; lockInput = ''; await bridge.emit('show-toast', { message: t('applock.activado'), type: 'success' }); }
       } else if (lockStep === 'disable') {
         const r = await appLock.disable(lockInput);
@@ -286,9 +286,6 @@ import { appLock } from "../lib/appLock.svelte";
   function onLockDigit(d: string) {
     if (lockInput.length >= 6) return;
     lockInput += d;
-    if (lockInputType === 'pin' && lockInput.length >= 4) {
-      void submitLock();
-    }
   }
   function onLockBack() { lockInput = lockInput.slice(0, -1); }
 
