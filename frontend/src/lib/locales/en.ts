@@ -2145,4 +2145,7 @@ to print. It is saved in Documents/SchoolTrackerPro/Instruments.`,
   'shield.boton': 'Block touches',
   'shield.deslizar': 'Slide to unlock',
   'comun.aceptar': 'Accept',
+  'ajustes.notif.activadas': 'Notifications enabled',
+  'ajustes.notif.desactivadas': 'Notifications disabled',
+  'ajustes.notif.abrirAjustes': 'Open system settings',
 } as const;

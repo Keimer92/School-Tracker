@@ -349,6 +349,21 @@ func AppLockDisable(secret string) (string, error) {
 	}))
 }
 
+// NotificationEnabled informa si las notificaciones están habilitadas.
+func NotificationEnabled() (bool, error) {
+	v, err := callJavaRaw("notificationEnabled", "{}")
+	if err != nil {
+		return false, err
+	}
+	return v == "true", nil
+}
+
+// OpenNotificationSettings abre los ajustes de notificaciones del sistema.
+func OpenNotificationSettings() error {
+	_, err := callJavaRaw("openNotificationSettings", "{}")
+	return err
+}
+
 // TakeLastDriveTokenResult devuelve el resultado (JSON) de la última
 // solicitud de credencial de Drive.
 func TakeLastDriveTokenResult() (string, error) {

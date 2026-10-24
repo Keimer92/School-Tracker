@@ -136,6 +136,10 @@ public class SchoolTracker {
                     return ok(requestNotificationPermission(in));
                 case "notificationPermissionStatus":
                     return ok(notificationPermissionStatus());
+                case "notificationEnabled":
+                    return ok(String.valueOf(notificationEnabled()));
+                case "openNotificationSettings":
+                    return ok(openNotificationSettings());
                 case "appLockStatus":
                     return ok(AppLock.status(requireContext()));
                 case "appLockSet":
@@ -210,6 +214,35 @@ public class SchoolTracker {
             return "denied_permanently";
         }
         return asked ? "denied" : "prompt";
+    }
+
+    private static boolean notificationEnabled() {
+        if (android.os.Build.VERSION.SDK_INT < 33) {
+            return true;
+        }
+        Context ctx = requireContext();
+        return ctx.checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    private static String openNotificationSettings() {
+        Activity act = requireActivity();
+        act.runOnUiThread(() -> {
+            try {
+                android.content.Intent intent = new android.content.Intent();
+                if (android.os.Build.VERSION.SDK_INT >= 26) {
+                    intent.setAction(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                    intent.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, act.getPackageName());
+                } else {
+                    intent.setAction(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                    intent.setData(android.net.Uri.parse("package:" + act.getPackageName()));
+                }
+                act.startActivity(intent);
+            } catch (Throwable t) {
+                Log.e(TAG, "openNotificationSettings fallo: " + t);
+            }
+        });
+        return "";
     }
 
     /**

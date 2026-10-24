@@ -223,6 +223,17 @@ func registerAndroid(s *Service) {
 		return native.NotificationPermissionStatus()
 	})
 
+	s.Register("notification_enabled", func(_ context.Context, _ map[string]any) (any, error) {
+		return native.NotificationEnabled()
+	})
+
+	s.Register("open_notification_settings", func(_ context.Context, _ map[string]any) (any, error) {
+		if err := native.OpenNotificationSettings(); err != nil {
+			return nil, err
+		}
+		return nil, nil
+	})
+
 	s.Register("applock_status", func(_ context.Context, _ map[string]any) (any, error) {
 		return native.AppLockStatus()
 	})

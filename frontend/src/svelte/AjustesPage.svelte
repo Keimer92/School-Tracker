@@ -169,6 +169,7 @@ import { appLock } from "../lib/appLock.svelte";
   // de retorno del `onMount` (Svelte lo invoca al destruír el componente).
   onMount(() => {
     bridge.invoke<{ id: string; nombre: string; color: string; minimo: number }[]>("get_grade_configs").then(d => gradeConfigs = d).catch(e => console.error("Error fetching grade configs:", e));
+    void refrescarNotif();
     // La ruta de la BD la carga DebugPage por su cuenta (solo la usa esa sección).
     // Cargar configuraciones desde la tabla syncronizable
     loadAppSettings()
@@ -216,6 +217,22 @@ import { appLock } from "../lib/appLock.svelte";
 
   // ---- Bloqueo de la app (PIN/patrón) ----
   let lockModalOpen = $state(false);
+  let notifEnabled = $state(false);
+
+  async function refrescarNotif() {
+    try { notifEnabled = await bridge.invoke<boolean>('notification_enabled'); } catch { notifEnabled = false; }
+  }
+  async function toggleNotificaciones() {
+    if (!notifEnabled) {
+      try { await bridge.invoke('gd_request_notification_permission'); } catch {}
+      await refrescarNotif();
+      if (!notifEnabled) {
+        try { await bridge.invoke('open_notification_settings'); } catch {}
+      }
+    } else {
+      try { await bridge.invoke('open_notification_settings'); } catch {}
+    }
+  }
   let lockMode = $state<'pin' | 'pattern'>('pin');
   let lockStep = $state<'create' | 'confirm' | 'disable'>('create');
   let patternDragging = $state(false);
@@ -267,10 +284,11 @@ import { appLock } from "../lib/appLock.svelte";
     if (!lockInput.includes(String(i))) lockInput += String(i);
   }
   function startPatternLock(e: PointerEvent) {
+    if (!patternDragging) { lockInput = ''; }
     patternDragging = true;
     const t = e.target as HTMLElement;
     const idx = t?.dataset?.idx;
-    if (idx != null) { lockInput = String(idx); }
+    if (idx != null && !lockInput.includes(idx)) { lockInput += idx; }
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
   }
   function movePatternLock(e: PointerEvent) {
@@ -600,7 +618,12 @@ import { appLock } from "../lib/appLock.svelte";
                   <p>{t("ajustes.notif.desc")}</p>
                 </div>
               </div>
-              <button class="and-btn" onclick={pedirPermisoNotificaciones} type="button">{t("ajustes.notif.activar")}</button>
+              <div class="and-row">
+                <span class="and-hex">{notifEnabled ? t('ajustes.notif.activadas') : t('ajustes.notif.desactivadas')}</span>
+                <button class="and-btn" onclick={toggleNotificaciones} type="button">
+                  {notifEnabled ? t('ajustes.notif.abrirAjustes') : t('ajustes.notif.activar')}
+                </button>
+              </div>
             </div>
 
             <!-- Idioma (también en WelcomePage: debe elegirse ANTES de entrar) -->

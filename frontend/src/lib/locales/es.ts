@@ -2166,6 +2166,10 @@ imprimir. Se guarda en Documentos/SchoolTrackerPro/Instrumentos.`,
   'applock.patronHint': 'Conecta al menos 4 puntos',
   'applock.patternMin': 'Mínimo 4 puntos',
 
+  'ajustes.notif.activadas': 'Notificaciones activadas',
+  'ajustes.notif.desactivadas': 'Notificaciones desactivadas',
+  'ajustes.notif.abrirAjustes': 'Abrir ajustes del sistema',
+
   'shield.titulo': 'Pantalla protegida',
   'shield.sub': 'Los toques están bloqueados para evitar cambios accidentales.',
   'shield.boton': 'Bloquear toques',
