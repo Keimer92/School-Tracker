@@ -2,6 +2,7 @@
   import { portalToBody } from '../lib/portalToBody';
   import { registerBackHandler } from '../lib/androidBack';
   import { appLock } from '../lib/appLock.svelte';
+  import { bridge } from '../lib/bridge';
   import { t } from '../lib/i18n.svelte';
 
   let pin = $state('');
@@ -34,6 +35,7 @@
     if (r.ok) { pin = ''; }
     else {
       error = t('applock.error', { n: r.attemptsLeft });
+      void bridge.emit('show-toast', { message: error, type: 'error' });
       pin = '';
       appLock.lockoutSeconds = r.lockoutSeconds;
     }
@@ -81,6 +83,7 @@
     if (r.ok) { pattern = []; }
     else {
       error = t('applock.error', { n: r.attemptsLeft });
+      void bridge.emit('show-toast', { message: error, type: 'error' });
       pattern = [];
       appLock.lockoutSeconds = r.lockoutSeconds;
     }
