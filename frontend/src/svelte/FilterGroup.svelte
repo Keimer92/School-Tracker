@@ -12,7 +12,7 @@
     flex?: string;
   } = $props();
 
-  let defaultFlex = $derived(isMobile ? '1 1 40%' : '0 1 auto');
+  let defaultFlex = $derived(isMobile ? '1 1 30%' : '0 1 auto');
 </script>
 
 <div class="fg-group" style="gap: {isMobile ? '0' : '2px'}; flex: {flex || defaultFlex};">
