@@ -4317,7 +4317,7 @@ import { primerColegio } from "../lib/catalogo";
 
     <!-- Mobile: Student List Modal -->
     {#if isMobile && showStudentList}
-      <div style="position: fixed; inset: 0; z-index: 99999; display: flex; align-items: flex-end; justify-content: center;">
+      <div style="position: fixed; inset: 0; z-index: 200000; display: flex; align-items: flex-end; justify-content: center;">
         <div onclick={() => showStudentList = false} style="position: absolute; inset: 0; background: var(--modal-overlay); backdrop-filter: blur(4px);"></div>
         <div style="position: relative; background: var(--bg-elevated); border: 1px solid var(--border); border-bottom: none; border-radius:var(--radius-lg) var(--radius-lg) 0 0; width: 100%; max-height: 70vh; display: flex; flex-direction: column; box-shadow:var(--shadow-lg);">
           <div style="padding: 1rem 1rem 0.5rem; border-bottom: 1px solid var(--border-light); display: flex; justify-content: space-between; align-items: center; flex-shrink: 0;">
@@ -4774,7 +4774,7 @@ import { primerColegio } from "../lib/catalogo";
 
     <!-- Distribuir Modal -->
     {#if showDistribuirModal}
-      <div class="distribuir-wrap" style="position: fixed; inset: 0; z-index: 99999; display: flex; align-items: center; justify-content: center; padding: 1rem;">
+      <div class="distribuir-wrap" style="position: fixed; inset: 0; z-index: 200000; display: flex; align-items: center; justify-content: center; padding: calc(env(safe-area-inset-top, 0px) + 60px) 1rem 1rem;">
         <div onclick={() => showDistribuirModal = false} style="position: absolute; inset: 0; background: var(--modal-overlay); backdrop-filter: blur(4px);"></div>
         <div class="distribuir-modal" style="position: relative; background: var(--bg-elevated); border: 1px solid color-mix(in srgb, var(--primary-color) 25%, transparent); border-radius:var(--radius-lg); padding: 0.75rem; width: min(1240px, 98vw); max-height: 94vh; display: flex; flex-direction: column; box-shadow: 0 25px 60px -12px var(--modal-overlay);">
           <div style="display: flex; align-items: flex-start; gap: 0.75rem; margin-bottom: 0.5rem;">
@@ -4964,7 +4964,7 @@ import { primerColegio } from "../lib/catalogo";
 
     <!-- Instrumentos de evaluación -->
     {#if showInstrumentosModal}
-      <div style="position: fixed; inset: 0; z-index: 99999; display: flex; align-items: center; justify-content: center; padding: 1rem;">
+      <div style="position: fixed; inset: 0; z-index: 200000; display: flex; align-items: center; justify-content: center; padding: calc(env(safe-area-inset-top, 0px) + 60px) 1rem 1rem;">
         <div onclick={() => showInstrumentosModal = false} style="position: absolute; inset: 0; background: var(--modal-overlay); backdrop-filter: blur(4px);"></div>
         <div style="position: relative; background: var(--bg-elevated); border: 1px solid color-mix(in srgb, var(--info) 25%, transparent); border-radius:var(--radius-lg); width: min(560px, 94vw); max-height: 88vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 60px -12px var(--modal-overlay);">
           <div style="display: flex; align-items: center; justify-content: space-between; padding: 1.25rem 1.75rem; border-bottom: 1px solid var(--border); flex-shrink: 0;">
@@ -5033,7 +5033,7 @@ import { primerColegio } from "../lib/catalogo";
 
     <!-- Delete Modal -->
     {#if showDeleteModal}
-      <div style="position: fixed; inset: 0; z-index: 99999; display: flex; align-items: center; justify-content: center; padding: 1rem;">
+      <div style="position: fixed; inset: 0; z-index: 200000; display: flex; align-items: center; justify-content: center; padding: calc(env(safe-area-inset-top, 0px) + 60px) 1rem 1rem;">
         <div onclick={() => showDeleteModal = false} style="position: absolute; inset: 0; background: var(--modal-overlay); backdrop-filter: blur(4px);"></div>
         <div style="position: relative; background: var(--bg-elevated); border: 1px solid color-mix(in srgb, var(--danger) 25%, transparent); border-radius:var(--radius-lg); padding: 2rem; max-width: 520px; width: 100%; box-shadow:var(--shadow-lg);">
           <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.5rem;">
