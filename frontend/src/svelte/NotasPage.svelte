@@ -3571,9 +3571,8 @@ import { primerColegio } from "../lib/catalogo";
                 onChange={(v) => { repSelectedAsignatura = Number(v); }}
                 options={repAsignaturas.map(a => ({ id: a.id, nombre: a.nombre }))} />
             </div>
-          </FiltroRail>
-          <AccionesRail estilo="margin-bottom:0.3rem">
-            {#if !repIsAndroid}
+            <AccionesRail estilo="grid-column:span 2;min-width:0">
+              {#if !repIsAndroid}
               <button onclick={handlePrintWithIframe} disabled={repEstudiantes.length === 0 || repLoading}
                 style="height:42px;padding:0 0.4rem;font-size:0.75rem;background:var(--success);color:#fff;border:none;border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;gap:4px;font-weight:700;cursor:{repEstudiantes.length === 0 || repLoading ? 'default' : 'pointer'};transition:all 0.2s ease;box-shadow:0 4px 14px color-mix(in srgb, var(--success) 40%, transparent);flex-shrink:0;white-space:nowrap;opacity:{repEstudiantes.length === 0 || repLoading ? 0.7 : 1}"
                 title={t('inf.btn.imprimir')}>
@@ -3601,7 +3600,8 @@ import { primerColegio } from "../lib/catalogo";
               {exportandoMasivo ? progresoMasivo : t('rep.btn.todo')}
             </button>
             {@render botonCopiar(true)}
-          </AccionesRail>
+            </AccionesRail>
+          </FiltroRail>
         {:else}
         <FilterContainer isMobile={repIsMobile} style="padding:0.5rem">
           <!-- El modo va PRIMERO: es lo que define si esta barra reporta o
