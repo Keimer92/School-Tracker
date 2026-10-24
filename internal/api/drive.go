@@ -14,6 +14,8 @@ import (
 	"log"
 
 	"schooltracker/internal/drive"
+
+	native "schooltracker/internal/android"
 )
 
 // registerDrive registra los comandos de Drive/OAuth.
@@ -256,8 +258,12 @@ func registerDrive(s *Service) {
 	// En Windows no hace falta permiso (no hay notificaciones nativas).
 	// TODO(Fase 5): pedir POST_NOTIFICATIONS en Android 13+.
 	s.Register("gd_request_notification_permission", func(_ context.Context, _ map[string]any) (any, error) {
-		log.Printf("[Notificación] permiso de notificaciones: no-op en Windows")
-		return nil, nil
+		status, err := native.RequestNotificationPermission()
+		if err != nil {
+			log.Printf("[Notificación] permiso de notificaciones: %v (no-Android)", err)
+			return "unsupported", nil
+		}
+		return status, nil
 	})
 
 	// -----------------------------------------------------------------

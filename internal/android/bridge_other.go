@@ -18,3 +18,7 @@ var ErrNoAndroid = errors.New(
 func callJava(method, payload string) (string, error) {
 	return "", ErrNoAndroid
 }
+
+// (stubs for the new helpers are unnecessary: commands.go calls callJava,
+// which returns ErrNoAndroid on desktop, so they fail with the standard
+// message and the frontend, which only invokes them on Android, never notices.)

@@ -1,9 +1,11 @@
 <script lang="ts">
   import { onMount, onDestroy } from "svelte";
   import { bridge } from "../lib/bridge";
+import { portalToBody } from "../lib/portalToBody";
   import { onDataChange } from "../lib/autoSync";
   import { registerBackHandler } from "../lib/androidBack";
   import { loadAppSettings, saveAppSettings, getAppSettings, onAppSettingsChange } from "../lib/appSettings";
+import { appLock } from "../lib/appLock.svelte";
   import { PRESET_COLORS } from "../lib/presetsColor";
   import { ACCENT_PRESETS, applyAccentColor, DEFAULT_ACCENT, type AccentId } from "../lib/theme";
   import {
@@ -38,6 +40,7 @@
     globo: SVG('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.4 2.4 3.6 5.4 3.6 8.5s-1.2 6.1-3.6 8.5c-2.4-2.4-3.6-5.4-3.6-8.5S9.6 5.9 12 3.5z"/>'),
     marcador: SVG('<path d="M16.6 3.9 20 7.3 8.6 18.7 4 20l1.3-4.6z"/><path d="m14.6 5.9 3.5 3.5"/>'),
     apariencia: SVG('<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z"/>'),
+    candado: SVG('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
   };
 
   // `$derived` y no `const`: las etiquetas salen de `t()`, que lee el rune
@@ -210,6 +213,74 @@
       await bridge.emit("show-toast", { message: t("ajustes.notif.error", { msg: String(e) }), type: "error" });
     }
   }
+
+  // ---- Bloqueo de la app (PIN/patrón) ----
+  let lockModalOpen = $state(false);
+  let lockMode = $state<'pin' | 'pattern'>('pin');
+  let lockStep = $state<'create' | 'confirm' | 'disable'>('create');
+  let patternDragging = $state(false);
+  let lockFirst = $state('');
+  let lockInput = $state('');
+  let lockError = $state('');
+  let lockBusy = $state(false);
+
+  function openLockModal(mode: 'create' | 'disable' = 'create') {
+    lockStep = mode === 'disable' ? 'disable' : 'create';
+    lockFirst = ''; lockInput = ''; lockError = '';
+    lockModalOpen = true;
+  }
+
+  async function submitLock() {
+    if (lockBusy) return;
+    lockBusy = true; lockError = '';
+    try {
+      if (lockStep === 'create') {
+        if (lockFirst === '') {
+          if (lockInput.length < 4) { lockError = t('applock.min'); lockBusy = false; return; }
+          lockFirst = lockInput; lockInput = ''; lockStep = 'confirm';
+          lockBusy = false; return;
+        }
+        if (lockInput !== lockFirst) { lockError = t('applock.noCoincide'); lockFirst = ''; lockInput = ''; lockStep = 'create'; lockBusy = false; return; }
+        const r = await appLock.setCredential(lockMode, lockInput, '');
+        if (!r.ok) { lockError = r.error ?? t('applock.errorGenerico'); }
+        else { lockModalOpen = false; await bridge.emit('show-toast', { message: t('applock.activado'), type: 'success' }); }
+      } else if (lockStep === 'disable') {
+        const r = await appLock.disable(lockInput);
+        if (!r.ok) { lockError = r.error ?? t('applock.errorGenerico'); }
+        else { lockModalOpen = false; await bridge.emit('show-toast', { message: t('applock.desactivado'), type: 'success' }); }
+      }
+    } catch (e) { lockError = String(e); }
+    lockBusy = false;
+  }
+
+  function onLockDigit(d: string) {
+    if (lockInput.length >= 6) return;
+    lockInput += d;
+  }
+  function onLockBack() { lockInput = lockInput.slice(0, -1); }
+
+  const lockInputType = $derived(lockStep === 'disable' ? (appLock.type ?? 'pin') : lockMode);
+
+  function onPatternDot(i: number) {
+    if (patternDragging) return;
+    // manual tap fallback: append if not present
+    if (!lockInput.includes(String(i))) lockInput += String(i);
+  }
+  function startPatternLock(e: PointerEvent) {
+    patternDragging = true;
+    const t = e.target as HTMLElement;
+    const idx = t?.dataset?.idx;
+    if (idx != null) { lockInput = String(idx); }
+    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+  }
+  function movePatternLock(e: PointerEvent) {
+    if (!patternDragging) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
+    const idx = el?.dataset?.idx;
+    if (idx == null) return;
+    if (!lockInput.includes(idx)) lockInput += idx;
+  }
+  function endPatternLock() { patternDragging = false; }
 
 
 </script>
@@ -496,6 +567,30 @@
               <ColorPickerSexo colorM={sexoMColor} colorF={sexoFColor} onChange={handleUpdateSexoColor} compacto />
             </div>
 
+            <!-- Bloqueo de la app (PIN/patrón) — solo Android -->
+            <div class="and-card">
+              <div class="and-head">
+                <span class="and-head-icon" style="--c: var(--primary-color)">{@html ICON.candado ?? ''}</span>
+                <div class="and-head-text">
+                  <h4>{t('applock.tituloAjustes')}</h4>
+                  <p>{t('applock.desc')}</p>
+                </div>
+              </div>
+              {#if appLock.enabled}
+                <p class="and-hex">{t('applock.tipo')}: {appLock.type === 'pin' ? t('applock.pin') : t('applock.patron')}</p>
+                <div class="and-row">
+                  <button class="and-btn" onclick={() => openLockModal('disable')} type="button">{t('applock.desactivar')}</button>
+                  <button class="and-btn" onclick={() => { lockMode = appLock.type ?? 'pin'; openLockModal('create'); }} type="button">{t('applock.cambiar')}</button>
+                  <button class="and-btn" onclick={() => appLock.lock()} type="button">{t('applock.bloquearAhora')}</button>
+                </div>
+              {:else}
+                <div class="and-row">
+                  <button class="and-btn" class:on={lockMode==='pin'} onclick={() => { lockMode='pin'; openLockModal('create'); }} type="button">{t('applock.usarPin')}</button>
+                  <button class="and-btn" class:on={lockMode==='pattern'} onclick={() => { lockMode='pattern'; openLockModal('create'); }} type="button">{t('applock.usarPatron')}</button>
+                </div>
+              {/if}
+            </div>
+
             <!-- Notificaciones de asistencia (solo Android, AlarmManager) -->
             <div class="and-card">
               <div class="and-head">
@@ -537,6 +632,43 @@
         {/if}
 
   </div>
+    </div>
+  {/if}
+
+  {#if lockModalOpen}
+    <div use:portalToBody class="lock-modal-overlay" role="dialog" aria-modal="true">
+      <div class="lock-modal">
+        <h3>{lockStep === 'disable' ? t('applock.desactivar') : (lockStep === 'confirm' ? t('applock.confirmar') : t('applock.crear'))}</h3>
+        <p class="lock-modal-sub">{lockStep === 'confirm' ? t('applock.repite') : (lockStep === 'disable' ? t('applock.ingresaActual') : (lockMode === 'pin' ? t('applock.ingresaPin') : t('applock.ingresaPatron')))}</p>
+        <div class="lock-modal-dots">
+          {#each Array(Math.max(4, lockInput.length)) as _, i}
+            <span class="dot" class:filled={i < lockInput.length}></span>
+          {/each}
+        </div>
+        {#if lockInputType === 'pin'}
+          <div class="keypad">
+            {#each ['1','2','3','4','5','6','7','8','9','','0','⌫'] as k}
+              {#if k === ''}<span></span>
+              {:else if k === '⌫'}<button type="button" class="key" onclick={onLockBack}>⌫</button>
+              {:else}<button type="button" class="key" onclick={() => onLockDigit(k)}>{k}</button>{/if}
+            {/each}
+          </div>
+        {:else}
+          <div class="pattern-grid" onpointerup={endPatternLock} onpointerleave={endPatternLock}>
+            {#each Array(9) as _, i}
+              <button type="button" class="pdot" class:active={lockInput.includes(String(i))} data-idx={i}
+                onpointerdown={startPatternLock} onpointermove={movePatternLock} onclick={() => onPatternDot(i)}></button>
+            {/each}
+          </div>
+          <button type="button" class="and-btn" onclick={() => { lockInput = ''; }} style="margin-top:8px">{t('comun.cancelar')}</button>
+          <p class="lock-modal-hint">{t('applock.patronHint')}</p>
+        {/if}
+        {#if lockError}<p class="lock-modal-err">{lockError}</p>{/if}
+        <div class="lock-modal-actions">
+          <button type="button" class="and-btn" onclick={() => { lockModalOpen = false; }}>{t('comun.cancelar')}</button>
+          <button type="button" class="and-btn" onclick={submitLock} disabled={lockBusy}>{t('comun.aceptar')}</button>
+        </div>
+      </div>
     </div>
   {/if}
 

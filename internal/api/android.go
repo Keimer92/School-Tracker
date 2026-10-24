@@ -213,6 +213,52 @@ func registerAndroid(s *Service) {
 		return native.TakeLastDriveTokenResult()
 	})
 
+	// --- 3b. Permisos de notificaciones y bloqueo de la app (Android) --------
+	//
+	// `gd_request_notification_permission` se registra en `drive.go` (no-op en
+	// escritorio); acá sumamos el estado y el bloqueo de la app, que solo
+	// tienen sentido en Android.
+
+	s.Register("notification_permission_status", func(_ context.Context, _ map[string]any) (any, error) {
+		return native.NotificationPermissionStatus()
+	})
+
+	s.Register("applock_status", func(_ context.Context, _ map[string]any) (any, error) {
+		return native.AppLockStatus()
+	})
+
+	s.Register("applock_set", func(_ context.Context, args map[string]any) (any, error) {
+		var a struct {
+			Type    string `json:"type"`
+			Secret  string `json:"secret"`
+			Current string `json:"current"`
+		}
+		if err := Decode(args, &a); err != nil {
+			return nil, err
+		}
+		return native.AppLockSet(a.Type, a.Secret, a.Current)
+	})
+
+	s.Register("applock_verify", func(_ context.Context, args map[string]any) (any, error) {
+		var a struct {
+			Secret string `json:"secret"`
+		}
+		if err := Decode(args, &a); err != nil {
+			return nil, err
+		}
+		return native.AppLockVerify(a.Secret)
+	})
+
+	s.Register("applock_disable", func(_ context.Context, args map[string]any) (any, error) {
+		var a struct {
+			Secret string `json:"secret"`
+		}
+		if err := Decode(args, &a); err != nil {
+			return nil, err
+		}
+		return native.AppLockDisable(a.Secret)
+	})
+
 	// --- 3. Comandos que usan la API de Wails --------------------------------
 
 	// set_orientation, set_keep_screen_awake, gd_battery_status y

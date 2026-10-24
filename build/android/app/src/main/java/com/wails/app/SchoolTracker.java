@@ -132,6 +132,19 @@ public class SchoolTracker {
                     return ok(finishApp());
                 case "configureLocalBackup":
                     return ok(configureLocalBackup(in));
+                case "requestNotificationPermission":
+                    return ok(requestNotificationPermission(in));
+                case "notificationPermissionStatus":
+                    return ok(notificationPermissionStatus());
+                case "appLockStatus":
+                    return ok(AppLock.status(requireContext()));
+                case "appLockSet":
+                    return ok(AppLock.setEnabled(requireContext(),
+                            in.optString("type", ""), in.optString("secret", ""), in.optString("current", "")));
+                case "appLockVerify":
+                    return ok(AppLock.verify(requireContext(), in.optString("secret", "")));
+                case "appLockDisable":
+                    return ok(AppLock.disable(requireContext(), in.optString("secret", "")));
                 default:
                     return error("metodo desconocido: " + method);
             }
@@ -157,6 +170,46 @@ public class SchoolTracker {
         int intervaloMin = in.optInt("intervaloMin", LocalBackupPrefs.DEFAULT_INTERVALO_MIN);
         LocalBackupScheduler.configure(requireActivity(), activo, intervaloMin);
         return "";
+    }
+
+    private static final int NOTIF_PERM_RC = 4242;
+    private static final String PREFS_NOTIF = "schooltracker_notif";
+
+    private static String requestNotificationPermission(JSONObject in) {
+        if (android.os.Build.VERSION.SDK_INT < 33) {
+            return "granted";
+        }
+        Activity act = requireActivity();
+        if (act.checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            return "granted";
+        }
+        act.getSharedPreferences(PREFS_NOTIF, Context.MODE_PRIVATE).edit().putBoolean("asked", true).apply();
+        act.runOnUiThread(() -> {
+            try {
+                act.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, NOTIF_PERM_RC);
+            } catch (Throwable t) {
+                Log.e(TAG, "requestPermissions fallo: " + t);
+            }
+        });
+        return "prompt";
+    }
+
+    private static String notificationPermissionStatus() {
+        if (android.os.Build.VERSION.SDK_INT < 33) {
+            return "granted";
+        }
+        Context ctx = requireContext();
+        if (ctx.checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            return "granted";
+        }
+        boolean asked = ctx.getSharedPreferences(PREFS_NOTIF, Context.MODE_PRIVATE).getBoolean("asked", false);
+        Activity act = requireActivity();
+        if (asked && !act.shouldShowRequestPermissionRationale("android.permission.POST_NOTIFICATIONS")) {
+            return "denied_permanently";
+        }
+        return asked ? "denied" : "prompt";
     }
 
     /**

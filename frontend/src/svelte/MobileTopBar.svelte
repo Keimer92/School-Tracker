@@ -25,6 +25,7 @@
   import { syncManager } from "../lib/driveSyncService";
   import { openCloudPanel } from "../lib/cloudPanels.svelte";
   import { t, getLocale } from "../lib/i18n.svelte";
+  import { touchShield } from "../lib/touchShield.svelte";
   import { fmtFechaHoraNica } from "../lib/fecha";
   import { iconoCloudflare, iconoDrive } from "../lib/iconosMarca";
 
@@ -117,6 +118,10 @@
     final, con ancho fijo para que no roben espacio a los iconos de página.
   -->
   <div class="tb-nube">
+    <!-- Escudo antitoques: bloquea la pantalla para evitar cambios accidentales. -->
+    <button type="button" class="tb-chip tb-shield" onclick={() => touchShield.activate()} title={t('shield.boton')} aria-label={t('shield.boton')}>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8.5-8 9-4.5-.5-8-4-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg>
+    </button>
     <!-- Nube D1: punto de estado + tap abre el panel -->
     <button
       type="button"

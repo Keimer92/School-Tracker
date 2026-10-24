@@ -1362,6 +1362,8 @@
     // SIN Google. Es una llamada a un comando local y otra a localStorage: no
     // toca la red, así que no retrasa el primer render.
     void detectarCredencialNube();
+    // Pide el permiso de notificaciones (Android 13+) al entrar al Welcome.
+    setTimeout(() => { void solicitarPermisoNotificaciones(); }, 800);
     return () => window.removeEventListener("schooltracker:deep-link", onDeepLink);
   });
 </script>

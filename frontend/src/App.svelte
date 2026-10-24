@@ -27,6 +27,10 @@
   import Sidebar from "./svelte/Sidebar.svelte";
   import WelcomePage from "./svelte/WelcomePage.svelte";
   import MobileTopBar from "./svelte/MobileTopBar.svelte";
+  import LockScreen from "./svelte/LockScreen.svelte";
+  import TouchShield from "./svelte/TouchShield.svelte";
+  import { appLock } from "./lib/appLock.svelte";
+  import { touchShield } from "./lib/touchShield.svelte";
   import ModalNubeD1 from "./svelte/modales/ModalNubeD1.svelte";
   import ModalNubeDrive from "./svelte/modales/ModalNubeDrive.svelte";
 
@@ -374,6 +378,10 @@
    * garantiza que la app entre igual y registre la causa.
    */
   onMount(() => {
+    // Bloqueo de la app (PIN/patrón): inicializa el estado y bloquea si está activo.
+    if (/Android/i.test(navigator.userAgent)) {
+      void appLock.init();
+    }
     // Enlaces profundos: schooltracker://conectar?key=<schoolKey>&worker=<url>
     //
     // Si la app ya esta inicializada, el enlace solo cambia el namespace de la
@@ -756,15 +764,17 @@
   </main>
 
   {#if toast.isOpen}
-    <!--
-      Aviso flotante (toast). Va con un icono por tipo: el color del borde
-      izquierdo (que era lo unico que se ve) no diferenciaba nada y el cartelito
-      quedaba como un bache verde.
-    -->
     <div use:portalToBody class="toast-notification {toast.type}" role="status" aria-live="polite">
       <span class="toast-ico" aria-hidden="true">{@html TOAST_ICON[toast.type] ?? TOAST_ICON.info}</span>
       <span class="toast-msg">{toast.message}</span>
     </div>
+  {/if}
+
+  {#if initialized && isAndroid && appLock.locked}
+    <LockScreen />
+  {/if}
+  {#if initialized && isAndroid && touchShield.active}
+    <TouchShield />
   {/if}
 </div>
 

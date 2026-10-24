@@ -310,6 +310,45 @@ func RequestDriveToken(serverClientId string) error {
 	return err
 }
 
+// RequestNotificationPermission pide POST_NOTIFICATIONS (Android 13+).
+// Devuelve el estado resultante ("granted", "prompt", "denied", ...).
+func RequestNotificationPermission() (string, error) {
+	return callJavaRaw("requestNotificationPermission", "{}")
+}
+
+// NotificationPermissionStatus informa el estado actual del permiso.
+func NotificationPermissionStatus() (string, error) {
+	return callJavaRaw("notificationPermissionStatus", "{}")
+}
+
+// AppLockStatus devuelve el estado del bloqueo de la app.
+func AppLockStatus() (string, error) {
+	return callJavaRaw("appLockStatus", "{}")
+}
+
+// AppLockSet habilita o cambia el bloqueo (tipo: "pin" o "pattern").
+func AppLockSet(tipo, secret, current string) (string, error) {
+	return callJavaRaw("appLockSet", mustJSON(map[string]any{
+		"type":    tipo,
+		"secret":  secret,
+		"current": current,
+	}))
+}
+
+// AppLockVerify verifica el código. Devuelve JSON con ok/attemptsLeft/lockoutSeconds.
+func AppLockVerify(secret string) (string, error) {
+	return callJavaRaw("appLockVerify", mustJSON(map[string]any{
+		"secret": secret,
+	}))
+}
+
+// AppLockDisable desactiva el bloqueo (requiere el código actual).
+func AppLockDisable(secret string) (string, error) {
+	return callJavaRaw("appLockDisable", mustJSON(map[string]any{
+		"secret": secret,
+	}))
+}
+
 // TakeLastDriveTokenResult devuelve el resultado (JSON) de la última
 // solicitud de credencial de Drive.
 func TakeLastDriveTokenResult() (string, error) {
