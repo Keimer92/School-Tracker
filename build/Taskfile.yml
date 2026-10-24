@@ -21,8 +21,12 @@ tasks:
     sources:
       - package.json
       - package-lock.json
+    # IMPORTANTE: `generates` tiene que apuntar a un ARCHIVO, no a un directorio.
+    # Si se pone `node_modules`, Task nunca considera la tarea "up to date" y
+    # corre `npm install` en cada build (ver GOTCHA en AGENTS.md).
+    # `node_modules/.package-lock.json` lo escribe justamente `npm install`.
     generates:
-      - node_modules
+      - node_modules/.package-lock.json
     preconditions:
       - sh: npm version
         msg: "Looks like npm isn't installed. Npm is part of the Node installer: https://nodejs.org/en/download/"
@@ -35,8 +39,11 @@ tasks:
       - package.json
       - bun.lock
       - bun.lockb
+    # Igual que en npm: `generates` debe ser un archivo existente, no un
+    # directorio (`node_modules` rompe la detección de "up to date").
     generates:
-      - node_modules
+      - bun.lockb
+      - bun.lock
     preconditions:
       - sh: bun --version
         msg: "bun not found"
@@ -49,7 +56,7 @@ tasks:
       - package.json
       - pnpm-lock.yaml
     generates:
-      - node_modules
+      - node_modules/.modules.yaml
     preconditions:
       - sh: pnpm --version
         msg: "pnpm not found"
@@ -82,6 +89,10 @@ tasks:
     sources:
       - "**/*"
       - exclude: node_modules/**/*
+      # `dist` es la SALIDA de esta misma tarea: si se deja en `sources`, cada
+      # build invalida el siguiente y el frontend se recompila siempre.
+      - exclude: dist/**/*
+      - exclude: .svelte-kit/**/*
     generates:
       - dist/**/*
     deps:

@@ -532,6 +532,29 @@ nube) y `app_meta`. Eso **incluye `app_settings`**: tras el reinicio, el tema, e
 acento y la escala vuelven a sus defaults. Es lo que hace el Rust; está fijado por
 el test `TestAppResetLocalDatabase`.
 
+### 17. `wails3 dev` recompilaba TODO en cada arranque (Taskfile)
+
+Síntoma: cada `wails3 task dev` gastaba ~27 s y el log mostraba
+`task: [...install:frontend:deps:npm] npm install` y
+`task: [...frontend:run:npm] npm run build:dev` **siempre**, aunque no se
+hubiera tocado nada.
+
+Causa (dos bugs del `build/Taskfile.yml`):
+
+1. `install:frontend:deps:*` declaraba `generates: node_modules`, que es un
+   **directorio**. Task (v3.40.1) no puede hashear un directorio, así que la
+   tarea **nunca** queda "up to date" y corre el instalador en cada build.
+   → `generates` debe apuntar a un **archivo** que el instalador escriba
+   (`node_modules/.package-lock.json` en npm, `node_modules/.modules.yaml` en
+   pnpm, `bun.lockb`/`bun.lock` en bun).
+2. `build:frontend` usaba `sources: "**/*"` sin excluir `dist/`, que es la
+   **salida de la propia tarea**: cada build invalidaba el siguiente.
+   → excluir `dist/**/*` (y `.svelte-kit/**/*`) de `sources`.
+
+Resultado tras el arreglo: el segundo build baja de ~27 s a ~5 s (solo
+`go mod tidy` + `go build`, ambos cacheados). Si el frontend se recompila, es
+porque un archivo de `frontend/src/**` cambió de verdad.
+
 ## Git: el frontend tiene que ser visible
 
 ⚠️ **GOTCHA (2026-10-20):** el repositorio nació con `frontend/` en el índice como un
