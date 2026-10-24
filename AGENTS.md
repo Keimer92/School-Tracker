@@ -41,7 +41,10 @@ Cada cuenta de Google tiene su propio archivo SQLite local. Al cambiar de cuenta
 abre el archivo correspondiente; no se borran datos.
 
 **Idioma**: identificadores y nombres de API en inglés; comentarios, documentación y
-textos de UI en español (convención heredada del proyecto original).
+textos de UI en español (convención heredada del proyecto original). **Regla general
+obligatoria (2026-10-23)**: todo lo nuevo —código, comentarios, módulos, documentación,
+strings de UI— debe estar **estrictamente en inglés**. Prohibido el español en lo escrito
+desde ahora.
 
 ## Stack
 
@@ -208,6 +211,12 @@ Wails usa `runtime.EventsEmit` / `runtime.EventsOn`. El bus de la app tiene dos 
 
 ## Reglas del agente
 
+- **TODO el nuevo código, comentarios, módulos y documentación deben estar en inglés** —
+  **regla general obligatoria** (2026-10-23): todo lo que se escriba en el repositorio
+  desde ahora, ya sea código nuevo o cambios nuevos sobre código existente, **debe** estar
+  en inglés estrictamente. Prohibido el español en comentarios, strings de UI, nombres de
+  variables/función o documentación nuevos. Lo heredado del original se conserva solo
+  mientras no se toca ese archivo.
 - **NO HACER COMMITS**. Los commits los gestiona el usuario. El agente puede preparar
   cambios y ejecutar verificaciones (`svelte-check`, `go build`, `wails3 build`), pero
   nunca `git commit`, `git add` ni `git push`.
