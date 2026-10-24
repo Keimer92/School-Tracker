@@ -4966,13 +4966,13 @@ import { primerColegio } from "../lib/catalogo";
     {#if showInstrumentosModal}
       <div style="position: fixed; inset: 0; z-index: 99999; display: flex; align-items: center; justify-content: center; padding: 1rem;">
         <div onclick={() => showInstrumentosModal = false} style="position: absolute; inset: 0; background: var(--modal-overlay); backdrop-filter: blur(4px);"></div>
-        <div style="position: relative; background: var(--bg-elevated); border: 1px solid color-mix(in srgb, var(--info) 25%, transparent); border-radius:var(--radius-lg); padding: 1.75rem; width: min(560px, 94vw); max-height: 86vh; overflow-y: auto; box-shadow: 0 25px 60px -12px var(--modal-overlay);">
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem;">
+        <div style="position: relative; background: var(--bg-elevated); border: 1px solid color-mix(in srgb, var(--info) 25%, transparent); border-radius:var(--radius-lg); width: min(560px, 94vw); max-height: 88vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 60px -12px var(--modal-overlay);">
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 1.25rem 1.75rem; border-bottom: 1px solid var(--border); flex-shrink: 0;">
             <h3 style="margin: 0; color: var(--text-primary); font-size: 1.15rem; font-weight: 700;">{t('notas.inst.titulo')}</h3>
             <button onclick={() => showInstrumentosModal = false} aria-label={t('comun.cerrar')} title={t('comun.cerrar')} style="background: transparent; border: none; color: var(--text-muted); cursor: pointer;display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></button>
           </div>
 
-          <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem;">
+          <div style="display: flex; gap: 0.5rem; padding: 1rem 1.75rem 0; flex-shrink: 0;">
             <button onclick={generarTodosInstrumentos} disabled={generatingPdf}
               style="flex: 1; padding: 0.55rem; border-radius:var(--radius-sm); border: none; background:var(--info); color: #fff; font-weight: 700; font-size: 0.8rem; cursor: pointer; opacity: {generatingPdf ? 0.6 : 1};">
               {generatingPdf ? t('notas.inst.generando') : t('notas.inst.generarTodos')}
@@ -4983,6 +4983,7 @@ import { primerColegio } from "../lib/catalogo";
             </button>
           </div>
 
+          <div style="flex: 1; overflow-y: auto; padding: 0 1.75rem 1.75rem; min-height: 0;">
           <!-- Plantillas del CONSTRUCTOR (BD): la elección es POR INDICADOR y
                se guarda en la BD (set_indicador_plantilla) para que viaje con
                el sync. Cada fila de abajo tiene su propio selector. Las
@@ -5025,6 +5026,7 @@ import { primerColegio } from "../lib/catalogo";
           <p style="margin: 0.75rem 0 0; color: var(--text-muted); font-size: 0.68rem; text-align: center;">
             {t('notas.inst.pie')}
           </p>
+         </div>
         </div>
       </div>
     {/if}
