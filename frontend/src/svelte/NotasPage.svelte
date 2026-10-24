@@ -3576,7 +3576,7 @@ import { primerColegio } from "../lib/catalogo";
               </button>
             {/if}
             <button onclick={verReporteHtml} disabled={filteredReporte.length === 0 || repLoading}
-              style="height:42px;padding:0 {repIsMobile ? '0.55rem' : '0.95rem'};display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-tertiary);color:var(--text-primary);font-weight:700;font-size:{repIsMobile ? '0.78rem' : '0.8rem'};cursor:{filteredReporte.length === 0 || repLoading ? 'default' : 'pointer'};white-space:nowrap;opacity:{filteredReporte.length === 0 || repLoading ? 0.65 : 1};">
+              style="height:42px;padding:0 {repIsMobile ? '0.55rem' : '0.95rem'};display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid var(--border);border-radius:var(--radius-sm);background:color-mix(in srgb, var(--primary-color) 18%, transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--primary-color);font-weight:700;font-size:{repIsMobile ? '0.78rem' : '0.8rem'};cursor:{filteredReporte.length === 0 || repLoading ? 'default' : 'pointer'};box-shadow:0 4px 14px color-mix(in srgb, var(--primary-color) 20%, transparent);white-space:nowrap;opacity:{filteredReporte.length === 0 || repLoading ? 0.65 : 1};transition:transform 0.15s ease,box-shadow 0.2s ease">
               {t('rep.btn.vistaPrevia')}
             </button>
             <button onclick={() => exportarPdfs('colegio')} disabled={exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte}
@@ -3681,7 +3681,7 @@ import { primerColegio } from "../lib/catalogo";
               </button>
             {/if}
             <button onclick={verReporteHtml} disabled={filteredReporte.length === 0 || repLoading}
-              style="height:42px;padding:0 {repIsMobile ? '0.55rem' : '0.95rem'};display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-tertiary);color:var(--text-primary);font-weight:700;font-size:{repIsMobile ? '0.78rem' : '0.8rem'};cursor:{filteredReporte.length === 0 || repLoading ? 'default' : 'pointer'};white-space:nowrap;opacity:{filteredReporte.length === 0 || repLoading ? 0.65 : 1};">
+              style="height:42px;padding:0 {repIsMobile ? '0.55rem' : '0.95rem'};display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid var(--border);border-radius:var(--radius-sm);background:color-mix(in srgb, var(--primary-color) 18%, transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--primary-color);font-weight:700;font-size:{repIsMobile ? '0.78rem' : '0.8rem'};cursor:{filteredReporte.length === 0 || repLoading ? 'default' : 'pointer'};box-shadow:0 4px 14px color-mix(in srgb, var(--primary-color) 20%, transparent);white-space:nowrap;opacity:{filteredReporte.length === 0 || repLoading ? 0.65 : 1};transition:transform 0.15s ease,box-shadow 0.2s ease">
               {t('rep.btn.vistaPrevia')}
             </button>
             <button onclick={() => exportarPdfs('colegio')} disabled={exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte}
@@ -4966,7 +4966,7 @@ import { primerColegio } from "../lib/catalogo";
     {#if showInstrumentosModal}
       <div use:portalToBody style="position: fixed; inset: 0; z-index: 200000; display: flex; align-items: center; justify-content: center; padding: calc(env(safe-area-inset-top, 0px) + 60px) 1rem 1rem;">
         <div onclick={() => showInstrumentosModal = false} style="position: absolute; inset: 0; background: var(--modal-overlay); backdrop-filter: blur(4px);"></div>
-        <div style="position: relative; background: var(--bg-elevated); border: 1px solid color-mix(in srgb, var(--info) 25%, transparent); border-radius:var(--radius-lg); width: min(560px, 94vw); max-height: 88vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 60px -12px var(--modal-overlay);">
+        <div style="position: relative; background: var(--bg-elevated); border: 1px solid color-mix(in srgb, var(--info) 25%, transparent); border-radius:var(--radius-lg); width: min(1240px, 98vw); max-height: 88vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 60px -12px var(--modal-overlay);">
           <div style="display: flex; align-items: center; justify-content: space-between; padding: 1.25rem 1.75rem; border-bottom: 1px solid var(--border); flex-shrink: 0;">
             <h3 style="margin: 0; color: var(--text-primary); font-size: 1.15rem; font-weight: 700;">{t('notas.inst.titulo')}</h3>
             <button onclick={() => showInstrumentosModal = false} aria-label={t('comun.cerrar')} title={t('comun.cerrar')} style="background: transparent; border: none; color: var(--text-muted); cursor: pointer;display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></button>
