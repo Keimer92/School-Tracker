@@ -2433,7 +2433,6 @@ $effect(() => {
       return;
     }
     try {
-      await bridge.emit("show-toast", { message: t('inf.print.preparando'), type: 'success' });
       const anoNombrePrint = anos.find(a => a.id === selectedAno)?.nombre || String(selectedAno);
       const fechasCols = fechasColumnas;
       // Sin columna "Sexo": el nombre va teñido con el color de sexo, el mismo que
@@ -3023,6 +3022,11 @@ $effect(() => {
                   </span>
                   {exportandoMasivo ? progresoMasivo : 'PDF'}
                 </button>
+                 <button onclick={handlePrintWithIframe} disabled={filteredEstudiantesMulti.length === 0 || loading}
+                   title={t('rep.btn.vistaPrevia')}
+                   style="min-width:0; width:100%; height:32px; padding:0 0.45rem; display:flex; align-items:center; justify-content:center; gap:0.35rem; border:1px solid color-mix(in srgb, var(--primary-color) 50%, transparent); border-radius:var(--radius-sm); background:color-mix(in srgb, var(--primary-color) 18%, transparent); color:var(--primary-color); font-weight:700; font-size:0.72rem; cursor:{filteredEstudiantesMulti.length === 0 || loading ? 'default' : 'pointer'}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; opacity:{filteredEstudiantesMulti.length === 0 || loading ? 0.65 : 1};">
+                   {t('rep.btn.vistaPrevia')}
+                 </button>
               {/if}
             </FiltroRail>
           {:else}
@@ -3094,10 +3098,6 @@ $effect(() => {
                 {/if}
               </button>
                {/if}
-               <button onclick={handlePrintWithIframe} disabled={filteredEstudiantesMulti.length === 0 || loading}
-                 style="height:{isMobile ? '36px' : '42px'};padding:0 {isMobile ? '0.45rem' : '0.95rem'};display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid color-mix(in srgb, var(--primary-color) 50%, transparent);border-radius:var(--radius-sm);background:color-mix(in srgb, var(--primary-color) 18%, transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--primary-color);font-weight:700;font-size:{isMobile ? '0.68rem' : '0.8rem'};cursor:{filteredEstudiantesMulti.length === 0 || loading ? 'default' : 'pointer'};box-shadow:0 4px 14px color-mix(in srgb, var(--primary-color) 20%, transparent);white-space:nowrap;opacity:{filteredEstudiantesMulti.length === 0 || loading ? 0.65 : 1};transition:transform 0.15s ease,box-shadow 0.2s ease">
-                 {t('rep.btn.vistaPrevia')}
-               </button>
             </div>
           {:else}
           <!-- Android: UNA sola fila de 4 (Guardar / Sin Clases / Limpiar /
