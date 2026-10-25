@@ -156,6 +156,7 @@ import SelectChip from "./SelectChip.svelte";
   let actividad = $state<ActivityData | null>(null);
   let trends = $state<TrendDay[]>([]);
   let performers = $state<PerformersData>({ gradeSections: [], top: [], bottom: [] });
+  let performersExpanded = $state(false);
   let performerLimit = $state(5);
   let notifications = $state<NotificationItem[]>([]);
   let notificationsError = $state("");
@@ -357,6 +358,11 @@ import SelectChip from "./SelectChip.svelte";
     }
   }
 
+  function togglePerformers() {
+    performersExpanded = !performersExpanded;
+    if (performersExpanded) void loadPerformers();
+  }
+
   async function loadNotifications() {
     notificationsError = "";
     try {
@@ -530,7 +536,7 @@ import SelectChip from "./SelectChip.svelte";
       void loadAttendanceReport(fecha);
       void loadActividad();
       void loadTrends();
-      void loadPerformers();
+      if (performersExpanded) void loadPerformers();
       void loadNotifications();
     } catch (e) {
       error = String(e);
@@ -787,10 +793,25 @@ import SelectChip from "./SelectChip.svelte";
     <!-- Top / low performers by grade -->
     <div class="glass-card performers-card">
       <div class="performers-heading">
-        <div class="dashboard-card-heading">
+        <button
+          class="performers-toggle"
+          type="button"
+          aria-expanded={performersExpanded}
+          aria-controls="dashboard-performers-content"
+          onclick={togglePerformers}
+        >
           <span class="dashboard-card-icon performance-icon" aria-hidden="true">{@html ICONO_CARD.grados}</span>
-          <h2 class="card-title">{t('dash.performers.titulo')}</h2>
-        </div>
+          <span class="performers-toggle-copy">
+            <span class="card-title">{t('dash.performers.titulo')}</span>
+            <span class="performers-toggle-hint">{t(performersExpanded ? 'dash.performers.collapse' : 'dash.performers.expand')}</span>
+          </span>
+          <svg class="performers-chevron" class:expanded={performersExpanded} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m7 10 5 5 5-5" />
+          </svg>
+        </button>
+      </div>
+      {#if performersExpanded}
+        <div class="performers-content" id="dashboard-performers-content">
         <div class="performers-limit">
           <span class="performers-limit-label">{t('dash.performers.limit')}</span>
           <SelectChip
@@ -807,7 +828,6 @@ import SelectChip from "./SelectChip.svelte";
             options={[5, 8, 10].map((count) => ({ value: count, label: String(count) }))}
           />
         </div>
-      </div>
       {#if performers.gradeSections.length === 0 && performers.top.length === 0 && performers.bottom.length === 0}
         <p class="placeholder-text">{t('dash.performers.proximamente')}</p>
       {:else}
@@ -862,6 +882,8 @@ import SelectChip from "./SelectChip.svelte";
                   {/each}
                 </div>
               {/each}
+            </div>
+          {/if}
             </div>
           {/if}
         </div>
@@ -1486,16 +1508,48 @@ import SelectChip from "./SelectChip.svelte";
   .performers-heading {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    margin-bottom: 1rem;
+    gap: 0.65rem;
+    margin: 0;
   }
-  .performers-heading .dashboard-card-heading { margin: 0; }
+  .performers-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-primary);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .performers-toggle:focus-visible { outline: 2px solid var(--input-focus-border); outline-offset: 4px; border-radius: var(--radius-sm); }
+  .performers-toggle-copy { display: flex; flex: 1; flex-direction: column; gap: 0.2rem; min-width: 0; }
+  .performers-toggle-copy .card-title { margin: 0; }
+  .performers-toggle-hint { color: var(--text-muted); font-size: 0.68rem; }
+  .performers-chevron {
+    flex: 0 0 auto;
+    width: 18px;
+    height: 18px;
+    color: var(--text-secondary);
+    transition: transform 0.18s ease;
+  }
+  .performers-chevron.expanded { transform: rotate(180deg); }
+  .performers-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    margin-top: 0.9rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--border-light);
+  }
   .performers-limit {
     display: flex;
     align-items: center;
     gap: 0.55rem;
     flex: 0 0 auto;
+    align-self: flex-end;
   }
   .performers-limit-label {
     color: var(--text-secondary);
@@ -1952,7 +2006,7 @@ import SelectChip from "./SelectChip.svelte";
     .trend-breakdown { grid-column: 2; font-size: 0.64rem; }
   }
   @media (max-width: 480px) {
-    .performers-heading { align-items: flex-start; flex-direction: column; }
+    .performers-heading { align-items: center; flex-direction: row; }
     .performers-limit { align-self: flex-end; }
     .student-stats-overlay { align-items: flex-end; padding: 0; }
     .student-stats-modal { width: 100%; max-width: none; max-height: 90vh; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
