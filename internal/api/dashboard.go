@@ -745,56 +745,47 @@ func dashboardTrends() ([]trendDay, error) {
 	return out, nil
 }
 
-type performer struct {
-	EstudianteID int64   `json:"estudianteId"`
-	Nombre       string  `json:"nombre"`
-	Grado        string  `json:"grado"`
-	Promedio     float64 `json:"promedio"`
+type gradeSectionPerf struct {
+	Colegio          string  `json:"colegio"`
+	Grado            string  `json:"grado"`
+	Seccion          string  `json:"seccion"`
+	Promedio         float64 `json:"promedio"`
+	TotalEstudiantes int64   `json:"totalEstudiantes"`
+	TotalNotas       int64   `json:"totalNotas"`
 }
 
 type performersResponse struct {
-	Top    []performer `json:"top"`
-	Bottom []performer `json:"bottom"`
+	Items []gradeSectionPerf `json:"items"`
 }
 
 func dashboardTopPerformers(limite int) (performersResponse, error) {
-	resp := performersResponse{Top: []performer{}, Bottom: []performer{}}
+	resp := performersResponse{Items: []gradeSectionPerf{}}
 	conn, err := db.Default()
 	if err != nil {
 		return resp, err
 	}
 	q := `
-		SELECT e.id, e.nombre, COALESCE(g.nombre,''), AVG(n.valor) AS prom
+		SELECT COALESCE(c.nombre,''), COALESCE(g.nombre,''), COALESCE(s.nombre,''),
+			AVG(n.valor), COUNT(DISTINCT e.id), COUNT(n.valor)
 		FROM estudiante e
+		LEFT JOIN colegio c ON c.id = e.colegio_id
 		LEFT JOIN grado g ON g.id = e.grado_id
+		LEFT JOIN seccion s ON s.id = e.seccion_id
 		JOIN nota n ON n.estudiante_id = e.id
-		GROUP BY e.id
-		ORDER BY prom DESC`
+		GROUP BY c.id, g.id, s.id
+		ORDER BY c.nombre, g.nombre, s.nombre`
 	rows, err := conn.Query(q)
 	if err != nil {
 		return resp, err
 	}
 	defer rows.Close()
-	all := []performer{}
 	for rows.Next() {
-		var p performer
-		if err := rows.Scan(&p.EstudianteID, &p.Nombre, &p.Grado, &p.Promedio); err != nil {
+		var p gradeSectionPerf
+		if err := rows.Scan(&p.Colegio, &p.Grado, &p.Seccion, &p.Promedio, &p.TotalEstudiantes, &p.TotalNotas); err != nil {
 			continue
 		}
-		all = append(all, p)
+		resp.Items = append(resp.Items, p)
 	}
-	if len(all) == 0 {
-		return resp, nil
-	}
-	if limite > len(all) {
-		limite = len(all)
-	}
-	resp.Top = all[:limite]
-	// bottom: últimos `limite`, invertidos para mostrar peor primero
-	bot := all[len(all)-limite:]
-	// ordenar ascendente (peor primero)
-	sort.Slice(bot, func(i, j int) bool { return bot[i].Promedio < bot[j].Promedio })
-	resp.Bottom = bot
 	return resp, nil
 }
 

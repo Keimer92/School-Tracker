@@ -97,13 +97,13 @@ import SelectChip from "./SelectChip.svelte";
   type ActivityTipo = 'estudiantes' | 'notas' | 'asistencias' | 'retirados' | 'configuracion';
 
   interface TrendDay { fecha: string; asistencias: number; presentes: number; ausentes: number; justificados: number; notas: number; }
-  interface Performer { estudianteId: number; nombre: string; grado: string; promedio: number; }
-  interface PerformersData { top: Performer[]; bottom: Performer[]; }
+  interface GradeSectionPerf { colegio: string; grado: string; seccion: string; promedio: number; totalEstudiantes: number; totalNotas: number; }
+  interface PerformersData { items: GradeSectionPerf[]; }
   interface NotificationItem { id: number; titulo: string; fecha: string; tipo: string; }
 
   let actividad = $state<ActivityData | null>(null);
   let trends = $state<TrendDay[]>([]);
-  let performers = $state<PerformersData>({ top: [], bottom: [] });
+  let performers = $state<PerformersData>({ items: [] });
   let notifications = $state<NotificationItem[]>([]);
   let actividadTipo = $state<ActivityTipo | null>(null);
 
@@ -213,7 +213,7 @@ import SelectChip from "./SelectChip.svelte";
       performers = await bridge.invoke<PerformersData>('get_top_performers', { limite: 5 });
     } catch (e) {
       console.error('Error cargando rendimiento:', e);
-      performers = { top: [], bottom: [] };
+      performers = { items: [] };
     }
   }
 
@@ -464,27 +464,14 @@ import SelectChip from "./SelectChip.svelte";
     <!-- Top / low performers by grade -->
     <div class="glass-card performers-card">
       <h2 class="card-title">{t('dash.performers.titulo')}</h2>
-      {#if performers.top.length === 0 && performers.bottom.length === 0}
+      {#if performers.items.length === 0}
         <p class="placeholder-text">{t('dash.performers.proximamente')}</p>
       {:else}
-        <div class="perf-cols">
-          <div>
-            <h3 class="perf-sub">{t('dash.performers.top')}</h3>
-            <ul class="perf-list">
-              {#each performers.top as p}
-                <li>{p.nombre} <span class="perf-grade">{p.grado}</span> <span class="perf-avg">{p.promedio.toFixed(2)}</span></li>
-              {/each}
-            </ul>
-          </div>
-          <div>
-            <h3 class="perf-sub">{t('dash.performers.bottom')}</h3>
-            <ul class="perf-list">
-              {#each performers.bottom as p}
-                <li>{p.nombre} <span class="perf-grade">{p.grado}</span> <span class="perf-avg">{p.promedio.toFixed(2)}</span></li>
-              {/each}
-            </ul>
-          </div>
-        </div>
+        <ul class="perf-list">
+          {#each performers.items as p}
+            <li>{p.colegio} · {p.grado} · {p.seccion} <span class="perf-avg">{p.promedio.toFixed(2)}</span> <span class="perf-grade">({p.totalEstudiantes} est, {p.totalNotas} notas)</span></li>
+          {/each}
+        </ul>
       {/if}
     </div>
 
