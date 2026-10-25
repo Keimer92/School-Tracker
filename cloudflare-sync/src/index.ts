@@ -902,7 +902,9 @@ async function route(req: Request, env: Env): Promise<Response> {
         const saltHex = Array.from(saltBytes).map(b => b.toString(16).padStart(2, '0')).join('');
         const hash = await hashPassword(password, saltHex);
 
-        const schoolKey = randomSchoolKey();
+        // Si el usuario ya tenia un registro o schoolKey previo (ej. de Google o claim), vincularlo
+        const existingProfile = await loadUserByEmail(env, email);
+        const schoolKey = existingProfile?.schoolKey || randomSchoolKey();
         const now = nowSqlite();
 
         const cred: UserPasswordCred = {
