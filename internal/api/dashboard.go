@@ -126,6 +126,19 @@ func registerDashboard(s *Service) {
 		return dashboardRecentActivity(a.ColegioID, a.Dias, a.Limite)
 	})
 
+	s.Register("get_dashboard_student_stats", func(_ context.Context, args map[string]any) (any, error) {
+		var a struct {
+			StudentID int64 `json:"studentId"`
+		}
+		if err := Decode(args, &a); err != nil {
+			return nil, err
+		}
+		if a.StudentID <= 0 {
+			return nil, fmt.Errorf("studentId must be positive")
+		}
+		return dashboardStudentStatsOf(a.StudentID)
+	})
+
 	s.Register("get_dashboard_trends", func(_ context.Context, args map[string]any) (any, error) {
 		return dashboardTrends()
 	})
@@ -146,6 +159,131 @@ func registerDashboard(s *Service) {
 	s.Register("get_recent_notifications", func(_ context.Context, args map[string]any) (any, error) {
 		return dashboardRecentNotifications(), nil
 	})
+}
+
+type dashboardStudentSubjectStats struct {
+	Asignatura string  `json:"asignatura"`
+	Promedio   float64 `json:"promedio"`
+	TotalNotas int64   `json:"totalNotas"`
+}
+
+type dashboardStudentAttendance struct {
+	Fecha  string `json:"fecha"`
+	Estado string `json:"estado"`
+}
+
+type dashboardStudentStats struct {
+	EstudianteID         int64                          `json:"estudianteId"`
+	Nombre               string                         `json:"nombre"`
+	Codigo               string                         `json:"codigo"`
+	Sexo                 string                         `json:"sexo"`
+	Colegio              string                         `json:"colegio"`
+	Grado                string                         `json:"grado"`
+	Seccion              string                         `json:"seccion"`
+	AnoLectivo           string                         `json:"anoLectivo"`
+	TotalNotas           int64                          `json:"totalNotas"`
+	Promedio             float64                        `json:"promedio"`
+	TotalAsistencias     int64                          `json:"totalAsistencias"`
+	Presentes            int64                          `json:"presentes"`
+	Ausentes             int64                          `json:"ausentes"`
+	Justificados         int64                          `json:"justificados"`
+	PorcentajeAsistencia float64                        `json:"porcentajeAsistencia"`
+	NotasPorAsignatura   []dashboardStudentSubjectStats `json:"notasPorAsignatura"`
+	AsistenciasRecientes []dashboardStudentAttendance   `json:"asistenciasRecientes"`
+}
+
+func dashboardStudentStatsOf(studentID int64) (dashboardStudentStats, error) {
+	conn, err := db.Default()
+	if err != nil {
+		return dashboardStudentStats{}, err
+	}
+	var stats dashboardStudentStats
+	err = conn.QueryRow(`
+		SELECT e.id, e.nombre, e.codigo, e.sexo,
+			COALESCE(c.nombre, ''), COALESCE(g.nombre, ''),
+			COALESCE(s.nombre, ''), COALESCE(a.nombre, ''),
+			COUNT(n.valor), COALESCE(AVG(n.valor), 0)
+		FROM estudiante e
+		LEFT JOIN colegio c ON c.id = e.colegio_id
+		LEFT JOIN grado g ON g.id = e.grado_id
+		LEFT JOIN seccion s ON s.id = e.seccion_id
+		LEFT JOIN ano_lectivo a ON a.id = e.ano_lectivo_id
+		LEFT JOIN nota n ON n.estudiante_id = e.id
+		WHERE e.id = ?
+		GROUP BY e.id`, studentID,
+	).Scan(
+		&stats.EstudianteID, &stats.Nombre, &stats.Codigo, &stats.Sexo,
+		&stats.Colegio, &stats.Grado, &stats.Seccion, &stats.AnoLectivo,
+		&stats.TotalNotas, &stats.Promedio,
+	)
+	if err != nil {
+		return dashboardStudentStats{}, err
+	}
+
+	if err := conn.QueryRow(`
+		SELECT COUNT(*),
+			COALESCE(SUM(CASE WHEN estado = 'P' THEN 1 ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN estado = 'A' THEN 1 ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN estado = 'J' THEN 1 ELSE 0 END), 0)
+		FROM asistencia WHERE estudiante_id = ?`, studentID,
+	).Scan(&stats.TotalAsistencias, &stats.Presentes, &stats.Ausentes, &stats.Justificados); err != nil {
+		return dashboardStudentStats{}, err
+	}
+	if stats.TotalAsistencias > 0 {
+		stats.PorcentajeAsistencia = float64(stats.Presentes) / float64(stats.TotalAsistencias) * 100
+	}
+
+	subjectRows, err := conn.Query(`
+		SELECT a.nombre, AVG(n.valor), COUNT(n.valor)
+		FROM nota n
+		JOIN asignatura a ON a.id = n.asignatura_id
+		WHERE n.estudiante_id = ?
+		GROUP BY a.id
+		ORDER BY a.nombre COLLATE NOCASE`, studentID)
+	if err != nil {
+		return dashboardStudentStats{}, err
+	}
+	stats.NotasPorAsignatura = []dashboardStudentSubjectStats{}
+	for subjectRows.Next() {
+		var subject dashboardStudentSubjectStats
+		if err := subjectRows.Scan(&subject.Asignatura, &subject.Promedio, &subject.TotalNotas); err != nil {
+			subjectRows.Close()
+			return dashboardStudentStats{}, err
+		}
+		stats.NotasPorAsignatura = append(stats.NotasPorAsignatura, subject)
+	}
+	if err := subjectRows.Err(); err != nil {
+		subjectRows.Close()
+		return dashboardStudentStats{}, err
+	}
+	if err := subjectRows.Close(); err != nil {
+		return dashboardStudentStats{}, err
+	}
+
+	attendanceRows, err := conn.Query(`
+		SELECT fecha, estado FROM asistencia
+		WHERE estudiante_id = ?
+		ORDER BY fecha DESC LIMIT 10`, studentID)
+	if err != nil {
+		return dashboardStudentStats{}, err
+	}
+	stats.AsistenciasRecientes = []dashboardStudentAttendance{}
+	for attendanceRows.Next() {
+		var attendance dashboardStudentAttendance
+		if err := attendanceRows.Scan(&attendance.Fecha, &attendance.Estado); err != nil {
+			attendanceRows.Close()
+			return dashboardStudentStats{}, err
+		}
+		stats.AsistenciasRecientes = append(stats.AsistenciasRecientes, attendance)
+	}
+	if err := attendanceRows.Err(); err != nil {
+		attendanceRows.Close()
+		return dashboardStudentStats{}, err
+	}
+	if err := attendanceRows.Close(); err != nil {
+		return dashboardStudentStats{}, err
+	}
+	return stats, nil
 }
 
 func dashboardStatsOf(fechaHoy string, colegioID *int64) (dashboardStats, error) {

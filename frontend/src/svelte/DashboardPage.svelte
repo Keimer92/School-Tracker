@@ -102,13 +102,60 @@ import SelectChip from "./SelectChip.svelte";
   interface PerformersData { gradeSections: GradeSectionPerf[]; top: Performer[]; bottom: Performer[]; }
   interface PerformerGroup { key: string; label: string; students: Performer[]; }
   interface NotificationItem { id: number; titulo: string; fecha: string; tipo: string; }
+  interface StudentSearchItem { id: number | null; nombre: string; codigo: string; }
+  interface StudentSubjectStats { asignatura: string; promedio: number; totalNotas: number; }
+  interface StudentAttendance { fecha: string; estado: 'P' | 'A' | 'J'; }
+  interface DashboardStudentStats {
+    estudianteId: number;
+    nombre: string;
+    codigo: string;
+    sexo: string;
+    colegio: string;
+    grado: string;
+    seccion: string;
+    anoLectivo: string;
+    totalNotas: number;
+    promedio: number;
+    totalAsistencias: number;
+    presentes: number;
+    ausentes: number;
+    justificados: number;
+    porcentajeAsistencia: number;
+    notasPorAsignatura: StudentSubjectStats[];
+    asistenciasRecientes: StudentAttendance[];
+  }
 
   let actividad = $state<ActivityData | null>(null);
   let trends = $state<TrendDay[]>([]);
   let performers = $state<PerformersData>({ gradeSections: [], top: [], bottom: [] });
   let performerLimit = $state(5);
   let notifications = $state<NotificationItem[]>([]);
+  let studentSearchItems = $state<StudentSearchItem[]>([]);
+  let studentSearchQuery = $state('');
+  let studentSearchFocused = $state(false);
+  let studentSearchError = $state('');
+  let studentStats = $state<DashboardStudentStats | null>(null);
+  let studentStatsLoading = $state(false);
+  let studentStatsError = $state('');
+  let studentStatsRequest = 0;
   let actividadTipo = $state<ActivityTipo | null>(null);
+
+  let studentSearchResults = $derived.by(() => {
+    const query = studentSearchQuery.trim().toLocaleLowerCase();
+    if (!query) return [];
+    return studentSearchItems
+      .filter((student) =>
+        student.nombre.toLocaleLowerCase().includes(query) ||
+        student.codigo.toLocaleLowerCase().includes(query)
+      )
+      .slice(0, 8);
+  });
+
+  let attendanceStateLabel = $derived<Record<StudentAttendance['estado'], string>>({
+    P: t('dash.act.estado.presente'),
+    A: t('dash.act.estado.ausente'),
+    J: t('dash.act.estado.justificado'),
+  });
 
   function attendanceOf(day: TrendDay) {
     const count = (value: number) => Number.isFinite(value) ? Math.max(0, value) : 0;
@@ -339,6 +386,63 @@ import SelectChip from "./SelectChip.svelte";
     return registerBackHandler(() => { actividadTipo = null; return true; });
   });
 
+  $effect(() => {
+    if (!studentStatsLoading && !studentStats && !studentStatsError) return;
+    return registerBackHandler(() => { closeStudentStats(); return true; });
+  });
+
+  function closeStudentStats() {
+    studentStatsRequest++;
+    studentStats = null;
+    studentStatsLoading = false;
+    studentStatsError = '';
+  }
+
+  async function loadStudentSearchItems() {
+    try {
+      studentSearchItems = await bridge.invoke<StudentSearchItem[]>('get_students', {});
+    } catch (e) {
+      console.error('Dashboard student search failed:', e);
+      studentSearchError = String(e);
+    }
+  }
+
+  async function openStudentStats(student: StudentSearchItem) {
+    if (!student.id) return;
+    const request = ++studentStatsRequest;
+    studentSearchFocused = false;
+    studentSearchQuery = '';
+    studentStats = null;
+    studentStatsError = '';
+    studentStatsLoading = true;
+    try {
+      const result = await bridge.invoke<DashboardStudentStats>('get_dashboard_student_stats', {
+        studentId: student.id,
+      });
+      if (request === studentStatsRequest) studentStats = result;
+    } catch (e) {
+      console.error('Could not load dashboard student statistics:', e);
+      if (request === studentStatsRequest) studentStatsError = String(e);
+    } finally {
+      if (request === studentStatsRequest) studentStatsLoading = false;
+    }
+  }
+
+  function handleStudentSearchKeydown(event: KeyboardEvent) {
+    if (event.key === 'Escape') {
+      studentSearchFocused = false;
+      return;
+    }
+    if (event.key === 'Enter' && studentSearchResults.length > 0) {
+      event.preventDefault();
+      void openStudentStats(studentSearchResults[0]);
+    }
+  }
+
+  function studentAttendanceLabel(state: StudentAttendance['estado']): string {
+    return attendanceStateLabel[state];
+  }
+
   async function verDetalle(tipo: DetalleTipo) {
     try {
       const items = await bridge.invoke<DetalleItem[]>('get_dashboard_detalle', { tipo, colegioId: selectedColegio });
@@ -395,11 +499,19 @@ import SelectChip from "./SelectChip.svelte";
   onMount(() => {
     checkMobile();
     window.addEventListener("resize", checkMobile);
+    const dismissStudentSearch = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Element && !target.closest('.search-shortcut')) {
+        studentSearchFocused = false;
+      }
+    };
+    window.addEventListener('pointerdown', dismissStudentSearch);
     
     const handleEvent = () => loadStats(true);
     window.addEventListener("schooltracker-sync", handleEvent);
     
     loadColegios().then(() => loadStats());
+    void loadStudentSearchItems();
 
     const unsubs: (() => void)[] = [];
     
@@ -414,6 +526,7 @@ import SelectChip from "./SelectChip.svelte";
 
     return () => {
       window.removeEventListener("resize", checkMobile);
+      window.removeEventListener('pointerdown', dismissStudentSearch);
       window.removeEventListener("schooltracker-sync", handleEvent);
       unsubs.forEach((unsub) => unsub());
     };
@@ -488,7 +601,57 @@ import SelectChip from "./SelectChip.svelte";
     <!-- Search shortcut -->
     <div class="search-shortcut">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input type="search" placeholder={t('dash.search.placeholder')} onfocus={() => onNavigate?.('estudiantes')} />
+      <input
+        type="search"
+        bind:value={studentSearchQuery}
+        placeholder={t('dash.search.placeholder')}
+        onfocus={() => studentSearchFocused = true}
+        onkeydown={handleStudentSearchKeydown}
+        autocomplete="off"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-controls="student-search-options"
+        aria-expanded={studentSearchFocused && studentSearchQuery.trim().length > 0}
+      />
+      {#if studentSearchQuery}
+        <button
+          class="search-clear"
+          type="button"
+          aria-label={t('dash.search.clear')}
+          onclick={() => { studentSearchQuery = ''; studentSearchFocused = true; }}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
+        </button>
+      {/if}
+      {#if studentSearchFocused && studentSearchQuery.trim()}
+        <div id="student-search-options" class="student-search-results" role="listbox" aria-label={t('dash.search.results')}>
+          {#if studentSearchError}
+            <div class="student-search-empty">{t('dash.search.error', { e: studentSearchError })}</div>
+          {:else if studentSearchResults.length > 0}
+            {#each studentSearchResults as student (student.id)}
+              <button
+                class="student-search-result"
+                type="button"
+                role="option"
+                aria-selected="false"
+                onpointerdown={(event) => event.preventDefault()}
+                onclick={() => void openStudentStats(student)}
+              >
+                <span class="search-result-avatar">{student.nombre.slice(0, 1).toLocaleUpperCase()}</span>
+                <span class="search-result-info">
+                  <span class="search-result-name">{student.nombre}</span>
+                  <span class="search-result-code">{student.codigo}</span>
+                </span>
+                <svg class="search-result-arrow" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M3 8h9m-3-3 3 3-3 3" />
+                </svg>
+              </button>
+            {/each}
+          {:else}
+            <div class="student-search-empty">{t('dash.search.sinResultados')}</div>
+          {/if}
+        </div>
+      {/if}
     </div>
 
     <!-- Pending work -->
@@ -780,6 +943,123 @@ import SelectChip from "./SelectChip.svelte";
         {/if}
       </div>
       <button class="detalle-cerrar" onclick={() => (actividadTipo = null)}>{t('comun.cerrar')}</button>
+    </div>
+  </div>
+{/if}
+
+{#if studentStatsLoading || studentStats || studentStatsError}
+  <div
+    class="modal-overlay student-stats-overlay"
+    use:portalToBody
+    onpointerdown={(event) => {
+      if (event.target === event.currentTarget) {
+        closeStudentStats();
+      }
+    }}
+  >
+    <div
+      class="modal-content student-stats-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="student-stats-title"
+      onkeydown={(event) => { if (event.key === 'Escape') closeStudentStats(); }}
+    >
+      {#if studentStatsLoading}
+        <div class="student-stats-loading">
+          <div class="loading-spinner"></div>
+          <span>{t('dash.student.loading')}</span>
+        </div>
+      {:else if studentStatsError}
+        <div class="student-stats-error">
+          <h3 id="student-stats-title">{t('dash.student.errorTitle')}</h3>
+          <p>{studentStatsError}</p>
+          <button class="detalle-cerrar" onclick={closeStudentStats}>{t('comun.cerrar')}</button>
+        </div>
+      {:else if studentStats}
+        <div class="student-stats-header">
+          <div class="student-profile-avatar">{studentStats.nombre.slice(0, 1).toLocaleUpperCase()}</div>
+          <div class="student-profile-info">
+            <h3 id="student-stats-title">{studentStats.nombre}</h3>
+            <p>{studentStats.codigo} · {studentStats.colegio} · {studentStats.grado} · {studentStats.seccion}</p>
+            <span>{studentStats.anoLectivo}</span>
+          </div>
+          <button
+            class="student-stats-close"
+            type="button"
+            aria-label={t('comun.cerrar')}
+            onclick={closeStudentStats}
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
+          </button>
+        </div>
+        <div class="student-stats-content">
+          <section class="student-metrics" aria-label={t('dash.student.overview')}>
+            <div class="student-metric">
+              <span class="student-metric-label">{t('dash.student.average')}</span>
+              <strong>{studentStats.promedio.toFixed(2)}</strong>
+              <span>{t('dash.student.fromGrades', { n: studentStats.totalNotas })}</span>
+            </div>
+            <div class="student-metric">
+              <span class="student-metric-label">{t('dash.student.attendanceRate')}</span>
+              <strong>{studentStats.porcentajeAsistencia.toFixed(0)}%</strong>
+              <span>{t('dash.student.fromAttendance', { n: studentStats.totalAsistencias })}</span>
+            </div>
+            <div class="student-metric">
+              <span class="student-metric-label">{t('dash.act.estado.presente')}</span>
+              <strong class="metric-present">{studentStats.presentes}</strong>
+              <span>{t('dash.student.attendanceCount')}</span>
+            </div>
+            <div class="student-metric">
+              <span class="student-metric-label">{t('dash.act.estado.ausente')}</span>
+              <strong class="metric-absent">{studentStats.ausentes}</strong>
+              <span>{t('dash.student.attendanceCount')}</span>
+            </div>
+            <div class="student-metric">
+              <span class="student-metric-label">{t('dash.act.estado.justificado')}</span>
+              <strong class="metric-excused">{studentStats.justificados}</strong>
+              <span>{t('dash.student.attendanceCount')}</span>
+            </div>
+          </section>
+
+          <section class="student-stats-section">
+            <h4>{t('dash.student.subjects')}</h4>
+            {#if studentStats.notasPorAsignatura.length > 0}
+              {@const maxAverage = Math.max(...studentStats.notasPorAsignatura.map((subject) => subject.promedio), 1)}
+              <div class="student-subject-list">
+                {#each studentStats.notasPorAsignatura as subject}
+                  <div class="student-subject-row">
+                    <div class="student-subject-heading">
+                      <span>{subject.asignatura}</span>
+                      <span>{subject.promedio.toFixed(2)} <small>· {subject.totalNotas} {t('dash.student.grades')}</small></span>
+                    </div>
+                    <div class="student-subject-track" aria-hidden="true">
+                      <div style="width: {Math.min(100, Math.max(0, subject.promedio / maxAverage * 100))}%"></div>
+                    </div>
+                  </div>
+                {/each}
+              </div>
+            {:else}
+              <p class="student-stats-empty">{t('dash.student.noGrades')}</p>
+            {/if}
+          </section>
+
+          <section class="student-stats-section">
+            <h4>{t('dash.student.recentAttendance')}</h4>
+            {#if studentStats.asistenciasRecientes.length > 0}
+              <div class="student-attendance-list">
+                {#each studentStats.asistenciasRecientes as attendance}
+                  <div class="student-attendance-row">
+                    <span>{fmtFecha(attendance.fecha) || attendance.fecha}</span>
+                    <span class="attendance-status {attendance.estado.toLowerCase()}">{studentAttendanceLabel(attendance.estado)}</span>
+                  </div>
+                {/each}
+              </div>
+            {:else}
+              <p class="student-stats-empty">{t('dash.student.noAttendance')}</p>
+            {/if}
+          </section>
+        </div>
+      {/if}
     </div>
   </div>
 {/if}
@@ -1215,6 +1495,93 @@ import SelectChip from "./SelectChip.svelte";
     padding: 1.5rem;
     animation: modal-in 0.2s cubic-bezier(0.34,1.3,0.64,1);
   }
+  .student-stats-modal {
+    width: min(680px, 92vw);
+    max-height: min(82vh, 900px);
+    padding: 0;
+    overflow: hidden;
+  }
+  .student-stats-header {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 1.25rem 1.4rem;
+    border-bottom: 1px solid var(--border-light);
+  }
+  .student-profile-avatar, .search-result-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    border-radius: var(--radius);
+    background: var(--primary-light);
+    color: var(--primary-color);
+    font-weight: 700;
+  }
+  .student-profile-avatar { width: 48px; height: 48px; font-size: 1.25rem; }
+  .student-profile-info { min-width: 0; flex: 1; }
+  .student-profile-info h3 { margin: 0; color: var(--text-primary); font-size: 1.05rem; font-weight: 650; }
+  .student-profile-info p {
+    margin: 0.25rem 0 0;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .student-profile-info > span { color: var(--text-muted); font-size: 0.7rem; }
+  .student-stats-close, .search-clear {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-sm);
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+  .student-stats-close svg, .search-clear svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+  .student-stats-close:hover, .search-clear:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .student-stats-content { display: flex; flex-direction: column; gap: 1rem; min-height: 0; overflow-y: auto; padding: 1rem 1.4rem 1.4rem; }
+  .student-metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.55rem; }
+  .student-metric {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+    padding: 0.75rem;
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  .student-metric-label { overflow: hidden; color: var(--text-secondary); font-size: 0.68rem; text-overflow: ellipsis; white-space: nowrap; }
+  .student-metric strong { color: var(--text-primary); font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+  .student-metric > span:last-child { color: var(--text-muted); font-size: 0.62rem; }
+  .student-metric .metric-present { color: var(--success); }
+  .student-metric .metric-absent { color: var(--danger); }
+  .student-metric .metric-excused { color: var(--warning); }
+  .student-stats-section { display: flex; flex-direction: column; gap: 0.55rem; }
+  .student-stats-section h4 { margin: 0; color: var(--text-primary); font-size: 0.82rem; font-weight: 600; }
+  .student-subject-list, .student-attendance-list { display: flex; flex-direction: column; gap: 0.4rem; }
+  .student-subject-row { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.55rem 0.65rem; border-radius: var(--radius-sm); background: var(--bg-tertiary); }
+  .student-subject-heading, .student-attendance-row { display: flex; align-items: center; justify-content: space-between; gap: 0.65rem; color: var(--text-primary); font-size: 0.73rem; }
+  .student-subject-heading > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .student-subject-heading > span:last-child { flex: 0 0 auto; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .student-subject-heading small { color: var(--text-muted); font-size: 0.65rem; font-weight: 400; }
+  .student-subject-track { height: 4px; overflow: hidden; border-radius: 999px; background: var(--border-light); }
+  .student-subject-track > div { height: 100%; border-radius: inherit; background: var(--primary-color); }
+  .student-attendance-row { padding: 0.5rem 0.65rem; border-radius: var(--radius-sm); background: var(--bg-tertiary); }
+  .attendance-status { font-size: 0.68rem; font-weight: 600; }
+  .attendance-status.p { color: var(--success); }
+  .attendance-status.a { color: var(--danger); }
+  .attendance-status.j { color: var(--warning); }
+  .student-stats-empty { margin: 0; color: var(--text-muted); font-size: 0.75rem; }
+  .student-stats-loading, .student-stats-error { display: flex; flex-direction: column; align-items: center; gap: 0.8rem; padding: 2rem; color: var(--text-secondary); }
+  .student-stats-error h3, .student-stats-error p { margin: 0; text-align: center; }
   @keyframes modal-in { from { opacity: 0; transform: translateY(-8px) scale(0.98); } to { opacity: 1; transform: none; } }
   .detalle-titulo {
     margin: 0 0 1rem;
@@ -1274,15 +1641,58 @@ import SelectChip from "./SelectChip.svelte";
   .qa-btn:hover { background: var(--bg-hover); border-color: var(--border-hover); }
   .qa-ico { display: inline-flex; color: var(--primary-color); }
   .search-shortcut {
+    position: relative;
     display: flex; align-items: center; gap: 0.5rem;
-    padding: 0.55rem 0.85rem; border-radius: var(--radius-sm);
+    padding: 0.5rem 0.65rem; border-radius: var(--radius);
     background: var(--surface); border: 1px solid var(--border);
     color: var(--text-secondary);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
+  .search-shortcut:focus-within { border-color: var(--input-focus-border); box-shadow: 0 0 0 3px var(--primary-light); }
+  .search-shortcut > svg { flex: 0 0 auto; color: var(--text-muted); }
   .search-shortcut input {
     flex: 1; border: none; background: transparent; outline: none;
     color: var(--text-primary); font-size: 0.85rem;
   }
+  .search-shortcut input::placeholder { color: var(--text-muted); }
+  .search-shortcut input::-webkit-search-cancel-button { display: none; }
+  .student-search-results {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    z-index: 100;
+    max-height: min(360px, 55vh);
+    overflow-y: auto;
+    padding: 0.35rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-elevated);
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: var(--blur);
+    box-shadow: var(--shadow-lg);
+  }
+  .student-search-result {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    width: 100%;
+    padding: 0.55rem 0.6rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-primary);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .student-search-result:hover, .student-search-result:focus-visible { outline: none; background: var(--bg-hover); }
+  .search-result-avatar { width: 32px; height: 32px; font-size: 0.85rem; }
+  .search-result-info { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 0.1rem; }
+  .search-result-name { overflow: hidden; font-size: 0.8rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  .search-result-code { color: var(--text-muted); font-size: 0.68rem; }
+  .search-result-arrow { width: 15px; height: 15px; fill: none; stroke: var(--text-muted); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .student-search-empty { padding: 0.8rem 0.65rem; color: var(--text-secondary); font-size: 0.78rem; }
   .pending-card { }
   .pending-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
   .pending-item { display: flex; align-items: center; gap: 0.6rem; font-size: 0.85rem; }
@@ -1386,5 +1796,11 @@ import SelectChip from "./SelectChip.svelte";
   @media (max-width: 480px) {
     .performers-heading { align-items: flex-start; flex-direction: column; }
     .performers-limit { align-self: flex-end; }
+    .student-stats-overlay { align-items: flex-end; padding: 0; }
+    .student-stats-modal { width: 100%; max-width: none; max-height: 90vh; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+    .student-stats-header { padding: 1rem; }
+    .student-stats-content { padding: 0.85rem 1rem 1rem; }
+    .student-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .student-metric:last-child { grid-column: 1 / -1; }
   }
 </style>

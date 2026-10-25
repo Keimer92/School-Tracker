@@ -104,6 +104,115 @@ func TestDashboardDetallePorTipo(t *testing.T) {
 	}
 }
 
+func TestDashboardStudentStats(t *testing.T) {
+	conn, err := db.Open(filepath.Join(t.TempDir(), "school.db"))
+	if err != nil {
+		t.Fatalf("db.Open: %v", err)
+	}
+	defer conn.Close()
+	if err := db.SeedCatalogoPorDefecto(conn); err != nil {
+		t.Fatalf("db.Seed: %v", err)
+	}
+	insertarEstudiante(t, conn, "Ana", "A-1", "1er grado", "A")
+	studentID := idDe(t, conn, "SELECT id FROM estudiante WHERE codigo = ?", "A-1")
+	yearID := idDe(t, conn, "SELECT id FROM ano_lectivo ORDER BY id LIMIT 1")
+	gradeID := idDe(t, conn, "SELECT id FROM grado WHERE nombre = ?", "1er grado")
+	subjectID := idDe(t, conn, "SELECT id FROM asignatura ORDER BY id LIMIT 1")
+	cutID := idDe(t, conn, "SELECT id FROM corte_evaluativo ORDER BY id LIMIT 1")
+	if _, err := conn.Exec(
+		"INSERT INTO indicador (grado_id, asignatura_id, corte_evaluativo_id, ano_lectivo_id, orden) VALUES (?, ?, ?, ?, 1)",
+		gradeID, subjectID, cutID, yearID,
+	); err != nil {
+		t.Fatalf("insertando indicador: %v", err)
+	}
+	indicatorID := idDe(t, conn, "SELECT id FROM indicador ORDER BY id DESC LIMIT 1")
+	for i, score := range []int{80, 100} {
+		if _, err := conn.Exec(
+			"INSERT INTO criterio (indicador_id, orden, puntaje_maximo) VALUES (?, ?, 100)",
+			indicatorID, i+1,
+		); err != nil {
+			t.Fatalf("insertando criterio: %v", err)
+		}
+		criterionID := idDe(t, conn, "SELECT id FROM criterio ORDER BY id DESC LIMIT 1")
+		if _, err := conn.Exec(
+			"INSERT INTO nota (estudiante_id, criterio_id, valor, corte_evaluativo_id, asignatura_id) VALUES (?, ?, ?, ?, ?)",
+			studentID, criterionID, score, cutID, subjectID,
+		); err != nil {
+			t.Fatalf("insertando nota: %v", err)
+		}
+	}
+	for _, attendance := range []struct {
+		date  string
+		state string
+	}{
+		{"2026-10-20", "P"},
+		{"2026-10-21", "P"},
+		{"2026-10-22", "A"},
+		{"2026-10-23", "J"},
+	} {
+		if _, err := conn.Exec(
+			"INSERT INTO asistencia (estudiante_id, fecha, estado) VALUES (?, ?, ?)",
+			studentID, attendance.date, attendance.state,
+		); err != nil {
+			t.Fatalf("insertando asistencia: %v", err)
+		}
+	}
+
+	db.SetDefaultConn(conn)
+	svc := api.New()
+	out, err := svc.Call(api.Request{
+		Command: "get_dashboard_student_stats",
+		Args:    map[string]any{"studentId": studentID},
+	})
+	if err != nil {
+		t.Fatalf("get_dashboard_student_stats: %v", err)
+	}
+	raw, err := json.Marshal(out)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	var result struct {
+		Nombre               string  `json:"nombre"`
+		TotalNotas           int64   `json:"totalNotas"`
+		Promedio             float64 `json:"promedio"`
+		TotalAsistencias     int64   `json:"totalAsistencias"`
+		Presentes            int64   `json:"presentes"`
+		Ausentes             int64   `json:"ausentes"`
+		Justificados         int64   `json:"justificados"`
+		PorcentajeAsistencia float64 `json:"porcentajeAsistencia"`
+		NotasPorAsignatura   []struct {
+			TotalNotas int64 `json:"totalNotas"`
+		} `json:"notasPorAsignatura"`
+		AsistenciasRecientes []struct {
+			Fecha string `json:"fecha"`
+		} `json:"asistenciasRecientes"`
+	}
+	if err := json.Unmarshal(raw, &result); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if result.Nombre != "Ana" || result.TotalNotas != 2 || result.Promedio != 90 {
+		t.Errorf("student grade stats = %+v", result)
+	}
+	if result.TotalAsistencias != 4 || result.Presentes != 2 || result.Ausentes != 1 || result.Justificados != 1 {
+		t.Errorf("student attendance stats = %+v", result)
+	}
+	if result.PorcentajeAsistencia != 50 {
+		t.Errorf("attendance percentage = %v; want 50", result.PorcentajeAsistencia)
+	}
+	if len(result.NotasPorAsignatura) != 1 || result.NotasPorAsignatura[0].TotalNotas != 2 {
+		t.Errorf("subject stats = %+v", result.NotasPorAsignatura)
+	}
+	if len(result.AsistenciasRecientes) != 4 {
+		t.Errorf("recent attendance length = %d; want 4", len(result.AsistenciasRecientes))
+	}
+	if _, err := svc.Call(api.Request{
+		Command: "get_dashboard_student_stats",
+		Args:    map[string]any{"studentId": int64(999999)},
+	}); err == nil {
+		t.Error("unknown student id should return an error")
+	}
+}
+
 func TestDashboardTopPerformersByGradeSection(t *testing.T) {
 	tmp := t.TempDir()
 	conn, err := db.Open(filepath.Join(tmp, "school.db"))
