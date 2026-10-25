@@ -710,20 +710,6 @@ func dashboardTrends() ([]trendDay, error) {
 	if err != nil {
 		return []trendDay{}, err
 	}
-	rows, err := conn.Query(`
-		SELECT fecha,
-			COUNT(*) AS total,
-			SUM(CASE WHEN estado='P' THEN 1 ELSE 0 END) AS p,
-			SUM(CASE WHEN estado='A' THEN 1 ELSE 0 END) AS a,
-			SUM(CASE WHEN estado='J' THEN 1 ELSE 0 END) AS j
-		FROM asistencia
-		GROUP BY fecha
-		ORDER BY fecha DESC
-		LIMIT 7`)
-	if err != nil {
-		return []trendDay{}, err
-	}
-	defer rows.Close()
 	out := []trendDay{}
 	rows2, err := conn.Query(`
 		SELECT fecha,
@@ -738,7 +724,6 @@ func dashboardTrends() ([]trendDay, error) {
 	if err != nil {
 		return []trendDay{}, err
 	}
-	defer rows2.Close()
 	for rows2.Next() {
 		var d trendDay
 		var total int64
@@ -746,11 +731,14 @@ func dashboardTrends() ([]trendDay, error) {
 			continue
 		}
 		d.Asistencias = total
-		// notas del mismo día
-		var n int64
-		_ = conn.QueryRow("SELECT COUNT(*) FROM nota WHERE substr(updated_at,1,10) = ?", d.Fecha).Scan(&n)
-		d.Notas = n
 		out = append(out, d)
+	}
+	rows2.Close()
+	// notas por día (fuera del cursor para no bloquear la única conexión)
+	for i := range out {
+		var n int64
+		_ = conn.QueryRow("SELECT COUNT(*) FROM nota WHERE substr(updated_at,1,10) = ?", out[i].Fecha).Scan(&n)
+		out[i].Notas = n
 	}
 	// ordenar ascendente por fecha
 	sort.Slice(out, func(i, j int) bool { return out[i].Fecha < out[j].Fecha })
