@@ -106,6 +106,7 @@ import SelectChip from "./SelectChip.svelte";
   let actividad = $state<ActivityData | null>(null);
   let trends = $state<TrendDay[]>([]);
   let performers = $state<PerformersData>({ gradeSections: [], top: [], bottom: [] });
+  let performerLimit = $state(5);
   let notifications = $state<NotificationItem[]>([]);
   let actividadTipo = $state<ActivityTipo | null>(null);
 
@@ -273,7 +274,7 @@ import SelectChip from "./SelectChip.svelte";
 
   async function loadPerformers() {
     try {
-      performers = await bridge.invoke<PerformersData>('get_top_performers', { limite: 3 });
+      performers = await bridge.invoke<PerformersData>('get_top_performers', { limite: performerLimit });
     } catch (e) {
       console.error('Error cargando rendimiento:', e);
       performers = { gradeSections: [], top: [], bottom: [] };
@@ -566,9 +567,27 @@ import SelectChip from "./SelectChip.svelte";
 
     <!-- Top / low performers by grade -->
     <div class="glass-card performers-card">
-      <div class="dashboard-card-heading">
-        <span class="dashboard-card-icon performance-icon" aria-hidden="true">{@html ICONO_CARD.grados}</span>
-        <h2 class="card-title">{t('dash.performers.titulo')}</h2>
+      <div class="performers-heading">
+        <div class="dashboard-card-heading">
+          <span class="dashboard-card-icon performance-icon" aria-hidden="true">{@html ICONO_CARD.grados}</span>
+          <h2 class="card-title">{t('dash.performers.titulo')}</h2>
+        </div>
+        <div class="performers-limit">
+          <span class="performers-limit-label">{t('dash.performers.limit')}</span>
+          <SelectChip
+            clase="performers-limit-select"
+            label={t('dash.performers.limit')}
+            value={performerLimit}
+            onchange={(value) => {
+              const limit = Number(value);
+              if ([5, 8, 10].includes(limit)) {
+                performerLimit = limit;
+                void loadPerformers();
+              }
+            }}
+            options={[5, 8, 10].map((count) => ({ value: count, label: String(count) }))}
+          />
+        </div>
       </div>
       {#if performers.gradeSections.length === 0 && performers.top.length === 0 && performers.bottom.length === 0}
         <p class="placeholder-text">{t('dash.performers.proximamente')}</p>
@@ -1084,6 +1103,32 @@ import SelectChip from "./SelectChip.svelte";
     margin-bottom: 1rem;
   }
   .dashboard-card-heading .card-title { margin: 0; }
+  .performers-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+  .performers-heading .dashboard-card-heading { margin: 0; }
+  .performers-limit {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    flex: 0 0 auto;
+  }
+  .performers-limit-label {
+    color: var(--text-secondary);
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+  .performers-limit :global(> div) { width: 64px !important; }
+  .performers-limit :global(.performers-limit-select) {
+    min-height: 32px;
+    padding: 0.35rem 0.5rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.78rem;
+  }
   .dashboard-card-icon {
     width: 34px;
     height: 34px;
@@ -1337,5 +1382,9 @@ import SelectChip from "./SelectChip.svelte";
     .perf-sections { grid-template-columns: 1fr; }
     .trend-row { grid-template-columns: 4.5rem minmax(2rem, 1fr); gap: 0.45rem; }
     .trend-breakdown { grid-column: 2; font-size: 0.64rem; }
+  }
+  @media (max-width: 480px) {
+    .performers-heading { align-items: flex-start; flex-direction: column; }
+    .performers-limit { align-self: flex-end; }
   }
 </style>
