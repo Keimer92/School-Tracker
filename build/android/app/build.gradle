@@ -13,7 +13,7 @@ android {
     }
 
     defaultConfig {
-        applicationId "com.wails.app"
+        applicationId "com.schooltracker.keimerlabs"
         minSdk 21
         targetSdk 35
         versionCode 2

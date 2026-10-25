@@ -34,7 +34,7 @@ func main() {
 	api.Version = version
 
 	app := application.New(application.Options{
-		Name:        "school-tracker",
+		Name:        "School Tracker",
 		Description: "School Tracker — gestión escolar",
 		Services: []application.Service{
 			application.NewService(apiService),
