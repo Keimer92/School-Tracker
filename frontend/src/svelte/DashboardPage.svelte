@@ -96,7 +96,14 @@ import SelectChip from "./SelectChip.svelte";
 
   type ActivityTipo = 'estudiantes' | 'notas' | 'asistencias' | 'retirados' | 'configuracion';
 
-  let actividad = $state<ActivityData | null>(null);
+  interface TrendDay { fecha: string; asistencias: number; presentes: number; ausentes: number; justificados: number; notas: number; }
+  interface Performer { estudianteId: number; nombre: string; grado: string; promedio: number; }
+  interface PerformersData { top: Performer[]; bottom: Performer[]; }
+  interface NotificationItem { id: number; titulo: string; fecha: string; tipo: string; }
+
+  let trends = $state<TrendDay[]>([]);
+  let performers = $state<PerformersData>({ top: [], bottom: [] });
+  let notifications = $state<NotificationItem[]>([]);
   let actividadTipo = $state<ActivityTipo | null>(null);
 
   const ACTIVITY_CARDS: { tipo: ActivityTipo; label: string; accent: string; icon: string }[] = [
@@ -191,6 +198,33 @@ import SelectChip from "./SelectChip.svelte";
     }
   }
 
+  async function loadTrends() {
+    try {
+      trends = await bridge.invoke<TrendDay[]>('get_dashboard_trends', {});
+    } catch (e) {
+      console.error('Error cargando tendencias:', e);
+      trends = [];
+    }
+  }
+
+  async function loadPerformers() {
+    try {
+      performers = await bridge.invoke<PerformersData>('get_top_performers', { limite: 5 });
+    } catch (e) {
+      console.error('Error cargando rendimiento:', e);
+      performers = { top: [], bottom: [] };
+    }
+  }
+
+  async function loadNotifications() {
+    try {
+      notifications = await bridge.invoke<NotificationItem[]>('get_recent_notifications', {});
+    } catch (e) {
+      console.error('Error cargando notificaciones:', e);
+      notifications = [];
+    }
+  }
+
   interface DetalleItem { nombre: string; colegio: string | null; actualizado: string; }
   type DetalleTipo = 'colegio' | 'grado' | 'seccion' | 'asignatura';
   // En $state va SOLO el id: si guardáramos el título ya traducido, el modal
@@ -272,6 +306,9 @@ import SelectChip from "./SelectChip.svelte";
       });
       stats = data;
       void loadActividad();
+      void loadTrends();
+      void loadPerformers();
+      void loadNotifications();
     } catch (e) {
       error = String(e);
       console.error("Dashboard error:", e);
@@ -405,22 +442,63 @@ import SelectChip from "./SelectChip.svelte";
       </div>
     {/if}
 
-    <!-- Trend mini charts (placeholder until backend aggregation is wired) -->
+    <!-- Trend mini charts -->
     <div class="glass-card trend-card">
       <h2 class="card-title">{t('dash.trend.titulo')}</h2>
-      <p class="placeholder-text">{t('dash.trend.proximamente')}</p>
+      {#if trends.length === 0}
+        <p class="placeholder-text">{t('dash.trend.proximamente')}</p>
+      {:else}
+        <div class="trend-list">
+          {#each trends as d}
+            <div class="trend-row">
+              <span class="trend-fecha">{d.fecha}</span>
+              <div class="trend-bar-track"><div class="trend-bar-fill" style="width: {Math.min(100, d.asistencias * 4)}%"></div></div>
+              <span class="trend-val">{d.asistencias} · {d.presentes}P {d.ausentes}A {d.justificados}J · {d.notas}N</span>
+            </div>
+          {/each}
+        </div>
+      {/if}
     </div>
 
-    <!-- Top / low performers by grade (placeholder) -->
+    <!-- Top / low performers by grade -->
     <div class="glass-card performers-card">
       <h2 class="card-title">{t('dash.performers.titulo')}</h2>
-      <p class="placeholder-text">{t('dash.performers.proximamente')}</p>
+      {#if performers.top.length === 0 && performers.bottom.length === 0}
+        <p class="placeholder-text">{t('dash.performers.proximamente')}</p>
+      {:else}
+        <div class="perf-cols">
+          <div>
+            <h3 class="perf-sub">{t('dash.performers.top')}</h3>
+            <ul class="perf-list">
+              {#each performers.top as p}
+                <li>{p.nombre} <span class="perf-grade">{p.grado}</span> <span class="perf-avg">{p.promedio.toFixed(2)}</span></li>
+              {/each}
+            </ul>
+          </div>
+          <div>
+            <h3 class="perf-sub">{t('dash.performers.bottom')}</h3>
+            <ul class="perf-list">
+              {#each performers.bottom as p}
+                <li>{p.nombre} <span class="perf-grade">{p.grado}</span> <span class="perf-avg">{p.promedio.toFixed(2)}</span></li>
+              {/each}
+            </ul>
+          </div>
+        </div>
+      {/if}
     </div>
 
-    <!-- Recent notifications (placeholder) -->
+    <!-- Recent notifications -->
     <div class="glass-card notif-card">
       <h2 class="card-title">{t('dash.notif.titulo')}</h2>
-      <p class="placeholder-text">{t('dash.notif.proximamente')}</p>
+      {#if notifications.length === 0}
+        <p class="placeholder-text">{t('dash.notif.proximamente')}</p>
+      {:else}
+        <ul class="notif-list">
+          {#each notifications as n}
+            <li class="notif-item"><span class="notif-tipo">{n.tipo}</span> {n.titulo} <span class="notif-fecha">{n.fecha}</span></li>
+          {/each}
+        </ul>
+      {/if}
     </div>
 
     <!-- Recent activity: what changed in the last 30 days. Each card opens
@@ -1025,4 +1103,18 @@ import SelectChip from "./SelectChip.svelte";
   }
   .pending-go:hover { background: var(--bg-hover); }
   .placeholder-text { color: var(--text-secondary); font-size: 0.85rem; margin: 0; }
+  .trend-list, .perf-list, .notif-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+  .trend-row { display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; }
+  .trend-fecha { min-width: 90px; color: var(--text-secondary); }
+  .trend-bar-track { flex: 1; height: 6px; background: var(--bg-tertiary); border-radius: 3px; overflow: hidden; }
+  .trend-bar-fill { height: 100%; background: var(--primary-color); border-radius: 3px; }
+  .trend-val { color: var(--text-secondary); white-space: nowrap; }
+  .perf-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+  .perf-sub { font-size: 0.8rem; margin: 0 0 0.3rem; color: var(--text-primary); }
+  .perf-list li { font-size: 0.8rem; display: flex; gap: 0.4rem; align-items: center; }
+  .perf-grade { color: var(--text-secondary); font-size: 0.7rem; }
+  .perf-avg { margin-left: auto; font-weight: 600; color: var(--primary-color); }
+  .notif-item { font-size: 0.8rem; display: flex; gap: 0.4rem; align-items: center; }
+  .notif-tipo { font-size: 0.7rem; padding: 0.1rem 0.4rem; border-radius: 4px; background: var(--primary-light); color: var(--primary-color); }
+  .notif-fecha { margin-left: auto; color: var(--text-secondary); font-size: 0.7rem; }
 </style>

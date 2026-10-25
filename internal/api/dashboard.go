@@ -125,6 +125,27 @@ func registerDashboard(s *Service) {
 		}
 		return dashboardRecentActivity(a.ColegioID, a.Dias, a.Limite)
 	})
+
+	s.Register("get_dashboard_trends", func(_ context.Context, args map[string]any) (any, error) {
+		return dashboardTrends()
+	})
+
+	s.Register("get_top_performers", func(_ context.Context, args map[string]any) (any, error) {
+		var a struct {
+			Limite int `json:"limite"`
+		}
+		if err := Decode(args, &a); err != nil {
+			return nil, err
+		}
+		if a.Limite <= 0 {
+			a.Limite = 5
+		}
+		return dashboardTopPerformers(a.Limite)
+	})
+
+	s.Register("get_recent_notifications", func(_ context.Context, args map[string]any) (any, error) {
+		return dashboardRecentNotifications(), nil
+	})
 }
 
 func dashboardStatsOf(fechaHoy string, colegioID *int64) (dashboardStats, error) {
@@ -670,3 +691,134 @@ func configDetailArgs(ventana string, limite int) []any {
 // unused evita que el compilador marque `sql` como importado sin usar cuando
 // se compila con build tags que excluyen partes del archivo.
 var _ = sql.ErrNoRows
+
+// ---------------------------------------------------------------------------
+// Trends / performers / notifications (dashboard extendido)
+// ---------------------------------------------------------------------------
+
+type trendDay struct {
+	Fecha         string `json:"fecha"`
+	Asistencias   int64  `json:"asistencias"`
+	Presentes     int64  `json:"presentes"`
+	Ausentes      int64  `json:"ausentes"`
+	Justificados  int64  `json:"justificados"`
+	Notas         int64  `json:"notas"`
+}
+
+func dashboardTrends() ([]trendDay, error) {
+	conn, err := db.Default()
+	if err != nil {
+		return []trendDay{}, err
+	}
+	rows, err := conn.Query(`
+		SELECT fecha,
+			COUNT(*) AS total,
+			SUM(CASE WHEN estado='P' THEN 1 ELSE 0 END) AS p,
+			SUM(CASE WHEN estado='A' THEN 1 ELSE 0 END) AS a,
+			SUM(CASE WHEN estado='J' THEN 1 ELSE 0 END) AS j
+		FROM asistencia
+		GROUP BY fecha
+		ORDER BY fecha DESC
+		LIMIT 7`)
+	if err != nil {
+		return []trendDay{}, err
+	}
+	defer rows.Close()
+	out := []trendDay{}
+	rows2, err := conn.Query(`
+		SELECT fecha,
+			COUNT(*) AS total,
+			SUM(CASE WHEN estado='P' THEN 1 ELSE 0 END) AS p,
+			SUM(CASE WHEN estado='A' THEN 1 ELSE 0 END) AS a,
+			SUM(CASE WHEN estado='J' THEN 1 ELSE 0 END) AS j
+		FROM asistencia
+		GROUP BY fecha
+		ORDER BY fecha DESC
+		LIMIT 7`)
+	if err != nil {
+		return []trendDay{}, err
+	}
+	defer rows2.Close()
+	for rows2.Next() {
+		var d trendDay
+		var total int64
+		if err := rows2.Scan(&d.Fecha, &total, &d.Presentes, &d.Ausentes, &d.Justificados); err != nil {
+			continue
+		}
+		d.Asistencias = total
+		// notas del mismo día
+		var n int64
+		_ = conn.QueryRow("SELECT COUNT(*) FROM nota WHERE substr(updated_at,1,10) = ?", d.Fecha).Scan(&n)
+		d.Notas = n
+		out = append(out, d)
+	}
+	// ordenar ascendente por fecha
+	sort.Slice(out, func(i, j int) bool { return out[i].Fecha < out[j].Fecha })
+	return out, nil
+}
+
+type performer struct {
+	EstudianteID int64   `json:"estudianteId"`
+	Nombre       string  `json:"nombre"`
+	Grado        string  `json:"grado"`
+	Promedio     float64 `json:"promedio"`
+}
+
+type performersResponse struct {
+	Top    []performer `json:"top"`
+	Bottom []performer `json:"bottom"`
+}
+
+func dashboardTopPerformers(limite int) (performersResponse, error) {
+	resp := performersResponse{Top: []performer{}, Bottom: []performer{}}
+	conn, err := db.Default()
+	if err != nil {
+		return resp, err
+	}
+	q := `
+		SELECT e.id, e.nombre, COALESCE(g.nombre,''), AVG(n.valor) AS prom
+		FROM estudiante e
+		LEFT JOIN grado g ON g.id = e.grado_id
+		JOIN nota n ON n.estudiante_id = e.id
+		GROUP BY e.id
+		ORDER BY prom DESC`
+	rows, err := conn.Query(q)
+	if err != nil {
+		return resp, err
+	}
+	defer rows.Close()
+	all := []performer{}
+	for rows.Next() {
+		var p performer
+		if err := rows.Scan(&p.EstudianteID, &p.Nombre, &p.Grado, &p.Promedio); err != nil {
+			continue
+		}
+		all = append(all, p)
+	}
+	if len(all) == 0 {
+		return resp, nil
+	}
+	if limite > len(all) {
+		limite = len(all)
+	}
+	resp.Top = all[:limite]
+	// bottom: últimos `limite`, invertidos para mostrar peor primero
+	bot := all[len(all)-limite:]
+	// ordenar ascendente (peor primero)
+	sort.Slice(bot, func(i, j int) bool { return bot[i].Promedio < bot[j].Promedio })
+	resp.Bottom = bot
+	return resp, nil
+}
+
+type notificationItem struct {
+	ID     int64  `json:"id"`
+	Titulo string `json:"titulo"`
+	Fecha  string `json:"fecha"`
+	Tipo   string `json:"tipo"`
+}
+
+func dashboardRecentNotifications() []notificationItem {
+	// No hay tabla de notificaciones persistente en este port; se devuelve
+	// lista vacía para que el frontend muestre el estado vacío.
+	return []notificationItem{}
+}
