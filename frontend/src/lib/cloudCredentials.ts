@@ -91,3 +91,43 @@ export async function resetPasswordWithCode(
 
   return { ok: true, schoolKey: data.schoolKey, email: data.email || cleanEmail };
 }
+
+/**
+ * Request a 6-digit OTP sent to the user's registered email address.
+ */
+export async function sendOtpToEmail(
+  workerUrl: string,
+  email: string
+): Promise<{ ok: true; email: string }> {
+  const base = workerUrl.replace(/\/+$/, '');
+  const res = await fetch(`${base}/auth/send-otp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: email.trim().toLowerCase() }),
+  });
+  const data = (await res.json().catch(() => ({}))) as CloudAuthResponse & { email?: string };
+  if (!res.ok || !data.ok) throw new Error(data.error || `OTP send failed (${res.status})`);
+  return { ok: true, email: data.email || email };
+}
+
+/**
+ * Verify a 6-digit OTP and reset password in a single request.
+ */
+export async function resetWithOtp(
+  workerUrl: string,
+  email: string,
+  otp: string,
+  newPass: string
+): Promise<{ ok: true; schoolKey: string; email: string }> {
+  const base = workerUrl.replace(/\/+$/, '');
+  const res = await fetch(`${base}/auth/reset-with-otp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: email.trim().toLowerCase(), otp: otp.trim(), newPassword: newPass }),
+  });
+  const data = (await res.json().catch(() => ({}))) as CloudAuthResponse;
+  if (!res.ok || !data.ok || !data.schoolKey) {
+    throw new Error(data.error || `OTP reset failed (${res.status})`);
+  }
+  return { ok: true, schoolKey: data.schoolKey!, email: data.email || email };
+}
