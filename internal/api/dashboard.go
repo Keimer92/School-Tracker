@@ -745,26 +745,34 @@ func dashboardTrends() ([]trendDay, error) {
 	return out, nil
 }
 
-type gradeSectionPerf struct {
-	Colegio          string  `json:"colegio"`
-	Grado            string  `json:"grado"`
-	Seccion          string  `json:"seccion"`
-	Promedio         float64 `json:"promedio"`
-	TotalEstudiantes int64   `json:"totalEstudiantes"`
-	TotalNotas       int64   `json:"totalNotas"`
+type performer struct {
+	EstudianteID int64   `json:"estudianteId"`
+	Nombre       string  `json:"nombre"`
+	Colegio      string  `json:"colegio"`
+	Grado        string  `json:"grado"`
+	Seccion      string  `json:"seccion"`
+	Promedio     float64 `json:"promedio"`
 }
 
 type performersResponse struct {
-	Items []gradeSectionPerf `json:"items"`
+	GradeSections []gradeSectionPerf `json:"gradeSections"`
+	Top           []performer        `json:"top"`
+	Bottom        []performer        `json:"bottom"`
 }
 
 func dashboardTopPerformers(limite int) (performersResponse, error) {
-	resp := performersResponse{Items: []gradeSectionPerf{}}
+	resp := performersResponse{
+		GradeSections: []gradeSectionPerf{},
+		Top:           []performer{},
+		Bottom:        []performer{},
+	}
 	conn, err := db.Default()
 	if err != nil {
 		return resp, err
 	}
-	q := `
+
+	// --- promedios por colegio/grado/sección ---
+	q1 := `
 		SELECT COALESCE(c.nombre,''), COALESCE(g.nombre,''), COALESCE(s.nombre,''),
 			AVG(n.valor), COUNT(DISTINCT e.id), COUNT(n.valor)
 		FROM estudiante e
@@ -774,18 +782,51 @@ func dashboardTopPerformers(limite int) (performersResponse, error) {
 		JOIN nota n ON n.estudiante_id = e.id
 		GROUP BY c.id, g.id, s.id
 		ORDER BY c.nombre, g.nombre, s.nombre`
-	rows, err := conn.Query(q)
-	if err != nil {
-		return resp, err
+	rows, err := conn.Query(q1)
+	if err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var p gradeSectionPerf
+			if err := rows.Scan(&p.Colegio, &p.Grado, &p.Seccion, &p.Promedio, &p.TotalEstudiantes, &p.TotalNotas); err != nil {
+				continue
+			}
+			resp.GradeSections = append(resp.GradeSections, p)
+		}
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var p gradeSectionPerf
-		if err := rows.Scan(&p.Colegio, &p.Grado, &p.Seccion, &p.Promedio, &p.TotalEstudiantes, &p.TotalNotas); err != nil {
+
+	// --- promedio por estudiante ---
+	q2 := `
+		SELECT e.id, e.nombre, COALESCE(c.nombre,''), COALESCE(g.nombre,''), COALESCE(s.nombre,''), AVG(n.valor) AS prom
+		FROM estudiante e
+		LEFT JOIN colegio c ON c.id = e.colegio_id
+		LEFT JOIN grado g ON g.id = e.grado_id
+		LEFT JOIN seccion s ON s.id = e.seccion_id
+		JOIN nota n ON n.estudiante_id = e.id
+		GROUP BY e.id
+		ORDER BY prom DESC`
+	rows2, err := conn.Query(q2)
+	if err != nil {
+		return resp, nil
+	}
+	defer rows2.Close()
+	all := []performer{}
+	for rows2.Next() {
+		var p performer
+		if err := rows2.Scan(&p.EstudianteID, &p.Nombre, &p.Colegio, &p.Grado, &p.Seccion, &p.Promedio); err != nil {
 			continue
 		}
-		resp.Items = append(resp.Items, p)
+		all = append(all, p)
 	}
+	if len(all) == 0 {
+		return resp, nil
+	}
+	if limite > len(all) {
+		limite = len(all)
+	}
+	resp.Top = all[:limite]
+	bot := all[len(all)-limite:]
+	sort.Slice(bot, func(i, j int) bool { return bot[i].Promedio < bot[j].Promedio })
+	resp.Bottom = bot
 	return resp, nil
 }
 

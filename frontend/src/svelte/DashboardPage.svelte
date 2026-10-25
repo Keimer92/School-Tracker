@@ -449,6 +449,31 @@ import SelectChip from "./SelectChip.svelte";
       {#if trends.length === 0}
         <p class="placeholder-text">{t('dash.trend.proximamente')}</p>
       {:else}
+        {@const totalP = trends.reduce((s, d) => s + d.presentes, 0)}
+        {@const totalA = trends.reduce((s, d) => s + d.ausentes, 0)}
+        {@const totalJ = trends.reduce((s, d) => s + d.justificados, 0)}
+        {@const total = totalP + totalA + totalJ || 1}
+        <div class="donut-wrap">
+          <svg viewBox="0 0 120 120" class="donut" aria-hidden="true">
+            {#each [{v: totalP, c: 'var(--success)'}, {v: totalA, c: 'var(--danger)'}, {v: totalJ, c: 'var(--warning)'}] as seg, i}
+              {@const prev = (i === 0 ? 0 : (i === 1 ? totalP : totalP + totalA))}
+              {@const pct = seg.v / total}
+              {@const r = 48}
+              {@const circ = 2 * Math.PI * r}
+              {@const dash = pct * circ}
+              {@const gap = circ - dash}
+              {@const offset = (prev / total) * circ}
+              <circle cx="60" cy="60" r={r} fill="none" stroke={seg.c} stroke-width="14"
+                stroke-dasharray="{dash} {gap}" stroke-dashoffset={-offset} transform="rotate(-90 60 60)" />
+            {/each}
+            <text x="60" y="62" text-anchor="middle" font-size="14" font-weight="600" fill="var(--text-primary)">{Math.round((totalP/total)*100)}%</text>
+          </svg>
+          <div class="donut-legend">
+            <span><span class="dot" style="background: var(--success)"></span>P {totalP}</span>
+            <span><span class="dot" style="background: var(--danger)"></span>A {totalA}</span>
+            <span><span class="dot" style="background: var(--warning)"></span>J {totalJ}</span>
+          </div>
+        </div>
         <div class="trend-list">
           {#each trends as d}
             <div class="trend-row">
@@ -1105,4 +1130,8 @@ import SelectChip from "./SelectChip.svelte";
   .notif-item { font-size: 0.8rem; display: flex; gap: 0.4rem; align-items: center; }
   .notif-tipo { font-size: 0.7rem; padding: 0.1rem 0.4rem; border-radius: 4px; background: var(--primary-light); color: var(--primary-color); }
   .notif-fecha { margin-left: auto; color: var(--text-secondary); font-size: 0.7rem; }
+  .donut-wrap { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.75rem; }
+  .donut { width: 110px; height: 110px; flex-shrink: 0; }
+  .donut-legend { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.8rem; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 0.3rem; }
 </style>
