@@ -40,6 +40,24 @@ import SelectChip from "./SelectChip.svelte";
   let error = $state("");
   let isMobile = $state(false);
 
+  const quickActions = [
+    { tab: 'estudiantes', label: 'dash.qa.estudiantes', icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M17 11a3 3 0 0 1 0 6"/></svg>' },
+    { tab: 'asistencia', label: 'dash.qa.asistencia', icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>' },
+    { tab: 'notas', label: 'dash.qa.notas', icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v16H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>' },
+    { tab: 'ajustes', label: 'dash.qa.ajustes', icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>' },
+  ];
+
+  let pendingWork = $derived.by(() => {
+    const out: { texto: string; color: string; tab: string }[] = [];
+    if (stats && stats.totalEstudiantes === 0) {
+      out.push({ texto: t('dash.pending.sinEstudiantes'), color: 'var(--primary-color)', tab: 'estudiantes' });
+    }
+    if (stats && stats.estudiantesHoy === 0 && stats.totalEstudiantes > 0) {
+      out.push({ texto: t('dash.pending.sinAsistencia'), color: 'var(--warning)', tab: 'asistencia' });
+    }
+    return out;
+  });
+
   let maxGradoSeccionCount = $derived(
     stats ? Math.max(...stats.estudiantesPorGradoSeccion.map(g => g.count), 1) : 1
   );
@@ -360,7 +378,7 @@ import SelectChip from "./SelectChip.svelte";
       {#each quickActions as qa}
         <button class="qa-btn" onclick={() => onNavigate?.(qa.tab)} type="button">
           <span class="qa-ico" aria-hidden="true">{@html qa.icon}</span>
-          <span class="qa-label">{t(qa.label)}</span>
+          <span class="qa-label">{t(qa.label as any)}</span>
         </button>
       {/each}
     </div>
@@ -958,4 +976,34 @@ import SelectChip from "./SelectChip.svelte";
     .grade-bar-track { width: 100%; flex: 0 0 auto; }
     .grade-count { width: 100%; flex: 0 0 auto; text-align: right; }
   }
+  .quick-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  .qa-btn {
+    display: inline-flex; align-items: center; gap: 0.45rem;
+    padding: 0.5rem 0.85rem; border-radius: var(--radius-sm);
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text-primary); font-size: 0.8rem; font-weight: 500;
+    cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .qa-btn:hover { background: var(--bg-hover); border-color: var(--border-hover); }
+  .qa-ico { display: inline-flex; color: var(--primary-color); }
+  .search-shortcut {
+    display: flex; align-items: center; gap: 0.5rem;
+    padding: 0.55rem 0.85rem; border-radius: var(--radius-sm);
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text-secondary);
+  }
+  .search-shortcut input {
+    flex: 1; border: none; background: transparent; outline: none;
+    color: var(--text-primary); font-size: 0.85rem;
+  }
+  .pending-card { }
+  .pending-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+  .pending-item { display: flex; align-items: center; gap: 0.6rem; font-size: 0.85rem; }
+  .pending-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .pending-text { flex: 1; color: var(--text-primary); }
+  .pending-go {
+    background: transparent; border: 1px solid var(--border); border-radius: var(--radius-sm);
+    padding: 0.2rem 0.6rem; font-size: 0.75rem; cursor: pointer; color: var(--text-primary);
+  }
+  .pending-go:hover { background: var(--bg-hover); }
 </style>

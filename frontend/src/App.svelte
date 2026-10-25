@@ -30,6 +30,7 @@
   import LockScreen from "./svelte/LockScreen.svelte";
   import TouchShield from "./svelte/TouchShield.svelte";
   import ConfirmDialog from "./svelte/ConfirmDialog.svelte";
+  import CommandPalette from "./svelte/CommandPalette.svelte";
   import { appLock } from "./lib/appLock.svelte";
   import { touchShield } from "./lib/touchShield.svelte";
   import ModalNubeD1 from "./svelte/modales/ModalNubeD1.svelte";
@@ -64,6 +65,7 @@
    * Android exits the app only after two presses within two seconds.
    */
   let ultimoBackMs = 0;
+  let paletteOpen = $state(false);
   /**
    * Exit confirmation. Pressing back twice on the dashboard never closes the
    * app directly: it opens this dialog and only `finish_app` runs after the
@@ -376,6 +378,10 @@
     }
     if (e.key === 'F12') {
       e.preventDefault();
+    }
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
+      e.preventDefault();
+      paletteOpen = true;
     }
     // En desktop, Escape cierra el modal/dialogo superior. Se delega a handleBack(),
     // que recorre la pila de back-handlers registrados por cada modal al abrirse
@@ -783,6 +789,12 @@
   variant="warning"
   onConfirm={() => { void confirmarSalida(); }}
   onCancel={cancelarSalida}
+/>
+
+<CommandPalette
+  open={paletteOpen}
+  onClose={() => (paletteOpen = false)}
+  onNavigate={(tab) => { handleTabChange(tab); }}
 />
 
 <!--
