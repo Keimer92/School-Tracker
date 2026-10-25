@@ -6,6 +6,9 @@
   import { iniciarSesionGoogleConNube } from "../lib/cloudLogin";
   import { getProfile, getCurrentEmail } from "../lib/accountProfiles";
   import { importarKeyDesdeArchivo, conectarConKeyManual } from "../lib/d1KeyImport";
+  import { loginWithEmail, registerWithEmail } from "../lib/cloudCredentials";
+  import { d1SyncService } from "../lib/d1SyncService";
+  import { setCurrentEmail } from "../lib/accountProfiles";
   import {
     crearNubeNueva,
     recuperarConCodigo,
@@ -57,6 +60,64 @@
   // Y en ninguno de los dos hace falta Google para recuperar: la `schoolKey` es
   // la credencial, y Google solo interviene en el alta inicial de Drive.
   let viewNube = $state(false);
+  let nubeAuthTab = $state<'login' | 'register'>('login');
+  let authEmail = $state('');
+  let authPassword = $state('');
+  let authPasswordConfirm = $state('');
+  let showPassword = $state(false);
+  let showOpcionesAvanzadas = $state(false);
+
+  async function handleCloudEmailAuth() {
+    errorMsg = '';
+    errorMsgTecnico = '';
+    const email = authEmail.trim();
+    const pass = authPassword;
+
+    if (!email || !pass) {
+      errorMsg = t('welcome.nube.camposIncompletos');
+      return;
+    }
+
+    if (pass.length < 8) {
+      errorMsg = t('welcome.nube.passShort');
+      return;
+    }
+
+    if (nubeAuthTab === 'register' && pass !== authPasswordConfirm) {
+      errorMsg = t('welcome.nube.passMismatch');
+      return;
+    }
+
+    loading = true;
+    loadingMessage = nubeAuthTab === 'login'
+      ? t('welcome.nube.restaurando')
+      : t('welcome.nube.creando');
+
+    try {
+      const res = nubeAuthTab === 'login'
+        ? await loginWithEmail(DEFAULT_WORKER, email, pass)
+        : await registerWithEmail(DEFAULT_WORKER, email, pass);
+
+      await d1SyncService.saveConfig(DEFAULT_WORKER, res.schoolKey);
+      setCurrentEmail(res.email);
+
+      await bridge.emit('show-toast', {
+        message: t(nubeAuthTab === 'login' ? 'welcome.nube.loginExito' : 'welcome.nube.nuevaTitulo'),
+        type: 'success'
+      });
+
+      viewNube = false;
+      await detectarCredencialNube();
+      await continuarConNubeGuardada();
+    } catch (err: any) {
+      console.warn('[Welcome] Email auth falló:', err);
+      errorMsg = err?.message || String(err);
+      errorMsgTecnico = err?.stack || String(err);
+    } finally {
+      loading = false;
+      loadingMessage = '';
+    }
+  }
   /** Datos para conectar a mano cuando no hay credencial guardada ni archivo .key. */
   let keyManual = $state('');
   let workerManual = $state('');
@@ -1571,7 +1632,7 @@
         </div>
       {:else}
 
-      <!-- Vía 1: credencial ya guardada. Es la del uso normal. -->
+      <!-- Credencial ya guardada en este equipo -->
       {#if credencialNube}
         <div class="welcome-notice welcome-notice-ok">
           <div class="welcome-notice-icon">{@render icon('check', 22)}</div>
@@ -1590,72 +1651,178 @@
         </button>
       {/if}
 
-      <!--
-        Vía 2: crear una nube NUEVA sin cuenta. No pide Google, correo ni
-        tarjeta: el Worker crea el namespace vacío y devuelve la clave con sus
-        códigos de recuperación.
-      -->
-      <button class="welcome-card card-drive" class:android={isAndroidMobile} onclick={crearNube} disabled={loading}>
-        <div class="welcome-card-icon">{@html iconoCloudflare(26)}</div>
-        <div class="welcome-card-body">
-          <h3>{t('welcome.nube.nuevaTitulo')}</h3>
-          <p>{t('welcome.nube.nuevaDesc')}</p>
+      <!-- Formulario de Correo y Contrasena (Login / Registro) -->
+      <div class="welcome-panel auth-panel">
+        <div class="auth-tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={nubeAuthTab === 'login'}
+            class="auth-tab"
+            class:active={nubeAuthTab === 'login'}
+            onclick={() => { nubeAuthTab = 'login'; errorMsg = ''; }}
+          >
+            {t('welcome.nube.tabLogin')}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={nubeAuthTab === 'register'}
+            class="auth-tab"
+            class:active={nubeAuthTab === 'register'}
+            onclick={() => { nubeAuthTab = 'register'; errorMsg = ''; }}
+          >
+            {t('welcome.nube.tabRegister')}
+          </button>
         </div>
-        <div class="welcome-card-arrow">{@render icon('chevronRight', 18)}</div>
-      </button>
 
-      <!-- Vía 3: archivo .key. Para un equipo nuevo, sin pasar por Google. -->
-      <button class="welcome-card card-key" class:android={isAndroidMobile}
-        onclick={async () => {
-          const actual = await bridge.invoke<any>('d1_get_config').catch(() => null);
-          const ok = await importarKeyDesdeArchivo({ actual: actual?.schoolKey ? { workerUrl: actual.workerUrl, schoolKey: actual.schoolKey } : null });
-          if (!ok) return;
-          await detectarCredencialNube();
-          viewNube = false;
-          await continuarConNubeGuardada();
-        }}
-        disabled={loading}>
-        <div class="welcome-card-icon">{@render icon('key', 26)}</div>
-        <div class="welcome-card-body">
-          <h3>{t('welcome.nube.importarKey')}</h3>
-          <p>{t('welcome.nube.importarKeyDesc')}</p>
-        </div>
-        <div class="welcome-card-arrow">{@render icon('chevronRight', 18)}</div>
-      </button>
+        <form class="auth-form" onsubmit={(e) => { e.preventDefault(); handleCloudEmailAuth(); }}>
+          <div class="auth-field">
+            <label class="auth-label" for="cloud-email">{t('welcome.nube.email')}</label>
+            <input
+              id="cloud-email"
+              class="wizard-input auth-input"
+              type="email"
+              placeholder={t('welcome.nube.emailPh')}
+              autocomplete="email"
+              bind:value={authEmail}
+              disabled={loading}
+              required
+            />
+          </div>
 
-      <!-- Vía 4: recuperar con un código de un solo uso (sin Google). -->
-      <div class="welcome-panel">
-        <h3 class="welcome-panel-title">{t('welcome.nube.codigoTitulo')}</h3>
-        <p class="welcome-panel-desc">{t('welcome.nube.codigoDesc')}</p>
-        <input
-          class="wizard-input"
-          placeholder="ST-XXXX-XXXX-XXXX"
-          autocomplete="off"
-          autocapitalize="characters"
-          spellcheck="false"
-          bind:value={codigoRecuperacion} />
-        <button class="btn-primary" onclick={recuperarCodigo} disabled={loading}>
-          {t('welcome.nube.codigoBoton')}
-        </button>
+          <div class="auth-field">
+            <label class="auth-label" for="cloud-pass">{t('welcome.nube.password')}</label>
+            <div class="auth-pass-wrapper">
+              <input
+                id="cloud-pass"
+                class="wizard-input auth-input"
+                type={showPassword ? 'text' : 'password'}
+                placeholder={t('welcome.nube.passwordPh')}
+                autocomplete={nubeAuthTab === 'login' ? 'current-password' : 'new-password'}
+                bind:value={authPassword}
+                disabled={loading}
+                required
+              />
+              <button
+                type="button"
+                class="auth-pass-toggle"
+                onclick={() => { showPassword = !showPassword; }}
+                title={showPassword ? 'Ocultar' : 'Mostrar'}
+                aria-label={showPassword ? 'Ocultar contrasena' : 'Mostrar contrasena'}
+              >
+                {#if showPassword}
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+                    <line x1="1" y1="1" x2="23" y2="23"/>
+                  </svg>
+                {:else}
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                    <circle cx="12" cy="12" r="3"/>
+                  </svg>
+                {/if}
+              </button>
+            </div>
+          </div>
+
+          {#if nubeAuthTab === 'register'}
+            <div class="auth-field">
+              <label class="auth-label" for="cloud-pass-confirm">{t('welcome.nube.confirmPassword')}</label>
+              <input
+                id="cloud-pass-confirm"
+                class="wizard-input auth-input"
+                type={showPassword ? 'text' : 'password'}
+                placeholder={t('welcome.nube.confirmPassword')}
+                autocomplete="new-password"
+                bind:value={authPasswordConfirm}
+                disabled={loading}
+                required
+              />
+            </div>
+          {/if}
+
+          <button class="btn-primary auth-submit" type="submit" disabled={loading}>
+            {t(nubeAuthTab === 'login' ? 'welcome.nube.btnEntrar' : 'welcome.nube.btnRegistrar')}
+          </button>
+        </form>
       </div>
 
-      <!-- Vía 5: pegar la clave a mano, para cuando no hay archivo. -->
-      <div class="welcome-panel">
-        <h3 class="welcome-panel-title">{t('welcome.nube.manualTitulo')}</h3>
-        <p class="welcome-panel-desc">{t('welcome.nube.manualDesc')}</p>
-        <input
-          class="wizard-input"
-          placeholder={t('welcome.nube.manualPhClave')}
-          bind:value={keyManual} />
-        <input
-          class="wizard-input"
-          placeholder={t('welcome.nube.manualPhWorker')}
-          bind:value={workerManual} />
-        <button class="btn-primary" onclick={conectarDesdeViewNube} disabled={loading}>
-          {t('welcome.nube.manualBoton')}
+      <!-- Opciones Avanzadas (archivo .key, recuperacion con codigo, creacion rapida) -->
+      <div class="welcome-advanced-section">
+        <button
+          type="button"
+          class="welcome-advanced-toggle"
+          onclick={() => { showOpcionesAvanzadas = !showOpcionesAvanzadas; }}
+        >
+          <span>{t('welcome.nube.opcionesAvanzadas')}</span>
+          <span class="advanced-arrow" class:open={showOpcionesAvanzadas}>
+            {@render icon('chevronRight', 16)}
+          </span>
         </button>
-      </div>
-      {/if}
+
+        {#if showOpcionesAvanzadas}
+          <div class="advanced-content">
+            <button class="welcome-card card-drive" class:android={isAndroidMobile} onclick={crearNube} disabled={loading}>
+              <div class="welcome-card-icon">{@html iconoCloudflare(26)}</div>
+              <div class="welcome-card-body">
+                <h3>{t('welcome.nube.nuevaTitulo')}</h3>
+                <p>{t('welcome.nube.nuevaDesc')}</p>
+              </div>
+              <div class="welcome-card-arrow">{@render icon('chevronRight', 18)}</div>
+            </button>
+
+            <button class="welcome-card card-key" class:android={isAndroidMobile}
+              onclick={async () => {
+                const actual = await bridge.invoke<any>('d1_get_config').catch(() => null);
+                const ok = await importarKeyDesdeArchivo({ actual: actual?.schoolKey ? { workerUrl: actual.workerUrl, schoolKey: actual.schoolKey } : null });
+                if (!ok) return;
+                await detectarCredencialNube();
+                viewNube = false;
+                await continuarConNubeGuardada();
+              }}
+              disabled={loading}>
+              <div class="welcome-card-icon">{@render icon('key', 26)}</div>
+              <div class="welcome-card-body">
+                <h3>{t('welcome.nube.importarKey')}</h3>
+                <p>{t('welcome.nube.importarKeyDesc')}</p>
+              </div>
+              <div class="welcome-card-arrow">{@render icon('chevronRight', 18)}</div>
+            </button>
+
+            <div class="welcome-panel">
+              <h3 class="welcome-panel-title">{t('welcome.nube.codigoTitulo')}</h3>
+              <p class="welcome-panel-desc">{t('welcome.nube.codigoDesc')}</p>
+              <input
+                class="wizard-input"
+                placeholder="ST-XXXX-XXXX-XXXX"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                bind:value={codigoRecuperacion} />
+              <button class="btn-primary" onclick={recuperarCodigo} disabled={loading}>
+                {t('welcome.nube.codigoBoton')}
+              </button>
+            </div>
+
+            <div class="welcome-panel">
+              <h3 class="welcome-panel-title">{t('welcome.nube.manualTitulo')}</h3>
+              <p class="welcome-panel-desc">{t('welcome.nube.manualDesc')}</p>
+              <input
+                class="wizard-input"
+                placeholder={t('welcome.nube.manualPhClave')}
+                bind:value={keyManual} />
+              <input
+                class="wizard-input"
+                placeholder={t('welcome.nube.manualPhWorker')}
+                bind:value={workerManual} />
+              <button class="btn-primary" onclick={conectarDesdeViewNube} disabled={loading}>
+                {t('welcome.nube.manualBoton')}
+              </button>
+            </div>
+          </div>
+        {/if}
+      </div>      {/if}
     </div>
 
   {:else if view === 'wizard'}
@@ -2552,4 +2719,153 @@
   .resumen-label { display: block; font-size: 0.68rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
   .resumen-value { display: block; font-size: 0.85rem; color: var(--text-primary); margin-top: 0.15rem; word-break: break-word; }
   .resumen-nota { color: var(--text-muted); font-size: 0.78rem; text-align: center; margin: 1rem 0 0; line-height: 1.5; }
+  /* ── Cloudflare Email/Password Auth Styles (macOS Tokens) ── */
+  .auth-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.25rem;
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: var(--blur);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .auth-tabs {
+    display: flex;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .auth-tab {
+    flex: 1;
+    padding: 0.45rem 0.75rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    font-family: inherit;
+    border: none;
+    border-radius: calc(var(--radius-sm) - 2px);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    text-align: center;
+  }
+
+  .auth-tab.active {
+    background: var(--card-bg);
+    color: var(--text-primary);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  }
+
+  .auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    width: 100%;
+  }
+
+  .auth-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    text-align: left;
+  }
+
+  .auth-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  .auth-input {
+    width: 100%;
+    margin-bottom: 0 !important;
+  }
+
+  .auth-pass-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+  }
+
+  .auth-pass-toggle {
+    position: absolute;
+    right: 0.5rem;
+    top: 50%;
+    transform: translateY(-50%);
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 0.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    transition: color 0.15s ease;
+  }
+
+  .auth-pass-toggle:hover {
+    color: var(--text-primary);
+  }
+
+  .auth-submit {
+    margin-top: 0.35rem;
+    width: 100%;
+    padding: 0.65rem 1rem;
+    font-weight: 600;
+    font-size: 0.85rem;
+  }
+
+  .welcome-advanced-section {
+    width: 100%;
+    margin-top: 0.5rem;
+  }
+
+  .welcome-advanced-toggle {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.6rem 0.85rem;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text-secondary);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+
+  .welcome-advanced-toggle:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
+
+  .advanced-arrow {
+    display: flex;
+    align-items: center;
+    transition: transform 0.2s ease;
+  }
+
+  .advanced-arrow.open {
+    transform: rotate(90deg);
+  }
+
+  .advanced-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+    padding-top: 0.25rem;
+  }
 </style>
