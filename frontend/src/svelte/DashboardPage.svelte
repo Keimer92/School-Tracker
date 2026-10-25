@@ -5,6 +5,7 @@ import SelectChip from "./SelectChip.svelte";
   import { registerBackHandler } from "../lib/androidBack";
   import { portalToBody } from "../lib/portalToBody";
   import { t, fmtFecha, fmtFechaHora } from "../lib/i18n.svelte";
+  import { getLocalDateISOString } from "../lib/dateUtils";
 
   /** Permite que el aviso de "sin estudiantes" mande al usuario a esa página. */
   let { onNavigate }: { onNavigate?: (tab: string) => void } = $props();
@@ -27,6 +28,18 @@ import SelectChip from "./SelectChip.svelte";
     estudiantesPorGradoSeccion: { grado: string; seccion: string; colegio: string; count: number }[];
   }
 
+  interface AttendanceGap {
+    colegioId: number;
+    colegio: string;
+    grado: string;
+    seccion: string;
+  }
+
+  interface AttendanceReport {
+    hasWorkingDay: boolean;
+    gaps: AttendanceGap[];
+  }
+
   interface Colegio {
     id: number;
     nombre: string;
@@ -36,6 +49,8 @@ import SelectChip from "./SelectChip.svelte";
   let selectedColegio = $state<number | null>(null);
 
   let stats = $state<DashboardStats | null>(null);
+  let attendanceReport = $state<AttendanceReport | null>(null);
+  let attendanceReportError = $state("");
   let loading = $state(true);
   let error = $state("");
   let isMobile = $state(false);
@@ -48,12 +63,22 @@ import SelectChip from "./SelectChip.svelte";
   ];
 
   let pendingWork = $derived.by(() => {
-    const out: { texto: string; color: string; tab: string }[] = [];
+    const out: { texto: string; color: string; tab?: string }[] = [];
     if (stats && stats.totalEstudiantes === 0) {
       out.push({ texto: t('dash.pending.sinEstudiantes'), color: 'var(--primary-color)', tab: 'estudiantes' });
     }
-    if (stats && stats.estudiantesHoy === 0 && stats.totalEstudiantes > 0) {
-      out.push({ texto: t('dash.pending.sinAsistencia'), color: 'var(--warning)', tab: 'asistencia' });
+    if (attendanceReportError) {
+      out.push({ texto: t('dash.pending.reportError'), color: 'var(--danger)', tab: 'asistencia' });
+    } else if (attendanceReport && !attendanceReport.hasWorkingDay) {
+      out.push({ texto: t('dash.pending.noSchoolDay'), color: 'var(--info)' });
+    } else if (attendanceReport) {
+      for (const gap of attendanceReport.gaps) {
+        out.push({
+          texto: `${gap.colegio} · ${gap.grado} · ${gap.seccion}`,
+          color: 'var(--warning)',
+          tab: 'asistencia',
+        });
+      }
     }
     return out;
   });
@@ -133,6 +158,7 @@ import SelectChip from "./SelectChip.svelte";
   let performers = $state<PerformersData>({ gradeSections: [], top: [], bottom: [] });
   let performerLimit = $state(5);
   let notifications = $state<NotificationItem[]>([]);
+  let notificationsError = $state("");
   let studentSearchItems = $state<StudentSearchItem[]>([]);
   let studentSearchQuery = $state('');
   let studentSearchFocused = $state(false);
@@ -332,11 +358,30 @@ import SelectChip from "./SelectChip.svelte";
   }
 
   async function loadNotifications() {
+    notificationsError = "";
     try {
-      notifications = await bridge.invoke<NotificationItem[]>('get_recent_notifications', {});
+      notifications = await bridge.invoke<NotificationItem[]>('get_recent_notifications', {
+        fechaHoy: getLocalDateISOString(),
+        colegioId: selectedColegio,
+      });
     } catch (e) {
       console.error('Error cargando notificaciones:', e);
       notifications = [];
+      notificationsError = String(e);
+    }
+  }
+
+  async function loadAttendanceReport(fechaHoy: string) {
+    attendanceReportError = "";
+    try {
+      attendanceReport = await bridge.invoke<AttendanceReport>('get_dashboard_attendance_report', {
+        fechaHoy,
+        colegioId: selectedColegio,
+      });
+    } catch (e) {
+      console.error('Error loading attendance report:', e);
+      attendanceReport = null;
+      attendanceReportError = String(e);
     }
   }
 
@@ -476,13 +521,13 @@ import SelectChip from "./SelectChip.svelte";
         loading = true;
         error = "";
       }
-      const today = new Date();
-      const fecha = today.toISOString().split("T")[0];
+      const fecha = getLocalDateISOString();
       const data = await bridge.invoke<DashboardStats>("get_dashboard_stats", { 
         fechaHoy: fecha,
         colegioId: selectedColegio
       });
       stats = data;
+      void loadAttendanceReport(fecha);
       void loadActividad();
       void loadTrends();
       void loadPerformers();
@@ -672,7 +717,9 @@ import SelectChip from "./SelectChip.svelte";
             <li class="pending-item">
               <span class="pending-dot" style="background: {p.color}"></span>
               <span class="pending-text">{p.texto}</span>
-              <button class="pending-go" onclick={() => onNavigate?.(p.tab)} type="button">{t('dash.pending.ir')}</button>
+              {#if p.tab}
+                <button class="pending-go" onclick={() => onNavigate?.(p.tab)} type="button">{t('dash.pending.ir')}</button>
+              {/if}
             </li>
           {/each}
         </ul>
@@ -824,12 +871,20 @@ import SelectChip from "./SelectChip.svelte";
     <!-- Recent notifications -->
     <div class="glass-card notif-card">
       <h2 class="card-title">{t('dash.notif.titulo')}</h2>
-      {#if notifications.length === 0}
-        <p class="placeholder-text">{t('dash.notif.proximamente')}</p>
+      {#if notificationsError}
+        <p class="placeholder-text">{t('dash.notif.error', { e: notificationsError })}</p>
+      {:else if notifications.length === 0}
+        <p class="placeholder-text">{t('dash.notif.empty')}</p>
       {:else}
         <ul class="notif-list">
           {#each notifications as n}
-            <li class="notif-item"><span class="notif-tipo">{n.tipo}</span> {n.titulo} <span class="notif-fecha">{n.fecha}</span></li>
+            <li>
+              <button class="notif-item" type="button" onclick={() => goTo('asistencia')}>
+                <span class="notif-tipo">{t('dash.notif.attendance')}</span>
+                <span class="notif-title">{n.titulo}</span>
+                <span class="notif-fecha">{fmtFecha(n.fecha) || n.fecha}</span>
+              </button>
+            </li>
           {/each}
         </ul>
       {/if}
@@ -1807,8 +1862,24 @@ import SelectChip from "./SelectChip.svelte";
   .perf-list li { font-size: 0.8rem; display: flex; gap: 0.4rem; align-items: center; }
   .perf-grade { color: var(--text-secondary); font-size: 0.7rem; }
   .perf-avg { margin-left: auto; font-weight: 600; color: var(--primary-color); }
-  .notif-item { font-size: 0.8rem; display: flex; gap: 0.4rem; align-items: center; }
-  .notif-tipo { font-size: 0.7rem; padding: 0.1rem 0.4rem; border-radius: 4px; background: var(--primary-light); color: var(--primary-color); }
+  .notif-item {
+    width: 100%;
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-sm);
+    padding: 0.55rem 0.65rem;
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 0.75rem;
+    display: flex;
+    gap: 0.55rem;
+    align-items: center;
+    text-align: left;
+    cursor: pointer;
+  }
+  .notif-item:hover { background: var(--bg-hover); }
+  .notif-tipo { flex: 0 0 auto; font-size: 0.66rem; padding: 0.15rem 0.4rem; border-radius: var(--radius-sm); background: var(--primary-light); color: var(--primary-color); }
+  .notif-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .notif-fecha { margin-left: auto; color: var(--text-secondary); font-size: 0.7rem; }
   .donut-wrap { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; padding: 0.25rem 0 0.85rem; border-bottom: 1px solid var(--border-light); }
   .donut { width: 104px; height: 104px; flex: 0 0 auto; }

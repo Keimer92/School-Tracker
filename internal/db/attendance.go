@@ -105,6 +105,18 @@ type GradoSeccionSinAsistencia struct {
 	Seccion string `json:"seccion"`
 }
 
+type DashboardAttendanceGap struct {
+	ColegioID int64  `json:"colegioId"`
+	Colegio   string `json:"colegio"`
+	Grado     string `json:"grado"`
+	Seccion   string `json:"seccion"`
+}
+
+type DashboardAttendanceReport struct {
+	HasWorkingDay bool                     `json:"hasWorkingDay"`
+	Gaps          []DashboardAttendanceGap `json:"gaps"`
+}
+
 // AsistenciaRecord = `AsistenciaRecord` (camelCase: `estudiante_id` →
 // `estudianteId`). Es la forma de ENTRADA de `save_asistencia`.
 type AsistenciaRecord struct {
@@ -884,6 +896,47 @@ func GradosSeccionesSinAsistencia(conn *sql.DB, colegios, grados, secciones []in
 		return nil, fmt.Errorf("leyendo los grados/secciones sin asistencia: %w", err)
 	}
 	return out, nil
+}
+
+// GetDashboardAttendanceReport returns workday status and incomplete groups for a date.
+func GetDashboardAttendanceReport(conn *sql.DB, fecha string, colegioID *int64) (DashboardAttendanceReport, error) {
+	column, ok := weekdayColumn(fecha)
+	if !ok {
+		return DashboardAttendanceReport{}, fmt.Errorf("invalid attendance report date: %q", fecha)
+	}
+
+	selectedSchools := []int64(nil)
+	if colegioID != nil {
+		selectedSchools = []int64{*colegioID}
+	}
+	workingSchools, err := colegiosLaborables(conn, selectedSchools, column)
+	if err != nil {
+		return DashboardAttendanceReport{}, err
+	}
+
+	report := DashboardAttendanceReport{
+		HasWorkingDay: len(workingSchools) > 0,
+		Gaps:          []DashboardAttendanceGap{},
+	}
+	for _, schoolID := range workingSchools {
+		var schoolName string
+		if err := conn.QueryRow("SELECT nombre FROM colegio WHERE id = ?", schoolID).Scan(&schoolName); err != nil {
+			return DashboardAttendanceReport{}, fmt.Errorf("loading school %d for attendance report: %w", schoolID, err)
+		}
+		missing, err := GradosSeccionesSinAsistencia(conn, []int64{schoolID}, nil, nil, fecha)
+		if err != nil {
+			return DashboardAttendanceReport{}, err
+		}
+		for _, group := range missing {
+			report.Gaps = append(report.Gaps, DashboardAttendanceGap{
+				ColegioID: schoolID,
+				Colegio:   schoolName,
+				Grado:     group.Grado,
+				Seccion:   group.Seccion,
+			})
+		}
+	}
+	return report, nil
 }
 
 // colegiosLaborables devuelve los colegios que dan clases el día de la

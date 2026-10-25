@@ -157,7 +157,29 @@ func registerDashboard(s *Service) {
 	})
 
 	s.Register("get_recent_notifications", func(_ context.Context, args map[string]any) (any, error) {
-		return dashboardRecentNotifications(), nil
+		var a struct {
+			FechaHoy  string `json:"fechaHoy"`
+			ColegioID *int64 `json:"colegioId"`
+		}
+		if err := Decode(args, &a); err != nil {
+			return nil, err
+		}
+		return dashboardRecentNotifications(a.FechaHoy, a.ColegioID)
+	})
+
+	s.Register("get_dashboard_attendance_report", func(_ context.Context, args map[string]any) (any, error) {
+		var a struct {
+			FechaHoy  string `json:"fechaHoy"`
+			ColegioID *int64 `json:"colegioId"`
+		}
+		if err := Decode(args, &a); err != nil {
+			return nil, err
+		}
+		conn, err := db.Default()
+		if err != nil {
+			return nil, err
+		}
+		return db.GetDashboardAttendanceReport(conn, a.FechaHoy, a.ColegioID)
 	})
 }
 
@@ -1159,8 +1181,23 @@ type notificationItem struct {
 	Tipo   string `json:"tipo"`
 }
 
-func dashboardRecentNotifications() []notificationItem {
-	// No hay tabla de notificaciones persistente en este port; se devuelve
-	// lista vacía para que el frontend muestre el estado vacío.
-	return []notificationItem{}
+func dashboardRecentNotifications(fecha string, colegioID *int64) ([]notificationItem, error) {
+	conn, err := db.Default()
+	if err != nil {
+		return nil, err
+	}
+	report, err := db.GetDashboardAttendanceReport(conn, fecha, colegioID)
+	if err != nil {
+		return nil, err
+	}
+	notifications := make([]notificationItem, 0, len(report.Gaps))
+	for index, gap := range report.Gaps {
+		notifications = append(notifications, notificationItem{
+			ID:     int64(index + 1),
+			Titulo: fmt.Sprintf("%s · %s · %s", gap.Colegio, gap.Grado, gap.Seccion),
+			Fecha:  fecha,
+			Tipo:   "attendance",
+		})
+	}
+	return notifications, nil
 }

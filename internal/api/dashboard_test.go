@@ -273,6 +273,170 @@ func TestDashboardStudentStats(t *testing.T) {
 	}
 }
 
+func TestDashboardAttendanceReportAndNotifications(t *testing.T) {
+	conn, err := db.Open(filepath.Join(t.TempDir(), "school.db"))
+	if err != nil {
+		t.Fatalf("db.Open: %v", err)
+	}
+	defer conn.Close()
+	if err := db.SeedCatalogoPorDefecto(conn); err != nil {
+		t.Fatalf("db.Seed: %v", err)
+	}
+
+	schoolA := idDe(t, conn, "SELECT id FROM colegio ORDER BY id LIMIT 1")
+	yearID := idDe(t, conn, "SELECT id FROM ano_lectivo WHERE activo = 1")
+	gradeID := idDe(t, conn, "SELECT id FROM grado WHERE nombre = ?", "1er grado")
+	sectionID := idDe(t, conn, "SELECT id FROM seccion WHERE nombre = ?", "A")
+	if err := db.SaveColegioDiasAsistencia(conn, db.ColegioDiasAsistencia{
+		ColegioID: schoolA, Lunes: true,
+	}); err != nil {
+		t.Fatalf("saving school A attendance days: %v", err)
+	}
+	insertarEstudiante(t, conn, "Ana", "A-1", "1er grado", "A")
+
+	result, err := conn.Exec(
+		"INSERT INTO colegio (nombre, activo) VALUES (?, 1)",
+		"School B",
+	)
+	if err != nil {
+		t.Fatalf("inserting school B: %v", err)
+	}
+	schoolB, err := result.LastInsertId()
+	if err != nil {
+		t.Fatalf("reading school B id: %v", err)
+	}
+	if err := db.SaveColegioDiasAsistencia(conn, db.ColegioDiasAsistencia{
+		ColegioID: schoolB,
+	}); err != nil {
+		t.Fatalf("saving school B attendance days: %v", err)
+	}
+	if _, err := conn.Exec(
+		`INSERT INTO estudiante (nombre, codigo, sexo, ano_lectivo_id, grado_id, seccion_id, colegio_id)
+		 VALUES ('Bea', 'B-1', 'F', ?, ?, ?, ?)`,
+		yearID, gradeID, sectionID, schoolB,
+	); err != nil {
+		t.Fatalf("inserting student in school B: %v", err)
+	}
+
+	db.SetDefaultConn(conn)
+	svc := api.New()
+	monday := "2026-10-26"
+	out, err := svc.Call(api.Request{
+		Command: "get_dashboard_attendance_report",
+		Args:    map[string]any{"fechaHoy": monday},
+	})
+	if err != nil {
+		t.Fatalf("get_dashboard_attendance_report: %v", err)
+	}
+	report, ok := out.(db.DashboardAttendanceReport)
+	if !ok {
+		t.Fatalf("attendance report type = %T", out)
+	}
+	if !report.HasWorkingDay || len(report.Gaps) != 1 {
+		t.Fatalf("attendance report = %+v; expected one missing group on a working day", report)
+	}
+	gap := report.Gaps[0]
+	if gap.ColegioID != schoolA || gap.Colegio != db.DefaultColegio || gap.Grado != "1er grado" || gap.Seccion != "A" {
+		t.Errorf("attendance gap = %+v", gap)
+	}
+
+	notificationsOut, err := svc.Call(api.Request{
+		Command: "get_recent_notifications",
+		Args:    map[string]any{"fechaHoy": monday},
+	})
+	if err != nil {
+		t.Fatalf("get_recent_notifications: %v", err)
+	}
+	raw, err := json.Marshal(notificationsOut)
+	if err != nil {
+		t.Fatalf("marshal notifications: %v", err)
+	}
+	var notifications []struct {
+		Tipo   string `json:"tipo"`
+		Titulo string `json:"titulo"`
+		Fecha  string `json:"fecha"`
+	}
+	if err := json.Unmarshal(raw, &notifications); err != nil {
+		t.Fatalf("unmarshal notifications: %v", err)
+	}
+	if len(notifications) != 1 || notifications[0].Tipo != "attendance" ||
+		notifications[0].Titulo != "Colegio Ejemplo · 1er grado · A" || notifications[0].Fecha != monday {
+		t.Errorf("attendance notifications = %+v", notifications)
+	}
+
+	studentID := idDe(t, conn, "SELECT id FROM estudiante WHERE codigo = ?", "A-1")
+	if _, err := conn.Exec(
+		"INSERT INTO asistencia (estudiante_id, fecha, estado) VALUES (?, ?, 'P')",
+		studentID, monday,
+	); err != nil {
+		t.Fatalf("recording attendance: %v", err)
+	}
+	out, err = svc.Call(api.Request{
+		Command: "get_dashboard_attendance_report",
+		Args:    map[string]any{"fechaHoy": monday},
+	})
+	if err != nil {
+		t.Fatalf("get_dashboard_attendance_report after attendance: %v", err)
+	}
+	report = out.(db.DashboardAttendanceReport)
+	if !report.HasWorkingDay || len(report.Gaps) != 0 {
+		t.Errorf("completed attendance report = %+v; want a workday with no gaps", report)
+	}
+	notificationsOut, err = svc.Call(api.Request{
+		Command: "get_recent_notifications",
+		Args:    map[string]any{"fechaHoy": monday},
+	})
+	if err != nil {
+		t.Fatalf("get_recent_notifications after attendance: %v", err)
+	}
+	raw, err = json.Marshal(notificationsOut)
+	if err != nil {
+		t.Fatalf("marshal cleared notifications: %v", err)
+	}
+	notifications = nil
+	if err := json.Unmarshal(raw, &notifications); err != nil {
+		t.Fatalf("unmarshal cleared notifications: %v", err)
+	}
+	if len(notifications) != 0 {
+		t.Errorf("attendance reminders after recording attendance = %+v; want none", notifications)
+	}
+
+	selectedSchoolB := schoolB
+	out, err = svc.Call(api.Request{
+		Command: "get_dashboard_attendance_report",
+		Args: map[string]any{
+			"fechaHoy":  monday,
+			"colegioId": selectedSchoolB,
+		},
+	})
+	if err != nil {
+		t.Fatalf("get_dashboard_attendance_report for non-working school: %v", err)
+	}
+	report = out.(db.DashboardAttendanceReport)
+	if report.HasWorkingDay || len(report.Gaps) != 0 {
+		t.Errorf("non-working school report = %+v; want no workday and no gaps", report)
+	}
+
+	out, err = svc.Call(api.Request{
+		Command: "get_dashboard_attendance_report",
+		Args:    map[string]any{"fechaHoy": "2026-10-24"},
+	})
+	if err != nil {
+		t.Fatalf("get_dashboard_attendance_report for weekend: %v", err)
+	}
+	report = out.(db.DashboardAttendanceReport)
+	if report.HasWorkingDay || len(report.Gaps) != 0 {
+		t.Errorf("weekend report = %+v; want no workday and no gaps", report)
+	}
+
+	if _, err := svc.Call(api.Request{
+		Command: "get_dashboard_attendance_report",
+		Args:    map[string]any{"fechaHoy": "not-a-date"},
+	}); err == nil {
+		t.Error("invalid report date should return an error")
+	}
+}
+
 func TestDashboardTopPerformersByGradeSection(t *testing.T) {
 	tmp := t.TempDir()
 	conn, err := db.Open(filepath.Join(tmp, "school.db"))
