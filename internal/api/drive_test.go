@@ -41,7 +41,6 @@ func TestDriveCommandsRegistered(t *testing.T) {
 		"gd_create_backup",
 		"gd_get_backups",
 		"gd_import_db_from_file",
-		"open_account_db",
 		"desvincular_cuenta",
 		"gd_salir_app",
 		"gd_show_notification",

@@ -198,21 +198,9 @@ func registerDrive(s *Service) {
 	// Multi-cuenta
 	// -----------------------------------------------------------------
 
-	// open_account_db abre la base de la cuenta y escribe el marcador
-	// `active_account.txt`.
-	s.Register("open_account_db", func(_ context.Context, args map[string]any) (any, error) {
-		var a struct {
-			Email              string `json:"email"`
-			MigrateFromDefault bool   `json:"migrateFromDefault"`
-		}
-		if err := Decode(args, &a); err != nil {
-			return nil, err
-		}
-		return drive.OpenAccountDB(a.Email, a.MigrateFromDefault)
-	})
-
-	// desvincular_cuenta borra el marcador de cuenta, limpia `d1_config` y
-	// vuelve a la base por defecto.
+	// desvincular_cuenta limpia `d1_config` y vuelve a la base por defecto.
+	// (Ya no se usa el marcador `active_account.txt`: el registro de cuentas
+	// se hace por otro método.)
 	s.Register("desvincular_cuenta", func(_ context.Context, _ map[string]any) (any, error) {
 		return drive.UnlinkAccount()
 	})

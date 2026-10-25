@@ -362,44 +362,6 @@ func closeActiveConn() {
 // Multi-cuenta
 // ---------------------------------------------------------------------------
 
-// activeAccountMarker es el archivo que marca con qué cuenta se inició sesión.
-func activeAccountMarker() string {
-	return filepath.Join(platform.AppDataDir(), "active_account.txt")
-}
-
-// OpenAccountDB abre la base de la cuenta `email` y deja el marcador de
-// cuenta activa.
-//
-// En este proyecto hay UNA sola base por instalación (`school.db`), así que la
-// base de la cuenta ES la base activa; lo que cambia es el marcador, que otros
-// flujos (el traspaso de dispositivo, por ejemplo) leen para saber con qué
-// cuenta se inició sesión.
-//
-// `migrateFromDefault` se acepta por compatibilidad con el frontend: en esta
-// migración no hay bases por cuenta separadas que migrar.
-func OpenAccountDB(email string, migrateFromDefault bool) (string, error) {
-	email = strings.ToLower(strings.TrimSpace(email))
-	if email == "" {
-		return "", fmt.Errorf("email de cuenta vacío")
-	}
-
-	// Abre (o crea) la base activa: si fallara, no tiene sentido escribir el
-	// marcador de una cuenta cuya base no existe.
-	if _, err := db.Default(); err != nil {
-		return "", fmt.Errorf("No se pudo abrir la base de datos: %w", err)
-	}
-
-	if err := os.MkdirAll(platform.AppDataDir(), 0o755); err != nil {
-		return "", err
-	}
-	if err := os.WriteFile(activeAccountMarker(), []byte(email), 0o644); err != nil {
-		return "", err
-	}
-	log.Printf("[Cuenta] base abierta para %q (migrateFromDefault=%v)", email, migrateFromDefault)
-
-	return db.Path(), nil
-}
-
 // UnlinkAccount desvincula la cuenta de Google activa.
 //
 // Borra el marcador de cuenta, limpia la configuración de nube (`d1_config`)
@@ -410,12 +372,9 @@ func OpenAccountDB(email string, migrateFromDefault bool) (string, error) {
 // sin nube, no seguir subiendo la base nueva al namespace de la cuenta
 // anterior.
 func UnlinkAccount() (string, error) {
-	// 1) Quitar el marcador de cuenta activa.
-	if err := os.Remove(activeAccountMarker()); err != nil && !os.IsNotExist(err) {
-		return "", err
-	}
-
-	// 2) Limpiar la configuración de nube guardada en la base.
+	// Limpiar la configuración de nube guardada en la base.
+	// (Ya no se usa el marcador `active_account.txt`: el registro de cuentas
+	// se hace por otro método.)
 	conn, err := db.Default()
 	if err != nil {
 		return "", err
@@ -425,15 +384,6 @@ func UnlinkAccount() (string, error) {
 	}
 
 	return db.Path(), nil
-}
-
-// ActiveAccountEmail devuelve el email de la cuenta activa (o "" si no hay).
-func ActiveAccountEmail() string {
-	data, err := os.ReadFile(activeAccountMarker())
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(string(data))
 }
 
 // ---------------------------------------------------------------------------

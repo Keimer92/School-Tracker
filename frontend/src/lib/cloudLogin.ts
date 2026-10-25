@@ -159,11 +159,8 @@ async function finalizarSoloDrive(
     const { driveAutoBackup } = await import('./driveAutoBackup');
     await driveAutoBackup.flushBeforeAccountSwap();
   } catch (e) { /* el cambio de cuenta no debe bloquearse por la nube */ }
-  try {
-    await bridge.invoke('open_account_db', { email, migrateFromDefault: true });
-  } catch (e) {
-    console.error('[CloudLogin] no se pudo abrir la BD de la cuenta:', e);
-  }
+  // (El registro de la cuenta ya no usa `open_account_db`/`active_account.txt`:
+  //  se hace por otro método.)
   console.info('[CloudLogin] acceso a la nube denegado, usuario solo con Drive:', motivo);
 }
 
@@ -317,22 +314,17 @@ export async function iniciarSesionGoogleConNube(opts?: {
     // configuración de nube, para no escribir la config de la cuenta nueva
     // en el archivo de la cuenta anterior (que sigue activo hasta este momento).
     if (email) {
+      // Antes de cambiar el archivo de BD activo (que invalida la cuenta
+      // saliente en local), subir cualquier cambio pendiente a Drive. Si
+      // falla, logueamos y seguimos - el cambio de cuenta no debe bloquearse
+      // por la nube.
       try {
-        // Antes de cambiar el archivo de BD activo (que invalida la cuenta
-        // saliente en local), subir cualquier cambio pendiente a Drive. Si
-        // falla, logueamos y seguimos — el cambio de cuenta no debe bloquearse
-        // por la nube.
-        try {
           const { driveAutoBackup } = await import('./driveAutoBackup');
           await driveAutoBackup.flushBeforeAccountSwap();
         } catch (e) {
           console.warn('[CloudLogin] flush Drive antes del swap falló:', e);
         }
-        await bridge.invoke('open_account_db', { email, migrateFromDefault: true });
         setCurrentEmail(email);
-      } catch (e) {
-        console.error('[CloudLogin] no se pudo abrir la BD de la cuenta:', e);
-      }
     }
     const preferredKey = opts?.preferredKey;
     let effectiveKey = result.schoolKey;
