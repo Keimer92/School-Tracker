@@ -108,6 +108,60 @@ import SelectChip from "./SelectChip.svelte";
   let notifications = $state<NotificationItem[]>([]);
   let actividadTipo = $state<ActivityTipo | null>(null);
 
+  function attendanceOf(day: TrendDay) {
+    const count = (value: number) => Number.isFinite(value) ? Math.max(0, value) : 0;
+    const presentes = count(day.presentes);
+    const ausentes = count(day.ausentes);
+    const justificados = count(day.justificados);
+    return { presentes, ausentes, justificados, total: presentes + ausentes + justificados };
+  }
+
+  let attendanceSummary = $derived.by(() => {
+    const totals = trends.reduce((result, day) => {
+      const counts = attendanceOf(day);
+      result.presentes += counts.presentes;
+      result.ausentes += counts.ausentes;
+      result.justificados += counts.justificados;
+      return result;
+    }, { presentes: 0, ausentes: 0, justificados: 0 });
+    const total = totals.presentes + totals.ausentes + totals.justificados;
+    return {
+      ...totals,
+      total,
+      rate: total > 0 ? Math.round((totals.presentes / total) * 100) : 0,
+      maxDayTotal: Math.max(...trends.map((day) => attendanceOf(day).total), 0),
+    };
+  });
+
+  let performerGroups = $derived.by(() => {
+    const unique = new Map<number, Performer>();
+    for (const performer of [...performers.top, ...performers.bottom]) {
+      if (Number.isFinite(performer.promedio) && !unique.has(performer.estudianteId)) {
+        unique.set(performer.estudianteId, performer);
+      }
+    }
+    const ranked = [...unique.values()].sort((a, b) =>
+      b.promedio - a.promedio || a.nombre.localeCompare(b.nombre)
+    );
+    const topCount = Math.min(5, Math.ceil(ranked.length / 2));
+    const bottomCount = Math.min(5, Math.floor(ranked.length / 2));
+    return {
+      top: ranked.slice(0, topCount),
+      bottom: bottomCount > 0 ? ranked.slice(-bottomCount).reverse() : [],
+    };
+  });
+
+  let maxSectionAverage = $derived(
+    Math.max(...performers.gradeSections.map((section) =>
+      Number.isFinite(section.promedio) ? Math.max(0, section.promedio) : 0
+    ), 0)
+  );
+
+  function sectionAverageWidth(value: number): number {
+    if (!Number.isFinite(value) || maxSectionAverage <= 0) return 0;
+    return Math.min(100, Math.max(0, (value / maxSectionAverage) * 100));
+  }
+
   const ACTIVITY_CARDS: { tipo: ActivityTipo; label: string; accent: string; icon: string }[] = [
     { tipo: 'asistencias', label: 'dash.act.asistencias', accent: 'var(--success)', icon: 'asistencias' },
     { tipo: 'notas', label: 'dash.act.notas', accent: 'var(--info)', icon: 'notas' },
@@ -446,41 +500,51 @@ import SelectChip from "./SelectChip.svelte";
 
     <!-- Trend mini charts -->
     <div class="glass-card trend-card">
-      <h2 class="card-title">{t('dash.trend.titulo')}</h2>
+      <div class="dashboard-card-heading">
+        <span class="dashboard-card-icon attendance-icon" aria-hidden="true">{@html ICONO_CARD.asistencias}</span>
+        <h2 class="card-title">{t('dash.trend.titulo')}</h2>
+      </div>
       {#if trends.length === 0}
         <p class="placeholder-text">{t('dash.trend.proximamente')}</p>
       {:else}
-        {@const totalP = trends.reduce((s, d) => s + d.presentes, 0)}
-        {@const totalA = trends.reduce((s, d) => s + d.ausentes, 0)}
-        {@const totalJ = trends.reduce((s, d) => s + d.justificados, 0)}
-        {@const total = totalP + totalA + totalJ || 1}
+        {@const totalP = attendanceSummary.presentes}
+        {@const totalA = attendanceSummary.ausentes}
+        {@const totalJ = attendanceSummary.justificados}
+        {@const total = attendanceSummary.total}
         <div class="donut-wrap">
           <svg viewBox="0 0 120 120" class="donut" aria-hidden="true">
+            <circle cx="60" cy="60" r="48" fill="none" stroke="var(--bg-tertiary)" stroke-width="14" />
             {#each [{v: totalP, c: 'var(--success)'}, {v: totalA, c: 'var(--danger)'}, {v: totalJ, c: 'var(--warning)'}] as seg, i}
               {@const prev = (i === 0 ? 0 : (i === 1 ? totalP : totalP + totalA))}
-              {@const pct = seg.v / total}
+              {@const pct = total > 0 ? seg.v / total : 0}
               {@const r = 48}
               {@const circ = 2 * Math.PI * r}
               {@const dash = pct * circ}
               {@const gap = circ - dash}
-              {@const offset = (prev / total) * circ}
+              {@const offset = total > 0 ? (prev / total) * circ : 0}
               <circle cx="60" cy="60" r={r} fill="none" stroke={seg.c} stroke-width="14"
                 stroke-dasharray="{dash} {gap}" stroke-dashoffset={-offset} transform="rotate(-90 60 60)" />
             {/each}
-            <text x="60" y="62" text-anchor="middle" font-size="14" font-weight="600" fill="var(--text-primary)">{Math.round((totalP/total)*100)}%</text>
+            <text x="60" y="62" text-anchor="middle" font-size="14" font-weight="600" fill="var(--text-primary)">{attendanceSummary.rate}%</text>
           </svg>
           <div class="donut-legend">
-            <span><span class="dot" style="background: var(--success)"></span>P {totalP}</span>
-            <span><span class="dot" style="background: var(--danger)"></span>A {totalA}</span>
-            <span><span class="dot" style="background: var(--warning)"></span>J {totalJ}</span>
+            <span><span class="dot present-dot"></span>{t('dash.act.estado.presente')} <strong>{totalP}</strong></span>
+            <span><span class="dot absent-dot"></span>{t('dash.act.estado.ausente')} <strong>{totalA}</strong></span>
+            <span><span class="dot excused-dot"></span>{t('dash.act.estado.justificado')} <strong>{totalJ}</strong></span>
           </div>
         </div>
         <div class="trend-list">
           {#each trends as d}
+            {@const day = attendanceOf(d)}
+            {@const maxDay = attendanceSummary.maxDayTotal}
             <div class="trend-row">
               <span class="trend-fecha">{d.fecha}</span>
-              <div class="trend-bar-track"><div class="trend-bar-fill" style="width: {Math.min(100, d.asistencias * 4)}%"></div></div>
-              <span class="trend-val">{d.asistencias} · {d.presentes}P {d.ausentes}A {d.justificados}J · {d.notas}N</span>
+              <div class="trend-bar-track" aria-hidden="true">
+                <div class="trend-bar-fill p" style="width: {maxDay > 0 ? (day.presentes / maxDay) * 100 : 0}%"></div>
+                <div class="trend-bar-fill a" style="width: {maxDay > 0 ? (day.ausentes / maxDay) * 100 : 0}%"></div>
+                <div class="trend-bar-fill j" style="width: {maxDay > 0 ? (day.justificados / maxDay) * 100 : 0}%"></div>
+              </div>
+              <span class="trend-val">{day.total} · {day.presentes}P {day.ausentes}A {day.justificados}J · {d.notas}N</span>
             </div>
           {/each}
         </div>
@@ -489,7 +553,10 @@ import SelectChip from "./SelectChip.svelte";
 
     <!-- Top / low performers by grade -->
     <div class="glass-card performers-card">
-      <h2 class="card-title">{t('dash.performers.titulo')}</h2>
+      <div class="dashboard-card-heading">
+        <span class="dashboard-card-icon performance-icon" aria-hidden="true">{@html ICONO_CARD.grados}</span>
+        <h2 class="card-title">{t('dash.performers.titulo')}</h2>
+      </div>
       {#if performers.gradeSections.length === 0 && performers.top.length === 0 && performers.bottom.length === 0}
         <p class="placeholder-text">{t('dash.performers.proximamente')}</p>
       {:else}
@@ -501,17 +568,17 @@ import SelectChip from "./SelectChip.svelte";
                   <span class="psc-name">{p.colegio} · {p.grado} · {p.seccion}</span>
                   <span class="psc-avg">{p.promedio.toFixed(2)}</span>
                 </div>
-                <div class="psc-bar"><div class="psc-fill" style="width: {Math.min(100, p.promedio*10)}%"></div></div>
+                <div class="psc-bar" aria-hidden="true"><div class="psc-fill" style="width: {sectionAverageWidth(p.promedio)}%"></div></div>
                 <div class="psc-meta">{p.totalEstudiantes} est · {p.totalNotas} notas</div>
               </div>
             {/each}
           </div>
         {/if}
         <div class="perf-rank">
-          {#if performers.top.length > 0}
-            <div class="perf-col">
-              <h3 class="perf-sub"><span class="medal gold">1</span> {t('dash.performers.top')}</h3>
-              {#each performers.top as p, i}
+          {#if performerGroups.top.length > 0}
+            <div class="perf-col perf-col-top">
+              <h3 class="perf-sub"><span class="medal gold" aria-hidden="true">↑</span> {t('dash.performers.top')}</h3>
+              {#each performerGroups.top as p, i}
                 <div class="rank-row">
                   <span class="rank-pos">{i+1}</span>
                   <div class="rank-info">
@@ -523,10 +590,10 @@ import SelectChip from "./SelectChip.svelte";
               {/each}
             </div>
           {/if}
-          {#if performers.bottom.length > 0}
-            <div class="perf-col">
-              <h3 class="perf-sub"><span class="medal red">!</span> {t('dash.performers.bottom')}</h3>
-              {#each performers.bottom as p, i}
+          {#if performerGroups.bottom.length > 0}
+            <div class="perf-col perf-col-low">
+              <h3 class="perf-sub"><span class="medal red" aria-hidden="true">↓</span> {t('dash.performers.bottom')}</h3>
+              {#each performerGroups.bottom as p, i}
                 <div class="rank-row">
                   <span class="rank-pos low">{i+1}</span>
                   <div class="rank-info">
@@ -987,7 +1054,35 @@ import SelectChip from "./SelectChip.svelte";
     font-size: 13px;
     font-weight: 600;
     color: var(--text-primary);
-    margin: 0 0 0.9rem 0;
+    margin: 0 0 0.9rem;
+  }
+  .dashboard-card-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    margin-bottom: 1rem;
+  }
+  .dashboard-card-heading .card-title { margin: 0; }
+  .dashboard-card-icon {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-sm);
+    background: var(--bg-tertiary);
+  }
+  .attendance-icon { color: var(--success); }
+  .performance-icon { color: var(--primary-color); }
+  .dashboard-card-icon :global(svg) { width: 19px; height: 19px; }
+  .trend-card, .performers-card {
+    background: var(--card-bg);
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: var(--blur);
+    border-color: var(--card-border);
+    box-shadow: var(--shadow);
   }
   .glass-card {
     background: var(--card-bg);
@@ -1134,11 +1229,14 @@ import SelectChip from "./SelectChip.svelte";
   .pending-go:hover { background: var(--bg-hover); }
   .placeholder-text { color: var(--text-secondary); font-size: 0.85rem; margin: 0; }
   .trend-list, .perf-list, .notif-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
-  .trend-row { display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; }
-  .trend-fecha { min-width: 90px; color: var(--text-secondary); }
-  .trend-bar-track { flex: 1; height: 6px; background: var(--bg-tertiary); border-radius: 3px; overflow: hidden; }
-  .trend-bar-fill { height: 100%; background: var(--primary-color); border-radius: 3px; }
-  .trend-val { color: var(--text-secondary); white-space: nowrap; }
+  .trend-row { display: grid; grid-template-columns: 5.25rem minmax(3rem, 1fr) auto; align-items: center; gap: 0.65rem; font-size: 0.72rem; }
+  .trend-fecha { min-width: 0; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+  .trend-bar-track { display: flex; width: 100%; height: 8px; background: var(--bg-tertiary); border-radius: 999px; overflow: hidden; }
+  .trend-bar-fill { height: 100%; min-width: 0; }
+  .trend-bar-fill.p { background: var(--success); }
+  .trend-bar-fill.a { background: var(--danger); }
+  .trend-bar-fill.j { background: var(--warning); }
+  .trend-val { color: var(--text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .perf-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
   .perf-sub { font-size: 0.8rem; margin: 0 0 0.3rem; color: var(--text-primary); }
   .perf-list li { font-size: 0.8rem; display: flex; gap: 0.4rem; align-items: center; }
@@ -1147,38 +1245,71 @@ import SelectChip from "./SelectChip.svelte";
   .notif-item { font-size: 0.8rem; display: flex; gap: 0.4rem; align-items: center; }
   .notif-tipo { font-size: 0.7rem; padding: 0.1rem 0.4rem; border-radius: 4px; background: var(--primary-light); color: var(--primary-color); }
   .notif-fecha { margin-left: auto; color: var(--text-secondary); font-size: 0.7rem; }
-  .donut-wrap { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.75rem; }
-  .donut { width: 110px; height: 110px; flex-shrink: 0; }
-  .donut-legend { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.8rem; }
-  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 0.3rem; }
-  .perf-sections { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0.6rem; margin-bottom: 0.75rem; }
-  .perf-section-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.6rem 0.7rem; }
-  .psc-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem; }
-  .psc-name { font-size: 0.75rem; color: var(--text-primary); font-weight: 500; }
-  .psc-avg { font-size: 0.9rem; font-weight: 700; color: var(--primary-color); }
-  .psc-bar { height: 4px; background: var(--bg-tertiary); border-radius: 2px; overflow: hidden; margin-bottom: 0.3rem; }
-  .psc-fill { height: 100%; background: linear-gradient(90deg, var(--primary-color), var(--info)); border-radius: 2px; }
-  .psc-meta { font-size: 0.65rem; color: var(--text-secondary); }
-  .perf-rank { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
-  .perf-col { display: flex; flex-direction: column; gap: 0.35rem; }
-  .medal { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; font-size: 0.7rem; font-weight: 700; color: #fff; margin-right: 0.3rem; }
-  .medal.gold { background: linear-gradient(135deg, #f59e0b, #d97706); }
-  .medal.red { background: linear-gradient(135deg, #ef4444, #b91c1c); }
-  .rank-row { display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0.5rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); }
-  .rank-pos { width: 20px; height: 20px; border-radius: 50%; background: var(--bg-tertiary); display: flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 600; color: var(--text-secondary); flex-shrink: 0; }
-  .rank-pos.low { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
+  .donut-wrap { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; padding: 0.25rem 0 0.85rem; border-bottom: 1px solid var(--border-light); }
+  .donut { width: 104px; height: 104px; flex: 0 0 auto; }
+  .donut-legend { display: flex; flex-direction: column; gap: 0.55rem; font-size: 0.76rem; color: var(--text-secondary); }
+  .donut-legend span { display: flex; align-items: center; gap: 0.4rem; }
+  .donut-legend strong { margin-left: auto; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+  .dot { display: inline-block; width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; }
+  .present-dot { background: var(--success); }
+  .absent-dot { background: var(--danger); }
+  .excused-dot { background: var(--warning); }
+  .perf-sections { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0.65rem; margin-bottom: 0.9rem; }
+  .perf-section-card {
+    min-width: 0;
+    background: var(--surface);
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: var(--blur);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius);
+    padding: 0.75rem 0.8rem;
+  }
+  .psc-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.55rem; }
+  .psc-name { min-width: 0; font-size: 0.75rem; color: var(--text-primary); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .psc-avg { font-size: 0.9rem; font-weight: 700; color: var(--primary-color); font-variant-numeric: tabular-nums; }
+  .psc-bar { height: 5px; background: var(--bg-tertiary); border-radius: 999px; overflow: hidden; margin-bottom: 0.45rem; }
+  .psc-fill { height: 100%; background: var(--primary-color); border-radius: 999px; transition: width 0.3s ease; }
+  .psc-meta { font-size: 0.68rem; color: var(--text-secondary); }
+  .perf-rank { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+  .perf-col {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    min-width: 0;
+    padding: 0.8rem;
+    background: var(--surface);
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: var(--blur);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius);
+  }
+  .perf-sub { display: flex; align-items: center; gap: 0.4rem; font-size: 0.78rem; margin: 0 0 0.2rem; color: var(--text-primary); }
+  .medal { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: var(--radius-sm); font-size: 0.76rem; font-weight: 700; margin-right: 0.1rem; }
+  .medal.gold { color: var(--success); background: color-mix(in srgb, var(--success) 14%, transparent); }
+  .medal.red { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+  .rank-row {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-width: 0;
+    padding: 0.5rem 0.45rem;
+    background: var(--card-bg);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-sm);
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .rank-row:hover { background: var(--bg-hover); border-color: var(--border-hover); }
+  .rank-pos { width: 22px; height: 22px; border-radius: 7px; background: var(--bg-tertiary); display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 600; color: var(--text-secondary); flex-shrink: 0; font-variant-numeric: tabular-nums; }
+  .rank-pos.low { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
   .rank-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .rank-name { font-size: 0.8rem; font-weight: 500; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .rank-sub { font-size: 0.65rem; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .rank-avg { font-size: 0.85rem; font-weight: 700; color: var(--primary-color); flex-shrink: 0; }
+  .rank-avg { font-size: 0.85rem; font-weight: 700; color: var(--primary-color); flex-shrink: 0; font-variant-numeric: tabular-nums; }
   .rank-avg.low { color: var(--danger); }
-  .att-grid { display: grid; grid-template-columns: auto 1fr; gap: 1rem; align-items: center; }
-  .att-donut { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
-  .att-bars { display: flex; flex-direction: column; gap: 0.35rem; }
-  .trend-bar-fill.p { background: linear-gradient(90deg, var(--success), var(--info)); }
   @media (max-width: 600px) {
-    .att-grid { grid-template-columns: 1fr; }
     .perf-rank { grid-template-columns: 1fr; }
     .perf-sections { grid-template-columns: 1fr; }
+    .trend-row { grid-template-columns: 4.5rem minmax(2rem, 1fr); }
+    .trend-val { grid-column: 2; white-space: normal; font-size: 0.66rem; }
   }
 </style>
