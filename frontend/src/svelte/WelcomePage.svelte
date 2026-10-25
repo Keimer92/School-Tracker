@@ -64,6 +64,10 @@
   let authResetCode = $state('');
   let authOtpCode = $state('');
   let authRecoveryMode = $state<'otp' | 'code'>('otp');
+  let keyManual = $state('');
+  let workerManual = $state('');
+  let codigoRecuperacion = $state('');
+  let codigosNuevos = $state<{ schoolKey: string; codigos: string[] } | null>(null);
   let otpEnviando = $state(false);
   let otpCooldown = $state(0);
   let otpTimer: any = null;
@@ -1799,21 +1803,75 @@
           </div>
 
           {#if nubeAuthTab === 'forgot'}
-            <div class="auth-field">
-              <label class="auth-label" for="cloud-reset-code">{t('welcome.nube.codigoTitulo')}</label>
-              <input
-                id="cloud-reset-code"
-                class="wizard-input auth-input"
-                type="text"
-                placeholder="ST-XXXX-XXXX-XXXX"
-                autocomplete="off"
-                autocapitalize="characters"
-                spellcheck="false"
-                bind:value={authResetCode}
-                disabled={loading}
-                required
-              />
+            <!-- Sub-selector de método de recuperación -->
+            <div class="recovery-mode-chips">
+              <button
+                type="button"
+                class="recovery-chip"
+                class:active={authRecoveryMode === 'otp'}
+                onclick={() => { authRecoveryMode = 'otp'; errorMsg = ''; }}
+              >
+                {t('welcome.nube.recuperarMetodoOtp')}
+              </button>
+              <button
+                type="button"
+                class="recovery-chip"
+                class:active={authRecoveryMode === 'code'}
+                onclick={() => { authRecoveryMode = 'code'; errorMsg = ''; }}
+              >
+                {t('welcome.nube.recuperarMetodoCodigo')}
+              </button>
             </div>
+
+            {#if authRecoveryMode === 'otp'}
+              <div class="auth-field">
+                <label class="auth-label" for="cloud-otp-input">{t('welcome.nube.otpLabel')}</label>
+                <div class="otp-input-wrapper">
+                  <input
+                    id="cloud-otp-input"
+                    class="wizard-input auth-input"
+                    type="text"
+                    inputmode="numeric"
+                    maxlength="6"
+                    placeholder={t('welcome.nube.otpPh')}
+                    autocomplete="one-time-code"
+                    bind:value={authOtpCode}
+                    disabled={loading}
+                    required
+                  />
+                  <button
+                    type="button"
+                    class="otp-send-btn"
+                    onclick={handleSendOtp}
+                    disabled={otpEnviando || otpCooldown > 0 || loading}
+                  >
+                    {#if otpCooldown > 0}
+                      {t('welcome.nube.reintentarEn', { s: otpCooldown })}
+                    {:else if otpEnviando}
+                      ...
+                    {:else}
+                      {t('welcome.nube.enviarCodigoBtn')}
+                    {/if}
+                  </button>
+                </div>
+              </div>
+            {:else}
+              <div class="auth-field">
+                <label class="auth-label" for="cloud-reset-code">{t('welcome.nube.codigoTitulo')}</label>
+                <input
+                  id="cloud-reset-code"
+                  class="wizard-input auth-input"
+                  type="text"
+                  placeholder="ST-XXXX-XXXX-XXXX"
+                  autocomplete="off"
+                  autocapitalize="characters"
+                  spellcheck="false"
+                  bind:value={authResetCode}
+                  disabled={loading}
+                  required
+                />
+              </div>
+            {/if}
           {/if}
 
           <div class="auth-field">
@@ -2957,7 +3015,76 @@
     color: var(--text-primary);
   }
 
-    .auth-forgot-link {
+      .recovery-mode-chips {
+    display: flex;
+    gap: 0.4rem;
+    margin-bottom: 0.35rem;
+  }
+
+  .recovery-chip {
+    flex: 1;
+    padding: 0.35rem 0.6rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    text-align: center;
+  }
+
+  .recovery-chip:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
+
+  .recovery-chip.active {
+    background: var(--primary-light);
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+  }
+
+  .otp-input-wrapper {
+    display: flex;
+    gap: 0.5rem;
+    width: 100%;
+    align-items: center;
+  }
+
+  .otp-input-wrapper .auth-input {
+    flex: 1;
+    letter-spacing: 2px;
+    font-weight: 600;
+  }
+
+  .otp-send-btn {
+    padding: 0.55rem 0.85rem;
+    white-space: nowrap;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+
+  .otp-send-btn:hover:not(:disabled) {
+    background: var(--bg-hover);
+    border-color: var(--border-hover);
+  }
+
+  .otp-send-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .auth-forgot-link {
     background: transparent;
     border: none;
     color: var(--primary-color);
