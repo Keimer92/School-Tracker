@@ -101,6 +101,7 @@ import SelectChip from "./SelectChip.svelte";
   interface PerformersData { top: Performer[]; bottom: Performer[]; }
   interface NotificationItem { id: number; titulo: string; fecha: string; tipo: string; }
 
+  let actividad = $state<ActivityData | null>(null);
   let trends = $state<TrendDay[]>([]);
   let performers = $state<PerformersData>({ top: [], bottom: [] });
   let notifications = $state<NotificationItem[]>([]);
