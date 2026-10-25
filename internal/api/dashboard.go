@@ -745,6 +745,15 @@ func dashboardTrends() ([]trendDay, error) {
 	return out, nil
 }
 
+type gradeSectionPerf struct {
+	Colegio          string  `json:"colegio"`
+	Grado            string  `json:"grado"`
+	Seccion          string  `json:"seccion"`
+	Promedio         float64 `json:"promedio"`
+	TotalEstudiantes int64   `json:"totalEstudiantes"`
+	TotalNotas       int64   `json:"totalNotas"`
+}
+
 type performer struct {
 	EstudianteID int64   `json:"estudianteId"`
 	Nombre       string  `json:"nombre"`
