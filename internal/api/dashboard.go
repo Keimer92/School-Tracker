@@ -137,8 +137,8 @@ func registerDashboard(s *Service) {
 		if err := Decode(args, &a); err != nil {
 			return nil, err
 		}
-		if a.Limite <= 0 {
-			a.Limite = 5
+		if a.Limite < 3 {
+			a.Limite = 3
 		}
 		return dashboardTopPerformers(a.Limite)
 	})
@@ -697,12 +697,12 @@ var _ = sql.ErrNoRows
 // ---------------------------------------------------------------------------
 
 type trendDay struct {
-	Fecha         string `json:"fecha"`
-	Asistencias   int64  `json:"asistencias"`
-	Presentes     int64  `json:"presentes"`
-	Ausentes      int64  `json:"ausentes"`
-	Justificados  int64  `json:"justificados"`
-	Notas         int64  `json:"notas"`
+	Fecha        string `json:"fecha"`
+	Asistencias  int64  `json:"asistencias"`
+	Presentes    int64  `json:"presentes"`
+	Ausentes     int64  `json:"ausentes"`
+	Justificados int64  `json:"justificados"`
+	Notas        int64  `json:"notas"`
 }
 
 func dashboardTrends() ([]trendDay, error) {
@@ -770,6 +770,9 @@ type performersResponse struct {
 }
 
 func dashboardTopPerformers(limite int) (performersResponse, error) {
+	if limite < 3 {
+		limite = 3
+	}
 	resp := performersResponse{
 		GradeSections: []gradeSectionPerf{},
 		Top:           []performer{},
@@ -792,50 +795,85 @@ func dashboardTopPerformers(limite int) (performersResponse, error) {
 		GROUP BY c.id, g.id, s.id
 		ORDER BY c.nombre, g.nombre, s.nombre`
 	rows, err := conn.Query(q1)
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var p gradeSectionPerf
-			if err := rows.Scan(&p.Colegio, &p.Grado, &p.Seccion, &p.Promedio, &p.TotalEstudiantes, &p.TotalNotas); err != nil {
-				continue
-			}
-			resp.GradeSections = append(resp.GradeSections, p)
+	if err != nil {
+		return resp, err
+	}
+	for rows.Next() {
+		var p gradeSectionPerf
+		if err := rows.Scan(&p.Colegio, &p.Grado, &p.Seccion, &p.Promedio, &p.TotalEstudiantes, &p.TotalNotas); err != nil {
+			rows.Close()
+			return resp, err
 		}
+		resp.GradeSections = append(resp.GradeSections, p)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return resp, err
+	}
+	if err := rows.Close(); err != nil {
+		return resp, err
 	}
 
-	// --- promedio por estudiante ---
-	q2 := `
-		SELECT e.id, e.nombre, COALESCE(c.nombre,''), COALESCE(g.nombre,''), COALESCE(s.nombre,''), AVG(n.valor) AS prom
-		FROM estudiante e
-		LEFT JOIN colegio c ON c.id = e.colegio_id
-		LEFT JOIN grado g ON g.id = e.grado_id
-		LEFT JOIN seccion s ON s.id = e.seccion_id
-		JOIN nota n ON n.estudiante_id = e.id
-		GROUP BY e.id
-		ORDER BY prom DESC`
-	rows2, err := conn.Query(q2)
-	if err != nil {
-		return resp, nil
-	}
-	defer rows2.Close()
-	all := []performer{}
-	for rows2.Next() {
-		var p performer
-		if err := rows2.Scan(&p.EstudianteID, &p.Nombre, &p.Colegio, &p.Grado, &p.Seccion, &p.Promedio); err != nil {
-			continue
+	ranked := `
+		WITH student_averages AS (
+			SELECT e.id AS estudiante_id, e.nombre,
+				e.colegio_id, e.grado_id, e.seccion_id,
+				COALESCE(c.nombre, '') AS colegio,
+				COALESCE(g.nombre, '') AS grado,
+				COALESCE(s.nombre, '') AS seccion,
+				AVG(n.valor) AS promedio
+			FROM estudiante e
+			LEFT JOIN colegio c ON c.id = e.colegio_id
+			LEFT JOIN grado g ON g.id = e.grado_id
+			LEFT JOIN seccion s ON s.id = e.seccion_id
+			JOIN nota n ON n.estudiante_id = e.id
+			GROUP BY e.id
+		),
+		ranked AS (
+			SELECT *,
+				ROW_NUMBER() OVER (
+					PARTITION BY colegio_id, grado_id, seccion_id
+					ORDER BY promedio DESC, estudiante_id
+				) AS top_rank,
+				ROW_NUMBER() OVER (
+					PARTITION BY colegio_id, grado_id, seccion_id
+					ORDER BY promedio ASC, estudiante_id
+				) AS bottom_rank
+			FROM student_averages
+		)`
+	readRanked := func(rankColumn string) ([]performer, error) {
+		query := ranked + `
+			SELECT estudiante_id, nombre, colegio, grado, seccion, promedio
+			FROM ranked
+			WHERE ` + rankColumn + ` <= ?
+			ORDER BY colegio, grado, seccion, ` + rankColumn + `, estudiante_id`
+		rows, err := conn.Query(query, limite)
+		if err != nil {
+			return nil, err
 		}
-		all = append(all, p)
+		defer rows.Close()
+		result := []performer{}
+		for rows.Next() {
+			var p performer
+			if err := rows.Scan(&p.EstudianteID, &p.Nombre, &p.Colegio, &p.Grado, &p.Seccion, &p.Promedio); err != nil {
+				return nil, err
+			}
+			result = append(result, p)
+		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+		return result, nil
 	}
-	if len(all) == 0 {
-		return resp, nil
+
+	resp.Top, err = readRanked("top_rank")
+	if err != nil {
+		return resp, err
 	}
-	if limite > len(all) {
-		limite = len(all)
+	resp.Bottom, err = readRanked("bottom_rank")
+	if err != nil {
+		return resp, err
 	}
-	resp.Top = all[:limite]
-	bot := all[len(all)-limite:]
-	sort.Slice(bot, func(i, j int) bool { return bot[i].Promedio < bot[j].Promedio })
-	resp.Bottom = bot
 	return resp, nil
 }
 

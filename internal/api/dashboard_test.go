@@ -104,6 +104,99 @@ func TestDashboardDetallePorTipo(t *testing.T) {
 	}
 }
 
+func TestDashboardTopPerformersByGradeSection(t *testing.T) {
+	tmp := t.TempDir()
+	conn, err := db.Open(filepath.Join(tmp, "school.db"))
+	if err != nil {
+		t.Fatalf("db.Open: %v", err)
+	}
+	defer conn.Close()
+
+	if err := db.SeedCatalogoPorDefecto(conn); err != nil {
+		t.Fatalf("db.Seed: %v", err)
+	}
+	yearID := idDe(t, conn, "SELECT id FROM ano_lectivo ORDER BY id LIMIT 1")
+	gradeID := idDe(t, conn, "SELECT id FROM grado WHERE nombre = ?", "1er grado")
+	subjectID := idDe(t, conn, "SELECT id FROM asignatura ORDER BY id LIMIT 1")
+	cutID := idDe(t, conn, "SELECT id FROM corte_evaluativo ORDER BY id LIMIT 1")
+	if _, err := conn.Exec(
+		"INSERT INTO indicador (grado_id, asignatura_id, corte_evaluativo_id, ano_lectivo_id, orden) VALUES (?, ?, ?, ?, 1)",
+		gradeID, subjectID, cutID, yearID,
+	); err != nil {
+		t.Fatalf("insertando indicador: %v", err)
+	}
+	indicatorID := idDe(t, conn, "SELECT id FROM indicador ORDER BY id DESC LIMIT 1")
+	if _, err := conn.Exec(
+		"INSERT INTO criterio (indicador_id, orden, puntaje_maximo) VALUES (?, 1, 100)",
+		indicatorID,
+	); err != nil {
+		t.Fatalf("insertando criterio: %v", err)
+	}
+	criterionID := idDe(t, conn, "SELECT id FROM criterio ORDER BY id DESC LIMIT 1")
+
+	insertGroup := func(section string, scores []float64) {
+		t.Helper()
+		for i, score := range scores {
+			name := section + " Student " + string(rune('A'+i))
+			code := section + "-" + string(rune('1'+i))
+			insertarEstudiante(t, conn, name, code, "1er grado", section)
+			studentID := idDe(t, conn, "SELECT id FROM estudiante WHERE codigo = ?", code)
+			if _, err := conn.Exec(
+				"INSERT INTO nota (estudiante_id, criterio_id, valor, corte_evaluativo_id, asignatura_id) VALUES (?, ?, ?, ?, ?)",
+				studentID, criterionID, score, cutID, subjectID,
+			); err != nil {
+				t.Fatalf("insertando nota de %s: %v", name, err)
+			}
+		}
+	}
+	insertGroup("A", []float64{10, 20, 30, 40, 50, 60, 70})
+	insertGroup("B", []float64{65, 75, 85, 95})
+
+	db.SetDefaultConn(conn)
+	svc := api.New()
+	out, err := svc.Call(api.Request{
+		Command: "get_top_performers",
+		Args:    map[string]any{"limite": 3},
+	})
+	if err != nil {
+		t.Fatalf("get_top_performers: %v", err)
+	}
+	raw, err := json.Marshal(out)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	type rankedPerformer struct {
+		Seccion  string  `json:"seccion"`
+		Promedio float64 `json:"promedio"`
+	}
+	var result struct {
+		Top    []rankedPerformer `json:"top"`
+		Bottom []rankedPerformer `json:"bottom"`
+	}
+	if err := json.Unmarshal(raw, &result); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+
+	for label, students := range map[string][]rankedPerformer{"top": result.Top, "bottom": result.Bottom} {
+		bySection := map[string][]rankedPerformer{}
+		for _, student := range students {
+			bySection[student.Seccion] = append(bySection[student.Seccion], student)
+		}
+		for _, section := range []string{"A", "B"} {
+			if len(bySection[section]) != 3 {
+				t.Errorf("%s section %s = %d students; want 3", label, section, len(bySection[section]))
+			}
+		}
+	}
+
+	if result.Top[0].Seccion != "A" || result.Top[0].Promedio != 70 {
+		t.Errorf("top rank should start with the highest student in section A, got %+v", result.Top[0])
+	}
+	if result.Bottom[0].Seccion != "A" || result.Bottom[0].Promedio != 10 {
+		t.Errorf("low rank should start with the lowest student in section A, got %+v", result.Bottom[0])
+	}
+}
+
 // TestDashboardRecentActivity verifies the "recent changes" cards: every
 // category is present, recent rows are counted and the detailed feed carries
 // the attendance state and the retirement reason.

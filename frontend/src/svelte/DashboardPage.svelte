@@ -100,6 +100,7 @@ import SelectChip from "./SelectChip.svelte";
   interface GradeSectionPerf { colegio: string; grado: string; seccion: string; promedio: number; totalEstudiantes: number; totalNotas: number; }
   interface Performer { estudianteId: number; nombre: string; colegio: string; grado: string; seccion: string; promedio: number; }
   interface PerformersData { gradeSections: GradeSectionPerf[]; top: Performer[]; bottom: Performer[]; }
+  interface PerformerGroup { key: string; label: string; students: Performer[]; }
   interface NotificationItem { id: number; titulo: string; fecha: string; tipo: string; }
 
   let actividad = $state<ActivityData | null>(null);
@@ -134,20 +135,27 @@ import SelectChip from "./SelectChip.svelte";
   });
 
   let performerGroups = $derived.by(() => {
-    const unique = new Map<number, Performer>();
-    for (const performer of [...performers.top, ...performers.bottom]) {
-      if (Number.isFinite(performer.promedio) && !unique.has(performer.estudianteId)) {
-        unique.set(performer.estudianteId, performer);
+    const group = (students: Performer[]): PerformerGroup[] => {
+      const groups = new Map<string, PerformerGroup>();
+      for (const student of students) {
+        if (!Number.isFinite(student.promedio)) continue;
+        const key = JSON.stringify([student.colegio, student.grado, student.seccion]);
+        let section = groups.get(key);
+        if (!section) {
+          section = {
+            key,
+            label: [student.colegio, student.grado, student.seccion].filter(Boolean).join(' · '),
+            students: [],
+          };
+          groups.set(key, section);
+        }
+        section.students.push(student);
       }
-    }
-    const ranked = [...unique.values()].sort((a, b) =>
-      b.promedio - a.promedio || a.nombre.localeCompare(b.nombre)
-    );
-    const topCount = Math.min(5, Math.ceil(ranked.length / 2));
-    const bottomCount = Math.min(5, Math.floor(ranked.length / 2));
+      return [...groups.values()];
+    };
     return {
-      top: ranked.slice(0, topCount),
-      bottom: bottomCount > 0 ? ranked.slice(-bottomCount).reverse() : [],
+      top: group(performers.top),
+      bottom: group(performers.bottom),
     };
   });
 
@@ -265,7 +273,7 @@ import SelectChip from "./SelectChip.svelte";
 
   async function loadPerformers() {
     try {
-      performers = await bridge.invoke<PerformersData>('get_top_performers', { limite: 5 });
+      performers = await bridge.invoke<PerformersData>('get_top_performers', { limite: 3 });
     } catch (e) {
       console.error('Error cargando rendimiento:', e);
       performers = { gradeSections: [], top: [], bottom: [] };
@@ -534,9 +542,9 @@ import SelectChip from "./SelectChip.svelte";
           </div>
         </div>
         <div class="trend-list">
-          {#each trends as d}
-            {@const day = attendanceOf(d)}
-            {@const maxDay = attendanceSummary.maxDayTotal}
+        {#each trends as d}
+          {@const day = attendanceOf(d)}
+          {@const maxDay = attendanceSummary.maxDayTotal}
             <div class="trend-row">
               <span class="trend-fecha">{d.fecha}</span>
               <div class="trend-bar-track" aria-hidden="true">
@@ -544,7 +552,12 @@ import SelectChip from "./SelectChip.svelte";
                 <div class="trend-bar-fill a" style="width: {maxDay > 0 ? (day.ausentes / maxDay) * 100 : 0}%"></div>
                 <div class="trend-bar-fill j" style="width: {maxDay > 0 ? (day.justificados / maxDay) * 100 : 0}%"></div>
               </div>
-              <span class="trend-val">{day.total} · {day.presentes}P {day.ausentes}A {day.justificados}J · {d.notas}N</span>
+              <span class="trend-breakdown">
+                <span>{t('dash.act.estado.presente')} <strong>{day.presentes}</strong></span>
+                <span>{t('dash.act.estado.ausente')} <strong>{day.ausentes}</strong></span>
+                <span>{t('dash.act.estado.justificado')} <strong>{day.justificados}</strong></span>
+                <span>{t('dash.qa.notas')} <strong>{d.notas}</strong></span>
+              </span>
             </div>
           {/each}
         </div>
@@ -578,14 +591,18 @@ import SelectChip from "./SelectChip.svelte";
           {#if performerGroups.top.length > 0}
             <div class="perf-col perf-col-top">
               <h3 class="perf-sub"><span class="medal gold" aria-hidden="true">↑</span> {t('dash.performers.top')}</h3>
-              {#each performerGroups.top as p, i}
-                <div class="rank-row">
-                  <span class="rank-pos">{i+1}</span>
-                  <div class="rank-info">
-                    <span class="rank-name">{p.nombre}</span>
-                    <span class="rank-sub">{p.colegio} · {p.grado} · {p.seccion}</span>
-                  </div>
-                  <span class="rank-avg">{p.promedio.toFixed(2)}</span>
+              {#each performerGroups.top as section (section.key)}
+                <div class="rank-section">
+                  <h4 class="rank-section-title">{section.label}</h4>
+                  {#each section.students as p, i}
+                    <div class="rank-row">
+                      <span class="rank-pos">{i+1}</span>
+                      <div class="rank-info">
+                        <span class="rank-name">{p.nombre}</span>
+                      </div>
+                      <span class="rank-avg">{p.promedio.toFixed(2)}</span>
+                    </div>
+                  {/each}
                 </div>
               {/each}
             </div>
@@ -593,14 +610,18 @@ import SelectChip from "./SelectChip.svelte";
           {#if performerGroups.bottom.length > 0}
             <div class="perf-col perf-col-low">
               <h3 class="perf-sub"><span class="medal red" aria-hidden="true">↓</span> {t('dash.performers.bottom')}</h3>
-              {#each performerGroups.bottom as p, i}
-                <div class="rank-row">
-                  <span class="rank-pos low">{i+1}</span>
-                  <div class="rank-info">
-                    <span class="rank-name">{p.nombre}</span>
-                    <span class="rank-sub">{p.colegio} · {p.grado} · {p.seccion}</span>
-                  </div>
-                  <span class="rank-avg low">{p.promedio.toFixed(2)}</span>
+              {#each performerGroups.bottom as section (section.key)}
+                <div class="rank-section">
+                  <h4 class="rank-section-title">{section.label}</h4>
+                  {#each section.students as p, i}
+                    <div class="rank-row">
+                      <span class="rank-pos low">{i+1}</span>
+                      <div class="rank-info">
+                        <span class="rank-name">{p.nombre}</span>
+                      </div>
+                      <span class="rank-avg low">{p.promedio.toFixed(2)}</span>
+                    </div>
+                  {/each}
                 </div>
               {/each}
             </div>
@@ -1229,14 +1250,16 @@ import SelectChip from "./SelectChip.svelte";
   .pending-go:hover { background: var(--bg-hover); }
   .placeholder-text { color: var(--text-secondary); font-size: 0.85rem; margin: 0; }
   .trend-list, .perf-list, .notif-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
-  .trend-row { display: grid; grid-template-columns: 5.25rem minmax(3rem, 1fr) auto; align-items: center; gap: 0.65rem; font-size: 0.72rem; }
+  .trend-row { display: grid; grid-template-columns: 5.25rem minmax(3rem, 0.8fr) minmax(12rem, 2fr); align-items: center; gap: 0.65rem; font-size: 0.72rem; }
   .trend-fecha { min-width: 0; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
   .trend-bar-track { display: flex; width: 100%; height: 8px; background: var(--bg-tertiary); border-radius: 999px; overflow: hidden; }
   .trend-bar-fill { height: 100%; min-width: 0; }
   .trend-bar-fill.p { background: var(--success); }
   .trend-bar-fill.a { background: var(--danger); }
   .trend-bar-fill.j { background: var(--warning); }
-  .trend-val { color: var(--text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .trend-breakdown { display: flex; flex-wrap: wrap; gap: 0.25rem 0.65rem; color: var(--text-secondary); font-size: 0.67rem; }
+  .trend-breakdown span { white-space: nowrap; }
+  .trend-breakdown strong { color: var(--text-primary); font-variant-numeric: tabular-nums; }
   .perf-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
   .perf-sub { font-size: 0.8rem; margin: 0 0 0.3rem; color: var(--text-primary); }
   .perf-list li { font-size: 0.8rem; display: flex; gap: 0.4rem; align-items: center; }
@@ -1301,6 +1324,9 @@ import SelectChip from "./SelectChip.svelte";
   .rank-row:hover { background: var(--bg-hover); border-color: var(--border-hover); }
   .rank-pos { width: 22px; height: 22px; border-radius: 7px; background: var(--bg-tertiary); display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 600; color: var(--text-secondary); flex-shrink: 0; font-variant-numeric: tabular-nums; }
   .rank-pos.low { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
+  .rank-section { display: flex; flex-direction: column; gap: 0.35rem; }
+  .rank-section + .rank-section { margin-top: 0.35rem; padding-top: 0.65rem; border-top: 1px solid var(--border-light); }
+  .rank-section-title { margin: 0 0 0.1rem; color: var(--text-secondary); font-size: 0.68rem; font-weight: 600; }
   .rank-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .rank-name { font-size: 0.8rem; font-weight: 500; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .rank-sub { font-size: 0.65rem; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1309,7 +1335,7 @@ import SelectChip from "./SelectChip.svelte";
   @media (max-width: 600px) {
     .perf-rank { grid-template-columns: 1fr; }
     .perf-sections { grid-template-columns: 1fr; }
-    .trend-row { grid-template-columns: 4.5rem minmax(2rem, 1fr); }
-    .trend-val { grid-column: 2; white-space: normal; font-size: 0.66rem; }
+    .trend-row { grid-template-columns: 4.5rem minmax(2rem, 1fr); gap: 0.45rem; }
+    .trend-breakdown { grid-column: 2; font-size: 0.64rem; }
   }
 </style>
