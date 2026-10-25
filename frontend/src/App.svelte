@@ -29,6 +29,7 @@
   import MobileTopBar from "./svelte/MobileTopBar.svelte";
   import LockScreen from "./svelte/LockScreen.svelte";
   import TouchShield from "./svelte/TouchShield.svelte";
+  import ConfirmDialog from "./svelte/ConfirmDialog.svelte";
   import { appLock } from "./lib/appLock.svelte";
   import { touchShield } from "./lib/touchShield.svelte";
   import ModalNubeD1 from "./svelte/modales/ModalNubeD1.svelte";
@@ -63,6 +64,13 @@
    * Android exits the app only after two presses within two seconds.
    */
   let ultimoBackMs = 0;
+  /**
+   * Exit confirmation. Pressing back twice on the dashboard never closes the
+   * app directly: it opens this dialog and only `finish_app` runs after the
+   * user confirms. Closing the app from a key press made it look like it had
+   * crashed and forced a relaunch.
+   */
+  let salirOpen = $state(false);
   let visitedTabs = $state<Set<Tab>>(new Set(DEFAULT_TABS));
   let sidebarWidth = $state(Math.min(Math.max(220, Math.floor(window.innerWidth * 0.16)), 260));
   let drawerOpen = $state(false);
@@ -260,11 +268,18 @@
    *
    * The dashboard is the app root: from ANY tab, one back press lands there.
    * There is intentionally NO tab history: walking back through every visited
-   * page was confusing and ended up closing the app. Exiting requires two
-   * presses within two seconds while already on the dashboard.
+   * page was confusing and ended up closing the app. On the dashboard, the
+   * first press only shows a hint and the second one (within two seconds)
+   * opens the exit confirmation: the app NEVER closes without an explicit yes.
    */
   async function goBackAndroid() {
     if (handleBack()) return;
+    // The exit dialog registers its own back handler (same as Cancel), but if
+    // it is not registered yet, back must still never close the app.
+    if (salirOpen) {
+      cancelarSalida();
+      return;
+    }
     if (isBackAuthInProgress()) {
       setBackAuthInProgress(false);
       try { await bridge.invoke("gd_cancel_oauth"); } catch {}
@@ -282,11 +297,29 @@
     const ahora = Date.now();
     if (ahora - ultimoBackMs < 2000) {
       ultimoBackMs = 0;
-      try { await bridge.invoke("finish_app"); } catch {}
+      salirOpen = true;
       return;
     }
     ultimoBackMs = ahora;
     showToast(t("app.salirAtras"), "info");
+  }
+
+  /** Cancels the exit dialog and resets the double-press window. */
+  function cancelarSalida() {
+    salirOpen = false;
+    ultimoBackMs = 0;
+  }
+
+  /** Confirmed exit (Android only: `App.Quit` is a no-op there). */
+  async function confirmarSalida() {
+    salirOpen = false;
+    ultimoBackMs = 0;
+    try {
+      await bridge.invoke("finish_app");
+    } catch (e) {
+      console.error("[Back] finish_app falló:", e);
+      showToast(t("app.noSePudoSalir"), "error");
+    }
   }
 
   /** Tipos de toast que la app usa. */
@@ -736,6 +769,21 @@
     <TouchShield />
   {/if}
 </div>
+
+<!--
+  Exit confirmation (Android): mounted OUTSIDE `.app-layout` so no ancestor with
+  `backdrop-filter` turns it into a fixed-position containing block.
+-->
+<ConfirmDialog
+  isOpen={salirOpen}
+  title={t('app.salirTitulo')}
+  message={t('app.salirMensaje')}
+  confirmText={t('app.salirConfirmar')}
+  cancelText={t('comun.cancelar')}
+  variant="warning"
+  onConfirm={() => { void confirmarSalida(); }}
+  onCancel={cancelarSalida}
+/>
 
 <!--
   Cloud panels (Cloudflare D1 + Drive), mounted ONCE for the whole app.

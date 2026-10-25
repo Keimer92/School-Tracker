@@ -1923,6 +1923,10 @@ to print. It is saved in Documents/SchoolTrackerPro/Instruments.`,
   'ccards.estado.desconectado': 'Disconnected',
   'app.sinAtras': 'No more pages to go back to',
   'app.salirAtras': 'Press back again to exit',
+  'app.salirTitulo': 'Exit School Tracker?',
+  'app.salirMensaje': 'The app will close. Your data stays saved on this device.',
+  'app.salirConfirmar': 'Exit',
+  'app.noSePudoSalir': 'Could not close the application',
 
   // ── Sidebar ──
   // "SCHOOL"/"TRACKER" is the brand: not translated. Theme ids

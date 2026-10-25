@@ -1949,6 +1949,10 @@ imprimir. Se guarda en Documentos/SchoolTrackerPro/Instrumentos.`,
   'ccards.estado.desconectado': 'Desconectado',
   'app.sinAtras': 'No hay más páginas atrás',
   'app.salirAtras': 'Toca atrás otra vez para salir',
+  'app.salirTitulo': '¿Salir de School Tracker?',
+  'app.salirMensaje': 'Se cerrará la aplicación. Tus datos quedan guardados en este dispositivo.',
+  'app.salirConfirmar': 'Salir',
+  'app.noSePudoSalir': 'No se pudo cerrar la aplicación',
 
   // ── Sidebar ──
   // "SCHOOL"/"TRACKER" es la marca: no se traduce. Los ids de tema

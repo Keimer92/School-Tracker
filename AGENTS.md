@@ -688,19 +688,26 @@ adaptador de Wails (v3 no expone el botón), así que el back nunca llegaba al J
 
 **Cómo está ahora:**
 
-1. `MainActivity.onBackPressed()` emite el evento `schooltracker:back` por el
-   puente (si la página todavía no cargó, deja el comportamiento por defecto).
+1. `MainActivity.onBackPressed()` emits the `schooltracker:back` event through
+   the bridge. While the page has not loaded yet (splash) the press is
+   **ignored**: falling back to `super.onBackPressed()` closed the app during
+   startup, which looked like the app opening and closing by itself.
 2. `App.svelte` listens for that event and calls `goBackAndroid()`, which
-   resolves in this order: open modal/popover (`handleBack()`) → OAuth in
-   progress → side drawer → **Dashboard** → exit.
+   resolves in this order: open modal/popover (`handleBack()`) → exit dialog
+   open → OAuth in progress → side drawer → **Dashboard** → exit confirmation.
 3. `finish_app` (Go, `internal/api/android.go`) calls
-   `SchoolTracker.call("finishApp")`, which runs `finishAndRemoveTask()`.
+   `SchoolTracker.call("finishApp")`, which runs `finishAndRemoveTask()`. It
+   **only runs after the user confirms** in `ConfirmDialog`.
 
 ⚠️ **The Dashboard is the app root.** There is intentionally NO tab history:
 from any tab, one back press lands on the Dashboard. Walking back through every
-previously visited page was confusing and ended up closing the app. Exiting
-requires **two presses within 2 s while on the Dashboard**; the first press only
-shows the `app.salirAtras` toast.
+previously visited page was confusing and ended up closing the app.
+
+⚠️ **The app NEVER closes on a back press without an explicit yes.** On the
+Dashboard the first press shows the `app.salirAtras` toast and a second press
+within 2 s opens the `app.salirTitulo` confirmation dialog. Cancel (or the back
+button while the dialog is open) resets the double-press window and keeps the
+app running.
 
 ⚠️ **The app always starts on the Dashboard** (desktop and Android). The
 `active-tab` key is no longer restored (it is removed on startup), so reopening
