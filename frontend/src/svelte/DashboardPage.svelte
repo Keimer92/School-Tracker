@@ -494,29 +494,51 @@ import SelectChip from "./SelectChip.svelte";
         <p class="placeholder-text">{t('dash.performers.proximamente')}</p>
       {:else}
         {#if performers.gradeSections.length > 0}
-          <h3 class="perf-sub">{t('dash.performers.secciones')}</h3>
-          <ul class="perf-list">
+          <div class="perf-sections">
             {#each performers.gradeSections as p}
-              <li>{p.colegio} · {p.grado} · {p.seccion} <span class="perf-avg">{p.promedio.toFixed(2)}</span> <span class="perf-grade">({p.totalEstudiantes} est, {p.totalNotas} notas)</span></li>
+              <div class="perf-section-card">
+                <div class="psc-head">
+                  <span class="psc-name">{p.colegio} · {p.grado} · {p.seccion}</span>
+                  <span class="psc-avg">{p.promedio.toFixed(2)}</span>
+                </div>
+                <div class="psc-bar"><div class="psc-fill" style="width: {Math.min(100, p.promedio*10)}%"></div></div>
+                <div class="psc-meta">{p.totalEstudiantes} est · {p.totalNotas} notas</div>
+              </div>
             {/each}
-          </ul>
+          </div>
         {/if}
-        {#if performers.top.length > 0}
-          <h3 class="perf-sub">{t('dash.performers.top')}</h3>
-          <ul class="perf-list">
-            {#each performers.top as p}
-              <li>{p.nombre} <span class="perf-grade">{p.colegio} · {p.grado} · {p.seccion}</span> <span class="perf-avg">{p.promedio.toFixed(2)}</span></li>
-            {/each}
-          </ul>
-        {/if}
-        {#if performers.bottom.length > 0}
-          <h3 class="perf-sub">{t('dash.performers.bottom')}</h3>
-          <ul class="perf-list">
-            {#each performers.bottom as p}
-              <li>{p.nombre} <span class="perf-grade">{p.colegio} · {p.grado} · {p.seccion}</span> <span class="perf-avg">{p.promedio.toFixed(2)}</span></li>
-            {/each}
-          </ul>
-        {/if}
+        <div class="perf-rank">
+          {#if performers.top.length > 0}
+            <div class="perf-col">
+              <h3 class="perf-sub"><span class="medal gold">1</span> {t('dash.performers.top')}</h3>
+              {#each performers.top as p, i}
+                <div class="rank-row">
+                  <span class="rank-pos">{i+1}</span>
+                  <div class="rank-info">
+                    <span class="rank-name">{p.nombre}</span>
+                    <span class="rank-sub">{p.colegio} · {p.grado} · {p.seccion}</span>
+                  </div>
+                  <span class="rank-avg">{p.promedio.toFixed(2)}</span>
+                </div>
+              {/each}
+            </div>
+          {/if}
+          {#if performers.bottom.length > 0}
+            <div class="perf-col">
+              <h3 class="perf-sub"><span class="medal red">!</span> {t('dash.performers.bottom')}</h3>
+              {#each performers.bottom as p, i}
+                <div class="rank-row">
+                  <span class="rank-pos low">{i+1}</span>
+                  <div class="rank-info">
+                    <span class="rank-name">{p.nombre}</span>
+                    <span class="rank-sub">{p.colegio} · {p.grado} · {p.seccion}</span>
+                  </div>
+                  <span class="rank-avg low">{p.promedio.toFixed(2)}</span>
+                </div>
+              {/each}
+            </div>
+          {/if}
+        </div>
       {/if}
     </div>
 
@@ -601,31 +623,6 @@ import SelectChip from "./SelectChip.svelte";
       </div>
     {/if}
 
-    <!-- Students per grade + section -->
-    <div class="glass-card grade-card">
-      <h2 class="card-title">{t('dash.porGradoSeccion')}</h2>
-      {#if stats.estudiantesPorGradoSeccion.length > 0}
-        <div class="grade-list">
-          {#each stats.estudiantesPorGradoSeccion as gs}
-            <div class="grade-row">
-              <span class="grade-name">
-                {gs.grado} <span class="grade-seccion">· {gs.seccion}</span>
-                {#if !selectedColegio}<span class="grade-colegio"> · {gs.colegio}</span>{/if}
-              </span>
-              <div class="grade-bar-track">
-                <div class="grade-bar-fill" style="width: {(gs.count / maxGradoSeccionCount) * 100}%"></div>
-              </div>
-              <span class="grade-count">{gs.count}</span>
-            </div>
-          {/each}
-        </div>
-      {:else}
-        <div class="empty-state-sm">
-          <span class="empty-state-ico" aria-hidden="true">{@html ICONO_CARD.correo}</span>
-          <span>{t('dash.sinEstudiantes')}</span>
-        </div>
-      {/if}
-    </div>
   {/if}
 </div>
 
@@ -1154,4 +1151,34 @@ import SelectChip from "./SelectChip.svelte";
   .donut { width: 110px; height: 110px; flex-shrink: 0; }
   .donut-legend { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.8rem; }
   .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 0.3rem; }
+  .perf-sections { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0.6rem; margin-bottom: 0.75rem; }
+  .perf-section-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.6rem 0.7rem; }
+  .psc-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem; }
+  .psc-name { font-size: 0.75rem; color: var(--text-primary); font-weight: 500; }
+  .psc-avg { font-size: 0.9rem; font-weight: 700; color: var(--primary-color); }
+  .psc-bar { height: 4px; background: var(--bg-tertiary); border-radius: 2px; overflow: hidden; margin-bottom: 0.3rem; }
+  .psc-fill { height: 100%; background: linear-gradient(90deg, var(--primary-color), var(--info)); border-radius: 2px; }
+  .psc-meta { font-size: 0.65rem; color: var(--text-secondary); }
+  .perf-rank { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+  .perf-col { display: flex; flex-direction: column; gap: 0.35rem; }
+  .medal { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; font-size: 0.7rem; font-weight: 700; color: #fff; margin-right: 0.3rem; }
+  .medal.gold { background: linear-gradient(135deg, #f59e0b, #d97706); }
+  .medal.red { background: linear-gradient(135deg, #ef4444, #b91c1c); }
+  .rank-row { display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0.5rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+  .rank-pos { width: 20px; height: 20px; border-radius: 50%; background: var(--bg-tertiary); display: flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 600; color: var(--text-secondary); flex-shrink: 0; }
+  .rank-pos.low { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
+  .rank-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .rank-name { font-size: 0.8rem; font-weight: 500; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rank-sub { font-size: 0.65rem; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rank-avg { font-size: 0.85rem; font-weight: 700; color: var(--primary-color); flex-shrink: 0; }
+  .rank-avg.low { color: var(--danger); }
+  .att-grid { display: grid; grid-template-columns: auto 1fr; gap: 1rem; align-items: center; }
+  .att-donut { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
+  .att-bars { display: flex; flex-direction: column; gap: 0.35rem; }
+  .trend-bar-fill.p { background: linear-gradient(90deg, var(--success), var(--info)); }
+  @media (max-width: 600px) {
+    .att-grid { grid-template-columns: 1fr; }
+    .perf-rank { grid-template-columns: 1fr; }
+    .perf-sections { grid-template-columns: 1fr; }
+  }
 </style>
