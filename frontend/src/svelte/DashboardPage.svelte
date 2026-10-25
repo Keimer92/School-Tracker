@@ -105,6 +105,7 @@ import SelectChip from "./SelectChip.svelte";
   interface StudentSearchItem { id: number | null; nombre: string; codigo: string; }
   interface StudentSubjectStats { asignatura: string; promedio: number; totalNotas: number; }
   interface StudentAttendance { fecha: string; estado: 'P' | 'A' | 'J'; }
+  interface StudentFinalGrade { nombre: string; nota: number; maximo: number; totalNotas: number; disponible: boolean; }
   interface DashboardStudentStats {
     estudianteId: number;
     nombre: string;
@@ -123,6 +124,8 @@ import SelectChip from "./SelectChip.svelte";
     porcentajeAsistencia: number;
     notasPorAsignatura: StudentSubjectStats[];
     asistenciasRecientes: StudentAttendance[];
+    notasFinalesPorCorte: StudentFinalGrade[];
+    notasFinalesPorPeriodo: StudentFinalGrade[];
   }
 
   let actividad = $state<ActivityData | null>(null);
@@ -441,6 +444,12 @@ import SelectChip from "./SelectChip.svelte";
 
   function studentAttendanceLabel(state: StudentAttendance['estado']): string {
     return attendanceStateLabel[state];
+  }
+
+  function studentGradePeriodLabel(key: string): string {
+    if (key === 'semester1') return t('dash.student.semester1');
+    if (key === 'semester2') return t('dash.student.semester2');
+    return t('dash.student.yearFinal');
   }
 
   async function verDetalle(tipo: DetalleTipo) {
@@ -1044,6 +1053,42 @@ import SelectChip from "./SelectChip.svelte";
           </section>
 
           <section class="student-stats-section">
+            <h4>{t('dash.student.finalGrades')}</h4>
+            {#if studentStats.notasFinalesPorPeriodo.length > 0}
+              <div class="student-final-grade-summary">
+                {#each studentStats.notasFinalesPorPeriodo as period}
+                  <article class="student-final-grade-card" class:year-final={period.nombre === 'yearFinal'}>
+                    <span>{studentGradePeriodLabel(period.nombre)}</span>
+                    {#if period.disponible}
+                      <strong>{period.nota.toFixed(2)} <small>/ {period.maximo.toFixed(2)}</small></strong>
+                    {:else}
+                      <strong class="student-final-grade-empty">—</strong>
+                      <small>{t('dash.student.noFinalGrade')}</small>
+                    {/if}
+                  </article>
+                {/each}
+              </div>
+              <div class="student-final-cuts">
+                <h5>{t('dash.student.finalByCut')}</h5>
+                <div class="student-final-cut-list">
+                  {#each studentStats.notasFinalesPorCorte as cut}
+                    <div class="student-final-cut-row">
+                      <span>{cut.nombre}</span>
+                      {#if cut.disponible}
+                        <strong>{cut.nota.toFixed(2)} <small>/ {cut.maximo.toFixed(2)}</small></strong>
+                      {:else}
+                        <strong class="student-final-grade-empty">—</strong>
+                      {/if}
+                    </div>
+                  {/each}
+                </div>
+              </div>
+            {:else}
+              <p class="student-stats-empty">{t('dash.student.noFinalGrade')}</p>
+            {/if}
+          </section>
+
+          <section class="student-stats-section">
             <h4>{t('dash.student.recentAttendance')}</h4>
             {#if studentStats.asistenciasRecientes.length > 0}
               <div class="student-attendance-list">
@@ -1566,6 +1611,48 @@ import SelectChip from "./SelectChip.svelte";
   .student-metric .metric-excused { color: var(--warning); }
   .student-stats-section { display: flex; flex-direction: column; gap: 0.55rem; }
   .student-stats-section h4 { margin: 0; color: var(--text-primary); font-size: 0.82rem; font-weight: 600; }
+  .student-final-grade-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+  .student-final-grade-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 0;
+    padding: 0.7rem;
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  .student-final-grade-card > span { color: var(--text-secondary); font-size: 0.68rem; }
+  .student-final-grade-card > strong,
+  .student-final-cut-row > strong {
+    color: var(--text-primary);
+    font-size: 0.95rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 650;
+  }
+  .student-final-grade-card > strong small,
+  .student-final-cut-row > strong small { color: var(--text-muted); font-size: 0.68rem; font-weight: 400; }
+  .student-final-grade-card.year-final { border-color: var(--primary-color); }
+  .student-final-grade-card.year-final > strong { color: var(--primary-color); }
+  .student-final-grade-empty { color: var(--text-muted) !important; }
+  .student-final-grade-card > small { color: var(--text-muted); font-size: 0.65rem; }
+  .student-final-cuts { display: flex; flex-direction: column; gap: 0.4rem; }
+  .student-final-cuts h5 { margin: 0; color: var(--text-secondary); font-size: 0.68rem; font-weight: 600; }
+  .student-final-cut-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
+  .student-final-cut-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-width: 0;
+    padding: 0.55rem 0.65rem;
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-sm);
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    font-size: 0.7rem;
+  }
+  .student-final-cut-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .student-subject-list, .student-attendance-list { display: flex; flex-direction: column; gap: 0.4rem; }
   .student-subject-row { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.55rem 0.65rem; border-radius: var(--radius-sm); background: var(--bg-tertiary); }
   .student-subject-heading, .student-attendance-row { display: flex; align-items: center; justify-content: space-between; gap: 0.65rem; color: var(--text-primary); font-size: 0.73rem; }

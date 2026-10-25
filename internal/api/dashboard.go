@@ -172,24 +172,34 @@ type dashboardStudentAttendance struct {
 	Estado string `json:"estado"`
 }
 
+type dashboardStudentFinalGrade struct {
+	Nombre     string  `json:"nombre"`
+	Nota       float64 `json:"nota"`
+	Maximo     float64 `json:"maximo"`
+	TotalNotas int64   `json:"totalNotas"`
+	Disponible bool    `json:"disponible"`
+}
+
 type dashboardStudentStats struct {
-	EstudianteID         int64                          `json:"estudianteId"`
-	Nombre               string                         `json:"nombre"`
-	Codigo               string                         `json:"codigo"`
-	Sexo                 string                         `json:"sexo"`
-	Colegio              string                         `json:"colegio"`
-	Grado                string                         `json:"grado"`
-	Seccion              string                         `json:"seccion"`
-	AnoLectivo           string                         `json:"anoLectivo"`
-	TotalNotas           int64                          `json:"totalNotas"`
-	Promedio             float64                        `json:"promedio"`
-	TotalAsistencias     int64                          `json:"totalAsistencias"`
-	Presentes            int64                          `json:"presentes"`
-	Ausentes             int64                          `json:"ausentes"`
-	Justificados         int64                          `json:"justificados"`
-	PorcentajeAsistencia float64                        `json:"porcentajeAsistencia"`
-	NotasPorAsignatura   []dashboardStudentSubjectStats `json:"notasPorAsignatura"`
-	AsistenciasRecientes []dashboardStudentAttendance   `json:"asistenciasRecientes"`
+	EstudianteID           int64                          `json:"estudianteId"`
+	Nombre                 string                         `json:"nombre"`
+	Codigo                 string                         `json:"codigo"`
+	Sexo                   string                         `json:"sexo"`
+	Colegio                string                         `json:"colegio"`
+	Grado                  string                         `json:"grado"`
+	Seccion                string                         `json:"seccion"`
+	AnoLectivo             string                         `json:"anoLectivo"`
+	TotalNotas             int64                          `json:"totalNotas"`
+	Promedio               float64                        `json:"promedio"`
+	TotalAsistencias       int64                          `json:"totalAsistencias"`
+	Presentes              int64                          `json:"presentes"`
+	Ausentes               int64                          `json:"ausentes"`
+	Justificados           int64                          `json:"justificados"`
+	PorcentajeAsistencia   float64                        `json:"porcentajeAsistencia"`
+	NotasPorAsignatura     []dashboardStudentSubjectStats `json:"notasPorAsignatura"`
+	AsistenciasRecientes   []dashboardStudentAttendance   `json:"asistenciasRecientes"`
+	NotasFinalesPorCorte   []dashboardStudentFinalGrade   `json:"notasFinalesPorCorte"`
+	NotasFinalesPorPeriodo []dashboardStudentFinalGrade   `json:"notasFinalesPorPeriodo"`
 }
 
 func dashboardStudentStatsOf(studentID int64) (dashboardStudentStats, error) {
@@ -258,6 +268,133 @@ func dashboardStudentStatsOf(studentID int64) (dashboardStudentStats, error) {
 	}
 	if err := subjectRows.Close(); err != nil {
 		return dashboardStudentStats{}, err
+	}
+
+	cutRows, err := conn.Query(`
+		SELECT ce.id, ce.nombre, i.asignatura_id,
+			COALESCE(SUM(n.valor), 0),
+			COALESCE(SUM(CASE WHEN n.valor IS NOT NULL THEN cr.puntaje_maximo ELSE 0 END), 0),
+			COUNT(n.valor)
+		FROM estudiante e
+		JOIN corte_evaluativo ce ON 1 = 1
+		LEFT JOIN indicador i
+			ON i.grado_id = e.grado_id
+			AND i.ano_lectivo_id = e.ano_lectivo_id
+			AND i.corte_evaluativo_id = ce.id
+		LEFT JOIN indicador_colegio_seccion_activo section_config
+			ON section_config.colegio_id = e.colegio_id
+			AND section_config.seccion_id = e.seccion_id
+			AND section_config.indicador_id = i.id
+		LEFT JOIN criterio cr
+			ON cr.indicador_id = i.id
+			AND COALESCE(section_config.activo, i.activo) = 1
+		LEFT JOIN nota n
+			ON n.estudiante_id = e.id
+			AND n.criterio_id = cr.id
+			AND n.corte_evaluativo_id = ce.id
+			AND n.asignatura_id = i.asignatura_id
+		WHERE e.id = ?
+		GROUP BY ce.id, ce.nombre, i.asignatura_id
+		ORDER BY ce.id`, studentID)
+	if err != nil {
+		return dashboardStudentStats{}, err
+	}
+	type subjectCutScore struct {
+		score       float64
+		maximum     float64
+		totalGrades int64
+	}
+	type cutScore struct {
+		grade    dashboardStudentFinalGrade
+		subjects map[int64]subjectCutScore
+	}
+	cuts := make([]cutScore, 0, 4)
+	cutIndexes := make(map[int64]int)
+	for cutRows.Next() {
+		var cutID int64
+		var cutName string
+		var subjectID sql.NullInt64
+		var subject subjectCutScore
+		if err := cutRows.Scan(&cutID, &cutName, &subjectID, &subject.score, &subject.maximum, &subject.totalGrades); err != nil {
+			cutRows.Close()
+			return dashboardStudentStats{}, err
+		}
+		cutIndex, ok := cutIndexes[cutID]
+		if !ok {
+			cutIndex = len(cuts)
+			cutIndexes[cutID] = cutIndex
+			cuts = append(cuts, cutScore{
+				grade:    dashboardStudentFinalGrade{Nombre: cutName},
+				subjects: make(map[int64]subjectCutScore),
+			})
+		}
+		if subjectID.Valid && subject.totalGrades > 0 {
+			cuts[cutIndex].subjects[subjectID.Int64] = subject
+		}
+	}
+	if err := cutRows.Err(); err != nil {
+		cutRows.Close()
+		return dashboardStudentStats{}, err
+	}
+	if err := cutRows.Close(); err != nil {
+		return dashboardStudentStats{}, err
+	}
+	for i := range cuts {
+		for _, subject := range cuts[i].subjects {
+			cuts[i].grade.Nota += subject.score
+			cuts[i].grade.Maximo += subject.maximum
+			cuts[i].grade.TotalNotas += subject.totalGrades
+		}
+		if subjectCount := len(cuts[i].subjects); subjectCount > 0 {
+			cuts[i].grade.Disponible = true
+			cuts[i].grade.Nota /= float64(subjectCount)
+			cuts[i].grade.Maximo /= float64(subjectCount)
+		}
+	}
+	stats.NotasFinalesPorCorte = make([]dashboardStudentFinalGrade, 0, len(cuts))
+	for _, cut := range cuts {
+		stats.NotasFinalesPorCorte = append(stats.NotasFinalesPorCorte, cut.grade)
+	}
+	averageCuts := func(label string, start, end int) dashboardStudentFinalGrade {
+		grade := dashboardStudentFinalGrade{Nombre: label}
+		type subjectPeriodScore struct {
+			score       float64
+			maximum     float64
+			cutCount    int
+			totalGrades int64
+		}
+		subjects := make(map[int64]subjectPeriodScore)
+		for i := start; i < end && i < len(cuts); i++ {
+			for subjectID, cut := range cuts[i].subjects {
+				subjectPeriod := subjects[subjectID]
+				subjectPeriod.score += cut.score
+				subjectPeriod.maximum += cut.maximum
+				subjectPeriod.cutCount++
+				subjectPeriod.totalGrades += cut.totalGrades
+				subjects[subjectID] = subjectPeriod
+			}
+		}
+		for _, subject := range subjects {
+			if subject.cutCount == 0 {
+				continue
+			}
+			grade.Nota += subject.score / float64(subject.cutCount)
+			grade.Maximo += subject.maximum / float64(subject.cutCount)
+			grade.TotalNotas += subject.totalGrades
+		}
+		if subjectCount := len(subjects); subjectCount > 0 {
+			grade.Disponible = true
+			grade.Nota /= float64(subjectCount)
+			grade.Maximo /= float64(subjectCount)
+		}
+		return grade
+	}
+	if len(cuts) > 0 {
+		stats.NotasFinalesPorPeriodo = append(stats.NotasFinalesPorPeriodo, averageCuts("semester1", 0, 2))
+		if len(cuts) > 2 {
+			stats.NotasFinalesPorPeriodo = append(stats.NotasFinalesPorPeriodo, averageCuts("semester2", 2, 4))
+		}
+		stats.NotasFinalesPorPeriodo = append(stats.NotasFinalesPorPeriodo, averageCuts("yearFinal", 0, len(cuts)))
 	}
 
 	attendanceRows, err := conn.Query(`

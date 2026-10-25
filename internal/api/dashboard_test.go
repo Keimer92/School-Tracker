@@ -141,6 +141,29 @@ func TestDashboardStudentStats(t *testing.T) {
 			t.Fatalf("insertando nota: %v", err)
 		}
 	}
+	for offset, score := range []int{70, 60, 90} {
+		otherCutID := idDe(t, conn, "SELECT id FROM corte_evaluativo ORDER BY id LIMIT 1 OFFSET ?", offset+1)
+		if _, err := conn.Exec(
+			"INSERT INTO indicador (grado_id, asignatura_id, corte_evaluativo_id, ano_lectivo_id, orden) VALUES (?, ?, ?, ?, 1)",
+			gradeID, subjectID, otherCutID, yearID,
+		); err != nil {
+			t.Fatalf("insertando indicador para corte %d: %v", offset+2, err)
+		}
+		otherIndicatorID := idDe(t, conn, "SELECT id FROM indicador ORDER BY id DESC LIMIT 1")
+		if _, err := conn.Exec(
+			"INSERT INTO criterio (indicador_id, orden, puntaje_maximo) VALUES (?, 1, 100)",
+			otherIndicatorID,
+		); err != nil {
+			t.Fatalf("insertando criterio para corte %d: %v", offset+2, err)
+		}
+		criterionID := idDe(t, conn, "SELECT id FROM criterio ORDER BY id DESC LIMIT 1")
+		if _, err := conn.Exec(
+			"INSERT INTO nota (estudiante_id, criterio_id, valor, corte_evaluativo_id, asignatura_id) VALUES (?, ?, ?, ?, ?)",
+			studentID, criterionID, score, otherCutID, subjectID,
+		); err != nil {
+			t.Fatalf("insertando nota para corte %d: %v", offset+2, err)
+		}
+	}
 	for _, attendance := range []struct {
 		date  string
 		state string
@@ -183,6 +206,18 @@ func TestDashboardStudentStats(t *testing.T) {
 		NotasPorAsignatura   []struct {
 			TotalNotas int64 `json:"totalNotas"`
 		} `json:"notasPorAsignatura"`
+		NotasFinalesPorCorte []struct {
+			Nota       float64 `json:"nota"`
+			Maximo     float64 `json:"maximo"`
+			TotalNotas int64   `json:"totalNotas"`
+			Disponible bool    `json:"disponible"`
+		} `json:"notasFinalesPorCorte"`
+		NotasFinalesPorPeriodo []struct {
+			Nombre     string  `json:"nombre"`
+			Nota       float64 `json:"nota"`
+			Maximo     float64 `json:"maximo"`
+			Disponible bool    `json:"disponible"`
+		} `json:"notasFinalesPorPeriodo"`
 		AsistenciasRecientes []struct {
 			Fecha string `json:"fecha"`
 		} `json:"asistenciasRecientes"`
@@ -190,7 +225,7 @@ func TestDashboardStudentStats(t *testing.T) {
 	if err := json.Unmarshal(raw, &result); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if result.Nombre != "Ana" || result.TotalNotas != 2 || result.Promedio != 90 {
+	if result.Nombre != "Ana" || result.TotalNotas != 5 || result.Promedio != 80 {
 		t.Errorf("student grade stats = %+v", result)
 	}
 	if result.TotalAsistencias != 4 || result.Presentes != 2 || result.Ausentes != 1 || result.Justificados != 1 {
@@ -199,8 +234,33 @@ func TestDashboardStudentStats(t *testing.T) {
 	if result.PorcentajeAsistencia != 50 {
 		t.Errorf("attendance percentage = %v; want 50", result.PorcentajeAsistencia)
 	}
-	if len(result.NotasPorAsignatura) != 1 || result.NotasPorAsignatura[0].TotalNotas != 2 {
+	if len(result.NotasPorAsignatura) != 1 || result.NotasPorAsignatura[0].TotalNotas != 5 {
 		t.Errorf("subject stats = %+v", result.NotasPorAsignatura)
+	}
+	if len(result.NotasFinalesPorCorte) != 4 {
+		t.Fatalf("final grade cuts = %d; want 4", len(result.NotasFinalesPorCorte))
+	}
+	wantCutGrades := []float64{180, 70, 60, 90}
+	wantCutMaximums := []float64{200, 100, 100, 100}
+	for i, want := range wantCutGrades {
+		got := result.NotasFinalesPorCorte[i]
+		if !got.Disponible || got.Nota != want || got.Maximo != wantCutMaximums[i] {
+			t.Errorf("cut %d final grade = %+v; want %.2f/%.2f", i+1, got, want, wantCutMaximums[i])
+		}
+	}
+	if len(result.NotasFinalesPorPeriodo) != 3 {
+		t.Fatalf("final grades by period = %d; want 3", len(result.NotasFinalesPorPeriodo))
+	}
+	wantPeriods := []struct {
+		name    string
+		score   float64
+		maximum float64
+	}{{"semester1", 125, 150}, {"semester2", 75, 100}, {"yearFinal", 100, 125}}
+	for i, want := range wantPeriods {
+		got := result.NotasFinalesPorPeriodo[i]
+		if got.Nombre != want.name || !got.Disponible || got.Nota != want.score || got.Maximo != want.maximum {
+			t.Errorf("period %d final grade = %+v; want %s %.2f/%.2f", i, got, want.name, want.score, want.maximum)
+		}
 	}
 	if len(result.AsistenciasRecientes) != 4 {
 		t.Errorf("recent attendance length = %d; want 4", len(result.AsistenciasRecientes))
