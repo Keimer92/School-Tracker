@@ -405,6 +405,24 @@ import SelectChip from "./SelectChip.svelte";
       </div>
     {/if}
 
+    <!-- Trend mini charts (placeholder until backend aggregation is wired) -->
+    <div class="glass-card trend-card">
+      <h2 class="card-title">{t('dash.trend.titulo')}</h2>
+      <p class="placeholder-text">{t('dash.trend.proximamente')}</p>
+    </div>
+
+    <!-- Top / low performers by grade (placeholder) -->
+    <div class="glass-card performers-card">
+      <h2 class="card-title">{t('dash.performers.titulo')}</h2>
+      <p class="placeholder-text">{t('dash.performers.proximamente')}</p>
+    </div>
+
+    <!-- Recent notifications (placeholder) -->
+    <div class="glass-card notif-card">
+      <h2 class="card-title">{t('dash.notif.titulo')}</h2>
+      <p class="placeholder-text">{t('dash.notif.proximamente')}</p>
+    </div>
+
     <!-- Recent activity: what changed in the last 30 days. Each card opens
          the detailed list of that category. -->
     {#if actividad}
@@ -1006,4 +1024,5 @@ import SelectChip from "./SelectChip.svelte";
     padding: 0.2rem 0.6rem; font-size: 0.75rem; cursor: pointer; color: var(--text-primary);
   }
   .pending-go:hover { background: var(--bg-hover); }
+  .placeholder-text { color: var(--text-secondary); font-size: 0.85rem; margin: 0; }
 </style>
