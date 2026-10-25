@@ -685,6 +685,37 @@ interface UserRecord {
   creado: string; suspendido?: boolean;
 }
 
+interface UserPasswordCred {
+  email: string;
+  hash: string;
+  salt: string;
+  schoolKey: string;
+  creado: string;
+}
+
+async function hashPassword(password: string, saltHex: string): Promise<string> {
+  const enc = new TextEncoder();
+  const saltBytes = new Uint8Array(saltHex.match(/.{1,2}/g)?.map(byte => parseInt(byte, 16)) || []);
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    enc.encode(password),
+    { name: 'PBKDF2' },
+    false,
+    ['deriveBits']
+  );
+  const derivedBits = await crypto.subtle.deriveBits(
+    {
+      name: 'PBKDF2',
+      salt: saltBytes,
+      iterations: 100000,
+      hash: 'SHA-256'
+    },
+    keyMaterial,
+    256
+  );
+  return Array.from(new Uint8Array(derivedBits)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
 async function loadUserByEmail(env: Env, email: string): Promise<UserRecord | null> {
   const raw = await env.USERS.get(`user:${email.toLowerCase()}`);
   return raw ? JSON.parse(raw) as UserRecord : null;
@@ -846,6 +877,99 @@ async function route(req: Request, env: Env): Promise<Response> {
         }
         const codigos = await emitirCodigos(env, schoolKey);
         return jsonCors({ ok: true, codigos });
+      }
+
+      // ── Email / Password Auth ──
+      if (req.method === 'POST' && path === '/auth/register') {
+        const body: any = await req.json().catch(() => ({}));
+        const email = String(body.email || '').trim().toLowerCase();
+        const password = String(body.password || '');
+
+        if (!email || !email.includes('@') || email.length < 5) {
+          return jsonCors({ ok: false, error: 'Correo electronico invalido' }, 400);
+        }
+        if (password.length < 8) {
+          return jsonCors({ ok: false, error: 'La contrasena debe tener al menos 8 caracteres' }, 400);
+        }
+
+        const existing = await env.USERS.get('user_cred:' + email);
+        if (existing) {
+          return jsonCors({ ok: false, error: 'Ya existe una cuenta con este correo' }, 409);
+        }
+
+        const saltBytes = new Uint8Array(16);
+        crypto.getRandomValues(saltBytes);
+        const saltHex = Array.from(saltBytes).map(b => b.toString(16).padStart(2, '0')).join('');
+        const hash = await hashPassword(password, saltHex);
+
+        const schoolKey = randomSchoolKey();
+        const now = nowSqlite();
+
+        const cred: UserPasswordCred = {
+          email,
+          hash,
+          salt: saltHex,
+          schoolKey,
+          creado: now,
+        };
+
+        await env.USERS.put('user_cred:' + email, JSON.stringify(cred));
+        await env.SCHOOL_ROUTING.put(schoolKey, 'primary');
+
+        const profile: UserRecord = {
+          sub: 'email:' + email,
+          email,
+          nombre: email.split('@')[0],
+          foto: '',
+          schoolKey,
+          rol: isAdminEmail(env, email) ? 'admin' : 'user',
+          creado: now,
+        };
+        await saveUser(env, profile);
+
+        console.log('[auth] registro por email: ' + email);
+        return jsonCors({ ok: true, schoolKey, email });
+      }
+
+      if (req.method === 'POST' && path === '/auth/login') {
+        const body: any = await req.json().catch(() => ({}));
+        const email = String(body.email || '').trim().toLowerCase();
+        const password = String(body.password || '');
+
+        if (!email || !password) {
+          return jsonCors({ ok: false, error: 'Credenciales incompletas' }, 400);
+        }
+
+        const ip = req.headers.get('CF-Connecting-IP') || 'anon';
+        const rlKey = 'rl:login:' + ip;
+        const attempts = Number(await env.USERS.get(rlKey) || '0');
+        if (attempts >= 25) {
+          return jsonCors({ ok: false, error: 'Demasiados intentos fallidos. Espera unos minutos.' }, 429);
+        }
+
+        const raw = await env.USERS.get('user_cred:' + email);
+        if (!raw) {
+          await env.USERS.put(rlKey, String(attempts + 1), { expirationTtl: 300 });
+          return jsonCors({ ok: false, error: 'Correo o contrasena incorrectos' }, 401);
+        }
+
+        let cred: UserPasswordCred;
+        try {
+          cred = JSON.parse(raw);
+        } catch {
+          return jsonCors({ ok: false, error: 'Error leyendo credenciales' }, 500);
+        }
+
+        const hash = await hashPassword(password, cred.salt);
+        if (hash !== cred.hash) {
+          await env.USERS.put(rlKey, String(attempts + 1), { expirationTtl: 300 });
+          return jsonCors({ ok: false, error: 'Correo o contrasena incorrectos' }, 401);
+        }
+
+        // Login correcto: resetear intentos
+        await env.USERS.delete(rlKey);
+        console.log('[auth] login por email exitoso: ' + email);
+        return jsonCors({ ok: true, schoolKey: cred.schoolKey, email: cred.email });
       }
 
       // ── Auth/registro NO requiere schoolKey ──
