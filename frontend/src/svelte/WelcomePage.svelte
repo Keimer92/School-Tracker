@@ -6,7 +6,7 @@
   import { iniciarSesionGoogleConNube } from "../lib/cloudLogin";
   import { getProfile, getCurrentEmail } from "../lib/accountProfiles";
   import { importarKeyDesdeArchivo, conectarConKeyManual } from "../lib/d1KeyImport";
-  import { loginWithEmail, registerWithEmail, resetPasswordWithCode } from "../lib/cloudCredentials";
+  import { loginWithEmail, registerWithEmail, resetPasswordWithCode, sendOtpToEmail, resetWithOtp } from "../lib/cloudCredentials";
   import { d1SyncService } from "../lib/d1SyncService";
   import { setCurrentEmail } from "../lib/accountProfiles";
   import {
@@ -62,6 +62,41 @@
   let viewNube = $state(false);
   let nubeAuthTab = $state<'login' | 'register' | 'forgot'>('login');
   let authResetCode = $state('');
+  let authOtpCode = $state('');
+  let authRecoveryMode = $state<'otp' | 'code'>('otp');
+  let otpEnviando = $state(false);
+  let otpCooldown = $state(0);
+  let otpTimer: any = null;
+
+  async function handleSendOtp() {
+    errorMsg = '';
+    errorMsgTecnico = '';
+    const email = authEmail.trim();
+    if (!email || !email.includes('@')) {
+      errorMsg = t('welcome.nube.faltaEmail');
+      return;
+    }
+    otpEnviando = true;
+    try {
+      await sendOtpToEmail(DEFAULT_WORKER, email);
+      await bridge.emit('show-toast', {
+        message: t('welcome.nube.codigoEnviadoToast'),
+        type: 'success'
+      });
+      otpCooldown = 60;
+      if (otpTimer) clearInterval(otpTimer);
+      otpTimer = setInterval(() => {
+        if (otpCooldown > 0) otpCooldown--;
+        else clearInterval(otpTimer);
+      }, 1000);
+    } catch (err: any) {
+      console.warn('[Welcome] sendOtp falló:', err);
+      errorMsg = err?.message || String(err);
+      errorMsgTecnico = err?.stack || String(err);
+    } finally {
+      otpEnviando = false;
+    }
+  }
   let authEmail = $state('');
   let authPassword = $state('');
   let authPasswordConfirm = $state('');
@@ -75,37 +110,72 @@
     const pass = authPassword;
 
     if (nubeAuthTab === 'forgot') {
-      const code = authResetCode.trim();
-      if (!email || !code || !pass) {
-        errorMsg = t('welcome.nube.camposIncompletos');
+      if (!email) {
+        errorMsg = t('welcome.nube.faltaEmail');
         return;
       }
       if (pass.length < 8) {
         errorMsg = t('welcome.nube.passShort');
         return;
       }
-      loading = true;
-      loadingMessage = t('welcome.nube.restaurando');
-      try {
-        const res = await resetPasswordWithCode(DEFAULT_WORKER, email, code, pass);
-        await d1SyncService.saveConfig(DEFAULT_WORKER, res.schoolKey);
-        setCurrentEmail(res.email);
-        await bridge.emit('show-toast', {
-          message: t('welcome.nube.resetExito'),
-          type: 'success'
-        });
-        viewNube = false;
-        await detectarCredencialNube();
-        await continuarConNubeGuardada();
-      } catch (err: any) {
-        console.warn('[Welcome] Reset password falló:', err);
-        errorMsg = err?.message || String(err);
-        errorMsgTecnico = err?.stack || String(err);
-      } finally {
-        loading = false;
-        loadingMessage = '';
+
+      if (authRecoveryMode === 'otp') {
+        const otp = authOtpCode.trim();
+        if (!otp) {
+          errorMsg = t('welcome.nube.faltaOtp');
+          return;
+        }
+        loading = true;
+        loadingMessage = t('welcome.nube.restaurando');
+        try {
+          const res = await resetWithOtp(DEFAULT_WORKER, email, otp, pass);
+          await d1SyncService.saveConfig(DEFAULT_WORKER, res.schoolKey);
+          setCurrentEmail(res.email);
+          await bridge.emit('show-toast', {
+            message: t('welcome.nube.resetExito'),
+            type: 'success'
+          });
+          viewNube = false;
+          await detectarCredencialNube();
+          await continuarConNubeGuardada();
+        } catch (err: any) {
+          console.warn('[Welcome] Reset OTP falló:', err);
+          errorMsg = err?.message || String(err);
+          errorMsgTecnico = err?.stack || String(err);
+        } finally {
+          loading = false;
+          loadingMessage = '';
+        }
+        return;
+      } else {
+        const code = authResetCode.trim();
+        if (!code) {
+          errorMsg = t('welcome.nube.camposIncompletos');
+          return;
+        }
+        loading = true;
+        loadingMessage = t('welcome.nube.restaurando');
+        try {
+          const res = await resetPasswordWithCode(DEFAULT_WORKER, email, code, pass);
+          await d1SyncService.saveConfig(DEFAULT_WORKER, res.schoolKey);
+          setCurrentEmail(res.email);
+          await bridge.emit('show-toast', {
+            message: t('welcome.nube.resetExito'),
+            type: 'success'
+          });
+          viewNube = false;
+          await detectarCredencialNube();
+          await continuarConNubeGuardada();
+        } catch (err: any) {
+          console.warn('[Welcome] Reset password falló:', err);
+          errorMsg = err?.message || String(err);
+          errorMsgTecnico = err?.stack || String(err);
+        } finally {
+          loading = false;
+          loadingMessage = '';
+        }
+        return;
       }
-      return;
     }
 
     if (!email || !pass) {
