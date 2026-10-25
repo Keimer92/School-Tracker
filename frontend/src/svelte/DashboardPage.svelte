@@ -3,7 +3,8 @@
 import SelectChip from "./SelectChip.svelte";
   import { bridge } from "../lib/bridge";
   import { registerBackHandler } from "../lib/androidBack";
-  import { t } from "../lib/i18n.svelte";
+  import { portalToBody } from "../lib/portalToBody";
+  import { t, fmtFecha, fmtFechaHora } from "../lib/i18n.svelte";
 
   /** Permite que el aviso de "sin estudiantes" mande al usuario a esa página. */
   let { onNavigate }: { onNavigate?: (tab: string) => void } = $props();
@@ -43,6 +44,135 @@ import SelectChip from "./SelectChip.svelte";
     stats ? Math.max(...stats.estudiantesPorGradoSeccion.map(g => g.count), 1) : 1
   );
 
+  /* ------------------------------------------------------------------ *
+   * Recent activity
+   *
+   * Every synchronizable table carries `updated_at`, so the backend can
+   * summarize what changed in a window without an extra audit table. The
+   * cards give the overview; the feed shows the latest changes in order and
+   * clicking a card opens the full detail for that category.
+   * ------------------------------------------------------------------ */
+  interface ActivityCard {
+    tipo: string;
+    total: number;
+    hoy: number;
+    semana: number;
+    ultima: string;
+  }
+
+  interface ActivityItem {
+    categoria: string;
+    titulo: string;
+    detalle: string;
+    colegio: string | null;
+    estado?: string;
+    fecha: string;
+  }
+
+  interface ActivityData {
+    desde: string;
+    dias: number;
+    cards: ActivityCard[];
+    items: Record<string, ActivityItem[]>;
+  }
+
+  type ActivityTipo = 'estudiantes' | 'notas' | 'asistencias' | 'retirados' | 'configuracion';
+
+  let actividad = $state<ActivityData | null>(null);
+  let actividadTipo = $state<ActivityTipo | null>(null);
+
+  const ACTIVITY_CARDS: { tipo: ActivityTipo; label: string; accent: string; icon: string }[] = [
+    { tipo: 'asistencias', label: 'dash.act.asistencias', accent: 'var(--success)', icon: 'asistencias' },
+    { tipo: 'notas', label: 'dash.act.notas', accent: 'var(--info)', icon: 'notas' },
+    { tipo: 'estudiantes', label: 'dash.act.estudiantes', accent: 'var(--primary-color)', icon: 'estudiantes' },
+    { tipo: 'retirados', label: 'dash.act.retirados', accent: 'var(--danger)', icon: 'retirados' },
+    { tipo: 'configuracion', label: 'dash.act.configuracion', accent: 'var(--warning)', icon: 'config' },
+  ];
+
+  const ACTIVITY_CATEGORY_KEYS: Record<string, string> = {
+    estudiante: 'dash.act.cat.estudiante',
+    colegio: 'dash.act.cat.colegio',
+    grado: 'dash.act.cat.grado',
+    seccion: 'dash.act.cat.seccion',
+    asignatura: 'dash.act.cat.asignatura',
+    ano_lectivo: 'dash.act.cat.anoLectivo',
+    corte_evaluativo: 'dash.act.cat.corte',
+    escala: 'dash.act.cat.escala',
+    multiplicador: 'dash.act.cat.multiplicador',
+    dias_asistencia: 'dash.act.cat.diasAsistencia',
+    dia_sin_clases: 'dash.act.cat.diaSinClases',
+    plantilla: 'dash.act.cat.plantilla',
+    ajustes: 'dash.act.cat.ajustes',
+  };
+
+  function activityCardOf(tipo: ActivityTipo): ActivityCard | undefined {
+    return actividad?.cards.find((c) => c.tipo === tipo);
+  }
+
+  let actividadItems = $derived(
+    actividadTipo && actividad ? (actividad.items[actividadTipo] ?? []) : []
+  );
+
+  let actividadTitulo = $derived.by(() => {
+    const card = ACTIVITY_CARDS.find((c) => c.tipo === actividadTipo);
+    return card ? t(card.label as Parameters<typeof t>[0]) : '';
+  });
+
+  /** Latest changes across every category, newest first (the feed). */
+  let activityFeed = $derived.by(() => {
+    if (!actividad) return [] as ActivityItem[];
+    return Object.values(actividad.items)
+      .flat()
+      .sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0))
+      .slice(0, 8);
+  });
+
+  /**
+   * `updated_at` is stored in UTC by SQLite (`datetime('now')`). The shared
+   * formatter parses bare `YYYY-MM-DD HH:mm:ss` as local time, so the string
+   * is tagged as UTC first; otherwise the times would be off by the offset.
+   */
+  function actividadFecha(iso: string): string {
+    if (!iso) return '—';
+    return fmtFechaHora(iso.includes('T') ? iso : iso.replace(' ', 'T') + 'Z') || '—';
+  }
+
+  function categoriaLabel(cat: string): string {
+    const key = ACTIVITY_CATEGORY_KEYS[cat];
+    return key ? t(key as Parameters<typeof t>[0]) : '';
+  }
+
+  /** True for items that come from the configuration detail union. */
+  function esConfigItem(it: ActivityItem): boolean {
+    return ACTIVITY_CATEGORY_KEYS[it.categoria] !== undefined;
+  }
+
+  /** One-line description for a feed/detail row. */
+  function activityDetalle(it: ActivityItem): string {
+    if (it.estado) {
+      const estado = it.estado === 'P'
+        ? t('dash.act.estado.presente')
+        : it.estado === 'A'
+          ? t('dash.act.estado.ausente')
+          : t('dash.act.estado.justificado');
+      return `${estado} · ${fmtFecha(it.detalle) || it.detalle}`;
+    }
+    if (esConfigItem(it)) return categoriaLabel(it.categoria);
+    return it.detalle;
+  }
+
+  async function loadActividad() {
+    try {
+      actividad = await bridge.invoke<ActivityData>('get_dashboard_recent_activity', {
+        colegioId: selectedColegio,
+        dias: 30,
+        limite: 50,
+      });
+    } catch (e) {
+      console.error('Error cargando la actividad reciente:', e);
+    }
+  }
+
   interface DetalleItem { nombre: string; colegio: string | null; actualizado: string; }
   type DetalleTipo = 'colegio' | 'grado' | 'seccion' | 'asignatura';
   // En $state va SOLO el id: si guardáramos el título ya traducido, el modal
@@ -77,11 +207,19 @@ import SelectChip from "./SelectChip.svelte";
     vacio: SVG('<circle cx="9.3" cy="8.2" r="3.1"/><path d="M3.6 19.6a5.7 5.7 0 0 1 11.4 0"/><path d="M16.1 5.6a3.1 3.1 0 0 1 0 5.9M17.6 19.6a5.6 5.6 0 0 0-2.3-4.5"/>', 24),
     correo: SVG('<rect x="3" y="5.5" width="18" height="13" rx="2.6"/><path d="m3.8 7.4 7.3 5a1.5 1.5 0 0 0 1.8 0l7.3-5"/>', 24),
     alerta: SVG('<path d="M12 4.6 21 19.4H3z"/><path d="M12 10v4"/><path d="M12 16.8h.01"/>', 24),
+    retirados: SVG('<circle cx="9.3" cy="8.2" r="3.1"/><path d="M3.6 19.6a5.7 5.7 0 0 1 11.4 0"/><path d="M16 9.5h5"/>'),
+    config: SVG('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.1"/><circle cx="9" cy="17" r="2.1"/>'),
+    actividad: SVG('<path d="M3.5 12h4l2.2-6 4.1 12 2.2-6h4.5"/>', 18),
   };
 
   $effect(() => {
     if (!detalle) return;
     return registerBackHandler(() => { detalle = null; return true; });
+  });
+
+  $effect(() => {
+    if (!actividadTipo) return;
+    return registerBackHandler(() => { actividadTipo = null; return true; });
   });
 
   async function verDetalle(tipo: DetalleTipo) {
@@ -115,6 +253,7 @@ import SelectChip from "./SelectChip.svelte";
         colegioId: selectedColegio
       });
       stats = data;
+      void loadActividad();
     } catch (e) {
       error = String(e);
       console.error("Dashboard error:", e);
@@ -269,6 +408,73 @@ import SelectChip from "./SelectChip.svelte";
       </div>
     </div>
 
+    <!-- Recent activity: what changed in the last 30 days. Each card opens
+         the detailed list of that category. -->
+    {#if actividad}
+      <div class="activity-section">
+        <div class="section-header">
+          <h2 class="section-title">{t('dash.act.titulo')}</h2>
+          <span class="section-hint">{t('dash.act.periodo', { n: actividad.dias })}</span>
+        </div>
+
+        <div class="activity-grid">
+          {#each ACTIVITY_CARDS as card}
+            {@const data = activityCardOf(card.tipo)}
+            <button
+              class="activity-card"
+              style="--card-accent: {card.accent};"
+              onclick={() => (actividadTipo = card.tipo)}
+              title={t('dash.act.verDetalle')}
+            >
+              <span class="card-icon" aria-hidden="true">{@html ICONO_CARD[card.icon]}</span>
+              <div class="activity-body">
+                <div class="activity-top">
+                  <span class="activity-value">{data?.total ?? 0}</span>
+                  <span class="activity-label">{t(card.label as Parameters<typeof t>[0])}</span>
+                </div>
+                <div class="activity-meta">
+                  <span>{t('dash.act.hoy', { n: data?.hoy ?? 0 })}</span>
+                  <span class="dot">·</span>
+                  <span>{t('dash.act.semana', { n: data?.semana ?? 0 })}</span>
+                </div>
+                <div class="activity-last">
+                  {t('dash.act.ultima', { fecha: actividadFecha(data?.ultima ?? '') })}
+                </div>
+              </div>
+            </button>
+          {/each}
+        </div>
+
+        <div class="glass-card activity-feed-card">
+          <div class="section-header">
+            <h2 class="card-title">{t('dash.act.recientes')}</h2>
+          </div>
+          {#if activityFeed.length > 0}
+            <div class="activity-feed">
+              {#each activityFeed as it}
+                <div class="feed-row">
+                  <span class="feed-icon" aria-hidden="true">{@html ICONO_CARD.actividad}</span>
+                  <div class="feed-body">
+                    <span class="feed-title">{it.titulo}</span>
+                    <span class="feed-detail">
+                      {#if esConfigItem(it)}<span class="feed-cat">{categoriaLabel(it.categoria)}</span>{/if}
+                      {activityDetalle(it)}
+                    </span>
+                  </div>
+                  <span class="feed-time">{actividadFecha(it.fecha)}</span>
+                </div>
+              {/each}
+            </div>
+          {:else}
+            <div class="empty-state-sm">
+              <span class="empty-state-ico" aria-hidden="true">{@html ICONO_CARD.correo}</span>
+              <span>{t('dash.act.sinCambios')}</span>
+            </div>
+          {/if}
+        </div>
+      </div>
+    {/if}
+
     <!-- Students per grade + section -->
     <div class="glass-card grade-card">
       <h2 class="card-title">{t('dash.porGradoSeccion')}</h2>
@@ -298,7 +504,7 @@ import SelectChip from "./SelectChip.svelte";
 </div>
 
 {#if detalle}
-  <div class="modal-overlay" onclick={() => (detalle = null)}>
+  <div class="modal-overlay" use:portalToBody onclick={() => (detalle = null)}>
     <div class="modal-content" onclick={(e) => e.stopPropagation()}>
       <h3 class="detalle-titulo">{detalleTitulo}</h3>
       <div class="detalle-list">
@@ -317,6 +523,33 @@ import SelectChip from "./SelectChip.svelte";
         {/if}
       </div>
       <button class="detalle-cerrar" onclick={() => (detalle = null)}>{t('comun.cerrar')}</button>
+    </div>
+  </div>
+{/if}
+
+{#if actividadTipo}
+  <div class="modal-overlay" use:portalToBody onclick={() => (actividadTipo = null)}>
+    <div class="modal-content" onclick={(e) => e.stopPropagation()}>
+      <h3 class="detalle-titulo">{actividadTitulo}</h3>
+      <div class="detalle-list">
+        {#if actividadItems.length === 0}
+          <div class="empty-state-sm"><span class="empty-state-ico" aria-hidden="true">{@html ICONO_CARD.correo}</span><span>{t('dash.act.sinCambios')}</span></div>
+        {:else}
+          {#each actividadItems as it}
+            <div class="detalle-row">
+              <div class="det-main">
+                <div class="det-nombre">{it.titulo}</div>
+                <div class="det-sub">
+                  {#if esConfigItem(it)}<span class="feed-cat">{categoriaLabel(it.categoria)}</span>{/if}
+                  {activityDetalle(it)}{#if it.colegio} · {it.colegio}{/if}
+                </div>
+              </div>
+              <span class="det-fecha">{actividadFecha(it.fecha)}</span>
+            </div>
+          {/each}
+        {/if}
+      </div>
+      <button class="detalle-cerrar" onclick={() => (actividadTipo = null)}>{t('comun.cerrar')}</button>
     </div>
   </div>
 {/if}
@@ -500,6 +733,132 @@ import SelectChip from "./SelectChip.svelte";
   }
   .middle-row { display: none; }
 
+  /* ------------------------------------------------- actividad reciente */
+  .activity-section { display: flex; flex-direction: column; gap: 0.75rem; }
+  .section-header {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 0.75rem; flex-wrap: wrap;
+  }
+  .section-title {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--text-primary);
+  }
+  .section-hint { font-size: 0.72rem; color: var(--text-muted); font-weight: 500; }
+
+  .activity-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 0.75rem;
+  }
+  .activity-card {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.7rem;
+    padding: 0.85rem 0.9rem;
+    text-align: left;
+    font-family: inherit;
+    color: var(--text-primary);
+    background: var(--card-bg);
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: var(--blur);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow);
+    cursor: pointer;
+    overflow: hidden;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .activity-card::before {
+    content: '';
+    position: absolute;
+    left: 14px;
+    top: 0;
+    width: 34px;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+    background: var(--card-accent, var(--primary-color));
+  }
+  .activity-card:hover { border-color: var(--card-hover-border); box-shadow: var(--shadow-lg); }
+  .activity-card:focus-visible {
+    outline: none;
+    border-color: var(--input-focus-border);
+    box-shadow: 0 0 0 3.5px var(--primary-light);
+  }
+  .activity-body { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; flex: 1; }
+  .activity-top { display: flex; align-items: baseline; gap: 0.45rem; flex-wrap: wrap; }
+  .activity-value {
+    font-size: 1.45rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    color: var(--text-primary);
+  }
+  .activity-label {
+    font-size: 10.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-muted);
+  }
+  .activity-meta {
+    display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap;
+    font-size: 0.7rem; color: var(--text-secondary); font-weight: 500;
+  }
+  .activity-meta .dot { color: var(--text-muted); }
+  .activity-last {
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .activity-feed-card { padding: 1rem 1.1rem; }
+  .activity-feed { display: flex; flex-direction: column; gap: 0.15rem; }
+  .feed-row {
+    display: flex; align-items: center; gap: 0.65rem;
+    padding: 0.45rem 0.4rem;
+    border-radius: var(--radius-sm);
+    transition: background 0.15s ease;
+  }
+  .feed-row:hover { background: var(--bg-tertiary); }
+  .feed-icon {
+    width: 28px; height: 28px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: var(--radius-sm);
+    background: var(--bg-tertiary);
+    color: var(--primary-color);
+  }
+  .feed-body { display: flex; flex-direction: column; gap: 0.05rem; min-width: 0; flex: 1; }
+  .feed-title {
+    font-size: 0.82rem; font-weight: 600; color: var(--text-primary);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .feed-detail {
+    font-size: 0.71rem; color: var(--text-secondary);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .feed-cat {
+    display: inline-block;
+    margin-right: 0.3rem;
+    padding: 0 0.35rem;
+    border-radius: 4px;
+    background: var(--bg-tertiary);
+    color: var(--text-muted);
+    font-size: 0.65rem;
+    font-weight: 600;
+  }
+  .feed-time {
+    font-size: 0.66rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
   /* ------------------------------------------ tarjeta de barras (grado) */
   .card-title {
     font-size: 13px;
@@ -585,6 +944,7 @@ import SelectChip from "./SelectChip.svelte";
     padding: 0.55rem 0.7rem; border-radius: var(--radius-sm);
     background: var(--bg-tertiary); border: 1px solid var(--border-light);
   }
+  .det-main { min-width: 0; }
   .det-nombre { font-size: 0.85rem; font-weight: 600; color: var(--text-primary); }
   .det-sub { font-size: 0.68rem; color: var(--text-muted); margin-top: 1px; }
   .det-fecha { font-size: 0.65rem; color: var(--text-muted); white-space: nowrap; flex-shrink: 0; }

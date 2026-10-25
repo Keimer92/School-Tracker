@@ -103,3 +103,124 @@ func TestDashboardDetallePorTipo(t *testing.T) {
 		t.Error("tipo inventado: se esperaba un error")
 	}
 }
+
+// TestDashboardRecentActivity verifies the "recent changes" cards: every
+// category is present, recent rows are counted and the detailed feed carries
+// the attendance state and the retirement reason.
+func TestDashboardRecentActivity(t *testing.T) {
+	tmp := t.TempDir()
+	conn, err := db.Open(filepath.Join(tmp, "school.db"))
+	if err != nil {
+		t.Fatalf("db.Open: %v", err)
+	}
+	defer conn.Close()
+
+	if err := db.SeedCatalogoPorDefecto(conn); err != nil {
+		t.Fatalf("db.Seed: %v", err)
+	}
+	insertarEstudiante(t, conn, "Ana", "A-1", "1er grado", "A")
+	insertarEstudiante(t, conn, "Beto", "B-1", "1er grado", "A")
+
+	anaID := idDe(t, conn, "SELECT id FROM estudiante WHERE codigo = 'A-1'")
+	betoID := idDe(t, conn, "SELECT id FROM estudiante WHERE codigo = 'B-1'")
+
+	if _, err := conn.Exec(
+		"INSERT INTO asistencia (estudiante_id, fecha, estado, updated_at) "+
+			"VALUES (?, date('now'), 'P', datetime('now'))", anaID,
+	); err != nil {
+		t.Fatalf("insertando asistencia: %v", err)
+	}
+	if _, err := conn.Exec(
+		"INSERT INTO estudiante_retirado (estudiante_id, fecha_retiro, motivo, updated_at) "+
+			"VALUES (?, date('now'), 'Mudanza', datetime('now'))", betoID,
+	); err != nil {
+		t.Fatalf("insertando retiro: %v", err)
+	}
+
+	db.SetDefaultConn(conn)
+	svc := api.New()
+
+	out, err := svc.Call(api.Request{
+		Command: "get_dashboard_recent_activity",
+		Args:    map[string]any{"dias": 30},
+	})
+	if err != nil {
+		t.Fatalf("get_dashboard_recent_activity: %v", err)
+	}
+	raw, err := json.Marshal(out)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+
+	var res struct {
+		Dias  int `json:"dias"`
+		Cards []struct {
+			Tipo  string `json:"tipo"`
+			Total int64  `json:"total"`
+			Hoy   int64  `json:"hoy"`
+		} `json:"cards"`
+		Items map[string][]struct {
+			Categoria string `json:"categoria"`
+			Titulo    string `json:"titulo"`
+			Detalle   string `json:"detalle"`
+			Estado    string `json:"estado"`
+			Fecha     string `json:"fecha"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(raw, &res); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+
+	if res.Dias != 30 {
+		t.Errorf("dias = %d, se esperaba 30", res.Dias)
+	}
+
+	cards := map[string]int64{}
+	for _, c := range res.Cards {
+		cards[c.Tipo] = c.Total
+	}
+	for _, tipo := range []string{"estudiantes", "notas", "asistencias", "retirados", "configuracion"} {
+		if _, ok := cards[tipo]; !ok {
+			t.Errorf("falta la card %q", tipo)
+		}
+	}
+	if cards["estudiantes"] != 2 {
+		// Beto está retirado, pero su fila sigue en `estudiante`.
+		t.Errorf("estudiantes = %d, se esperaba 2", cards["estudiantes"])
+	}
+	if cards["asistencias"] != 1 {
+		t.Errorf("asistencias = %d, se esperaba 1", cards["asistencias"])
+	}
+	if cards["retirados"] != 1 {
+		t.Errorf("retirados = %d, se esperaba 1", cards["retirados"])
+	}
+	if cards["configuracion"] == 0 {
+		t.Error("configuracion = 0, se esperaba al menos el colegio sembrado")
+	}
+
+	asistencias := res.Items["asistencias"]
+	if len(asistencias) != 1 {
+		t.Fatalf("items de asistencias = %d, se esperaba 1", len(asistencias))
+	}
+	if asistencias[0].Titulo != "Ana" || asistencias[0].Estado != "P" {
+		t.Errorf("asistencia = %+v", asistencias[0])
+	}
+	if asistencias[0].Fecha == "" {
+		t.Error("la asistencia no trae fecha")
+	}
+
+	retirados := res.Items["retirados"]
+	if len(retirados) != 1 || retirados[0].Titulo != "Beto" {
+		t.Fatalf("items de retirados = %+v", retirados)
+	}
+	if retirados[0].Detalle == "" {
+		t.Error("el retiro no trae fecha/motivo")
+	}
+
+	if len(res.Items["configuracion"]) == 0 {
+		t.Error("no hay items de configuración")
+	}
+	if len(res.Items["notas"]) != 0 {
+		t.Errorf("items de notas = %d, se esperaban 0", len(res.Items["notas"]))
+	}
+}

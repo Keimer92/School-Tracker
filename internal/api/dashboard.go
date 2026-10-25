@@ -57,6 +57,40 @@ type detalleItem struct {
 	Actualizado string  `json:"actualizado"`
 }
 
+// dashboardActivityCard summarizes the changes of one category inside the
+// activity window. `Total` counts every row touched in the window, `Hoy` only
+// today's rows, `Semana` the last seven days and `Ultima` the newest
+// `updated_at` found.
+type dashboardActivityCard struct {
+	Tipo   string `json:"tipo"`
+	Total  int64  `json:"total"`
+	Hoy    int64  `json:"hoy"`
+	Semana int64  `json:"semana"`
+	Ultima string `json:"ultima"`
+}
+
+// dashboardActivityItem is one detailed change shown in the activity feed.
+//
+// `Categoria` is a stable key (never a translated label): the frontend maps it
+// through i18n. `Estado` only carries the attendance code (P/A/J); empty for
+// the other categories.
+type dashboardActivityItem struct {
+	Categoria string  `json:"categoria"`
+	Titulo    string  `json:"titulo"`
+	Detalle   string  `json:"detalle"`
+	Colegio   *string `json:"colegio"`
+	Estado    string  `json:"estado,omitempty"`
+	Fecha     string  `json:"fecha"`
+}
+
+// dashboardActivity is the response of `get_dashboard_recent_activity`.
+type dashboardActivity struct {
+	Desde string                             `json:"desde"`
+	Dias  int                                `json:"dias"`
+	Cards []dashboardActivityCard            `json:"cards"`
+	Items map[string][]dashboardActivityItem `json:"items"`
+}
+
 func registerDashboard(s *Service) {
 	s.Register("get_dashboard_stats", func(_ context.Context, args map[string]any) (any, error) {
 		var a struct {
@@ -78,6 +112,18 @@ func registerDashboard(s *Service) {
 			return nil, err
 		}
 		return dashboardDetalle(a.Tipo, a.ColegioID)
+	})
+
+	s.Register("get_dashboard_recent_activity", func(_ context.Context, args map[string]any) (any, error) {
+		var a struct {
+			ColegioID *int64 `json:"colegioId"`
+			Dias      int    `json:"dias"`
+			Limite    int    `json:"limite"`
+		}
+		if err := Decode(args, &a); err != nil {
+			return nil, err
+		}
+		return dashboardRecentActivity(a.ColegioID, a.Dias, a.Limite)
 	})
 }
 
@@ -321,6 +367,304 @@ func dashboardDetalle(tipo string, colegioID *int64) ([]detalleItem, error) {
 	}
 
 	return nil, fmt.Errorf("tipo desconocido: %q", tipo)
+}
+
+// ---------------------------------------------------------------------------
+// Recent activity
+// ---------------------------------------------------------------------------
+
+// activityConfigTable is one catalog/settings table that counts as a
+// "configuration" change. `colegioCol` is the column used to narrow the table
+// to one school; empty means the table is global.
+type activityConfigTable struct {
+	tabla      string
+	colegioCol string
+}
+
+var activityConfigTables = []activityConfigTable{
+	{"colegio", "id"},
+	{"grado", ""},
+	{"seccion", ""},
+	{"asignatura", ""},
+	{"ano_lectivo", ""},
+	{"corte_evaluativo", ""},
+	{"configuracion_calificacion", ""},
+	{"multiplicador_calificacion", ""},
+	{"colegio_dias_asistencia", "colegio_id"},
+	{"dia_sin_clases", "colegio_id"},
+	{"instrumento_plantilla", ""},
+	{"app_settings", ""},
+}
+
+// dashboardRecentActivity builds the "recent changes" cards and the detailed
+// feed used by the dashboard.
+//
+// It reads the `updated_at` column that every synchronizable table carries, so
+// no extra audit table is needed. `dias` is the window in days (default 30) and
+// `limite` caps the rows returned per category (default 50).
+func dashboardRecentActivity(colegioID *int64, dias, limite int) (dashboardActivity, error) {
+	conn, err := db.Default()
+	if err != nil {
+		return dashboardActivity{}, err
+	}
+
+	if dias <= 0 {
+		dias = 30
+	}
+	if dias > 365 {
+		dias = 365
+	}
+	if limite <= 0 {
+		limite = 50
+	}
+	if limite > 200 {
+		limite = 200
+	}
+
+	ventana := fmt.Sprintf("-%d days", dias)
+
+	out := dashboardActivity{
+		Dias:  dias,
+		Cards: []dashboardActivityCard{},
+		Items: map[string][]dashboardActivityItem{},
+	}
+	if err := conn.QueryRow("SELECT datetime('now', ?)", ventana).Scan(&out.Desde); err != nil {
+		return dashboardActivity{}, err
+	}
+
+	const filtroColegio = "(? IS NULL OR e.colegio_id = ?)"
+
+	cardQueries := []struct {
+		tipo  string
+		query string
+		args  []any
+	}{
+		{
+			tipo: "estudiantes",
+			query: `SELECT COUNT(*),
+				COALESCE(SUM(CASE WHEN date(e.updated_at) = date('now') THEN 1 ELSE 0 END), 0),
+				COALESCE(SUM(CASE WHEN e.updated_at >= datetime('now', '-7 days') THEN 1 ELSE 0 END), 0),
+				COALESCE(MAX(e.updated_at), '')
+				FROM estudiante e
+				WHERE e.updated_at >= datetime('now', ?) AND ` + filtroColegio,
+			args: []any{ventana, colegioID, colegioID},
+		},
+		{
+			tipo: "notas",
+			query: `SELECT COUNT(*),
+				COALESCE(SUM(CASE WHEN date(n.updated_at) = date('now') THEN 1 ELSE 0 END), 0),
+				COALESCE(SUM(CASE WHEN n.updated_at >= datetime('now', '-7 days') THEN 1 ELSE 0 END), 0),
+				COALESCE(MAX(n.updated_at), '')
+				FROM nota n JOIN estudiante e ON e.id = n.estudiante_id
+				WHERE n.updated_at >= datetime('now', ?) AND ` + filtroColegio,
+			args: []any{ventana, colegioID, colegioID},
+		},
+		{
+			tipo: "asistencias",
+			query: `SELECT COUNT(*),
+				COALESCE(SUM(CASE WHEN date(a.updated_at) = date('now') THEN 1 ELSE 0 END), 0),
+				COALESCE(SUM(CASE WHEN a.updated_at >= datetime('now', '-7 days') THEN 1 ELSE 0 END), 0),
+				COALESCE(MAX(a.updated_at), '')
+				FROM asistencia a JOIN estudiante e ON e.id = a.estudiante_id
+				WHERE a.updated_at >= datetime('now', ?) AND ` + filtroColegio,
+			args: []any{ventana, colegioID, colegioID},
+		},
+		{
+			tipo: "retirados",
+			query: `SELECT COUNT(*),
+				COALESCE(SUM(CASE WHEN date(r.updated_at) = date('now') THEN 1 ELSE 0 END), 0),
+				COALESCE(SUM(CASE WHEN r.updated_at >= datetime('now', '-7 days') THEN 1 ELSE 0 END), 0),
+				COALESCE(MAX(r.updated_at), '')
+				FROM estudiante_retirado r JOIN estudiante e ON e.id = r.estudiante_id
+				WHERE r.updated_at >= datetime('now', ?) AND ` + filtroColegio,
+			args: []any{ventana, colegioID, colegioID},
+		},
+	}
+
+	for _, cq := range cardQueries {
+		var card dashboardActivityCard
+		card.Tipo = cq.tipo
+		if err := conn.QueryRow(cq.query, cq.args...).Scan(
+			&card.Total, &card.Hoy, &card.Semana, &card.Ultima,
+		); err != nil {
+			return dashboardActivity{}, err
+		}
+		out.Cards = append(out.Cards, card)
+	}
+
+	// Configuration changes are spread across several tables: aggregate them
+	// into a single card.
+	configCard := dashboardActivityCard{Tipo: "configuracion"}
+	for _, t := range activityConfigTables {
+		query := `SELECT COUNT(*),
+			COALESCE(SUM(CASE WHEN date(updated_at) = date('now') THEN 1 ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN updated_at >= datetime('now', '-7 days') THEN 1 ELSE 0 END), 0),
+			COALESCE(MAX(updated_at), '')
+			FROM ` + t.tabla + ` WHERE updated_at >= datetime('now', ?)`
+		args := []any{ventana}
+		if t.colegioCol != "" && colegioID != nil {
+			query += " AND " + t.colegioCol + " = ?"
+			args = append(args, *colegioID)
+		}
+
+		var total, hoy, semana int64
+		var ultima string
+		if err := conn.QueryRow(query, args...).Scan(&total, &hoy, &semana, &ultima); err != nil {
+			return dashboardActivity{}, err
+		}
+		configCard.Total += total
+		configCard.Hoy += hoy
+		configCard.Semana += semana
+		if ultima > configCard.Ultima {
+			configCard.Ultima = ultima
+		}
+	}
+	out.Cards = append(out.Cards, configCard)
+
+	detailQueries := []struct {
+		tipo  string
+		query string
+		args  []any
+	}{
+		{
+			tipo: "estudiantes",
+			query: `SELECT e.nombre, e.codigo, '', c.nombre, e.updated_at
+				FROM estudiante e LEFT JOIN colegio c ON c.id = e.colegio_id
+				WHERE e.updated_at >= datetime('now', ?) AND ` + filtroColegio + `
+				ORDER BY e.updated_at DESC LIMIT ?`,
+			args: []any{ventana, colegioID, colegioID, limite},
+		},
+		{
+			tipo: "notas",
+			query: `SELECT e.nombre,
+				COALESCE(asig.nombre, '') || ' · ' || COALESCE(corte.nombre, '') || ' · ' ||
+					CAST(ROUND(n.valor, 2) AS TEXT),
+				'', c.nombre, n.updated_at
+				FROM nota n
+				JOIN estudiante e ON e.id = n.estudiante_id
+				LEFT JOIN asignatura asig ON asig.id = n.asignatura_id
+				LEFT JOIN corte_evaluativo corte ON corte.id = n.corte_evaluativo_id
+				LEFT JOIN colegio c ON c.id = e.colegio_id
+				WHERE n.updated_at >= datetime('now', ?) AND ` + filtroColegio + `
+				ORDER BY n.updated_at DESC LIMIT ?`,
+			args: []any{ventana, colegioID, colegioID, limite},
+		},
+		{
+			tipo: "asistencias",
+			query: `SELECT e.nombre, a.fecha, a.estado, c.nombre, a.updated_at
+				FROM asistencia a
+				JOIN estudiante e ON e.id = a.estudiante_id
+				LEFT JOIN colegio c ON c.id = e.colegio_id
+				WHERE a.updated_at >= datetime('now', ?) AND ` + filtroColegio + `
+				ORDER BY a.updated_at DESC LIMIT ?`,
+			args: []any{ventana, colegioID, colegioID, limite},
+		},
+		{
+			tipo: "retirados",
+			query: `SELECT e.nombre,
+				r.fecha_retiro || CASE WHEN TRIM(r.motivo) <> '' THEN ' · ' || r.motivo ELSE '' END,
+				'', c.nombre, r.updated_at
+				FROM estudiante_retirado r
+				JOIN estudiante e ON e.id = r.estudiante_id
+				LEFT JOIN colegio c ON c.id = e.colegio_id
+				WHERE r.updated_at >= datetime('now', ?) AND ` + filtroColegio + `
+				ORDER BY r.updated_at DESC LIMIT ?`,
+			args: []any{ventana, colegioID, colegioID, limite},
+		},
+	}
+
+	for _, dq := range detailQueries {
+		items, err := scanActivityRows(conn, dq.query, dq.args...)
+		if err != nil {
+			return dashboardActivity{}, err
+		}
+		out.Items[dq.tipo] = items
+	}
+
+	configItems, err := scanActivityRows(conn, configDetailQuery(), configDetailArgs(ventana, limite)...)
+	if err != nil {
+		return dashboardActivity{}, err
+	}
+	out.Items["configuracion"] = configItems
+
+	return out, nil
+}
+
+// scanActivityRows maps rows shaped (titulo, detalle, colegio, fecha) plus an
+// optional leading categoria column into activity items.
+func scanActivityRows(conn *sql.DB, query string, args ...any) ([]dashboardActivityItem, error) {
+	rows, err := conn.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	columnas, err := rows.Columns()
+	if err != nil {
+		return nil, err
+	}
+	conCategoria := len(columnas) == 6 && columnas[0] == "categoria"
+
+	items := []dashboardActivityItem{}
+	for rows.Next() {
+		var categoria, titulo, detalle, fecha string
+		var colegio sql.NullString
+		var estado string
+
+		if conCategoria {
+			if err := rows.Scan(&categoria, &titulo, &detalle, &colegio, &estado, &fecha); err != nil {
+				return nil, err
+			}
+		} else {
+			if err := rows.Scan(&titulo, &detalle, &estado, &colegio, &fecha); err != nil {
+				return nil, err
+			}
+		}
+
+		it := dashboardActivityItem{
+			Categoria: categoria,
+			Titulo:    titulo,
+			Detalle:   detalle,
+			Estado:    estado,
+			Fecha:     fecha,
+		}
+		if colegio.Valid {
+			c := colegio.String
+			it.Colegio = &c
+		}
+		items = append(items, it)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+// configDetailQuery builds the UNION ALL that lists catalog and settings
+// changes. Every SELECT contributes one `?` for the window; the LIMIT gets the
+// last placeholder.
+func configDetailQuery() string {
+	return `SELECT 'colegio' AS categoria, nombre AS titulo, '' AS detalle, NULL AS colegio, '' AS estado, updated_at AS fecha FROM colegio WHERE updated_at >= datetime('now', ?)
+		UNION ALL SELECT 'grado', nombre, '', NULL, '', updated_at FROM grado WHERE updated_at >= datetime('now', ?)
+		UNION ALL SELECT 'seccion', nombre, '', NULL, '', updated_at FROM seccion WHERE updated_at >= datetime('now', ?)
+		UNION ALL SELECT 'asignatura', nombre, '', NULL, '', updated_at FROM asignatura WHERE updated_at >= datetime('now', ?)
+		UNION ALL SELECT 'ano_lectivo', nombre, '', NULL, '', updated_at FROM ano_lectivo WHERE updated_at >= datetime('now', ?)
+		UNION ALL SELECT 'corte_evaluativo', nombre, '', NULL, '', updated_at FROM corte_evaluativo WHERE updated_at >= datetime('now', ?)
+		UNION ALL SELECT 'escala', nombre, '', NULL, '', updated_at FROM configuracion_calificacion WHERE updated_at >= datetime('now', ?)
+		UNION ALL SELECT 'multiplicador', id, '', NULL, '', updated_at FROM multiplicador_calificacion WHERE updated_at >= datetime('now', ?)
+		UNION ALL SELECT 'dias_asistencia', COALESCE(c.nombre, ''), COALESCE(c.nombre, ''), c.nombre, '', x.updated_at FROM colegio_dias_asistencia x LEFT JOIN colegio c ON c.id = x.colegio_id WHERE x.updated_at >= datetime('now', ?)
+		UNION ALL SELECT 'dia_sin_clases', x.fecha || CASE WHEN TRIM(x.descripcion) <> '' THEN ' · ' || x.descripcion ELSE '' END, COALESCE(c.nombre, ''), c.nombre, '', x.updated_at FROM dia_sin_clases x LEFT JOIN colegio c ON c.id = x.colegio_id WHERE x.updated_at >= datetime('now', ?)
+		UNION ALL SELECT 'plantilla', nombre, '', NULL, '', updated_at FROM instrumento_plantilla WHERE updated_at >= datetime('now', ?)
+		UNION ALL SELECT 'ajustes', key, '', NULL, '', updated_at FROM app_settings WHERE updated_at >= datetime('now', ?)
+		ORDER BY fecha DESC LIMIT ?`
+}
+
+func configDetailArgs(ventana string, limite int) []any {
+	args := make([]any, 0, len(activityConfigTables)+1)
+	for range activityConfigTables {
+		args = append(args, ventana)
+	}
+	return append(args, limite)
 }
 
 // unused evita que el compilador marque `sql` como importado sin usar cuando
