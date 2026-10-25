@@ -59,15 +59,9 @@
   let isNarrow = $state(false);
   let activeTab = $state<Tab>("dashboard");
   /**
-   * Pila de pestañas visitadas, para el botón "atrás" de Android.
-   *
-   * Android cierra la app con el back cuando no hay historial; ese era el bug:
-   * `MainActivity` miraba la pila del WebView (una SPA nunca "puede volver") y
-   * caía en `super.onBackPressed()`. Acá se guarda a dónde volver; el back
-   * consume esta pila antes de pedir salir.
+   * Timestamp of the last back press while already on the dashboard.
+   * Android exits the app only after two presses within two seconds.
    */
-  let historialTabs = $state<Tab[]>([]);
-  /** Marca de tiempo del ultimo "atras" en la raiz (doble toque = salir). */
   let ultimoBackMs = 0;
   let visitedTabs = $state<Set<Tab>>(new Set(DEFAULT_TABS));
   let sidebarWidth = $state(Math.min(Math.max(220, Math.floor(window.innerWidth * 0.16)), 260));
@@ -184,21 +178,16 @@
   }
 
   /**
-   * Cambia de pestaña y deja rastro para el back de Android.
+   * Switches the visible tab.
    *
-   * `sinHistorial` lo usa el propio back: al volver a la pestaña anterior no
-   * se vuelve a apilar la actual (si no, el back quedaría rebotando entre dos
-   * pestañas para siempre).
+   * There is deliberately no "tab history" here: on Android the back button
+   * always returns to the dashboard instead of walking through previously
+   * visited pages (that walk ended up closing the app after many presses).
+   * Subtabs, modals and drawers keep their own back handlers.
    */
-  function setActiveTab(tab: Tab, opts?: { sinHistorial?: boolean }) {
-    if (!opts?.sinHistorial && initialized === true && activeTab !== tab) {
-      historialTabs.push(activeTab);
-      // Tope defensivo: una sesión larga no debe acumular un historial infinito.
-      if (historialTabs.length > 30) historialTabs.shift();
-    }
+  function setActiveTab(tab: Tab) {
     activeTab = tab;
     visitedTabs.add(tab);
-    localStorage.setItem("active-tab", tab);
     localStorage.setItem("visited-tabs", JSON.stringify(Array.from(visitedTabs)));
   }
 
@@ -263,17 +252,16 @@
   }
 
   /**
-   * Boton fisico "atras" de Android (evento `schooltracker:back` que emite
+   * Android hardware back button (`schooltracker:back`, emitted by
    * `MainActivity.onBackPressed`).
    *
-   * Orden: modal/popover abierto -> OAuth en curso -> cajon lateral -> pestana
-   * anterior -> Asistencia -> confirmar salida.
+   * Order: open modal/popover -> OAuth in progress -> side drawer ->
+   * dashboard -> confirm exit.
    *
-   * Asistencia es la pantalla de trabajo de la app, asi que es el "hogar":
-   * cuando ya no queda historial el back LLEVA ahi, no cierra. Antes salia de
-   * golpe y tocar atras varias veces seguidas terminaba cerrando la app sin
-   * que el usuario quisiera. La salida sigue existiendo, pero hay que pedirla
-   * dos veces (ver `ultimoBackMs`).
+   * The dashboard is the app root: from ANY tab, one back press lands there.
+   * There is intentionally NO tab history: walking back through every visited
+   * page was confusing and ended up closing the app. Exiting requires two
+   * presses within two seconds while already on the dashboard.
    */
   async function goBackAndroid() {
     if (handleBack()) return;
@@ -286,18 +274,11 @@
       closeDrawer();
       return;
     }
-    const anterior = historialTabs.pop();
-    if (anterior) {
-      setActiveTab(anterior, { sinHistorial: true });
+    if (activeTab !== "dashboard") {
+      setActiveTab("dashboard");
+      ultimoBackMs = 0;
       return;
     }
-    // Sin historial: el hogar es Asistencia, no la salida.
-    if (activeTab !== "asistencia") {
-      setActiveTab("asistencia", { sinHistorial: true });
-      return;
-    }
-    // Ya en Asistencia y sin historial: salir requiere dos toques seguidos,
-    // igual que en el resto de apps de Android. Un solo toque solo avisa.
     const ahora = Date.now();
     if (ahora - ultimoBackMs < 2000) {
       ultimoBackMs = 0;
@@ -462,34 +443,12 @@
     initialized = init;
 
     if (init) {
-      // Existing init logic only runs if already initialized
-      // Se lee como `string` y no como `Tab`: el valor persistido puede ser un
-      // nombre de tab de una versión anterior, y castearlo a `Tab` antes de
-      // comparar hacía que TypeScript viera las migraciones como imposibles.
-      const saved = localStorage.getItem("active-tab");
-      const esTabActual = (v: string): v is Tab => (DEFAULT_TABS as string[]).includes(v);
-      // Migraciones: páginas fusionadas como sub-tabs, y Globales→Configuración
-      if (saved === "informe" || saved === "reportes") {
-        const merged = saved === "informe" ? "asistencia" : "notas";
-        activeTab = merged as Tab;
-        localStorage.setItem("active-tab", merged);
-      }
-      else if (saved === "globales") {
-        activeTab = "ajustes";
-        localStorage.setItem("active-tab", "ajustes");
-      }
-      // Cloud, account and Evaluaciones stopped being tabs: the cloud became
-      // modals and the Cuenta page was removed, so legacy values land on
-      // Ajustes at the closest remaining section.
-      else if (saved === "cloud" || saved === "account" || saved === "evaluaciones") {
-        activeTab = "ajustes";
-        ajustesSeccion = TAB_A_SECCION_AJUSTES[saved];
-        localStorage.setItem("active-tab", "ajustes");
-      }
-      else if (saved && esTabActual(saved)) activeTab = saved;
-      // Cualquier otro valor desconocido cae en el dashboard en vez de dejar
-      // `activeTab` apuntando a una tab inexistente (pantalla vacía).
-      else if (saved) { activeTab = "dashboard"; localStorage.setItem("active-tab", "dashboard"); }
+      // The app always starts on the dashboard, on desktop and Android.
+      // The previously active tab is deliberately NOT restored: reopening the
+      // app used to land on whatever page was left open, which made the app
+      // feel rootless. The legacy key is removed so old installs are cleaned.
+      activeTab = "dashboard";
+      localStorage.removeItem("active-tab");
       const w = localStorage.getItem("sidebar-width");
       if (w) sidebarWidth = parseInt(w);
       const visits = localStorage.getItem("visited-tabs");

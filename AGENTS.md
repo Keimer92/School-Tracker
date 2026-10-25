@@ -690,19 +690,22 @@ adaptador de Wails (v3 no expone el botón), así que el back nunca llegaba al J
 
 1. `MainActivity.onBackPressed()` emite el evento `schooltracker:back` por el
    puente (si la página todavía no cargó, deja el comportamiento por defecto).
-2. `App.svelte` escucha ese evento y llama a `goBackAndroid()`, que resuelve en
-   este orden: modal/popover abierto (`handleBack()`) → OAuth en curso → cajón
-   lateral → historial de pestañas (`historialTabs`, se apila en `setActiveTab`)
-   → **Asistencia** → salir.
-3. `finish_app` (Go, `internal/api/android.go`) llama a
-   `SchoolTracker.call("finishApp")`, que hace `finishAndRemoveTask()`.
+2. `App.svelte` listens for that event and calls `goBackAndroid()`, which
+   resolves in this order: open modal/popover (`handleBack()`) → OAuth in
+   progress → side drawer → **Dashboard** → exit.
+3. `finish_app` (Go, `internal/api/android.go`) calls
+   `SchoolTracker.call("finishApp")`, which runs `finishAndRemoveTask()`.
 
-⚠️ **Asistencia es el "hogar", no el Dashboard.** Cuando el historial se agota,
-el back *no* cierra la app: lleva a Asistencia. Antes cerraba de golpe y, al
-tocar atrás varias veces seguidas, el usuario terminaba fuera de la app sin
-querer. La salida sigue existiendo, pero pide **dos toques seguidos** (menos de
-2 s) estando en Asistencia sin historial; el primer toque solo muestra el toast
-`app.salirAtras`.
+⚠️ **The Dashboard is the app root.** There is intentionally NO tab history:
+from any tab, one back press lands on the Dashboard. Walking back through every
+previously visited page was confusing and ended up closing the app. Exiting
+requires **two presses within 2 s while on the Dashboard**; the first press only
+shows the `app.salirAtras` toast.
+
+⚠️ **The app always starts on the Dashboard** (desktop and Android). The
+`active-tab` key is no longer restored (it is removed on startup), so reopening
+the app never lands on the last visited page. `visited-tabs` is still persisted
+because it decides which page blocks are mounted.
 
 ⚠️ **`App.Quit()` NO cierra la app en Android**: `platformQuit()` es un no-op en
 `application_android.go`. Por eso existe `finish_app` y no se usa `App.Quit`.
