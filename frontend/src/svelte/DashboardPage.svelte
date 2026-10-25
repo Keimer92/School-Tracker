@@ -355,58 +355,37 @@ import SelectChip from "./SelectChip.svelte";
       </div>
     {/if}
 
-    <!-- Summary cards -->
-    <div class="cards-grid">
-      <div class="summary-card" style="--card-accent: var(--primary-color);">
-        <span class="card-icon" aria-hidden="true">{@html ICONO_CARD.estudiantes}</span>
-        <div class="card-content">
-          <span class="card-value">{stats.totalEstudiantes}</span>
-          <span class="card-label">{t('dash.card.estudiantes')}</span>
-        </div>
-      </div>
-      <div class="summary-card" style="--card-accent: var(--info);">
-        <span class="card-icon" aria-hidden="true">{@html ICONO_CARD.notas}</span>
-        <div class="card-content">
-          <span class="card-value">{stats.totalNotas}</span>
-          <span class="card-label">{t('dash.card.notas')}</span>
-        </div>
-      </div>
-      <div class="summary-card" style="--card-accent: var(--success);">
-        <span class="card-icon" aria-hidden="true">{@html ICONO_CARD.asistencias}</span>
-        <div class="card-content">
-          <span class="card-value">{stats.totalAsistencias}</span>
-          <span class="card-label">{t('dash.card.asistencias')}</span>
-        </div>
-      </div>
-      <div class="summary-card clickable" style="--card-accent: var(--warning);" onclick={() => verDetalle('grado')} title={t('dash.ver.grados')}>
-        <span class="card-icon" aria-hidden="true">{@html ICONO_CARD.grados}</span>
-        <div class="card-content">
-          <span class="card-value">{stats.totalGrados}</span>
-          <span class="card-label">{t('dash.card.grados')}</span>
-        </div>
-      </div>
-      <div class="summary-card clickable" style="--card-accent: var(--primary-hover);" onclick={() => verDetalle('seccion')} title={t('dash.ver.secciones')}>
-        <span class="card-icon" aria-hidden="true">{@html ICONO_CARD.secciones}</span>
-        <div class="card-content">
-          <span class="card-value">{stats.totalSecciones}</span>
-          <span class="card-label">{t('dash.card.secciones')}</span>
-        </div>
-      </div>
-      <div class="summary-card clickable" style="--card-accent: var(--danger);" onclick={() => verDetalle('colegio')} title={t('dash.ver.colegios')}>
-        <span class="card-icon" aria-hidden="true">{@html ICONO_CARD.colegios}</span>
-        <div class="card-content">
-          <span class="card-value">{stats.totalColegios}</span>
-          <span class="card-label">{t('dash.card.colegios')}</span>
-        </div>
-      </div>
-      <div class="summary-card clickable" style="--card-accent: var(--text-secondary);" onclick={() => verDetalle('asignatura')} title={t('dash.ver.asignaturas')}>
-        <span class="card-icon" aria-hidden="true">{@html ICONO_CARD.asignaturas}</span>
-        <div class="card-content">
-          <span class="card-value">{stats.totalAsignaturas}</span>
-          <span class="card-label">{t('dash.card.asignaturas')}</span>
-        </div>
-      </div>
+    <!-- Quick actions -->
+    <div class="quick-actions">
+      {#each quickActions as qa}
+        <button class="qa-btn" onclick={() => onNavigate?.(qa.tab)} type="button">
+          <span class="qa-ico" aria-hidden="true">{@html qa.icon}</span>
+          <span class="qa-label">{t(qa.label)}</span>
+        </button>
+      {/each}
     </div>
+
+    <!-- Search shortcut -->
+    <div class="search-shortcut">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" placeholder={t('dash.search.placeholder')} onfocus={() => onNavigate?.('estudiantes')} />
+    </div>
+
+    <!-- Pending work -->
+    {#if pendingWork.length > 0}
+      <div class="glass-card pending-card">
+        <h2 class="card-title">{t('dash.pending.titulo')}</h2>
+        <ul class="pending-list">
+          {#each pendingWork as p}
+            <li class="pending-item">
+              <span class="pending-dot" style="background: {p.color}"></span>
+              <span class="pending-text">{p.texto}</span>
+              <button class="pending-go" onclick={() => onNavigate?.(p.tab)} type="button">{t('dash.pending.ir')}</button>
+            </li>
+          {/each}
+        </ul>
+      </div>
+    {/if}
 
     <!-- Recent activity: what changed in the last 30 days. Each card opens
          the detailed list of that category. -->
