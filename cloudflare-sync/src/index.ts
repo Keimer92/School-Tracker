@@ -974,6 +974,73 @@ async function route(req: Request, env: Env): Promise<Response> {
         return jsonCors({ ok: true, schoolKey: cred.schoolKey, email: cred.email });
       }
 
+      // ── Recuperar / Restablecer contrasena por codigo de recuperacion ──
+      if (req.method === 'POST' && path === '/auth/reset-password') {
+        const body: any = await req.json().catch(() => ({}));
+        const email = String(body.email || '').trim().toLowerCase();
+        const codigo = String(body.codigo || '').trim();
+        const newPassword = String(body.newPassword || '');
+
+        if (!email || !codigo || !newPassword) {
+          return jsonCors({ ok: false, error: 'Todos los campos son obligatorios' }, 400);
+        }
+
+        if (newPassword.length < 8) {
+          return jsonCors({ ok: false, error: 'La nueva contrasena debe tener al menos 8 caracteres' }, 400);
+        }
+
+        const user = await loadUserByEmail(env, email);
+        if (!user || !user.schoolKey) {
+          return jsonCors({ ok: false, error: 'No se encontro una cuenta con este correo' }, 404);
+        }
+
+        const ip = req.headers.get('CF-Connecting-IP') || 'anon';
+        const rlKey = 'rl:reset:' + ip;
+        const intentos = Number(await env.USERS.get(rlKey) || '0');
+        if (intentos >= 15) {
+          return jsonCors({ ok: false, error: 'Demasiados intentos. Espera unos minutos.' }, 429);
+        }
+
+        const hash = await hashCodigo(codigo);
+        const codeSchoolKey = await env.USERS.get('recovery:' + hash);
+
+        if (!codeSchoolKey || codeSchoolKey !== user.schoolKey) {
+          await env.USERS.put(rlKey, String(intentos + 1), { expirationTtl: 600 });
+          return jsonCors({ ok: false, error: 'Codigo de recuperacion invalido o no corresponde a esta cuenta' }, 401);
+        }
+
+        // Consumir el codigo usado
+        await env.USERS.delete('recovery:' + hash);
+        const metaRaw = await env.USERS.get('recoverymeta:' + user.schoolKey);
+        if (metaRaw) {
+          try {
+            const meta = JSON.parse(metaRaw);
+            meta.hashes = (meta.hashes || []).filter((h: string) => h !== hash);
+            await env.USERS.put('recoverymeta:' + user.schoolKey, JSON.stringify(meta));
+          } catch { /* meta corrupta */ }
+        }
+
+        // Generar nuevo salt y hash para la contrasena
+        const saltBytes = new Uint8Array(16);
+        crypto.getRandomValues(saltBytes);
+        const saltHex = Array.from(saltBytes).map(b => b.toString(16).padStart(2, '0')).join('');
+        const newHash = await hashPassword(newPassword, saltHex);
+
+        const cred: UserPasswordCred = {
+          email,
+          hash: newHash,
+          salt: saltHex,
+          schoolKey: user.schoolKey,
+          creado: nowSqlite(),
+        };
+
+        await env.USERS.put('user_cred:' + email, JSON.stringify(cred));
+        await env.USERS.delete(rlKey);
+
+        console.log('[auth] contrasena restablecida por codigo: ' + email);
+        return jsonCors({ ok: true, schoolKey: user.schoolKey, email });
+      }
+
       // ── Auth/registro NO requiere schoolKey ──
       if (path === '/auth') {
         const body: any = await req.json();

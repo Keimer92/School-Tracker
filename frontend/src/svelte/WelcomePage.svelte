@@ -6,7 +6,7 @@
   import { iniciarSesionGoogleConNube } from "../lib/cloudLogin";
   import { getProfile, getCurrentEmail } from "../lib/accountProfiles";
   import { importarKeyDesdeArchivo, conectarConKeyManual } from "../lib/d1KeyImport";
-  import { loginWithEmail, registerWithEmail } from "../lib/cloudCredentials";
+  import { loginWithEmail, registerWithEmail, resetPasswordWithCode } from "../lib/cloudCredentials";
   import { d1SyncService } from "../lib/d1SyncService";
   import { setCurrentEmail } from "../lib/accountProfiles";
   import {
@@ -60,7 +60,8 @@
   // Y en ninguno de los dos hace falta Google para recuperar: la `schoolKey` es
   // la credencial, y Google solo interviene en el alta inicial de Drive.
   let viewNube = $state(false);
-  let nubeAuthTab = $state<'login' | 'register'>('login');
+  let nubeAuthTab = $state<'login' | 'register' | 'forgot'>('login');
+  let authResetCode = $state('');
   let authEmail = $state('');
   let authPassword = $state('');
   let authPasswordConfirm = $state('');
@@ -72,6 +73,40 @@
     errorMsgTecnico = '';
     const email = authEmail.trim();
     const pass = authPassword;
+
+    if (nubeAuthTab === 'forgot') {
+      const code = authResetCode.trim();
+      if (!email || !code || !pass) {
+        errorMsg = t('welcome.nube.camposIncompletos');
+        return;
+      }
+      if (pass.length < 8) {
+        errorMsg = t('welcome.nube.passShort');
+        return;
+      }
+      loading = true;
+      loadingMessage = t('welcome.nube.restaurando');
+      try {
+        const res = await resetPasswordWithCode(DEFAULT_WORKER, email, code, pass);
+        await d1SyncService.saveConfig(DEFAULT_WORKER, res.schoolKey);
+        setCurrentEmail(res.email);
+        await bridge.emit('show-toast', {
+          message: t('welcome.nube.resetExito'),
+          type: 'success'
+        });
+        viewNube = false;
+        await detectarCredencialNube();
+        await continuarConNubeGuardada();
+      } catch (err: any) {
+        console.warn('[Welcome] Reset password falló:', err);
+        errorMsg = err?.message || String(err);
+        errorMsgTecnico = err?.stack || String(err);
+      } finally {
+        loading = false;
+        loadingMessage = '';
+      }
+      return;
+    }
 
     if (!email || !pass) {
       errorMsg = t('welcome.nube.camposIncompletos');
@@ -118,14 +153,6 @@
       loadingMessage = '';
     }
   }
-  /** Datos para conectar a mano cuando no hay credencial guardada ni archivo .key. */
-  let keyManual = $state('');
-  let workerManual = $state('');
-  /** Recuperación por código de un solo uso. */
-  let codigoRecuperacion = $state('');
-  /** Alta recién hecha: hay que mostrar los códigos antes de entrar. */
-  let codigosNuevos = $state<{ schoolKey: string; codigos: string[] } | null>(null);
-
   /** Crea una nube vacía sin cuenta y deja la clave configurada. */
   async function crearNube() {
     loading = true;
@@ -1674,6 +1701,16 @@
           >
             {t('welcome.nube.tabRegister')}
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={nubeAuthTab === 'forgot'}
+            class="auth-tab"
+            class:active={nubeAuthTab === 'forgot'}
+            onclick={() => { nubeAuthTab = 'forgot'; errorMsg = ''; }}
+          >
+            {t('welcome.nube.tabForgot')}
+          </button>
         </div>
 
         <form class="auth-form" onsubmit={(e) => { e.preventDefault(); handleCloudEmailAuth(); }}>
@@ -1691,14 +1728,34 @@
             />
           </div>
 
+          {#if nubeAuthTab === 'forgot'}
+            <div class="auth-field">
+              <label class="auth-label" for="cloud-reset-code">{t('welcome.nube.codigoTitulo')}</label>
+              <input
+                id="cloud-reset-code"
+                class="wizard-input auth-input"
+                type="text"
+                placeholder="ST-XXXX-XXXX-XXXX"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                bind:value={authResetCode}
+                disabled={loading}
+                required
+              />
+            </div>
+          {/if}
+
           <div class="auth-field">
-            <label class="auth-label" for="cloud-pass">{t('welcome.nube.password')}</label>
+            <label class="auth-label" for="cloud-pass">
+              {nubeAuthTab === 'forgot' ? t('welcome.nube.newPassword') : t('welcome.nube.password')}
+            </label>
             <div class="auth-pass-wrapper">
               <input
                 id="cloud-pass"
                 class="wizard-input auth-input"
                 type={showPassword ? 'text' : 'password'}
-                placeholder={t('welcome.nube.passwordPh')}
+                placeholder={nubeAuthTab === 'forgot' ? t('welcome.nube.newPasswordPh') : t('welcome.nube.passwordPh')}
                 autocomplete={nubeAuthTab === 'login' ? 'current-password' : 'new-password'}
                 bind:value={authPassword}
                 disabled={loading}
@@ -1743,12 +1800,26 @@
           {/if}
 
           <button class="btn-primary auth-submit" type="submit" disabled={loading}>
-            {t(nubeAuthTab === 'login' ? 'welcome.nube.btnEntrar' : 'welcome.nube.btnRegistrar')}
+            {#if nubeAuthTab === 'login'}
+              {t('welcome.nube.btnEntrar')}
+            {:else if nubeAuthTab === 'register'}
+              {t('welcome.nube.btnRegistrar')}
+            {:else}
+              {t('welcome.nube.btnRestablecer')}
+            {/if}
           </button>
-        </form>
-      </div>
 
-      <!-- Opciones Avanzadas (archivo .key, recuperacion con codigo, creacion rapida) -->
+          {#if nubeAuthTab === 'login'}
+            <button
+              type="button"
+              class="auth-forgot-link"
+              onclick={() => { nubeAuthTab = 'forgot'; errorMsg = ''; }}
+            >
+              {t('welcome.nube.olvidoBtn')}
+            </button>
+          {/if}
+        </form>
+      </div><!-- Opciones Avanzadas (archivo .key, recuperacion con codigo, creacion rapida) -->
       <div class="welcome-advanced-section">
         <button
           type="button"
@@ -2814,6 +2885,26 @@
 
   .auth-pass-toggle:hover {
     color: var(--text-primary);
+  }
+
+    .auth-forgot-link {
+    background: transparent;
+    border: none;
+    color: var(--primary-color);
+    font-size: 0.76rem;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: center;
+    margin-top: 0.25rem;
+    padding: 0.2rem 0.5rem;
+    font-family: inherit;
+    text-decoration: none;
+    transition: opacity 0.15s ease;
+  }
+
+  .auth-forgot-link:hover {
+    text-decoration: underline;
+    opacity: 0.85;
   }
 
   .auth-submit {

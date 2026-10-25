@@ -63,3 +63,31 @@ export async function loginWithEmail(
 
   return { ok: true, schoolKey: data.schoolKey, email: data.email || cleanEmail };
 }
+
+/**
+ * Reset user password using one of their emergency recovery codes.
+ */
+export async function resetPasswordWithCode(
+  workerUrl: string,
+  email: string,
+  codigo: string,
+  newPass: string
+): Promise<{ ok: true; schoolKey: string; email: string }> {
+  const cleanEmail = email.trim().toLowerCase();
+  const cleanCode = codigo.trim();
+  const cleanPass = newPass;
+  const base = workerUrl.replace(/\/+$/, '');
+
+  const res = await fetch(${base}/auth/reset-password, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: cleanEmail, codigo: cleanCode, newPassword: cleanPass }),
+  });
+
+  const data = (await res.json().catch(() => ({}))) as CloudAuthResponse;
+  if (!res.ok || !data.ok || !data.schoolKey) {
+    throw new Error(data.error || Password reset failed ());
+  }
+
+  return { ok: true, schoolKey: data.schoolKey, email: data.email || cleanEmail };
+}
