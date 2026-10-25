@@ -78,7 +78,7 @@ export async function resetPasswordWithCode(
   const cleanPass = newPass;
   const base = workerUrl.replace(/\/+$/, '');
 
-  const res = await fetch(${base}/auth/reset-password, {
+  const res = await fetch(`${base}/auth/reset-password`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email: cleanEmail, codigo: cleanCode, newPassword: cleanPass }),
@@ -86,7 +86,7 @@ export async function resetPasswordWithCode(
 
   const data = (await res.json().catch(() => ({}))) as CloudAuthResponse;
   if (!res.ok || !data.ok || !data.schoolKey) {
-    throw new Error(data.error || Password reset failed ());
+    throw new Error(data.error || `Password reset failed (${res.status})`);
   }
 
   return { ok: true, schoolKey: data.schoolKey, email: data.email || cleanEmail };
