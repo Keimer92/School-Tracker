@@ -839,6 +839,7 @@ se veía en el teléfono. Queda fijado así:
 | Icono en Android | `build/android/app/src/main/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher{,_round}.png` | los **originales del proyecto Tauri** (`…\src-tauri\gen\android\app\src\main\res\mipmap-*`) |
 | Icono en Windows | `build/appicon.png` → `build/windows/icon.ico` + `wails_windows_amd64.syso` | `…\src-tauri\icons\icon.png` (512²); `common:generate:icons` regenera el `.ico` al compilar |
 | Metadatos del `.exe` | `build/windows/info.json` | `ProductName` = School Tracker, `0.1.0` |
+| Nombre del `.exe` de release | `build/config.yml` (`info.productName` + `info.version`) | Compass renombra el artefacto revelado a `<productName> v<version>.exe` (p. ej. `School Tracker v1.0.1.exe`). El portable queda como `school-tracker.exe`. |
 
 ⚠️ AAPT2 recomprime los PNG del APK (bajan ~30 %), así que **los archivos del APK
 no coinciden byte a byte** con los del repo. Se verifica con `aapt2 dump badging`

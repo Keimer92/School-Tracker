@@ -167,6 +167,7 @@ CREATE TABLE IF NOT EXISTS indicador (
     activo INTEGER DEFAULT 1,
     instrumento TEXT NOT NULL DEFAULT 'general',
     plantilla_id INTEGER,
+    unidad_numero INTEGER,
     updated_at TEXT DEFAULT (datetime('now')),
     FOREIGN KEY(grado_id) REFERENCES grado(id),
     FOREIGN KEY(asignatura_id) REFERENCES asignatura(id),

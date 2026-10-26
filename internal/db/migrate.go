@@ -73,6 +73,11 @@ func migrate(conn *sql.DB) error {
 		return fmt.Errorf("backfill indicador.ano_lectivo_id: %w", err)
 	}
 
+	// unidad_numero: unidad curricular (1..9) a la que pertenece el indicador.
+	if err := addColumnIfMissing(conn, "indicador", "unidad_numero", "INTEGER"); err != nil {
+		return err
+	}
+
 	// ── configuracion_calificacion: minimo / nombre ───────────────────────
 	if err := addColumnIfMissing(conn, "configuracion_calificacion", "minimo", "INTEGER"); err != nil {
 		return err

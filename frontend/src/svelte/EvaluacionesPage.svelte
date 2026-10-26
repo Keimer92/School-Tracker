@@ -8,9 +8,10 @@
 import SelectChip from "./SelectChip.svelte";
   import FilterActions from "./FilterActions.svelte";
   import { t } from "../lib/i18n.svelte";
+  import curriculumData from "../lib/curriculumData.json";
 
   interface Criterio { id: number; orden: number; descripcion: string; puntajeMaximo: number; }
-  interface Indicador { id: number; orden: number; descripcion: string; activo: boolean; instrumento?: string; criterios: Criterio[]; }
+  interface Indicador { id: number; orden: number; descripcion: string; activo: boolean; instrumento?: string; unidadNumero?: number | null; criterios: Criterio[]; }
   interface CategoryItem { id: number; nombre: string; activo?: boolean; cualitativo?: boolean; }
 
   let grados: CategoryItem[] = $state([]);
@@ -197,6 +198,66 @@ import SelectChip from "./SelectChip.svelte";
     } finally { loading = false; }
   }
 
+  /** Convierte "1er grado" / "11mo grado" a número de grado. */
+  function numeroGrado(nombre: string): number {
+    const m = (nombre || '').match(/(\d+)/);
+    return m ? Number(m[1]) : 0;
+  }
+
+  function sufijoGrado(n: number): string {
+    if (n === 1) return 'st';
+    if (n === 2) return 'nd';
+    if (n === 3) return 'rd';
+    return 'th';
+  }
+
+  function claveGrado(n: number): string {
+    return `${n}${sufijoGrado(n)} Grade`;
+  }
+
+  /** Número de corte (1..4) a partir del id seleccionado. */
+  function numeroCorte(): number {
+    const idx = cortes.findIndex(c => c.id === selectedCorte);
+    return idx >= 0 ? idx + 1 : 0;
+  }
+
+  async function handleImportarMalla() {
+    const gradoNum = numeroGrado(grados.find(g => g.id === selectedGrado)?.nombre || '');
+    const gradeKey = claveGrado(gradoNum);
+    const data = (curriculumData as any)[gradeKey];
+    if (!data) {
+      await bridge.emit("show-toast", { message: 'Curriculum not available for this grade', type: "warning" });
+      return;
+    }
+    const corteNum = numeroCorte();
+    const ok = await bridge.dialog.ask(
+      'Autofill descriptors from the official Curriculum Mesh?',
+      { title: 'Import curriculum', kind: 'info', okLabel: 'Import', cancelLabel: t('ev.ask.cancel') }
+    );
+    if (!ok) return;
+
+    // Unidades del corte seleccionado
+    const unidades = Object.values(data).filter((u: any) => u.corte === corteNum) as any[];
+    // Indicadores DB ordenados por orden
+    const dbInds = [...indicadores].sort((a, b) => a.orden - b.orden);
+    let cursor = 0;
+    const nuevos = indicadores.map(i => ({ ...i }));
+    for (const u of unidades) {
+      for (const ind of (u.indicadores || [])) {
+        if (cursor >= dbInds.length) break;
+        const target = nuevos.find(x => x.id === dbInds[cursor].id);
+        if (target) {
+          target.descripcion = ind.descripcion || target.descripcion;
+          target.instrumento = ind.instrumento || target.instrumento;
+          target.unidadNumero = u.unidad;
+        }
+        cursor++;
+      }
+    }
+    indicadores = nuevos;
+    await bridge.emit("show-toast", { message: 'Descriptors imported', type: "success" });
+  }
+
   function handleUpdateIndicadorDesc(id: number, desc: string) {
     indicadores = indicadores.map(i => i.id === id ? { ...i, descripcion: desc } : i);
   }
@@ -250,7 +311,7 @@ import SelectChip from "./SelectChip.svelte";
     guardando = true;
     try {
       for (const ind of indicadores) {
-        await bridge.invoke("update_indicador", { id: ind.id, descripcion: ind.descripcion, activo: ind.activo });
+        await bridge.invoke("update_indicador", { id: ind.id, descripcion: ind.descripcion, activo: ind.activo, unidadNumero: ind.unidadNumero ?? null });
         for (const crit of ind.criterios) {
           await bridge.invoke("update_criterio", { id: crit.id, descripcion: crit.descripcion, puntajeMaximo: Number(crit.puntajeMaximo) });
         }
@@ -308,6 +369,13 @@ import SelectChip from "./SelectChip.svelte";
         </FilterGroup>
         {#if !isMobile}
           <FilterActions>
+            <button
+              class="ev-import-btn"
+              onclick={handleImportarMalla}
+              disabled={loading || asignaturas.length === 0}
+              title='Import curriculum'>
+              {@html ICONO.engrane} Import curriculum
+            </button>
             {#if hayCambios}
               <span class="ev-chip-pendiente" title={t('ev.hayCambios')}>
                 <span class="ev-chip-punto"></span>{t('ev.sinGuardar.chip')}
@@ -332,6 +400,13 @@ import SelectChip from "./SelectChip.svelte";
         {/if}
         {#if isMobile}
           <div style="flex: 1 1 100%; display: flex; justify-content: flex-end; align-items: center; gap: 0.4rem; margin-top: 0.15rem;">
+            <button
+              class="ev-import-btn ev-import-btn-mini"
+              onclick={handleImportarMalla}
+              disabled={loading || asignaturas.length === 0}
+              title='Import curriculum'>
+              {@html ICONO.engrane}
+            </button>
             <button
               class="primary ev-save-btn ev-save-btn-mini"
               onclick={handleSaveConfig}
@@ -545,6 +620,17 @@ import SelectChip from "./SelectChip.svelte";
     opacity: 1;
   }
   .ev-save-btn-mini { padding: 0.35rem 0.75rem; }
+  .ev-import-btn {
+    display: inline-flex; align-items: center; gap: 0.35rem;
+    background: var(--bg-tertiary); color: var(--text-primary);
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    padding: 0.5rem 0.9rem; font-size: 0.8rem; font-weight: 600;
+    cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .ev-import-btn:hover:not(:disabled) { background: var(--bg-secondary); border-color: var(--primary-color); }
+  .ev-import-btn:disabled { opacity: 0.5; cursor: default; }
+  .ev-import-btn-mini { padding: 0.35rem 0.5rem; font-size: 0.7rem; }
+  .ev-import-btn :global(svg) { width: 14px; height: 14px; }
   .ev-btn-ico { display: inline-flex; align-items: center; }
   .ev-btn-ico :global(svg) { width: 14px; height: 14px; }
 

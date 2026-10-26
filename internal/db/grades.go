@@ -56,6 +56,7 @@ type Indicador struct {
 	Activo            bool       `json:"activo"`
 	Instrumento       string     `json:"instrumento"`
 	PlantillaID       *int64     `json:"plantillaId"`
+	UnidadNumero      *int64     `json:"unidadNumero,omitempty"`
 	Criterios         []Criterio `json:"criterios"`
 }
 
@@ -241,7 +242,7 @@ func GetEvaluationConfig(conn *sql.DB, gradoID, asignaturaID, corteID, anoID int
 
 	// ── Cargar el árbol completo ──
 	indicadores, err := queryIndicadores(conn,
-		"SELECT id, orden, descripcion, activo, COALESCE(instrumento,'general'), COALESCE(plantilla_id, -1) FROM indicador "+
+		"SELECT id, orden, descripcion, activo, COALESCE(instrumento,'general'), COALESCE(plantilla_id, -1), unidad_numero FROM indicador "+
 			"WHERE grado_id = ? AND asignatura_id = ? AND corte_evaluativo_id = ? AND ano_lectivo_id = ? ORDER BY orden",
 		gradoID, asignaturaID, corteID, anoID)
 	if err != nil {
@@ -284,7 +285,7 @@ func GetEvaluationConfig(conn *sql.DB, gradoID, asignaturaID, corteID, anoID int
 // GetIndicadoresAll devuelve TODOS los indicadores (sin filtros).
 func GetIndicadoresAll(conn *sql.DB) ([]Indicador, error) {
 	indicadores, err := queryIndicadores(conn,
-		"SELECT id, orden, descripcion, activo, COALESCE(instrumento,'general'), COALESCE(plantilla_id, -1) FROM indicador")
+		"SELECT id, orden, descripcion, activo, COALESCE(instrumento,'general'), COALESCE(plantilla_id, -1), unidad_numero FROM indicador")
 	if err != nil {
 		return nil, err
 	}
@@ -339,21 +340,26 @@ func queryIndicadores(conn *sql.DB, sql string, args ...any) ([]Indicador, error
 		var (
 			id, orden, activo, plantillaRaw int64
 			descripcion, instrumento        string
+			unidadRaw                       *int64
 		)
-		if err := rows.Scan(&id, &orden, &descripcion, &activo, &instrumento, &plantillaRaw); err != nil {
+		if err := rows.Scan(&id, &orden, &descripcion, &activo, &instrumento, &plantillaRaw, &unidadRaw); err != nil {
 			return nil, err
 		}
 		ind := Indicador{
-			ID:          &id,
-			Orden:       orden,
-			Descripcion: descripcion,
-			Activo:      activo == 1,
-			Instrumento: instrumento,
-			Criterios:   []Criterio{},
+			ID:           &id,
+			Orden:        orden,
+			Descripcion:  descripcion,
+			Activo:       activo == 1,
+			Instrumento:  instrumento,
+			Criterios:    []Criterio{},
 		}
 		if plantillaRaw >= 0 {
 			p := plantillaRaw
 			ind.PlantillaID = &p
+		}
+		if unidadRaw != nil {
+			u := *unidadRaw
+			ind.UnidadNumero = &u
 		}
 		indicadores = append(indicadores, ind)
 	}
@@ -656,22 +662,37 @@ func RepairCriteria(conn *sql.DB) (int, error) {
 //
 // `instrumento` en nil = no se toca (retrocompatibilidad con
 // EvaluacionesPage, que no manda el campo).
-func UpdateIndicador(conn *sql.DB, id int64, descripcion string, activo bool, instrumento *string) error {
-	var n int64
-	var err error
+func UpdateIndicador(conn *sql.DB, id int64, descripcion string, activo bool, instrumento *string, unidadNumero *int64) error {
+	setClauses := []string{"descripcion = ?", "activo = ?", "updated_at = datetime('now')"}
+	args := []any{descripcion, boolToInt(activo)}
+
 	if instrumento != nil {
 		instr := strings.ToLower(strings.TrimSpace(*instrumento))
 		if instr == "" {
 			instr = "general"
 		}
-		n, err = execCount(conn,
-			"UPDATE indicador SET descripcion = ?, activo = ?, instrumento = ?, updated_at = datetime('now') WHERE id = ?",
-			descripcion, boolToInt(activo), instr, id)
-	} else {
-		n, err = execCount(conn,
-			"UPDATE indicador SET descripcion = ?, activo = ?, updated_at = datetime('now') WHERE id = ?",
-			descripcion, boolToInt(activo), id)
+		setClauses = append(setClauses, "instrumento = ?")
+		args = append(args, instr)
 	}
+	if unidadNumero != nil {
+		setClauses = append(setClauses, "unidad_numero = ?")
+		args = append(args, *unidadNumero)
+	}
+
+	// Reordenar: updated_at al final es cosmético; dejamos el orden actual.
+	// (descripcion, activo ya están; los opcionales se agregan antes de updated_at).
+	// Reconstruimos el SET poniendo updated_at al final explícitamente.
+	finalClauses := []string{}
+	for _, c := range setClauses {
+		if c != "updated_at = datetime('now')" {
+			finalClauses = append(finalClauses, c)
+		}
+	}
+	finalClauses = append(finalClauses, "updated_at = datetime('now')")
+	args = append(args, id)
+
+	stmt := "UPDATE indicador SET " + strings.Join(finalClauses, ", ") + " WHERE id = ?"
+	n, err := execCount(conn, stmt, args...)
 	if err != nil {
 		return err
 	}

@@ -56,10 +56,11 @@ func registerGrades(s *Service) {
 
 	s.Register("update_indicador", func(_ context.Context, args map[string]any) (any, error) {
 		var a struct {
-			ID          int64   `json:"id"`
-			Descripcion string  `json:"descripcion"`
-			Activo      bool    `json:"activo"`
-			Instrumento *string `json:"instrumento"`
+			ID           int64   `json:"id"`
+			Descripcion  string  `json:"descripcion"`
+			Activo       bool    `json:"activo"`
+			Instrumento  *string `json:"instrumento"`
+			UnidadNumero *int64  `json:"unidadNumero"`
 		}
 		if err := Decode(args, &a); err != nil {
 			return nil, err
@@ -68,7 +69,7 @@ func registerGrades(s *Service) {
 		if err != nil {
 			return nil, err
 		}
-		if err := db.UpdateIndicador(conn, a.ID, a.Descripcion, a.Activo, a.Instrumento); err != nil {
+		if err := db.UpdateIndicador(conn, a.ID, a.Descripcion, a.Activo, a.Instrumento, a.UnidadNumero); err != nil {
 			return nil, err
 		}
 		return nil, nil
