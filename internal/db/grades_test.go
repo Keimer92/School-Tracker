@@ -214,6 +214,47 @@ func TestGetEvaluationConfigAutoSiembra(t *testing.T) {
 	}
 }
 
+func TestEnsureEvaluationIndicatorCountAddsMissingIndicators(t *testing.T) {
+	svc, _ := gradesSetup(t)
+	args := map[string]any{
+		"gradoId":           gradesIDs.grado,
+		"asignaturaId":      gradesIDs.asignatura,
+		"corteEvaluativoId": gradesIDs.corte,
+		"anoLectivoId":      gradesIDs.ano,
+	}
+	gradesCall(t, svc, "get_evaluation_config", args)
+
+	args["desiredCount"] = 13
+	created := gradesCall(t, svc, "ensure_evaluation_indicator_count", args)
+	if created != true {
+		t.Fatalf("expected to create indicators, got %v", created)
+	}
+	args["desiredCount"] = 9
+	created = gradesCall(t, svc, "ensure_evaluation_indicator_count", args)
+	if created != false {
+		t.Fatalf("expected an idempotent no-op, got %v", created)
+	}
+
+	out := gradesCall(t, svc, "get_evaluation_config", map[string]any{
+		"gradoId":           gradesIDs.grado,
+		"asignaturaId":      gradesIDs.asignatura,
+		"corteEvaluativoId": gradesIDs.corte,
+		"anoLectivoId":      gradesIDs.ano,
+	})
+	indicators := out.([]db.Indicador)
+	if len(indicators) != 13 {
+		t.Fatalf("expected 13 indicators, got %d", len(indicators))
+	}
+	for _, indicator := range indicators[8:] {
+		if indicator.Activo {
+			t.Errorf("new indicator order %d must remain inactive", indicator.Orden)
+		}
+		if len(indicator.Criterios) != 3 {
+			t.Errorf("new indicator order %d has %d criteria, expected 3", indicator.Orden, len(indicator.Criterios))
+		}
+	}
+}
+
 // ---------------------------------------------------------------------------
 // 2. Guardar y leer notas
 // ---------------------------------------------------------------------------

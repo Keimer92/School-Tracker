@@ -36,6 +36,26 @@ func registerGrades(s *Service) {
 		return db.GetEvaluationConfig(conn, a.GradoID, a.AsignaturaID, a.CorteEvaluativoID, a.AnoLectivoID)
 	})
 
+	s.Register("ensure_evaluation_indicator_count", func(_ context.Context, args map[string]any) (any, error) {
+		var a struct {
+			GradoID           int64 `json:"gradoId"`
+			AsignaturaID      int64 `json:"asignaturaId"`
+			CorteEvaluativoID int64 `json:"corteEvaluativoId"`
+			AnoLectivoID      int64 `json:"anoLectivoId"`
+			DesiredCount      int   `json:"desiredCount"`
+		}
+		if err := Decode(args, &a); err != nil {
+			return nil, err
+		}
+		conn, err := db.Default()
+		if err != nil {
+			return nil, err
+		}
+		return db.EnsureEvaluationIndicatorCount(
+			conn, a.GradoID, a.AsignaturaID, a.CorteEvaluativoID, a.AnoLectivoID, a.DesiredCount,
+		)
+	})
+
 	s.Register("get_indicadores_all", func(_ context.Context, _ map[string]any) (any, error) {
 		conn, err := db.Default()
 		if err != nil {

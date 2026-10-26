@@ -185,6 +185,11 @@
         "orden": 3,
         "descripcion": "Uses body parts vocabulary to participate in short oral dialogues during classroom activities.",
         "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Participates in short dialogues using the vocabulary learned about body parts.",
+        "instrumento": null
       }
     ]
   },

@@ -282,6 +282,68 @@ func GetEvaluationConfig(conn *sql.DB, gradoID, asignaturaID, corteID, anoID int
 	return indicadores, nil
 }
 
+// EnsureEvaluationIndicatorCount adds missing evaluation indicators without
+// removing or modifying existing indicators.
+func EnsureEvaluationIndicatorCount(conn *sql.DB, gradoID, asignaturaID, corteID, anoID int64, desiredCount int) (bool, error) {
+	if desiredCount < 0 || desiredCount > 100 {
+		return false, fmt.Errorf("invalid evaluation indicator count: %d", desiredCount)
+	}
+	if anoID == 0 {
+		return false, fmt.Errorf("academic year is required to add evaluation indicators")
+	}
+
+	tx, err := conn.Begin()
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var count int
+	var maxOrder sql.NullInt64
+	err = tx.QueryRow(
+		"SELECT COUNT(*), MAX(orden) FROM indicador WHERE grado_id = ? AND asignatura_id = ? AND corte_evaluativo_id = ? AND ano_lectivo_id = ?",
+		gradoID, asignaturaID, corteID, anoID,
+	).Scan(&count, &maxOrder)
+	if err != nil {
+		return false, err
+	}
+	if count >= desiredCount {
+		return false, nil
+	}
+
+	nextOrder := int64(1)
+	if maxOrder.Valid {
+		nextOrder = maxOrder.Int64 + 1
+	}
+	for count < desiredCount {
+		result, err := tx.Exec(
+			"INSERT INTO indicador (grado_id, asignatura_id, corte_evaluativo_id, ano_lectivo_id, orden, descripcion, activo) VALUES (?, ?, ?, ?, ?, '', 0)",
+			gradoID, asignaturaID, corteID, anoID, nextOrder,
+		)
+		if err != nil {
+			return false, err
+		}
+		indicatorID, err := result.LastInsertId()
+		if err != nil {
+			return false, err
+		}
+		for order, score := range defaultCriterioScores {
+			if _, err := tx.Exec(
+				"INSERT INTO criterio (indicador_id, orden, descripcion, puntaje_maximo) VALUES (?, ?, '', ?)",
+				indicatorID, order+1, score,
+			); err != nil {
+				return false, err
+			}
+		}
+		count++
+		nextOrder++
+	}
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
 // GetIndicadoresAll devuelve TODOS los indicadores (sin filtros).
 func GetIndicadoresAll(conn *sql.DB) ([]Indicador, error) {
 	indicadores, err := queryIndicadores(conn,
@@ -346,12 +408,12 @@ func queryIndicadores(conn *sql.DB, sql string, args ...any) ([]Indicador, error
 			return nil, err
 		}
 		ind := Indicador{
-			ID:           &id,
-			Orden:        orden,
-			Descripcion:  descripcion,
-			Activo:       activo == 1,
-			Instrumento:  instrumento,
-			Criterios:    []Criterio{},
+			ID:          &id,
+			Orden:       orden,
+			Descripcion: descripcion,
+			Activo:      activo == 1,
+			Instrumento: instrumento,
+			Criterios:   []Criterio{},
 		}
 		if plantillaRaw >= 0 {
 			p := plantillaRaw

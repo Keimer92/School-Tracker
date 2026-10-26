@@ -226,16 +226,40 @@ import SelectChip from "./SelectChip.svelte";
     }
     loading = true;
     try {
-      const loadedIndicators = await bridge.invoke<Indicador[]>("get_evaluation_config", {
+      let loadedIndicators = await bridge.invoke<Indicador[]>("get_evaluation_config", {
         gradoId: request.grado,
         asignaturaId: request.asignatura,
         corteEvaluativoId: request.corte,
         anoLectivoId: request.ano,
       });
       if (requestVersion !== configLoadVersion) return;
-      indicadores = loadedIndicators;
       curriculumDataForSelection = await loadCurriculumForSelection(request.grado, request.asignatura);
       if (requestVersion !== configLoadVersion) return;
+      const curriculumIndicators = Object.values(curriculumDataForSelection || {})
+        .filter(unit => Number(unit.corte) === numeroCorte())
+        .reduce((total, unit) => total + unit.indicadores.length, 0);
+      if (curriculumIndicators > loadedIndicators.length) {
+        const added = await bridge.invoke<boolean>("ensure_evaluation_indicator_count", {
+          gradoId: request.grado,
+          asignaturaId: request.asignatura,
+          corteEvaluativoId: request.corte,
+          anoLectivoId: request.ano,
+          desiredCount: curriculumIndicators,
+        });
+        if (requestVersion !== configLoadVersion) return;
+        if (added) {
+          onDataChange("indicador");
+          onDataChange("criterio");
+          loadedIndicators = await bridge.invoke<Indicador[]>("get_evaluation_config", {
+            gradoId: request.grado,
+            asignaturaId: request.asignatura,
+            corteEvaluativoId: request.corte,
+            anoLectivoId: request.ano,
+          });
+          if (requestVersion !== configLoadVersion) return;
+        }
+      }
+      indicadores = loadedIndicators;
       configBaseline = snapshotConfig(indicadores);
       comboCargado = combo;
       expandedIndicador = indicadores[0]?.id ?? null;
