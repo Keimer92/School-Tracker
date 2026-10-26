@@ -3,9 +3,11 @@
   import { bridge } from "../lib/bridge";
   import { syncService } from "../lib/syncService";
   import { onDataChange } from "../lib/autoSync";
-  import FilterContainer from "./FilterContainer.svelte";
-  import FilterGroup from "./FilterGroup.svelte";
+import FilterContainer from "./FilterContainer.svelte";
+import FilterGroup from "./FilterGroup.svelte";
 import SelectChip from "./SelectChip.svelte";
+import FiltroRail from "./FiltroRail.svelte";
+import FilterSelect from "./FilterSelect.svelte";
   import { t } from "../lib/i18n.svelte";
 
   interface Criterio { id: number; orden: number; descripcion: string; puntajeMaximo: number; }
@@ -31,7 +33,7 @@ import SelectChip from "./SelectChip.svelte";
   let loading = $state(false);
   let isQualitative = $state(false);
   let isMobile = $state(false);
-  const isAndroid = /Android/i.test(navigator.userAgent);
+  let isAndroid = $state(/Android/i.test(navigator.userAgent));
   let expandedIndicador = $state<number | null>(null);
   let accordionOpen = $state<Set<number>>(new Set());
   let unitsOpen = $state<Set<number>>(new Set());
@@ -460,44 +462,79 @@ import SelectChip from "./SelectChip.svelte";
 </script>
 
 <div class="page-container">
-  <div class="category-grid" style="display: block;">
-    <div class="ev-sticky-header" class:ev-sticky-mobile={isMobile}>
-      <FilterContainer {isMobile}>
-        <FilterGroup label={t('rep.filtro.ano')} {isMobile} flex={isMobile ? '1 1 0' : '0 1 auto'}>
-          <SelectChip
-            clase="ev-filter-select"
-            label={t('ev.sel.ano')}
-            value={selectedAno}
-            onchange={(v) => { selectedAno = Number(v); }}
-            options={anos.map(a => ({ value: a.id, label: a.nombre, sub: a.activo ? 'Active year' : 'School year' }))} />
-        </FilterGroup>
-        <FilterGroup label={t('inf.filtro.grado')} {isMobile} flex={isMobile ? '1 1 0' : '0 1 auto'}>
-          <SelectChip
-            clase="ev-filter-select"
-            label={t('ev.sel.grado')}
-            value={selectedGrado}
-            onchange={(v) => { selectedGrado = Number(v); }}
-            options={grados.map(g => ({ value: g.id, label: g.nombre, sub: g.cualitativo ? 'Qualitative' : 'Points-based' }))} />
-        </FilterGroup>
-        <FilterGroup label={t('rep.filtro.asignatura')} {isMobile} flex={isMobile ? '1 1 0' : '0 1 auto'}>
-          <SelectChip
-            clase="ev-filter-select"
-            label={t('ev.sel.asignatura')}
-            value={selectedAsignatura}
-            onchange={(v) => { selectedAsignatura = Number(v); }}
-            disabled={asignaturas.length === 0}
-            placeholder={t('rep.sinAsignaturas')}
-            options={asignaturas.map(a => ({ value: a.id, label: a.nombre }))} />
-        </FilterGroup>
-        <FilterGroup label={t('rep.filtro.corte')} {isMobile} flex={isMobile ? '1 1 0' : '0 1 auto'}>
-          <SelectChip
-            clase="ev-filter-select"
-            label={t('ev.sel.corte')}
-            value={selectedCorte}
-            onchange={(v) => { selectedCorte = Number(v); }}
-            options={cortes.map(c => ({ value: c.id, label: c.nombre, sub: c.activo ? 'Current period' : 'Grading period' }))} />
-        </FilterGroup>
-        <div class="ev-filter-actions">
+    <div class="category-grid" style="display: block;">
+      <div class="ev-sticky-header" class:ev-sticky-mobile={isMobile}>
+        <FilterContainer {isMobile}>
+          {#if isAndroid}
+            <!-- Android: mismo riel rejilla que AsistenciaPage. Los selectores son
+                 FilterSelect → SelectMac (popover propio), NUNCA <select> nativo:
+                 en el WebView de Android el nativo se pinta como popup del
+                 sistema y dispara un click sintético (GOTCHA "select fantasma"). -->
+            <FiltroRail estilo="width:100%;margin-bottom:0.3rem">
+              <div title={t('rep.filtro.ano')} style="min-width:0">
+                <FilterSelect
+                  value={selectedAno}
+                  onChange={(v) => { selectedAno = Number(v); }}
+                  options={anos} />
+              </div>
+              <div title={t('inf.filtro.grado')} style="min-width:0">
+                <FilterSelect
+                  value={selectedGrado}
+                  onChange={(v) => { selectedGrado = Number(v); }}
+                  options={grados} />
+              </div>
+              <div title={t('rep.filtro.asignatura')} style="min-width:0">
+                <FilterSelect
+                  value={selectedAsignatura}
+                  onChange={(v) => { selectedAsignatura = Number(v); }}
+                  options={asignaturas} />
+              </div>
+              <div title={t('rep.filtro.corte')} style="min-width:0">
+                <FilterSelect
+                  value={selectedCorte}
+                  onChange={(v) => { selectedCorte = Number(v); }}
+                  options={cortes} />
+              </div>
+            </FiltroRail>
+          {:else}
+            <div class="filters-row" style="display:flex;flex-wrap:wrap;gap:0.5rem;justify-content:flex-start;align-items:flex-end;width:100%;">
+              <FilterGroup label={t('rep.filtro.ano')} {isMobile} flex={isMobile ? '1 1 0' : '0 1 auto'}>
+                <SelectChip
+                  clase="ev-filter-select"
+                  label={t('ev.sel.ano')}
+                  value={selectedAno}
+                  onchange={(v) => { selectedAno = Number(v); }}
+                  options={anos.map(a => ({ value: a.id, label: a.nombre, sub: a.activo ? 'Active year' : 'School year' }))} />
+              </FilterGroup>
+              <FilterGroup label={t('inf.filtro.grado')} {isMobile} flex={isMobile ? '1 1 0' : '0 1 auto'}>
+                <SelectChip
+                  clase="ev-filter-select"
+                  label={t('ev.sel.grado')}
+                  value={selectedGrado}
+                  onchange={(v) => { selectedGrado = Number(v); }}
+                  options={grados.map(g => ({ value: g.id, label: g.nombre, sub: g.cualitativo ? 'Qualitative' : 'Points-based' }))} />
+              </FilterGroup>
+              <FilterGroup label={t('rep.filtro.asignatura')} {isMobile} flex={isMobile ? '1 1 0' : '0 1 auto'}>
+                <SelectChip
+                  clase="ev-filter-select"
+                  label={t('ev.sel.asignatura')}
+                  value={selectedAsignatura}
+                  onchange={(v) => { selectedAsignatura = Number(v); }}
+                  disabled={asignaturas.length === 0}
+                  placeholder={t('rep.sinAsignaturas')}
+                  options={asignaturas.map(a => ({ value: a.id, label: a.nombre }))} />
+              </FilterGroup>
+              <FilterGroup label={t('rep.filtro.corte')} {isMobile} flex={isMobile ? '1 1 0' : '0 1 auto'}>
+                <SelectChip
+                  clase="ev-filter-select"
+                  label={t('ev.sel.corte')}
+                  value={selectedCorte}
+                  onchange={(v) => { selectedCorte = Number(v); }}
+                  options={cortes.map(c => ({ value: c.id, label: c.nombre, sub: c.activo ? 'Current period' : 'Grading period' }))} />
+              </FilterGroup>
+            </div>
+          {/if}
+          <div class="ev-filter-actions">
           {#if hayCambios}
             <span class="ev-chip-pendiente" title={t('ev.hayCambios')}>
               <span class="ev-chip-punto"></span>{t('ev.sinGuardar.chip')}
