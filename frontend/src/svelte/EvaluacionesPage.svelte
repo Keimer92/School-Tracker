@@ -517,7 +517,7 @@ import SelectChip from "./SelectChip.svelte";
                           </div>
                           <div class="accordion-header-right">
                             <span class="status-tag" class:qualitative={isQualitative} class:quantitative={!isQualitative}>{isQualitative ? t('ev.cualitativo') : puntosDe(ind) + ' pts'}</span>
-                            <span class="accordion-chevron" class:open={expanded} aria-hidden="true">{@html ICONO.chevron}</span>
+                            <span class="accordion-chevron" class:open={isOpen} aria-hidden="true">{@html ICONO.chevron}</span>
                           </div>
                         </div>
                         {#if expanded}
@@ -549,12 +549,10 @@ import SelectChip from "./SelectChip.svelte";
                       </div>
                     {/each}
                   </div>
+                {/if}
                 </div>
               {/each}
             </div>
-        {:else}
-        {:else}
-        {:else}
         {:else}
           {@const selected = indicadores.find(i => i.id === expandedIndicador) || indicadores[0] || null}
           <div class="split-layout">
@@ -589,6 +587,7 @@ import SelectChip from "./SelectChip.svelte";
                       {/each}
                     </div>
                   {/if}
+                </div>
                 {/each}
               </div>
             <div class="split-detail">
