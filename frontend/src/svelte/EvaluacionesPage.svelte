@@ -8,11 +8,14 @@
 import SelectChip from "./SelectChip.svelte";
   import FilterActions from "./FilterActions.svelte";
   import { t } from "../lib/i18n.svelte";
-  import curriculumData from "../lib/curriculumData.json";
 
   interface Criterio { id: number; orden: number; descripcion: string; puntajeMaximo: number; }
   interface Indicador { id: number; orden: number; descripcion: string; activo: boolean; instrumento?: string; unidadNumero?: number | null; criterios: Criterio[]; }
   interface CategoryItem { id: number; nombre: string; activo?: boolean; cualitativo?: boolean; }
+  interface CurriculumIndicator { orden: number; descripcion: string; instrumento?: string | null; }
+  interface CurriculumUnit { unidad: number; descripcion: string; corte: number; indicadores: CurriculumIndicator[]; }
+  type CurriculumGrade = Record<string, CurriculumUnit>;
+  const curriculumLoaders = import.meta.glob("../lib/curriculum/*/*.json", { import: "default" });
 
   let grados: CategoryItem[] = $state([]);
   let asignaturas: CategoryItem[] = $state([]);
@@ -23,6 +26,9 @@ import SelectChip from "./SelectChip.svelte";
   let selectedAsignatura = $state(0);
   let selectedCorte = $state(0);
   let indicadores: Indicador[] = $state([]);
+  let curriculumDataForSelection: CurriculumGrade | null = $state(null);
+  let subjectsGradeId = $state(0);
+  let subjectLoadVersion = 0;
   let loading = $state(false);
   let isQualitative = $state(false);
   let isMobile = $state(false);
@@ -137,7 +143,7 @@ import SelectChip from "./SelectChip.svelte";
     // await lee `hayCambios` / `comboCargado`, que dependen de `indicadores`.
     // Sin untrack, escribir un caracter en un descriptor cambiaría esos valores
     // -> el efecto se re-ejecutaría -> recargaría desde la BD y pisaría el texto.
-    if (selectedGrado && selectedAsignatura && selectedCorte && selectedAno) {
+    if (selectedGrado && selectedAsignatura && selectedCorte && selectedAno && subjectsGradeId === selectedGrado) {
       untrack(() => { void fetchConfig(); });
     }
     else { indicadores = []; }
@@ -145,22 +151,31 @@ import SelectChip from "./SelectChip.svelte";
 
   $effect(() => {
     if (selectedGrado) {
-      const grado = grados.find(g => g.id === selectedGrado);
+      const gradeId = selectedGrado;
+      const requestVersion = ++subjectLoadVersion;
+      subjectsGradeId = 0;
+      const grado = grados.find(g => g.id === gradeId);
       isQualitative = grado?.cualitativo || false;
-      bridge.invoke<CategoryItem[]>("get_subjects_by_grade", { gradoId: selectedGrado })
+      bridge.invoke<CategoryItem[]>("get_subjects_by_grade", { gradoId: gradeId })
         .then(data => {
+          if (requestVersion !== subjectLoadVersion || gradeId !== selectedGrado) return;
           const sorted = data.sort((a, b) => a.nombre.localeCompare(b.nombre));
           asignaturas = sorted;
+          subjectsGradeId = gradeId;
           selectedAsignatura = sorted.length > 0 ? sorted[0].id : 0;
         })
         .catch(async (err) => {
+          if (requestVersion !== subjectLoadVersion || gradeId !== selectedGrado) return;
           console.error("Error fetching subjects:", err);
           await bridge.emit("show-toast", { message: t('ev.errorAsignaturas', { error: String(err) }), type: "error" });
           asignaturas = [];
           selectedAsignatura = 0;
+          subjectsGradeId = 0;
           isQualitative = false;
         });
     } else {
+      subjectLoadVersion++;
+      subjectsGradeId = 0;
       asignaturas = [];
       selectedAsignatura = 0;
       isQualitative = false;
@@ -219,6 +234,8 @@ import SelectChip from "./SelectChip.svelte";
       });
       if (requestVersion !== configLoadVersion) return;
       indicadores = loadedIndicators;
+      curriculumDataForSelection = await loadCurriculumForSelection(request.grado, request.asignatura);
+      if (requestVersion !== configLoadVersion) return;
       configBaseline = snapshotConfig(indicadores);
       comboCargado = combo;
       expandedIndicador = indicadores[0]?.id ?? null;
@@ -265,21 +282,32 @@ import SelectChip from "./SelectChip.svelte";
     return idx >= 0 ? idx + 1 : 0;
   }
 
+  async function loadCurriculumForSelection(gradeId: number, subjectId: number): Promise<CurriculumGrade | null> {
+    const gradeName = grados.find(g => g.id === gradeId)?.nombre || '';
+    const subjectName = asignaturas.find(subject => subject.id === subjectId)?.nombre || '';
+    if (!gradeName || !subjectName) return null;
+
+    const normalizedSubject = subjectName.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const subjectFolder = normalizedSubject.includes('english') || normalizedSubject.includes('ingles')
+      ? 'English'
+      : subjectName.trim();
+    const gradeFile = `${claveGrado(numeroGrado(gradeName)).replace(' ', '-')}.json`;
+    const path = `../lib/curriculum/${subjectFolder}/${gradeFile}`;
+    const load = curriculumLoaders[path];
+    return load ? await load() as CurriculumGrade : null;
+  }
+
   function nombreUnidadCurricular(unitNumber: number, inds: Indicador[]): string {
-    const gradeKey = claveGrado(numeroGrado(grados.find(g => g.id === selectedGrado)?.nombre || ''));
-    const gradeData = (curriculumData as any)[gradeKey];
-    const unit = Object.values(gradeData || {}).find((entry: any) =>
+    const unit = Object.values(curriculumDataForSelection || {}).find(entry =>
       Number(entry.unidad) === unitNumber && Number(entry.corte) === numeroCorte()
-    ) as { nombre?: string } | undefined;
-    return unit?.nombre?.trim() || inds[0]?.descripcion || `Unit ${unitNumber}`;
+    ) as { descripcion?: string } | undefined;
+    return unit?.descripcion?.trim() || inds[0]?.descripcion || `Unit ${unitNumber}`;
   }
 
   async function handleImportarMalla(automatic = false): Promise<boolean> {
-    const gradoNum = numeroGrado(grados.find(g => g.id === selectedGrado)?.nombre || '');
-    const gradeKey = claveGrado(gradoNum);
-    const data = (curriculumData as any)[gradeKey];
+    const data = curriculumDataForSelection;
     if (!data) {
-      await bridge.emit("show-toast", { message: 'Curriculum not available for this grade', type: "warning" });
+      await bridge.emit("show-toast", { message: 'Curriculum is not available for this subject and grade', type: "warning" });
       return false;
     }
     const corteNum = numeroCorte();
@@ -292,7 +320,7 @@ import SelectChip from "./SelectChip.svelte";
     }
 
     // Unidades del corte seleccionado
-    const unidades = (Object.values(data) as any[])
+    const unidades = Object.values(data)
       .filter(u => Number(u.corte) === corteNum)
       .sort((a, b) => Number(a.unidad) - Number(b.unidad));
     // Indicadores DB ordenados por orden
@@ -300,7 +328,7 @@ import SelectChip from "./SelectChip.svelte";
     let cursor = 0;
     const nuevos = indicadores.map(i => ({ ...i }));
     for (const u of unidades) {
-      for (const ind of [...(u.indicadores || [])].sort((a: any, b: any) => Number(a.orden) - Number(b.orden))) {
+      for (const ind of [...u.indicadores].sort((a, b) => Number(a.orden) - Number(b.orden))) {
         if (cursor >= dbInds.length) break;
         const target = nuevos.find(x => x.id === dbInds[cursor].id);
         if (target) {

@@ -1,0 +1,220 @@
+{
+  "unidad_1": {
+    "unidad": 1,
+    "descripcion": "Introducing Myself and Someone Else",
+    "corte": 1,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Uses formal and informal greetings to participate in short conversations with teachers and classmates.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Uses vocabulary related to names, age and family to answer simple questions and share personal information.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Uses target language to produce oral and written sentences about him/herself and nuclear family",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Demonstrates understanding of language by participating in contextualized interacting activities in the classroom.",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_2": {
+    "unidad": 2,
+    "descripcion": "My Toys",
+    "corte": 1,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Identifies specific words and numbers about toys from recordings.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Uses colors words to describe objects from their surroundings.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Uses vocabulary about toys and demonstrative pronouns when expressing their possessions.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Identifies words with /ai/ sounds from visuals and audios.",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_3": {
+    "unidad": 3,
+    "descripcion": "Animals",
+    "corte": 1,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Recognizes vocabulary about colors and animals in different communicative contexts.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Expresses short sentences about animals using indefinite articles in a variety of oral activities.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Uses simple words and short oral phrases to compare familiar animals in his/her surrounding.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Uses vocabulary of animals and colors participating in short plays and games to exchange information.",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_4": {
+    "unidad": 4,
+    "descripcion": "At School",
+    "corte": 2,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Uses vocabulary related to school supplies in meaningful contexts interacting in short dialogues with peers.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Uses “How many...” to express and exchange quantities of school supplies in oral communication activities.",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_5": {
+    "unidad": 5,
+    "descripcion": "Transportation",
+    "corte": 2,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Identifies means of transportation using audio and visual aids during classroom activities.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Expresses means of transportation when asked questions and answers yes/no in an oral way.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Uses the target language. Talking about the means of transportation in their community.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Expresses his/her preferences of transportation mean they commonly use through oral playful activity.",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_6": {
+    "unidad": 6,
+    "descripcion": "My House",
+    "corte": 3,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Identifies furniture and rooms at home vocabulary through in a variety of communicative contexts.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Expresses oral short sentences about rooms and furniture using proposition of place.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Uses prepositions of place to provide simple directions to his/her home in oral language",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Uses prepositions of place to Ask and answer questions about the position of objects, animals and people in oral play activities",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_7": {
+    "unidad": 7,
+    "descripcion": "On the Farm",
+    "corte": 3,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Recognizes animals and fruits through oral descriptions and visual prompts during listening and speaking activities.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Uses singular and plural forms of nouns by expressing short sentences about animals and fruits in oral language.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Uses nouns in singular and plural form to talk about the farm, animals and fruit in different communicative contexts",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_8": {
+    "unidad": 8,
+    "descripcion": "In the Country",
+    "corte": 4,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Uses plural nouns related to vocabulary when describing their surroundings.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Uses the verb Be to answer Yes/No questions about familiar topics in oral activities",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_9": {
+    "unidad": 9,
+    "descripcion": "Numbers and Shapes",
+    "corte": 4,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Recognizes geometric shapes and numbers through audios, visual aids.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Uses the target language to solve mathematical operations using numbers from 0 to 20 and geometric shapes.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Uses “How many” questions to express quantities correctly in oral interactions.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Identifies numbers and basic geometric shapes by listening to short audios and teacher instructions with visual support during classroom activities.",
+        "instrumento": null
+      }
+    ]
+  }
+}

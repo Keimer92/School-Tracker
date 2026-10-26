@@ -1,0 +1,245 @@
+{
+  "unidad_1": {
+    "unidad": 1,
+    "descripcion": "Greetings and Numbers",
+    "corte": 1,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Uses formal and informal greetings when interact with others in different kind of activities in class",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Uses vocabulary to share basic personal information such as name and age in a short, simple conversation.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Shows understanding of basic commands used in the classroom by participating in playful activities.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Uses numbers from 1-10 to count different amounts of classroom objects.",
+        "instrumento": null
+      },
+      {
+        "orden": 5,
+        "descripcion": "Pronounces words and sentences when participating in simple short conversation",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_2": {
+    "unidad": 2,
+    "descripcion": "Toys",
+    "corte": 1,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Expresses preferences about toys in a variety of communicative settings.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Uses numbers from 1 to 15 to count different objects in his/her surroundings orally.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Identifies auditory discriminations when listening to audios, and conversations among teachers and classmates.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Uses target language when conveying meaning of words with authentic materials in oral playful activities",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_3": {
+    "unidad": 3,
+    "descripcion": "Colors",
+    "corte": 1,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Uses colors and animal words to interact with others in a variety of classroom activities.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Describes familiar objects and animals using color words in short oral expressions.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Associates colors with elements of his/her immediate surroundings.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Recognizes colors in short descriptions of familiar objects in question-and-answer form in guided classroom activities",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_4": {
+    "unidad": 4,
+    "descripcion": "Our School",
+    "corte": 2,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Recognizes classroom objects through visual and auditory resources.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Uses vocabulary related to classroom objects and colors to describe objects in oral language.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Asks and answers questions about objects and colors in class.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Uses numbers to count classroom objects in a set of communicative activities",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_5": {
+    "unidad": 5,
+    "descripcion": "Clothes",
+    "corte": 2,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Recognizes items of clothing and colors through visual and auditory resources.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Uses items of clothing when describing what he/she wears in a variety of oral activities.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Demonstrates pronunciation awareness when expressing words and simple sentences about items of clothing in communicative settings.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Expresses possessions about clothing items in affirmative sentences in playful oral activities.",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_6": {
+    "unidad": 6,
+    "descripcion": "My Family",
+    "corte": 3,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Identifies familiar words with visual resources in different communicative activities.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Uses family member’s vocabulary to talk about his/her family orally.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Participates in short guided dialogs about his/her family using short sentences.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Develop art skills while representing family members in paintings and drawings",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_7": {
+    "unidad": 7,
+    "descripcion": "My Body",
+    "corte": 3,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Demonstrate understanding of auditory materials and simple instructions related to body parts.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Differentiates singular and plurals nouns about body parts through playful oral activities.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Uses body parts vocabulary to participate in short oral dialogues during classroom activities.",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_8": {
+    "unidad": 8,
+    "descripcion": "Food",
+    "corte": 4,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Identifies common food vocabulary through visual and auditory resources.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Differentiates between healthy and unhealthy food through simple graphic organizers.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Uses proper grammatical structures when expressing likes and dislikes in oral language activities.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Demonstrates pronunciation awareness when communicate his/her ideas in oral ways.",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_9": {
+    "unidad": 9,
+    "descripcion": "The Weather",
+    "corte": 4,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Identifies weather vocabulary in their surroundings through visual aids and audios.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Uses simple questions and answers to talk about weather types in oral activities.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Expresses sentences about what type of clothing wear in different weather conditions in a set of communicative activities.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Describes weather conditions in his/her surroundings using visual support during short oral presentations.",
+        "instrumento": null
+      }
+    ]
+  }
+}

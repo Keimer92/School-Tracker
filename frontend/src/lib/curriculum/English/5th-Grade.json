@@ -1,0 +1,245 @@
+{
+  "unidad_1": {
+    "unidad": 1,
+    "descripcion": "Clothes",
+    "corte": 1,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Discusses clothing items while interacting with classmates in short conversations.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Expresses possession of clothing items in oral and written languages.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Demonstrates understanding of texts about clothing items by answering questions and providing details in oral and written form.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Describes items of clothing using vocabulary about clothes materials in oral and written activities.",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_2": {
+    "unidad": 2,
+    "descripcion": "At School and at Work",
+    "corte": 1,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Expresses the activities he/she does at school in different interactive activities.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Uses proper grammar in oral and written sentences to discuss school expressions, in affirmative and negative forms.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Uses correct language structures to share information about actions people take or avoid at school and other settings, orally and in writing.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Uses simple graphic organizers to write and share main ideas from short texts and audios about what people do or do not do at school or in other familiar places.",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_3": {
+    "unidad": 3,
+    "descripcion": "Start the Day",
+    "corte": 1,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Describes daily routines applying the third singular person rule correctly.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Uses the simple present in affirmative and negative sentences in oral and written ways.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Uses vocabulary related to cleaning articles in short conversations and brief written texts.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Demonstrates reading and auditory comprehension when listening to and reading texts.",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_4": {
+    "unidad": 4,
+    "descripcion": "In Orbit",
+    "corte": 2,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Describes people's jobs and work activities in written paragraphs and classroom conversations.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Uses simple present tense in affirmative, negative and interrogative sentences about other's occupations through oral and written activities.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Identifies facts from reading texts and audio recordings by responding to simple written and oral questions.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Produces short paragraphs using people's life activities with a proper grammatical structure.",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_5": {
+    "unidad": 5,
+    "descripcion": "At the Circus",
+    "corte": 2,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Uses vocabulary about circus routine through oral and written activities.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Uses time expressions to perform conversations about circus routines.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Describes people's activities to ask and answer questions, both orally and in writing.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Creates schedules to describe what people do in oral and written language.",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_6": {
+    "unidad": 6,
+    "descripcion": "Families Around the World",
+    "corte": 3,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Describes where people are from and their language through short conversations and short paragraphs.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Uses vocabulary about countries and nationalities to ask and answer yes/no questions in oral and written forms.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Identifies specific information when reading or listening to factual texts about countries.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Identifies information about the culture of different countries by performing oral and written language.",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_7": {
+    "unidad": 7,
+    "descripcion": "Different Lifestyles",
+    "corte": 3,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Participates in interviews and questionnaires by asking and answering questions about sports.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Interacts with other by sharing information about his/her abilities in playful oral and written activities.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Expresses his/her preferences about sports in oral and written language.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Uses language properly to give opinions about abilities and sports in short discussions.",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_8": {
+    "unidad": 8,
+    "descripcion": "Abilities",
+    "corte": 4,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Uses modal can in affirmative, negative and interrogative statements in oral and written language.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Describes what animals can or cannot do when participating in short conversations.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Uses texts and pre-recorded materials to show understanding by completing comprehensive activities.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Describes his/her or someone else's abilities in short presentations using 'can' and 'can't'.",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_9": {
+    "unidad": 9,
+    "descripcion": "At the Hospital",
+    "corte": 4,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Describes symptoms, illnesses, and accidents using 'have' or 'has' in affirmative, negative, and question sentences.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Uses modal can to accept or decline offers, invitations, advice, and requests in a variety of interactive activities.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Uses the target language to interact with teachers and classmates in oral and written ways.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Shows understanding of texts about sicknesses and medicine when responding to questions.",
+        "instrumento": null
+      }
+    ]
+  }
+}

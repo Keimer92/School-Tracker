@@ -1,0 +1,245 @@
+{
+  "unidad_1": {
+    "unidad": 1,
+    "descripcion": "Welcome to the Mall",
+    "corte": 1,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Identifies different touristic stores and places in his/her community in a set of communicative activities.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Uses maps to provide instructions about how to get to a place in written and oral activities.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Demonstrates auditory discrimination sounds when listening to audio recordings or other materials related to places in the city.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Employs preposition to ask for and gives location of stores and places in the city in oral and written language",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_2": {
+    "unidad": 2,
+    "descripcion": "Vacations",
+    "corte": 1,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Expresses activities people can do when camping in both oral and written ways.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Uses the structure -be going to in order to talk about vacations when interacting with others.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Uses basic reading techniques to comprehend texts about vacations.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Uses future time expressions while sharing information about future vacations in oral and written language.",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_3": {
+    "unidad": 3,
+    "descripcion": "Home Projects",
+    "corte": 1,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Uses home-related vocabulary to communicate in different interactive situations.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Uses 'be going to' in affirmative and negative forms to express future plans during various communicative activities.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Uses oral and written language to ask and answers questions about familiar or famous people.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Uses appropriate grammatical structures to understand and plan future schedules in written texts.",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_4": {
+    "unidad": 4,
+    "descripcion": "Excursion Time",
+    "corte": 2,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Identifies vocabulary related to museum trips when participating in oral and written interactive activities.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Uses the future tense to ask and answer WH- questions about museum trips in short interviews and dialogues.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Produces short texts about famous people using a coherent structure.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Identifies information in audio and written materials using pre-recorded and printed texts.",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_5": {
+    "unidad": 5,
+    "descripcion": "Making Differences",
+    "corte": 2,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Uses adjectives to compare things in his/her surroundings in a variety of communicative contexts.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Uses vocabulary about beaches to compare and contrast characteristics orally and in writing.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Describes animals and people's physical appearance in oral and written ways.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Identifies basic information presented in postcards, brochures, or magazines.",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_6": {
+    "unidad": 6,
+    "descripcion": "Books",
+    "corte": 3,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Uses adjectives of three or more syllables to compare animals, things, and places in oral and written activities.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Uses vocabulary about books to share relevant information related to stories and articles in different communicative activities.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Demonstrates understanding of basic information presented in books, articles and stories.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Expresses information about his/her favorite book in oral and written projects.",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_7": {
+    "unidad": 7,
+    "descripcion": "International Celebrations",
+    "corte": 3,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Uses the past of regular verbs and time expressions in different oral and written activities when describing events in the past.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Differentiates -ed endings in regular verbs when expressing or writing affirmative, negative, and interrogative statements in the past tense.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Uses regular and irregular verbs to participate in small talks about past experiences.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Discriminates information from different stories and events that happened in the past.",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_8": {
+    "unidad": 8,
+    "descripcion": "Biographies",
+    "corte": 4,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Uses the past tense of irregular verbs and past time expressions through different oral and written activities.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Uses the simple past and time expressions to talk about important events in the lives of famous people in history.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Uses reading and writing techniques to share important experiences from his/her life or someone else's.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Demonstrates language awareness when performing rehearsal presentations about his/her or someone else's biography.",
+        "instrumento": null
+      }
+    ]
+  },
+  "unidad_9": {
+    "unidad": 9,
+    "descripcion": "Entertainment",
+    "corte": 4,
+    "indicadores": [
+      {
+        "orden": 1,
+        "descripcion": "Identifies vocabulary associated with free time activities in oral and written ways.",
+        "instrumento": null
+      },
+      {
+        "orden": 2,
+        "descripcion": "Uses preposition \"at\" and simple past tense to talk about experiences in short conversations.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Uses the connector 'so' and past tense to express the results of activities they did during the week.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Uses the target language to write a personal diary applying proper grammar and sentence structures.",
+        "instrumento": null
+      }
+    ]
+  }
+}
