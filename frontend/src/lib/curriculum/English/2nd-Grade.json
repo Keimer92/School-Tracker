@@ -82,16 +82,26 @@
   },
   "unidad_4": {
     "unidad": 4,
-    "descripcion": "At School",
+    "descripcion": "Our School",
     "corte": 2,
     "indicadores": [
       {
         "orden": 1,
-        "descripcion": "Uses vocabulary related to school supplies in meaningful contexts interacting in short dialogues with peers.",
+        "descripcion": "Describes School supplies using colors in simple oral expressions.",
         "instrumento": null
       },
       {
         "orden": 2,
+        "descripcion": "Uses numbers from 1 to 10 in communicative activities to count and organize objects in the classroom.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Uses vocabulary related to school supplies in meaningful contexts interacting in short dialogues with peers.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
         "descripcion": "Uses “How many...” to express and exchange quantities of school supplies in oral communication activities.",
         "instrumento": null
       }

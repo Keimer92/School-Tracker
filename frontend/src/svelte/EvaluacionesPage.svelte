@@ -267,7 +267,7 @@ import SelectChip from "./SelectChip.svelte";
       const needsCurriculumImport = indicadores.length === 0
         || indicadores.every(ind => !ind.unidadNumero)
         || indicadores.some(ind => !ind.descripcion.trim() || !ind.unidadNumero);
-      if (needsCurriculumImport && await handleImportarMalla(true) && requestVersion === configLoadVersion && await handleSaveConfig(true)) {
+      if (needsCurriculumImport && await completeMissingCurriculumFields() && requestVersion === configLoadVersion && await handleSaveConfig(true)) {
         await bridge.emit("show-toast", {
           message: "Official curriculum mesh imported automatically",
           type: "success"
@@ -328,26 +328,16 @@ import SelectChip from "./SelectChip.svelte";
     return unit?.descripcion?.trim() || inds[0]?.descripcion || `Unit ${unitNumber}`;
   }
 
-  async function handleImportarMalla(automatic = false): Promise<boolean> {
+  async function completeMissingCurriculumFields(): Promise<boolean> {
     const data = curriculumDataForSelection;
     if (!data) {
-      await bridge.emit("show-toast", { message: 'Curriculum is not available for this subject and grade', type: "warning" });
       return false;
     }
     const corteNum = numeroCorte();
-    if (!automatic) {
-      const ok = await bridge.dialog.ask(
-        'Autofill descriptors from the official Curriculum Mesh?',
-        { title: 'Import curriculum', kind: 'info', okLabel: 'Import', cancelLabel: t('ev.ask.cancel') }
-      );
-      if (!ok) return false;
-    }
 
-    // Unidades del corte seleccionado
     const unidades = Object.values(data)
       .filter(u => Number(u.corte) === corteNum)
       .sort((a, b) => Number(a.unidad) - Number(b.unidad));
-    // Indicadores DB ordenados por orden
     const dbInds = [...indicadores].sort((a, b) => a.orden - b.orden);
     let cursor = 0;
     const nuevos = indicadores.map(i => ({ ...i }));
@@ -356,13 +346,13 @@ import SelectChip from "./SelectChip.svelte";
         if (cursor >= dbInds.length) break;
         const target = nuevos.find(x => x.id === dbInds[cursor].id);
         if (target) {
-          if (!automatic || !target.descripcion.trim()) {
+          if (!target.descripcion.trim()) {
             target.descripcion = ind.descripcion || target.descripcion;
           }
-          if (!automatic || !target.instrumento) {
+          if (!target.instrumento) {
             target.instrumento = ind.instrumento || target.instrumento;
           }
-          if (!automatic || !target.unidadNumero) {
+          if (!target.unidadNumero) {
             target.unidadNumero = u.unidad;
           }
         }
@@ -370,9 +360,6 @@ import SelectChip from "./SelectChip.svelte";
       }
     }
     indicadores = nuevos;
-    if (!automatic) {
-      await bridge.emit("show-toast", { message: 'Descriptors imported', type: "success" });
-    }
     return dbInds.length > 0 && unidades.length > 0;
   }
 
@@ -455,6 +442,12 @@ import SelectChip from "./SelectChip.svelte";
       return false;
     } finally { guardando = false; }
   }
+
+  async function handleUpdateCurriculum() {
+    if (await handleSaveConfig(true)) {
+      await bridge.emit("show-toast", { message: "Curriculum updates saved", type: "success" });
+    }
+  }
 </script>
 
 <div class="page-container">
@@ -497,13 +490,6 @@ import SelectChip from "./SelectChip.svelte";
         </FilterGroup>
         {#if !isMobile}
           <FilterActions>
-            <button
-              class="ev-import-btn"
-              onclick={() => handleImportarMalla()}
-              disabled={loading || asignaturas.length === 0}
-              title='Import curriculum'>
-              {@html ICONO.engrane} Import curriculum
-            </button>
             {#if hayCambios}
               <span class="ev-chip-pendiente" title={t('ev.hayCambios')}>
                 <span class="ev-chip-punto"></span>{t('ev.sinGuardar.chip')}
@@ -511,17 +497,17 @@ import SelectChip from "./SelectChip.svelte";
             {/if}
             <button
               class="primary ev-save-btn"
-              onclick={() => handleSaveConfig()}
+              onclick={handleUpdateCurriculum}
               disabled={!hayCambios || loading || guardando || asignaturas.length === 0}
               style="padding: 0.6rem 1.4rem; font-size: 0.9rem; font-weight: 700; white-space: nowrap;">
               {#if loading}
                 <span class="ev-btn-ico" aria-hidden="true">{@html ICONO.reloj}</span><span>...</span>
               {:else if guardando}
-                <span class="ev-btn-ico" aria-hidden="true">{@html ICONO.guardar}</span>{t('ev.btn.guardando')}
+                <span class="ev-btn-ico" aria-hidden="true">{@html ICONO.guardar}</span>Updating...
               {:else if recienGuardado}
-                <span class="ev-btn-ico" aria-hidden="true">{@html ICONO.check}</span>{t('ev.btn.guardado')}
+                <span class="ev-btn-ico" aria-hidden="true">{@html ICONO.check}</span>Curriculum updated
               {:else}
-                {hayCambios ? t('ev.btn.guardar') : t('ev.btn.sinCambios')}
+                Update curriculum
               {/if}
             </button>
           </FilterActions>
@@ -529,24 +515,19 @@ import SelectChip from "./SelectChip.svelte";
         {#if isMobile}
           <div style="flex: 1 1 100%; display: flex; justify-content: flex-end; align-items: center; gap: 0.4rem; margin-top: 0.15rem;">
             <button
-              class="ev-import-btn ev-import-btn-mini"
-              onclick={() => handleImportarMalla()}
-              disabled={loading || asignaturas.length === 0}
-              title='Import curriculum'>
-              {@html ICONO.engrane}
-            </button>
-            <button
               class="primary ev-save-btn ev-save-btn-mini"
-              onclick={() => handleSaveConfig()}
+              onclick={handleUpdateCurriculum}
               disabled={!hayCambios || loading || guardando || asignaturas.length === 0}
-              title={hayCambios ? t('ev.btn.guardarTitulo') : t('ev.btn.noHayCambios')}
+              title="Update curriculum"
               style="padding: 0.35rem 0.75rem; font-size: 0.75rem; flex-shrink: 0; white-space: nowrap;">
               {#if loading}
                 <span class="ev-btn-ico" aria-hidden="true">{@html ICONO.reloj}</span>
+              {:else if guardando}
+                <span class="ev-btn-ico" aria-hidden="true">{@html ICONO.guardar}</span>Updating...
               {:else if recienGuardado}
-                <span class="ev-btn-ico" aria-hidden="true">{@html ICONO.check}</span>
+                <span class="ev-btn-ico" aria-hidden="true">{@html ICONO.check}</span>Updated
               {:else}
-                <span class="ev-btn-ico" aria-hidden="true">{@html ICONO.guardar}</span>
+                <span class="ev-btn-ico" aria-hidden="true">{@html ICONO.guardar}</span>Update curriculum
               {/if}
             </button>
             {#if indicadores.length > 0}
