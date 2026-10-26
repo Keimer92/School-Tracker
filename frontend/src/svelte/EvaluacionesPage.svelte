@@ -212,6 +212,7 @@ import SelectChip from "./SelectChip.svelte";
           type: "success"
         });
       }
+      unitsOpen = new Set(indicadores.map(ind => ind.unidadNumero || 0));
     } catch (error) {
       await bridge.emit("show-toast", { message: t('ev.errorConfig', { error: String(error) }), type: "error" });
     } finally { loading = false; }
@@ -369,20 +370,23 @@ import SelectChip from "./SelectChip.svelte";
       <FilterContainer {isMobile}>
         <FilterGroup label={t('rep.filtro.ano')} {isMobile} flex={isMobile ? '1 1 0' : '0 1 auto'}>
           <SelectChip
+            clase="ev-filter-select"
             label={t('ev.sel.ano')}
             value={selectedAno}
             onchange={(v) => { selectedAno = Number(v); }}
-            options={anos.map(a => ({ value: a.id, label: a.nombre }))} />
+            options={anos.map(a => ({ value: a.id, label: a.nombre, sub: a.activo ? 'Active year' : 'School year' }))} />
         </FilterGroup>
         <FilterGroup label={t('inf.filtro.grado')} {isMobile} flex={isMobile ? '1 1 0' : '0 1 auto'}>
           <SelectChip
+            clase="ev-filter-select"
             label={t('ev.sel.grado')}
             value={selectedGrado}
             onchange={(v) => { selectedGrado = Number(v); }}
-            options={grados.map(g => ({ value: g.id, label: g.nombre }))} />
+            options={grados.map(g => ({ value: g.id, label: g.nombre, sub: g.cualitativo ? 'Qualitative' : 'Points-based' }))} />
         </FilterGroup>
         <FilterGroup label={t('rep.filtro.asignatura')} {isMobile} flex={isMobile ? '1 1 0' : '0 1 auto'}>
           <SelectChip
+            clase="ev-filter-select"
             label={t('ev.sel.asignatura')}
             value={selectedAsignatura}
             onchange={(v) => { selectedAsignatura = Number(v); }}
@@ -392,10 +396,11 @@ import SelectChip from "./SelectChip.svelte";
         </FilterGroup>
         <FilterGroup label={t('rep.filtro.corte')} {isMobile} flex={isMobile ? '1 1 0' : '0 1 auto'}>
           <SelectChip
+            clase="ev-filter-select"
             label={t('ev.sel.corte')}
             value={selectedCorte}
             onchange={(v) => { selectedCorte = Number(v); }}
-            options={cortes.map(c => ({ value: c.id, label: c.nombre }))} />
+            options={cortes.map(c => ({ value: c.id, label: c.nombre, sub: c.activo ? 'Current period' : 'Grading period' }))} />
         </FilterGroup>
         {#if !isMobile}
           <FilterActions>

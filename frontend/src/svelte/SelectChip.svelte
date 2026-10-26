@@ -154,7 +154,12 @@
     aria-expanded={abierto}
     style="width:100%; display:flex; align-items:center; justify-content:space-between; gap:0.4rem; text-align:left; cursor:{disabled ? 'not-allowed' : 'pointer'}; appearance:none; -webkit-appearance:none; line-height:1.2; font-family:inherit; box-sizing:border-box; opacity:{disabled ? 0.5 : 1};"
   >
-    <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{textoActual}</span>
+    {#if clase.includes('ev-filter-select')}
+      <span class="sc-context">{label}</span>
+      <span class="sc-current">{textoActual}</span>
+    {:else}
+      <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{textoActual}</span>
+    {/if}
     <svg class="sc-caret" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
       <path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
     </svg>
@@ -204,6 +209,41 @@
     font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', sans-serif;
   }
   .filter-select.chip-abierto { border-color: var(--input-focus-border); }
+
+  .sc-context,
+  .sc-current {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sc-context { display: none; }
+
+  :global(.filter-select.ev-filter-select) {
+    min-height: 40px;
+    padding: 0.55rem 0.75rem !important;
+    border-radius: var(--radius-sm) !important;
+    border-color: var(--border) !important;
+    background: var(--card-bg) !important;
+    color: var(--text-primary) !important;
+    transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  }
+  :global(.sticky-filters .filter-select.ev-filter-select) {
+    height: auto !important;
+    font-size: 0.82rem !important;
+  }
+  :global(.filter-select.ev-filter-select:hover:not(:disabled)) {
+    border-color: var(--primary-color) !important;
+    background: var(--bg-hover) !important;
+  }
+  :global(.filter-select.ev-filter-select.chip-abierto) {
+    border-color: var(--primary-color) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-color) 16%, transparent);
+  }
+  :global(.filter-select.ev-filter-select:focus-visible) {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+  }
 
   .sc-caret {
     flex-shrink: 0;
@@ -277,6 +317,7 @@
     color: var(--text-secondary);
     flex-shrink: 0;
     padding-top: 0.1rem;
+    text-align: right;
   }
   .sc-check {
     flex-shrink: 0;
@@ -293,5 +334,46 @@
   @keyframes pop-in {
     from { opacity: 0; transform: translateY(-4px); }
     to { opacity: 1; transform: none; }
+  }
+
+  @media (max-width: 768px) {
+    :global(.filter-select.ev-filter-select) {
+      position: relative;
+      min-height: 58px !important;
+      padding: 0.55rem 2rem 0.55rem 0.7rem !important;
+      align-items: flex-start !important;
+      justify-content: center !important;
+      gap: 0.2rem !important;
+      border-radius: var(--radius) !important;
+      text-align: left !important;
+    }
+    :global(.sticky-filters .filter-select.ev-filter-select) {
+      height: 58px !important;
+      font-size: 0.78rem !important;
+    }
+    .sc-context {
+      display: block;
+      width: 100%;
+      color: var(--text-muted);
+      font-size: 0.62rem;
+      font-weight: 600;
+      letter-spacing: 0.035em;
+      line-height: 1.1;
+      text-transform: uppercase;
+    }
+    .sc-current {
+      display: block;
+      width: 100%;
+      color: var(--text-primary);
+      font-size: 0.78rem;
+      font-weight: 600;
+      line-height: 1.25;
+    }
+    .sc-caret {
+      position: absolute;
+      top: 50%;
+      right: 0.7rem;
+      transform: translateY(-50%);
+    }
   }
 </style>
