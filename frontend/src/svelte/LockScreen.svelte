@@ -129,11 +129,6 @@
           ></button>
         {/each}
       </div>
-      <svg class="pattern-line" viewBox="0 0 300 300" aria-hidden="true">
-        {#if pattern.length > 1}
-          <polyline points={pattern.map(i => `${(i%3)*100+50},${Math.floor(i/3)*100+50}`).join(' ')} fill="none" stroke="var(--primary-color)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
-        {/if}
-      </svg>
     {/if}
 
     {#if lockout > 0}
@@ -151,22 +146,21 @@
     background: rgba(0,0,0,0.7); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
   }
   .lock-card {
-    width: min(360px, 92vw); padding: 28px 22px; border-radius: var(--radius-lg);
+    width: min(288px, 92vw); padding: 22px 18px; border-radius: var(--radius-lg);
     background: var(--bg-elevated); border: 1px solid var(--border); box-shadow: var(--shadow-lg);
     text-align: center; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
   }
-  .lock-icon { color: var(--primary-color); margin-bottom: 8px; }
-  .lock-title { margin: 0 0 4px; font-size: 1.25rem; font-weight: 700; color: var(--text-primary); }
-  .lock-sub { margin: 0 0 18px; font-size: 0.85rem; color: var(--text-secondary); }
-  .lock-dots { display: flex; justify-content: center; gap: 14px; margin-bottom: 18px; }
-  .lock-dots .dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--border); background: transparent; transition: background .12s; }
+  .lock-icon { color: var(--primary-color); margin-bottom: 6px; }
+  .lock-title { margin: 0 0 4px; font-size: 1.1rem; font-weight: 700; color: var(--text-primary); }
+  .lock-sub { margin: 0 0 14px; font-size: 0.8rem; color: var(--text-secondary); }
+  .lock-dots { display: flex; justify-content: center; gap: 12px; margin-bottom: 14px; }
+  .lock-dots .dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--border); background: transparent; transition: background .12s; }
   .lock-dots .dot.filled { background: var(--primary-color); border-color: var(--primary-color); }
-  .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 260px; margin: 0 auto; }
-  .key { height: 56px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--bg-tertiary); color: var(--text-primary); font-size: 1.4rem; font-weight: 600; cursor: pointer; }
+  .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 208px; margin: 0 auto; }
+  .key { height: 45px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--bg-tertiary); color: var(--text-primary); font-size: 1.1rem; font-weight: 600; cursor: pointer; }
   .key:active { transform: scale(0.94); }
-  .pattern-grid { position: relative; width: 240px; height: 240px; margin: 0 auto 12px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; touch-action: none; }
+  .pattern-grid { position: relative; width: 192px; height: 192px; margin: 0 auto 10px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; touch-action: none; }
   .pdot { width: 100%; aspect-ratio: 1; border-radius: 50%; border: 2px solid var(--border); background: var(--bg-tertiary); cursor: pointer; transition: background .12s, border-color .12s; }
   .pdot.active { background: var(--primary-color); border-color: var(--primary-color); }
-  .pattern-line { position: absolute; inset: 0; pointer-events: none; }
-  .lock-error { margin-top: 12px; color: var(--danger); font-size: 0.85rem; }
+  .lock-error { margin-top: 10px; color: var(--danger); font-size: 0.8rem; }
 </style>
