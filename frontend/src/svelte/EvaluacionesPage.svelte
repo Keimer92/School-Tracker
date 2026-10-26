@@ -241,6 +241,15 @@ import SelectChip from "./SelectChip.svelte";
     return idx >= 0 ? idx + 1 : 0;
   }
 
+  function nombreUnidadCurricular(unitNumber: number, inds: Indicador[]): string {
+    const gradeKey = claveGrado(numeroGrado(grados.find(g => g.id === selectedGrado)?.nombre || ''));
+    const gradeData = (curriculumData as any)[gradeKey];
+    const unit = Object.values(gradeData || {}).find((entry: any) =>
+      Number(entry.unidad) === unitNumber && Number(entry.corte) === numeroCorte()
+    ) as { nombre?: string } | undefined;
+    return unit?.nombre?.trim() || inds[0]?.descripcion || `Unit ${unitNumber}`;
+  }
+
   async function handleImportarMalla(automatic = false): Promise<boolean> {
     const gradoNum = numeroGrado(grados.find(g => g.id === selectedGrado)?.nombre || '');
     const gradeKey = claveGrado(gradoNum);
@@ -259,13 +268,15 @@ import SelectChip from "./SelectChip.svelte";
     }
 
     // Unidades del corte seleccionado
-    const unidades = Object.values(data).filter((u: any) => u.corte === corteNum) as any[];
+    const unidades = (Object.values(data) as any[])
+      .filter(u => Number(u.corte) === corteNum)
+      .sort((a, b) => Number(a.unidad) - Number(b.unidad));
     // Indicadores DB ordenados por orden
     const dbInds = [...indicadores].sort((a, b) => a.orden - b.orden);
     let cursor = 0;
     const nuevos = indicadores.map(i => ({ ...i }));
     for (const u of unidades) {
-      for (const ind of (u.indicadores || [])) {
+      for (const ind of [...(u.indicadores || [])].sort((a: any, b: any) => Number(a.orden) - Number(b.orden))) {
         if (cursor >= dbInds.length) break;
         const target = nuevos.find(x => x.id === dbInds[cursor].id);
         if (target) {
@@ -406,7 +417,7 @@ import SelectChip from "./SelectChip.svelte";
           <FilterActions>
             <button
               class="ev-import-btn"
-              onclick={handleImportarMalla}
+              onclick={() => handleImportarMalla()}
               disabled={loading || asignaturas.length === 0}
               title='Import curriculum'>
               {@html ICONO.engrane} Import curriculum
@@ -418,7 +429,7 @@ import SelectChip from "./SelectChip.svelte";
             {/if}
             <button
               class="primary ev-save-btn"
-              onclick={handleSaveConfig}
+              onclick={() => handleSaveConfig()}
               disabled={!hayCambios || loading || guardando || asignaturas.length === 0}
               style="padding: 0.6rem 1.4rem; font-size: 0.9rem; font-weight: 700; white-space: nowrap;">
               {#if loading}
@@ -437,14 +448,14 @@ import SelectChip from "./SelectChip.svelte";
           <div style="flex: 1 1 100%; display: flex; justify-content: flex-end; align-items: center; gap: 0.4rem; margin-top: 0.15rem;">
             <button
               class="ev-import-btn ev-import-btn-mini"
-              onclick={handleImportarMalla}
+              onclick={() => handleImportarMalla()}
               disabled={loading || asignaturas.length === 0}
               title='Import curriculum'>
               {@html ICONO.engrane}
             </button>
             <button
               class="primary ev-save-btn ev-save-btn-mini"
-              onclick={handleSaveConfig}
+              onclick={() => handleSaveConfig()}
               disabled={!hayCambios || loading || guardando || asignaturas.length === 0}
               title={hayCambios ? t('ev.btn.guardarTitulo') : t('ev.btn.noHayCambios')}
               style="padding: 0.35rem 0.75rem; font-size: 0.75rem; flex-shrink: 0; white-space: nowrap;">
@@ -522,7 +533,7 @@ import SelectChip from "./SelectChip.svelte";
                 }}>
                   <div class="unit-header-left">
                     <span class="unit-badge">Unidad {unitId}</span>
-                    <span class="unit-name">{inds[0]?.descripcion || 'Unidad ' + unitId}</span>
+                    <span class="unit-name">{nombreUnidadCurricular(unitId, inds)}</span>
                   </div>
                   <span class="accordion-chevron" class:open={isOpen} aria-hidden="true">{@html ICONO.chevron}</span>
                 </div>
@@ -532,7 +543,7 @@ import SelectChip from "./SelectChip.svelte";
                       {@const expanded = accordionOpen.has(ind.id)}
                       {@const est = etiquetaEstado(ind)}
                       <div id="indicador-{ind.id}" class="accordion-item" class:active={ind.activo} class:inactive={!ind.activo} class:expanded>
-                        <div class="accordion-header" onclick={() => { const next = new Set(accordionOpen); if (next.has(ind.id)) next.delete(ind.id); else next.add(ind.id); accordionOpen = next; }}>
+                        <button type="button" class="accordion-header ev-accordion-trigger" aria-expanded={expanded} onclick={() => { const next = new Set(accordionOpen); if (next.has(ind.id)) next.delete(ind.id); else next.add(ind.id); accordionOpen = next; }}>
                           <div class="accordion-header-left">
                             <span title={est.title} style="display: inline-flex; align-items: center; padding: 0.1rem 0.35rem; border-radius: 999px; background: {est.fondo}; color: {est.color}; font-size: 0.6rem; font-weight: 700; white-space: nowrap; flex-shrink: 0;">{est.texto}</span>
                             <div class="indicador-badge" class:active={ind.activo} class:inactive={!ind.activo}>{ind.orden}</div>
@@ -540,9 +551,9 @@ import SelectChip from "./SelectChip.svelte";
                           </div>
                           <div class="accordion-header-right">
                             <span class="status-tag" class:qualitative={isQualitative} class:quantitative={!isQualitative}>{isQualitative ? t('ev.cualitativo') : puntosDe(ind) + ' pts'}</span>
-                            <span class="accordion-chevron" class:open={isOpen} aria-hidden="true">{@html ICONO.chevron}</span>
+                            <span class="accordion-chevron" class:open={expanded} aria-hidden="true">{@html ICONO.chevron}</span>
                           </div>
-                        </div>
+                        </button>
                         {#if expanded}
                           <div class="accordion-body">
                             <div class="criterio-row" style="margin-bottom:0.45rem;">
@@ -591,7 +602,7 @@ import SelectChip from "./SelectChip.svelte";
                   }}>
                     <div class="unit-header-left">
                       <span class="unit-badge">Unidad {unitId}</span>
-                      <span class="unit-name">{inds[0]?.descripcion || 'Unidad ' + unitId}</span>
+                      <span class="unit-name">{nombreUnidadCurricular(unitId, inds)}</span>
                     </div>
                     <span class="accordion-chevron" class:open={isOpen} aria-hidden="true">{@html ICONO.chevron}</span>
                   </div>
@@ -738,6 +749,14 @@ import SelectChip from "./SelectChip.svelte";
 
   /* La barra de puntaje usa el acento del sistema (sin degradado). */
   .ev-score-fill { background: var(--primary-color); }
+  .ev-accordion-trigger {
+    width: 100%;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    background: transparent;
+  }
 
   /* Estado vacío: el icono es un SVG, no un emoji. */
   .ev-empty-icon { display: flex; justify-content: center; color: var(--text-muted); }
