@@ -817,8 +817,11 @@ import SelectChip from "./SelectChip.svelte";
   :global(.sticky-filters) {
     overflow: visible !important;
   }
-  :global(.filters-row) {
-    overflow: visible !important;
+  :global(.sticky-filters .filters-row) {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 0.75rem !important;
+    justify-content: flex-start !important;
   }
   :global(.ev-score-pill) {
     display: flex; align-items: center; gap: 0.3rem;

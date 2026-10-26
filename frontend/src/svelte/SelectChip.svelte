@@ -207,14 +207,16 @@
 <style>
   .sc-trigger {
     font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', sans-serif;
+    width: auto !important;
+    min-width: max-content !important;
   }
   .filter-select.chip-abierto { border-color: var(--input-focus-border); }
 
   .sc-context,
   .sc-current {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow: visible;
+    text-overflow: clip;
     white-space: nowrap;
   }
   .sc-context { display: none; }
@@ -227,6 +229,8 @@
     background: var(--card-bg) !important;
     color: var(--text-primary) !important;
     transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    width: auto !important;
+    min-width: max-content !important;
   }
   :global(.sticky-filters .filter-select.ev-filter-select) {
     height: auto !important;
