@@ -488,56 +488,36 @@ import SelectChip from "./SelectChip.svelte";
             onchange={(v) => { selectedCorte = Number(v); }}
             options={cortes.map(c => ({ value: c.id, label: c.nombre, sub: c.activo ? 'Current period' : 'Grading period' }))} />
         </FilterGroup>
-        {#if !isMobile}
-          <FilterActions>
-            {#if hayCambios}
-              <span class="ev-chip-pendiente" title={t('ev.hayCambios')}>
-                <span class="ev-chip-punto"></span>{t('ev.sinGuardar.chip')}
-              </span>
+        <div class="ev-filter-actions">
+          {#if hayCambios}
+            <span class="ev-chip-pendiente" title={t('ev.hayCambios')}>
+              <span class="ev-chip-punto"></span>{t('ev.sinGuardar.chip')}
+            </span>
+          {/if}
+          <button
+            class="primary ev-save-btn"
+            class:ev-save-btn-mini={isMobile}
+            onclick={handleUpdateCurriculum}
+            disabled={!hayCambios || loading || guardando || asignaturas.length === 0}
+            title="Update curriculum">
+            {#if loading}
+              <span class="ev-btn-ico" aria-hidden="true">{@html ICONO.reloj}</span>
+              {#if !isMobile}<span>...</span>{/if}
+            {:else if guardando}
+              <span class="ev-btn-ico" aria-hidden="true">{@html ICONO.guardar}</span>Updating...
+            {:else if recienGuardado}
+              <span class="ev-btn-ico" aria-hidden="true">{@html ICONO.check}</span>{isMobile ? 'Updated' : 'Curriculum updated'}
+            {:else}
+              <span class="ev-btn-ico" aria-hidden="true">{@html ICONO.guardar}</span>Update curriculum
             {/if}
-            <button
-              class="primary ev-save-btn"
-              onclick={handleUpdateCurriculum}
-              disabled={!hayCambios || loading || guardando || asignaturas.length === 0}
-              style="padding: 0.6rem 1.4rem; font-size: 0.9rem; font-weight: 700; white-space: nowrap;">
-              {#if loading}
-                <span class="ev-btn-ico" aria-hidden="true">{@html ICONO.reloj}</span><span>...</span>
-              {:else if guardando}
-                <span class="ev-btn-ico" aria-hidden="true">{@html ICONO.guardar}</span>Updating...
-              {:else if recienGuardado}
-                <span class="ev-btn-ico" aria-hidden="true">{@html ICONO.check}</span>Curriculum updated
-              {:else}
-                Update curriculum
-              {/if}
-            </button>
-          </FilterActions>
-        {/if}
-        {#if isMobile}
-          <div style="flex: 1 1 100%; display: flex; justify-content: flex-end; align-items: center; gap: 0.4rem; margin-top: 0.15rem;">
-            <button
-              class="primary ev-save-btn ev-save-btn-mini"
-              onclick={handleUpdateCurriculum}
-              disabled={!hayCambios || loading || guardando || asignaturas.length === 0}
-              title="Update curriculum"
-              style="padding: 0.35rem 0.75rem; font-size: 0.75rem; flex-shrink: 0; white-space: nowrap;">
-              {#if loading}
-                <span class="ev-btn-ico" aria-hidden="true">{@html ICONO.reloj}</span>
-              {:else if guardando}
-                <span class="ev-btn-ico" aria-hidden="true">{@html ICONO.guardar}</span>Updating...
-              {:else if recienGuardado}
-                <span class="ev-btn-ico" aria-hidden="true">{@html ICONO.check}</span>Updated
-              {:else}
-                <span class="ev-btn-ico" aria-hidden="true">{@html ICONO.guardar}</span>Update curriculum
-              {/if}
-            </button>
-            {#if indicadores.length > 0}
-              <div class="ev-score-pill">
-                <span>{t('ev.activos')}</span>
-                <strong>{activeCount}/5</strong>
-              </div>
-            {/if}
-          </div>
-        {/if}
+          </button>
+          {#if isMobile && indicadores.length > 0}
+            <div class="ev-score-pill">
+              <span>{t('ev.activos')}</span>
+              <strong>{activeCount}/5</strong>
+            </div>
+          {/if}
+        </div>
       </FilterContainer>
     </div>
 
@@ -816,12 +796,30 @@ import SelectChip from "./SelectChip.svelte";
 
   :global(.sticky-filters) {
     overflow: visible !important;
+    padding: 0.35rem !important;
+    margin-bottom: 0.6rem !important;
   }
   :global(.sticky-filters .filters-row) {
     display: flex !important;
-    flex-wrap: wrap !important;
-    gap: 0.75rem !important;
+    flex-wrap: nowrap !important;
+    gap: 0.5rem !important;
     justify-content: flex-start !important;
+    padding: 0.2rem !important;
+    align-items: flex-end !important;
+  }
+  .ev-filter-actions {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.4rem;
+    margin-left: auto;
+  }
+  .ev-filter-actions :global(.ev-save-btn) {
+    padding: 0.5rem 1rem;
+    font-size: 0.82rem;
+    font-weight: 700;
+    white-space: nowrap;
   }
   :global(.ev-score-pill) {
     display: flex; align-items: center; gap: 0.3rem;
@@ -836,12 +834,21 @@ import SelectChip from "./SelectChip.svelte";
   }
   @media (max-width: 640px) {
     :global(.sticky-filters) {
-      padding: 0.5rem !important;
+      padding: 0.3rem !important;
       margin-bottom: 0.1rem !important;
     }
-    :global(.filters-row) {
-      gap: 0.4rem !important;
-      padding: 0.4rem !important;
+    :global(.sticky-filters .filters-row) {
+      flex-wrap: wrap !important;
+      gap: 0.3rem !important;
+      padding: 0.15rem !important;
+    }
+    .ev-filter-actions {
+      flex: 1 1 100%;
+      margin-left: auto;
+    }
+    .ev-filter-actions :global(.ev-save-btn) {
+      padding: 0.35rem 0.75rem;
+      font-size: 0.75rem;
     }
     :global(.filter-select) {
       padding: 0.5rem 0.8rem !important;
