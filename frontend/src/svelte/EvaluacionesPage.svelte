@@ -205,6 +205,13 @@ import SelectChip from "./SelectChip.svelte";
       indicadores = await bridge.invoke<Indicador[]>("get_evaluation_config", { gradoId: selectedGrado, asignaturaId: selectedAsignatura, corteEvaluativoId: selectedCorte, anoLectivoId: selectedAno });
       configBaseline = snapshotConfig(indicadores);
       comboCargado = combo;
+      const needsCurriculumImport = indicadores.length === 0 || indicadores.every(ind => !ind.unidadNumero);
+      if (needsCurriculumImport && await handleImportarMalla(true) && await handleSaveConfig(true)) {
+        await bridge.emit("show-toast", {
+          message: "Official curriculum mesh imported automatically",
+          type: "success"
+        });
+      }
     } catch (error) {
       await bridge.emit("show-toast", { message: t('ev.errorConfig', { error: String(error) }), type: "error" });
     } finally { loading = false; }
@@ -233,20 +240,22 @@ import SelectChip from "./SelectChip.svelte";
     return idx >= 0 ? idx + 1 : 0;
   }
 
-  async function handleImportarMalla() {
+  async function handleImportarMalla(automatic = false): Promise<boolean> {
     const gradoNum = numeroGrado(grados.find(g => g.id === selectedGrado)?.nombre || '');
     const gradeKey = claveGrado(gradoNum);
     const data = (curriculumData as any)[gradeKey];
     if (!data) {
       await bridge.emit("show-toast", { message: 'Curriculum not available for this grade', type: "warning" });
-      return;
+      return false;
     }
     const corteNum = numeroCorte();
-    const ok = await bridge.dialog.ask(
-      'Autofill descriptors from the official Curriculum Mesh?',
-      { title: 'Import curriculum', kind: 'info', okLabel: 'Import', cancelLabel: t('ev.ask.cancel') }
-    );
-    if (!ok) return;
+    if (!automatic) {
+      const ok = await bridge.dialog.ask(
+        'Autofill descriptors from the official Curriculum Mesh?',
+        { title: 'Import curriculum', kind: 'info', okLabel: 'Import', cancelLabel: t('ev.ask.cancel') }
+      );
+      if (!ok) return false;
+    }
 
     // Unidades del corte seleccionado
     const unidades = Object.values(data).filter((u: any) => u.corte === corteNum) as any[];
@@ -267,7 +276,10 @@ import SelectChip from "./SelectChip.svelte";
       }
     }
     indicadores = nuevos;
-    await bridge.emit("show-toast", { message: 'Descriptors imported', type: "success" });
+    if (!automatic) {
+      await bridge.emit("show-toast", { message: 'Descriptors imported', type: "success" });
+    }
+    return dbInds.length > 0 && unidades.length > 0;
   }
 
   function handleUpdateIndicadorDesc(id: number, desc: string) {
@@ -285,6 +297,8 @@ import SelectChip from "./SelectChip.svelte";
     return JSON.stringify([...lista].sort(porId).map(i => ({
       id: i.id,
       d: i.descripcion,
+      u: i.unidadNumero ?? null,
+      i: i.instrumento ?? null,
       c: [...i.criterios].sort(porId).map(c => [c.id, c.descripcion, Number(c.puntajeMaximo) || 0])
     })));
   }
@@ -301,8 +315,8 @@ import SelectChip from "./SelectChip.svelte";
     });
   }
 
-  async function handleSaveConfig() {
-    if (!hayCambios || guardando) return;
+  async function handleSaveConfig(silentSuccess = false): Promise<boolean> {
+    if (!hayCambios || guardando) return false;
     const problemas: string[] = [];
     if (!isQualitative) {
       for (const ind of indicadores) {
@@ -318,12 +332,12 @@ import SelectChip from "./SelectChip.svelte";
     }
     if (problemas.length > 0) {
       await bridge.emit("show-toast", { message: t('ev.noGuardo', { problemas: problemas.join('\n') }), type: "error" });
-      return;
+      return false;
     }
     guardando = true;
     try {
       for (const ind of indicadores) {
-        await bridge.invoke("update_indicador", { id: ind.id, descripcion: ind.descripcion, activo: ind.activo, unidadNumero: ind.unidadNumero ?? null });
+        await bridge.invoke("update_indicador", { id: ind.id, descripcion: ind.descripcion, activo: ind.activo, instrumento: ind.instrumento ?? null, unidadNumero: ind.unidadNumero ?? null });
         for (const crit of ind.criterios) {
           await bridge.invoke("update_criterio", { id: crit.id, descripcion: crit.descripcion, puntajeMaximo: Number(crit.puntajeMaximo) });
         }
@@ -338,9 +352,13 @@ import SelectChip from "./SelectChip.svelte";
       onDataChange('indicador');
       onDataChange('criterio');
       await bridge.emit("notas-updated", { timestamp: Date.now() });
-      await bridge.emit("show-toast", { message: t('ev.guardadoOk'), type: "success" });
+      if (!silentSuccess) {
+        await bridge.emit("show-toast", { message: t('ev.guardadoOk'), type: "success" });
+      }
+      return true;
     } catch (error) {
       await bridge.emit("show-toast", { message: t('ev.errorGuardar', { error: String(error) }), type: "error" });
+      return false;
     } finally { guardando = false; }
   }
 </script>
