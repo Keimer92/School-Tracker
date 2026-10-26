@@ -765,17 +765,6 @@ import SelectChip from "./SelectChip.svelte";
     opacity: 1;
   }
   .ev-save-btn-mini { padding: 0.35rem 0.75rem; }
-  .ev-import-btn {
-    display: inline-flex; align-items: center; gap: 0.35rem;
-    background: var(--bg-tertiary); color: var(--text-primary);
-    border: 1px solid var(--border); border-radius: var(--radius-sm);
-    padding: 0.5rem 0.9rem; font-size: 0.8rem; font-weight: 600;
-    cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease;
-  }
-  .ev-import-btn:hover:not(:disabled) { background: var(--bg-secondary); border-color: var(--primary-color); }
-  .ev-import-btn:disabled { opacity: 0.5; cursor: default; }
-  .ev-import-btn-mini { padding: 0.35rem 0.5rem; font-size: 0.7rem; }
-  .ev-import-btn :global(svg) { width: 14px; height: 14px; }
   .ev-btn-ico { display: inline-flex; align-items: center; }
   .ev-btn-ico :global(svg) { width: 14px; height: 14px; }
 
