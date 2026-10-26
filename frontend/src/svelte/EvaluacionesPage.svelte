@@ -30,6 +30,7 @@ import SelectChip from "./SelectChip.svelte";
   let expandedIndicador = $state<number | null>(null);
   let accordionOpen = $state<Set<number>>(new Set());
   let unitsOpen = $state<Set<number>>(new Set());
+  let configLoadVersion = 0;
 
   /** Agrupa indicadores por su unidad curricular. */
   let groupedIndicadores = $derived.by(() => {
@@ -190,7 +191,14 @@ import SelectChip from "./SelectChip.svelte";
   }
 
   async function fetchConfig() {
-    const combo = `${selectedAno}-${selectedGrado}-${selectedAsignatura}-${selectedCorte}`;
+    const requestVersion = ++configLoadVersion;
+    const request = {
+      ano: selectedAno,
+      grado: selectedGrado,
+      asignatura: selectedAsignatura,
+      corte: selectedCorte,
+    };
+    const combo = `${request.ano}-${request.grado}-${request.asignatura}-${request.corte}`;
     // Cambiar de grado/asignatura/corte/año con ediciones sin guardar las perdería:
     // se pregunta antes de cargar otra combinación.
     if (hayCambios && comboCargado !== '' && combo !== comboCargado) {
@@ -198,15 +206,27 @@ import SelectChip from "./SelectChip.svelte";
         t('ev.ask.mensaje'),
         { title: t('ev.ask.titulo'), kind: 'warning', okLabel: t('ev.ask.ok'), cancelLabel: t('ev.ask.cancel') }
       );
+      if (requestVersion !== configLoadVersion) return;
       if (ok) await handleSaveConfig();
     }
     loading = true;
     try {
-      indicadores = await bridge.invoke<Indicador[]>("get_evaluation_config", { gradoId: selectedGrado, asignaturaId: selectedAsignatura, corteEvaluativoId: selectedCorte, anoLectivoId: selectedAno });
+      const loadedIndicators = await bridge.invoke<Indicador[]>("get_evaluation_config", {
+        gradoId: request.grado,
+        asignaturaId: request.asignatura,
+        corteEvaluativoId: request.corte,
+        anoLectivoId: request.ano,
+      });
+      if (requestVersion !== configLoadVersion) return;
+      indicadores = loadedIndicators;
       configBaseline = snapshotConfig(indicadores);
       comboCargado = combo;
-      const needsCurriculumImport = indicadores.length === 0 || indicadores.every(ind => !ind.unidadNumero);
-      if (needsCurriculumImport && await handleImportarMalla(true) && await handleSaveConfig(true)) {
+      expandedIndicador = indicadores[0]?.id ?? null;
+      accordionOpen = new Set();
+      const needsCurriculumImport = indicadores.length === 0
+        || indicadores.every(ind => !ind.unidadNumero)
+        || indicadores.some(ind => !ind.descripcion.trim() || !ind.unidadNumero);
+      if (needsCurriculumImport && await handleImportarMalla(true) && requestVersion === configLoadVersion && await handleSaveConfig(true)) {
         await bridge.emit("show-toast", {
           message: "Official curriculum mesh imported automatically",
           type: "success"
@@ -214,8 +234,12 @@ import SelectChip from "./SelectChip.svelte";
       }
       unitsOpen = new Set(indicadores.map(ind => ind.unidadNumero || 0));
     } catch (error) {
-      await bridge.emit("show-toast", { message: t('ev.errorConfig', { error: String(error) }), type: "error" });
-    } finally { loading = false; }
+      if (requestVersion === configLoadVersion) {
+        await bridge.emit("show-toast", { message: t('ev.errorConfig', { error: String(error) }), type: "error" });
+      }
+    } finally {
+      if (requestVersion === configLoadVersion) loading = false;
+    }
   }
 
   /** Convierte "1er grado" / "11mo grado" a número de grado. */
@@ -280,9 +304,15 @@ import SelectChip from "./SelectChip.svelte";
         if (cursor >= dbInds.length) break;
         const target = nuevos.find(x => x.id === dbInds[cursor].id);
         if (target) {
-          target.descripcion = ind.descripcion || target.descripcion;
-          target.instrumento = ind.instrumento || target.instrumento;
-          target.unidadNumero = u.unidad;
+          if (!automatic || !target.descripcion.trim()) {
+            target.descripcion = ind.descripcion || target.descripcion;
+          }
+          if (!automatic || !target.instrumento) {
+            target.instrumento = ind.instrumento || target.instrumento;
+          }
+          if (!automatic || !target.unidadNumero) {
+            target.unidadNumero = u.unidad;
+          }
         }
         cursor++;
       }
