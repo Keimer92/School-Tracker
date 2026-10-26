@@ -145,7 +145,16 @@ import SelectChip from "./SelectChip.svelte";
     if (selectedGrado && selectedAsignatura && selectedCorte && selectedAno && subjectsGradeId === selectedGrado) {
       untrack(() => { void fetchConfig(); });
     }
-    else { indicadores = []; }
+    else if (
+      !selectedGrado
+      || !selectedAno
+      || !selectedCorte
+      || (subjectsGradeId === selectedGrado && !selectedAsignatura)
+    ) {
+      indicadores = [];
+      configBaseline = '';
+      comboCargado = '';
+    }
   });
 
   $effect(() => {
