@@ -1,0 +1,493 @@
+
+{
+  "3rd Grade": {
+    "unidad_1": {
+      "unidad": 1,
+      "descripcion": "The Alphabet",
+      "corte": 1,
+      "indicadores": [
+        {
+          "orden": 1,
+          "descripcion": "Differentiates alphabet letters sounds through visual, listening, and spelling activities.",
+          "instrumento": null
+        },
+        {
+          "orden": 2,
+          "descripcion": "Expresses possession in oral and written sentences using demonstrative pronouns correctly.",
+          "instrumento": null
+        },
+        {
+          "orden": 3,
+          "descripcion": "Uses phone numbers to asks and for answers by interviewing peers in communicative activities",
+          "instrumento": null
+        },
+        {
+          "orden": 4,
+          "descripcion": "Uses body part vocabulary in singular and plural forms when producing oral and written sentences.",
+          "instrumento": null
+        }
+      ]
+    },
+    "unidad_2": {
+      "unidad": 2,
+      "descripcion": "Let’s Do It!",
+      "corte": 1,
+      "indicadores": [
+        {
+          "orden": 1,
+          "descripcion": "Identifies parts of a room through audios, visual aids and written texts.",
+          "instrumento": null
+        },
+        {
+          "orden": 2,
+          "descripcion": "Uses basic classroom instructions with imperative verbs correctly while participating in class activities and games.",
+          "instrumento": null
+        },
+        {
+          "orden": 3,
+          "descripcion": "Participates in chants and choral repetitions to improve word pronunciation during class activities",
+          "instrumento": null
+        },
+        {
+          "orden": 4,
+          "descripcion": "Recognizes key words from stories and listening audios during comprehension activities.",
+          "instrumento": null
+        }
+      ]
+    },
+    "unidad_3": {
+      "unidad": 3,
+      "descripcion": "I Want to Be a/An…",
+      "corte": 1,
+      "indicadores": [
+        {
+          "orden": 1,
+          "descripcion": "Identifies vocabulary about different professions through audios, visual aids, and written forms.",
+          "instrumento": null
+        },
+        {
+          "orden": 2,
+          "descripcion": "Uses the verb “be” in its affirmative and negative forms to describe people’s professions in short conversations.",
+          "instrumento": null
+        },
+        {
+          "orden": 3,
+          "descripcion": "Recognizes key words from audios, conversations and interviews related to professions, such as what a person does or where they work.",
+          "instrumento": null
+        },
+        {
+          "orden": 4,
+          "descripcion": "Produces short oral or written descriptions of professions using a/an, action verbs, and simple grammatical structures appropriately",
+          "instrumento": null
+        }
+      ]
+    },
+    "unidad_4": {
+      "unidad": 4,
+      "descripcion": "At School",
+      "corte": 2,
+      "indicadores": [
+        {
+          "orden": 1,
+          "descripcion": "Identifies school supplies and lunch through audios, visual aids, and written forms.",
+          "instrumento": null
+        },
+        {
+          "orden": 2,
+          "descripcion": "Uses “I have…”, “He/She has…”, and “How many…?” to ask and answer questions about possessions and quantities in classroom interactions.",
+          "instrumento": null
+        },
+        {
+          "orden": 3,
+          "descripcion": "Describes possessions and lunch preferences in short oral and written sentences using affirmative and negative structures.",
+          "instrumento": null
+        },
+        {
+          "orden": 4,
+          "descripcion": "Identifies main elements and vocabulary in school-related stories during reading and listening activities",
+          "instrumento": null
+        }
+      ]
+    },
+    "unidad_5": {
+      "unidad": 5,
+      "descripcion": "My Toys",
+      "corte": 2,
+      "indicadores": [
+        {
+          "orden": 1,
+          "descripcion": "Identifies vocabulary related to toys through visual, auditory, and written resources.",
+          "instrumento": null
+        },
+        {
+          "orden": 2,
+          "descripcion": "Uses demonstrative pronouns to express possession and describe toys in oral and written sentences.",
+          "instrumento": null
+        },
+        {
+          "orden": 3,
+          "descripcion": "Asks and answers questions about toys using simple grammatical structures in communicative activities.",
+          "instrumento": null
+        },
+        {
+          "orden": 4,
+          "descripcion": "Recognizes key information about toys in short listening and reading texts.",
+          "instrumento": null
+        }
+      ]
+    },
+    "unidad_6": {
+      "unidad": 6,
+      "descripcion": "Feelings and Appearance",
+      "corte": 3,
+      "indicadores": [
+        {
+          "orden": 1,
+          "descripcion": "Identifies vocabulary related to feelings and physical appearance through visual and auditory resources.",
+          "instrumento": null
+        },
+        {
+          "orden": 2,
+          "descripcion": "Uses adjectives and simple grammatical structures to describe feelings and physical appearance in oral and written sentences.",
+          "instrumento": null
+        },
+        {
+          "orden": 3,
+          "descripcion": "Recognizes key words and specific information in short listening and reading texts about feelings and appearance.",
+          "instrumento": null
+        },
+        {
+          "orden": 4,
+          "descripcion": "Produces short descriptions of people using appropriate vocabulary and grammatical structures.",
+          "instrumento": null
+        }
+      ]
+    },
+    "unidad_7": {
+      "unidad": 7,
+      "descripcion": "Animals",
+      "corte": 3,
+      "indicadores": [
+        {
+          "orden": 1,
+          "descripcion": "Identifies vocabulary related to animals through visual and auditory resources.",
+          "instrumento": null
+        },
+        {
+          "orden": 2,
+          "descripcion": "Uses singular and plural nouns to describe animals in oral and written sentences.",
+          "instrumento": null
+        },
+        {
+          "orden": 3,
+          "descripcion": "Identifies words and sentences related to animals and where they live.",
+          "instrumento": null
+        },
+        {
+          "orden": 4,
+          "descripcion": "Describes animals using appropriate vocabulary and simple grammatical structures in communicative activities.",
+          "instrumento": null
+        }
+      ]
+    },
+    "unidad_8": {
+      "unidad": 8,
+      "descripcion": "School Subjects",
+      "corte": 4,
+      "indicadores": [
+        {
+          "orden": 1,
+          "descripcion": "Identifies vocabulary when listening and reading texts in communicative contexts.",
+          "instrumento": null
+        },
+        {
+          "orden": 2,
+          "descripcion": "Expresses likes and dislikes about school subjects through sentences in oral and written ways.",
+          "instrumento": null
+        },
+        {
+          "orden": 3,
+          "descripcion": "Employs grammar properly in classroom activities when expressing sentences in oral and written language.",
+          "instrumento": null
+        },
+        {
+          "orden": 4,
+          "descripcion": "Uses days of the week and months of the year to interact in different classroom activities.",
+          "instrumento": null
+        }
+      ]
+    },
+    "unidad_9": {
+      "unidad": 9,
+      "descripcion": "Places",
+      "corte": 4,
+      "indicadores": [
+        {
+          "orden": 1,
+          "descripcion": "Identifies gist and specific information related to places, prepositions, and directions in songs and short recordings.",
+          "instrumento": null
+        },
+        {
+          "orden": 2,
+          "descripcion": "Uses familiar expressions such as “Where is the…?” and “It’s next to…” when talking about the location of places.",
+          "instrumento": null
+        },
+        {
+          "orden": 3,
+          "descripcion": "Identifies locations and routes when reads maps and short instructions.",
+          "instrumento": null
+        },
+        {
+          "orden": 4,
+          "descripcion": "Expresses compound nouns and short sentences when describing shops, buildings, and their locations in written form.",
+          "instrumento": null
+        },
+        {
+          "orden": 5,
+          "descripcion": "Employs grammar properly in classroom activities when expressing sentences in oral and written language.",
+          "instrumento": null
+        }
+      ]
+    }
+  },
+  "4th Grade": {
+    "unidad_1": {
+      "unidad": 1,
+      "descripcion": "Special Days",
+      "corte": 1,
+      "indicadores": [
+        {
+          "orden": 1,
+          "descripcion": "Recognizes months of the year and ordinal numbers through listening and reading activities.",
+          "instrumento": null
+        },
+        {
+          "orden": 2,
+          "descripcion": "Uses months of the year and ordinal numbers to describe special days and celebrations orally and written form.",
+          "instrumento": null
+        },
+        {
+          "orden": 3,
+          "descripcion": "Uses WH-questions to ask and answer about birthdays and special days in short oral interviews.",
+          "instrumento": null
+        },
+        {
+          "orden": 4,
+          "descripcion": "Uses time expressions and days of the week in conversations about festivals and celebrations in the community.",
+          "instrumento": null
+        }
+      ]
+    },
+    "unidad_2": {
+      "unidad": 2,
+      "descripcion": "Clothing and Weather",
+      "corte": 1,
+      "indicadores": [
+        {
+          "orden": 1,
+          "descripcion": "Uses clothing and footwear vocabulary to ask and answer questions about what someone is wearing.",
+          "instrumento": null
+        },
+        {
+          "orden": 2,
+          "descripcion": "Describes weather conditions and appropriate clothing using visual support and oral language in classroom activities.",
+          "instrumento": null
+        },
+        {
+          "orden": 3,
+          "descripcion": "Demonstrates understanding of short texts or stories by answering oral and written questions",
+          "instrumento": null
+        },
+        {
+          "orden": 4,
+          "descripcion": "Uses the conjunction 'so' to express results appropriately when joining written sentences",
+          "instrumento": null
+        }
+      ]
+    },
+    "unidad_3": {
+      "unidad": 3,
+      "descripcion": "Leisure Time",
+      "corte": 1,
+      "indicadores": [
+        {
+          "orden": 1,
+          "descripcion": "Identifies actions action verbs and activities in progress from short oral and written texts.",
+          "instrumento": null
+        },
+        {
+          "orden": 2,
+          "descripcion": "Describes what people are doing in pictures using present continuous sentences with visual support.",
+          "instrumento": null
+        },
+        {
+          "orden": 3,
+          "descripcion": "Uses present progressive to describe pictures or scenes in short oral and written forms",
+          "instrumento": null
+        },
+        {
+          "orden": 4,
+          "descripcion": "Express people’s activities applying correct word order and temporal expressions in short paragraphs",
+          "instrumento": null
+        }
+      ]
+    },
+    "unidad_4": {
+      "unidad": 4,
+      "descripcion": "On Vacations",
+      "corte": 2,
+      "indicadores": [
+        {
+          "orden": 1,
+          "descripcion": "Identifies vocabulary about the beach through audios, visual aids, and written.",
+          "instrumento": null
+        },
+        {
+          "orden": 2,
+          "descripcion": "Describes beach activities and scenes using present continuous and plural pronouns in oral and written forms.",
+          "instrumento": null
+        },
+        {
+          "orden": 3,
+          "descripcion": "Participates in conversations about vacation activities by asking and answering questions about what people are doing at the beach.",
+          "instrumento": null
+        },
+        {
+          "orden": 4,
+          "descripcion": "Uses present continuous and descriptive vocabulary to write short paragraphs about vacation.",
+          "instrumento": null
+        }
+      ]
+    },
+    "unidad_5": {
+      "unidad": 5,
+      "descripcion": "Free Time",
+      "corte": 2,
+      "indicadores": [
+        {
+          "orden": 1,
+          "descripcion": "Identifies vocabulary related to free time activities through visual, auditory, and written resources.",
+          "instrumento": null
+        },
+        {
+          "orden": 2,
+          "descripcion": "Uses present continuous to describe activities and actions in progress in oral and written sentences.",
+          "instrumento": null
+        },
+        {
+          "orden": 3,
+          "descripcion": "Asks and answers questions about free time activities using present continuous structures.",
+          "instrumento": null
+        },
+        {
+          "orden": 4,
+          "descripcion": "Produces short descriptions about free time activities using appropriate vocabulary and grammatical structures.",
+          "instrumento": null
+        }
+      ]
+    },
+    "unidad_6": {
+      "unidad": 6,
+      "descripcion": "Taking Care",
+      "corte": 3,
+      "indicadores": [
+        {
+          "orden": 1,
+          "descripcion": "Identifies vocabulary related to taking care of oneself and others through visual and auditory resources.",
+          "instrumento": null
+        },
+        {
+          "orden": 2,
+          "descripcion": "Uses vocabulary and simple grammatical structures to describe actions related to taking care in oral and written activities.",
+          "instrumento": null
+        },
+        {
+          "orden": 3,
+          "descripcion": "Recognizes key information in short listening and reading texts related to taking care.",
+          "instrumento": null
+        },
+        {
+          "orden": 4,
+          "descripcion": "Expresses ideas about taking care using appropriate vocabulary and simple sentences.",
+          "instrumento": null
+        }
+      ]
+    },
+    "unidad_7": {
+      "unidad": 7,
+      "descripcion": "At the Restaurant",
+      "corte": 3,
+      "indicadores": [
+        {
+          "orden": 1,
+          "descripcion": "Uses food vocabulary to ask and answer questions during oral interaction activities.",
+          "instrumento": null
+        },
+        {
+          "orden": 2,
+          "descripcion": "Expresses food vocabulary in sentences and short passages in written form.",
+          "instrumento": null
+        },
+        {
+          "orden": 3,
+          "descripcion": "Identifies food vocabulary in short listening and reading texts within communicative settings.",
+          "instrumento": null
+        }
+      ]
+    },
+    "unidad_8": {
+      "unidad": 8,
+      "descripcion": "The Concert",
+      "corte": 4,
+      "indicadores": [
+        {
+          "orden": 1,
+          "descripcion": "Expresses information about party preparations in oral and written activities.",
+          "instrumento": null
+        },
+        {
+          "orden": 2,
+          "descripcion": "Identifies main ideas and specific information from short texts and audios about cultural celebrations and party activities.",
+          "instrumento": null
+        },
+        {
+          "orden": 3,
+          "descripcion": "Describes facial features and body parts using appropriate vocabulary when talking about concert characters or participants.",
+          "instrumento": null
+        },
+        {
+          "orden": 4,
+          "descripcion": "Uses culturally appropriate language and expressions when discussing different music traditions and celebrations.",
+          "instrumento": null
+        }
+      ]
+    },
+    "unidad_9": {
+      "unidad": 9,
+      "descripcion": "The Time",
+      "corte": 4,
+      "indicadores": [
+        {
+          "orden": 1,
+          "descripcion": "Uses time expressions about time and daily routines when listening songs and short recordings.",
+          "instrumento": null
+        },
+        {
+          "orden": 2,
+          "descripcion": "Uses simple, accurate patterns such as What time is it? and It’s… o’clock when talking about the time and routines.",
+          "instrumento": null
+        },
+        {
+          "orden": 3,
+          "descripcion": "Identifies the times of the day when reading short stories about daily routines.",
+          "instrumento": null
+        },
+        {
+          "orden": 4,
+          "descripcion": "Expresses shorts descriptions of their daily routine using time expressions in sentences and short texts.",
+          "instrumento": null
+        }
+      ]
+    }
+  }
+}

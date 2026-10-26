@@ -29,6 +29,18 @@ import SelectChip from "./SelectChip.svelte";
   const isAndroid = /Android/i.test(navigator.userAgent);
   let expandedIndicador = $state<number | null>(null);
   let accordionOpen = $state<Set<number>>(new Set());
+  let unitsOpen = $state<Set<number>>(new Set());
+
+  /** Agrupa indicadores por su unidad curricular. */
+  let groupedIndicadores = $derived.by(() => {
+    const groups: Record<number, Indicador[]> = {};
+    indicadores.forEach(ind => {
+      const u = ind.unidadNumero || 0;
+      if (!groups[u]) groups[u] = [];
+      groups[u].push(ind);
+    });
+    return groups;
+  });
 
   let filteredActiveIndicadores = $derived(indicadores.filter(i => i.activo));
   let activeCount = $derived(filteredActiveIndicadores.length);
@@ -476,72 +488,109 @@ import SelectChip from "./SelectChip.svelte";
 
       {#if isMobile}
         <div class="accordion-container">
-            {#each indicadores as ind (ind.id)}
-              {@const expanded = accordionOpen.has(ind.id)}
-              {@const est = etiquetaEstado(ind)}
-              <div id="indicador-{ind.id}" class="accordion-item" class:active={ind.activo} class:inactive={!ind.activo} class:expanded>
-                <div class="accordion-header" onclick={() => { const next = new Set(accordionOpen); if (next.has(ind.id)) next.delete(ind.id); else next.add(ind.id); accordionOpen = next; }}>
-                  <div class="accordion-header-left">
-                    <span title={est.title} style="display: inline-flex; align-items: center; padding: 0.1rem 0.35rem; border-radius: 999px; background: {est.fondo}; color: {est.color}; font-size: 0.6rem; font-weight: 700; white-space: nowrap; flex-shrink: 0;">{est.texto}</span>
-                    <div class="indicador-badge" class:active={ind.activo} class:inactive={!ind.activo}>{ind.orden}</div>
-                    <span>{ind.descripcion || t('ev.indicadorN', { n: ind.orden })}</span>
+            {#each Object.entries(groupedIndicadores) as [uNum, inds] (uNum)}
+              {@const unitId = Number(uNum)}
+              {@const isOpen = unitsOpen.has(unitId)}
+              <div class="unit-group" class:expanded={isOpen}>
+                <div class="unit-header" onclick={() => {
+                  const next = new Set(unitsOpen);
+                  if (next.has(unitId)) next.delete(unitId); else next.add(unitId);
+                  unitsOpen = next;
+                }}>
+                  <div class="unit-header-left">
+                    <span class="unit-badge">Unidad {unitId}</span>
+                    <span class="unit-name">{inds[0]?.descripcion || 'Unidad ' + unitId}</span>
                   </div>
-                  <div class="accordion-header-right">
-                    <span class="status-tag" class:qualitative={isQualitative} class:quantitative={!isQualitative}>{isQualitative ? t('ev.cualitativo') : puntosDe(ind) + ' pts'}</span>
-                    <span class="accordion-chevron" class:open={expanded} aria-hidden="true">{@html ICONO.chevron}</span>
-                  </div>
+                  <span class="accordion-chevron" class:open={isOpen} aria-hidden="true">{@html ICONO.chevron}</span>
                 </div>
-                {#if expanded}
-                  <div class="accordion-body">
-                    <!-- Descripción del INDICADOR. Antes solo existía en la vista
-                         split de escritorio, así que en móvil no había forma de
-                         editarla al desplegar. -->
-                    <div class="criterio-row" style="margin-bottom:0.45rem;">
-                      <span class="criterio-label">{t('ev.etiqueta.indicador')}</span>
-                      <input
-                        type="text"
-                        value={ind.descripcion}
-                        oninput={(e) => handleUpdateIndicadorDesc(ind.id, (e.target as HTMLInputElement).value)}
-                        placeholder={t('ev.ph.indicador')}
-                        class="criterio-input"
-                        style="font-weight:600;" />
-                    </div>
-                    {#each ind.criterios as crit (crit.id)}
-                      <div class="criterio-row">
-                        <span class="criterio-label">Crit. {crit.orden}</span>
-                        <input type="text" value={crit.descripcion} oninput={(e) => handleUpdateCriterio(ind.id, crit.id, "descripcion", (e.target as HTMLInputElement).value)} placeholder={t('ev.ph.descripcion')} class="criterio-input" />
-                        <!-- En cualitativo el puntaje no interviene (el peso por
-                             criterio es fijo 7/7/6 = 20), asi que se oculta en vez
-                             de mostrarse deshabilitado. -->
-                        {#if !isQualitative}
-                          <div class="criterio-score">
-                            <input type="number" value={crit.puntajeMaximo} oninput={(e) => handleUpdateCriterio(ind.id, crit.id, "puntajeMaximo", Number((e.target as HTMLInputElement).value))} class="criterio-puntaje" />
-                            <span class="criterio-pts">pts</span>
+                {#if isOpen}
+                  <div class="unit-content">
+                    {#each inds as ind (ind.id)}
+                      {@const expanded = accordionOpen.has(ind.id)}
+                      {@const est = etiquetaEstado(ind)}
+                      <div id="indicador-{ind.id}" class="accordion-item" class:active={ind.activo} class:inactive={!ind.activo} class:expanded>
+                        <div class="accordion-header" onclick={() => { const next = new Set(accordionOpen); if (next.has(ind.id)) next.delete(ind.id); else next.add(ind.id); accordionOpen = next; }}>
+                          <div class="accordion-header-left">
+                            <span title={est.title} style="display: inline-flex; align-items: center; padding: 0.1rem 0.35rem; border-radius: 999px; background: {est.fondo}; color: {est.color}; font-size: 0.6rem; font-weight: 700; white-space: nowrap; flex-shrink: 0;">{est.texto}</span>
+                            <div class="indicador-badge" class:active={ind.activo} class:inactive={!ind.activo}>{ind.orden}</div>
+                            <span>{ind.descripcion || t('ev.indicadorN', { n: ind.orden })}</span>
+                          </div>
+                          <div class="accordion-header-right">
+                            <span class="status-tag" class:qualitative={isQualitative} class:quantitative={!isQualitative}>{isQualitative ? t('ev.cualitativo') : puntosDe(ind) + ' pts'}</span>
+                            <span class="accordion-chevron" class:open={expanded} aria-hidden="true">{@html ICONO.chevron}</span>
+                          </div>
+                        </div>
+                        {#if expanded}
+                          <div class="accordion-body">
+                            <div class="criterio-row" style="margin-bottom:0.45rem;">
+                              <span class="criterio-label">{t('ev.etiqueta.indicador')}</span>
+                              <input
+                                type="text"
+                                value={ind.descripcion}
+                                oninput={(e) => handleUpdateIndicadorDesc(ind.id, (e.target as HTMLInputElement).value)}
+                                placeholder={t('ev.ph.indicador')}
+                                class="criterio-input"
+                                style="font-weight:600;" />
+                            </div>
+                            {#each ind.criterios as crit (crit.id)}
+                              <div class="criterio-row">
+                                <span class="criterio-label">Crit. {crit.orden}</span>
+                                <input type="text" value={crit.descripcion} oninput={(e) => handleUpdateCriterio(ind.id, crit.id, "descripcion", (e.target as HTMLInputElement).value)} placeholder={t('ev.ph.descripcion')} class="criterio-input" />
+                                {#if !isQualitative}
+                                  <div class="criterio-score">
+                                    <input type="number" value={crit.puntajeMaximo} oninput={(e) => handleUpdateCriterio(ind.id, crit.id, "puntajeMaximo", Number((e.target as HTMLInputElement).value))} class="criterio-puntaje" />
+                                    <span class="criterio-pts">pts</span>
+                                  </div>
+                                {/if}
+                              </div>
+                            {/each}
                           </div>
                         {/if}
                       </div>
                     {/each}
                   </div>
-                {/if}
-              </div>
-            {/each}
-          </div>
+                </div>
+              {/each}
+            </div>
+        {:else}
+        {:else}
+        {:else}
         {:else}
           {@const selected = indicadores.find(i => i.id === expandedIndicador) || indicadores[0] || null}
           <div class="split-layout">
             <div class="split-list">
-              {#each indicadores as ind (ind.id)}
-                {@const est = etiquetaEstado(ind)}
-                <div id="indicador-{ind.id}" class="split-item" class:active={ind.activo} class:inactive={!ind.activo} class:selected={expandedIndicador === ind.id} onclick={() => expandedIndicador = ind.id}>
-                  <div class="split-item-row">
-                    <span title={est.title} style="display: inline-flex; align-items: center; padding: 0.1rem 0.4rem; border-radius: 999px; background: {est.fondo}; color: {est.color}; font-size: 0.62rem; font-weight: 700; white-space: nowrap; flex-shrink: 0;">{est.texto}</span>
-                    <div class="indicador-badge" class:active={ind.activo} class:inactive={!ind.activo}>{ind.orden}</div>
-                    <span class="split-item-desc">{ind.descripcion || t('ev.indicadorN', { n: ind.orden })}</span>
-                    <span class="status-tag" class:qualitative={isQualitative} class:quantitative={!isQualitative}>{isQualitative ? t('ev.cualitativo') : puntosDe(ind) + ' pts'}</span>
+              {#each Object.entries(groupedIndicadores) as [uNum, inds] (uNum)}
+                {@const unitId = Number(uNum)}
+                {@const isOpen = unitsOpen.has(unitId)}
+                <div class="unit-group" class:expanded={isOpen}>
+                  <div class="unit-header" onclick={() => {
+                    const next = new Set(unitsOpen);
+                    if (next.has(unitId)) next.delete(unitId); else next.add(unitId);
+                    unitsOpen = next;
+                  }}>
+                    <div class="unit-header-left">
+                      <span class="unit-badge">Unidad {unitId}</span>
+                      <span class="unit-name">{inds[0]?.descripcion || 'Unidad ' + unitId}</span>
+                    </div>
+                    <span class="accordion-chevron" class:open={isOpen} aria-hidden="true">{@html ICONO.chevron}</span>
                   </div>
-                </div>
-              {/each}
-            </div>
+                  {#if isOpen}
+                    <div class="unit-content">
+                      {#each inds as ind (ind.id)}
+                        {@const est = etiquetaEstado(ind)}
+                        <div id="indicador-{ind.id}" class="split-item" class:active={ind.activo} class:inactive={!ind.activo} class:selected={expandedIndicador === ind.id} onclick={() => expandedIndicador = ind.id}>
+                          <div class="split-item-row">
+                            <span title={est.title} style="display: inline-flex; align-items: center; padding: 0.1rem 0.4rem; border-radius: 999px; background: {est.fondo}; color: {est.color}; font-size: 0.62rem; font-weight: 700; white-space: nowrap; flex-shrink: 0;">{est.texto}</span>
+                            <div class="indicador-badge" class:active={ind.activo} class:inactive={!ind.activo}>{ind.orden}</div>
+                            <span class="split-item-desc">{ind.descripcion || t('ev.indicadorN', { n: ind.orden })}</span>
+                            <span class="status-tag" class:qualitative={isQualitative} class:quantitative={!isQualitative}>{isQualitative ? t('ev.cualitativo') : puntosDe(ind) + ' pts'}</span>
+                          </div>
+                        </div>
+                      {/each}
+                    </div>
+                  {/if}
+                {/each}
+              </div>
             <div class="split-detail">
               {#if selected}
                 {@const estSel = etiquetaEstado(selected)}
