@@ -854,6 +854,8 @@ import FilterSelect from "./FilterSelect.svelte";
     padding: 0.35rem !important;
     margin-bottom: 0.6rem !important;
   }
+  /* Solo la versión de escritorio (SelectChip) va en una fila sin wrap: en
+     móvil usamos FiltroRail (rejilla) y no este contenedor. */
   :global(.sticky-filters .filters-row) {
     display: flex !important;
     flex-wrap: nowrap !important;
@@ -887,7 +889,18 @@ import FilterSelect from "./FilterSelect.svelte";
   :global(.ev-score-pill span) {
     color: var(--text-muted, #64748b);
   }
-  @media (max-width: 640px) {
+
+  /* ── Móvil/Android: FiltroRail (rejilla) ─────────────────────────────── */
+  /* Los SelectChip del escritorio se convierten en FilterSelect → SelectMac
+     (popover propio) en Android: mismo ancho, mismo alto, mismo espaciado. */
+  :global(.ev-sticky-mobile .filters-row) {
+    display: none;
+  }
+  :global(.ev-sticky-mobile .filtro-rail) {
+    margin-bottom: 0.3rem;
+  }
+
+  @media (max-width: 768px) {
     :global(.sticky-filters) {
       padding: 0.3rem !important;
       margin-bottom: 0.1rem !important;
