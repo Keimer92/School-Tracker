@@ -28,7 +28,7 @@
   },
   "unidad_2": {
     "unidad": 2,
-    "descripcion": "My Toys",
+    "descripcion": "Toys",
     "corte": 1,
     "indicadores": [
       {
@@ -156,7 +156,7 @@
       },
       {
         "orden": 4,
-        "descripcion": "Uses prepositions of place to Ask and answer questions about the position of objects, animals and people in oral play activities",
+        "descripcion": "Uses prepositions of place to ask and answer questions about the position of objects, animals and people in oral play activities",
         "instrumento": null
       }
     ]
@@ -178,7 +178,12 @@
       },
       {
         "orden": 3,
-        "descripcion": "Uses nouns in singular and plural form to talk about the farm, animals and fruit in different communicative contexts",
+        "descripcion": "Uses appropriate structure to answer and ask questions about animals and fruits when intercating with peers and teachers.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
+        "descripcion": "Uses plural and singular nouns to ask and asnwers questions about animals and fruits.",
         "instrumento": null
       }
     ]
@@ -190,11 +195,21 @@
     "indicadores": [
       {
         "orden": 1,
-        "descripcion": "Uses plural nouns related to vocabulary when describing their surroundings.",
+        "descripcion": "Identifies vocabulary about countryside in playful oral activities.",
         "instrumento": null
       },
       {
         "orden": 2,
+        "descripcion": "Expresses short simple sentences about animals in the countryside in oral ways.",
+        "instrumento": null
+      },
+      {
+        "orden": 3,
+        "descripcion": "Uses plural nouns related to vocabulary when describing their surroundings.",
+        "instrumento": null
+      },
+      {
+        "orden": 4,
         "descripcion": "Uses the verb Be to answer Yes/No questions about familiar topics in oral activities",
         "instrumento": null
       }
