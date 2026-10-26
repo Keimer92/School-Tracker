@@ -464,6 +464,11 @@ import SelectChip from "./SelectChip.svelte";
   async function openStudentStats(student: StudentSearchItem) {
     if (!student.id) return;
     const request = ++studentStatsRequest;
+    // Cierra el teclado ANTES de abrir el modal: al cambiar el foco a un
+    // elemento que no es el input, Android sigue mostrando el teclado sobre
+    // el modal (el input se monta en el mismo documento y el foco no se
+    // pierde solo al limpiar el valor).
+    (document.activeElement as HTMLElement | null)?.blur?.();
     studentSearchFocused = false;
     studentSearchQuery = '';
     studentStats = null;
@@ -485,10 +490,14 @@ import SelectChip from "./SelectChip.svelte";
   function handleStudentSearchKeydown(event: KeyboardEvent) {
     if (event.key === 'Escape') {
       studentSearchFocused = false;
+      (document.activeElement as HTMLElement | null)?.blur?.();
       return;
     }
     if (event.key === 'Enter' && studentSearchResults.length > 0) {
       event.preventDefault();
+      // Cierra el teclado antes de abrir el modal: al cambiar el foco a un
+      // elemento que no es el input, Android sigue mostrándolo sobre el modal.
+      (event.currentTarget as HTMLElement | null)?.blur?.();
       void openStudentStats(studentSearchResults[0]);
     }
   }
