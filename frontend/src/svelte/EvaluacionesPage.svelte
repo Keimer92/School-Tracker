@@ -6,7 +6,6 @@
   import FilterContainer from "./FilterContainer.svelte";
   import FilterGroup from "./FilterGroup.svelte";
 import SelectChip from "./SelectChip.svelte";
-  import FilterActions from "./FilterActions.svelte";
   import { t } from "../lib/i18n.svelte";
 
   interface Criterio { id: number; orden: number; descripcion: string; puntajeMaximo: number; }
@@ -235,9 +234,9 @@ import SelectChip from "./SelectChip.svelte";
       if (requestVersion !== configLoadVersion) return;
       curriculumDataForSelection = await loadCurriculumForSelection(request.grado, request.asignatura);
       if (requestVersion !== configLoadVersion) return;
-      const curriculumIndicators = Object.values(curriculumDataForSelection || {})
-        .filter(unit => Number(unit.corte) === numeroCorte())
-        .reduce((total, unit) => total + unit.indicadores.length, 0);
+      const corteNum = cortes.findIndex(c => c.id === request.corte) + 1;
+      const officialEntries = curriculumEntries(corteNum);
+      const curriculumIndicators = officialEntries.length;
       if (curriculumIndicators > loadedIndicators.length) {
         const added = await bridge.invoke<boolean>("ensure_evaluation_indicator_count", {
           gradoId: request.grado,
@@ -259,20 +258,39 @@ import SelectChip from "./SelectChip.svelte";
           if (requestVersion !== configLoadVersion) return;
         }
       }
-      indicadores = loadedIndicators;
-      configBaseline = snapshotConfig(indicadores);
+      const synchronizedIndicators = loadedIndicators.map(indicator => {
+        const official = officialEntries[indicator.orden - 1];
+        if (!official) return indicator;
+        return {
+          ...indicator,
+          descripcion: official.descripcion.trim() ? official.descripcion : indicator.descripcion,
+          unidadNumero: official.unidadNumero > 0 ? official.unidadNumero : indicator.unidadNumero,
+        };
+      });
+      for (let index = 0; index < synchronizedIndicators.length; index++) {
+        if (requestVersion !== configLoadVersion) return;
+        const current = loadedIndicators[index];
+        const synchronized = synchronizedIndicators[index];
+        if (current.descripcion === synchronized.descripcion
+          && current.unidadNumero === synchronized.unidadNumero) continue;
+        await bridge.invoke("update_indicador", {
+          id: current.id,
+          descripcion: synchronized.descripcion,
+          activo: current.activo,
+          unidadNumero: synchronized.unidadNumero,
+        });
+      }
+      if (synchronizedIndicators.some((indicator, index) =>
+        indicator.descripcion !== loadedIndicators[index].descripcion
+        || indicator.unidadNumero !== loadedIndicators[index].unidadNumero
+      )) {
+        onDataChange("indicador");
+      }
+      indicadores = synchronizedIndicators;
+      configBaseline = snapshotConfig(synchronizedIndicators);
       comboCargado = combo;
       expandedIndicador = indicadores[0]?.id ?? null;
       accordionOpen = new Set();
-      const needsCurriculumImport = indicadores.length === 0
-        || indicadores.every(ind => !ind.unidadNumero)
-        || indicadores.some(ind => !ind.descripcion.trim() || !ind.unidadNumero);
-      if (needsCurriculumImport && await completeMissingCurriculumFields() && requestVersion === configLoadVersion && await handleSaveConfig(true)) {
-        await bridge.emit("show-toast", {
-          message: "Official curriculum mesh imported automatically",
-          type: "success"
-        });
-      }
       unitsOpen = new Set(indicadores.map(ind => ind.unidadNumero || 0));
     } catch (error) {
       if (requestVersion === configLoadVersion) {
@@ -301,8 +319,8 @@ import SelectChip from "./SelectChip.svelte";
   }
 
   /** Número de corte (1..4) a partir del id seleccionado. */
-  function numeroCorte(): number {
-    const idx = cortes.findIndex(c => c.id === selectedCorte);
+  function numeroCorte(corteId = selectedCorte): number {
+    const idx = cortes.findIndex(c => c.id === corteId);
     return idx >= 0 ? idx + 1 : 0;
   }
 
@@ -321,50 +339,32 @@ import SelectChip from "./SelectChip.svelte";
     return load ? await load() as CurriculumGrade : null;
   }
 
+  function curriculumEntries(corteNum = numeroCorte()) {
+    return Object.values(curriculumDataForSelection || {})
+      .filter(unit => Number(unit.corte) === corteNum)
+      .sort((a, b) => Number(a.unidad) - Number(b.unidad))
+      .flatMap(unit => [...unit.indicadores]
+        .sort((a, b) => Number(a.orden) - Number(b.orden))
+        .map(indicator => ({
+          ...indicator,
+          unidadNumero: Number(unit.unidad),
+        })));
+  }
+
+  function hasOfficialCurriculum(indicator: Indicador): boolean {
+    const official = curriculumEntries()[indicator.orden - 1];
+    return Boolean(official?.descripcion.trim() && official.unidadNumero > 0);
+  }
+
   function nombreUnidadCurricular(unitNumber: number, inds: Indicador[]): string {
     const unit = Object.values(curriculumDataForSelection || {}).find(entry =>
       Number(entry.unidad) === unitNumber && Number(entry.corte) === numeroCorte()
-    ) as { descripcion?: string } | undefined;
+    );
     return unit?.descripcion?.trim() || inds[0]?.descripcion || `Unit ${unitNumber}`;
   }
 
-  async function completeMissingCurriculumFields(): Promise<boolean> {
-    const data = curriculumDataForSelection;
-    if (!data) {
-      return false;
-    }
-    const corteNum = numeroCorte();
-
-    const unidades = Object.values(data)
-      .filter(u => Number(u.corte) === corteNum)
-      .sort((a, b) => Number(a.unidad) - Number(b.unidad));
-    const dbInds = [...indicadores].sort((a, b) => a.orden - b.orden);
-    let cursor = 0;
-    const nuevos = indicadores.map(i => ({ ...i }));
-    for (const u of unidades) {
-      for (const ind of [...u.indicadores].sort((a, b) => Number(a.orden) - Number(b.orden))) {
-        if (cursor >= dbInds.length) break;
-        const target = nuevos.find(x => x.id === dbInds[cursor].id);
-        if (target) {
-          if (!target.descripcion.trim()) {
-            target.descripcion = ind.descripcion || target.descripcion;
-          }
-          if (!target.instrumento) {
-            target.instrumento = ind.instrumento || target.instrumento;
-          }
-          if (!target.unidadNumero) {
-            target.unidadNumero = u.unidad;
-          }
-        }
-        cursor++;
-      }
-    }
-    indicadores = nuevos;
-    return dbInds.length > 0 && unidades.length > 0;
-  }
-
   function handleUpdateIndicadorDesc(id: number, desc: string) {
-    indicadores = indicadores.map(i => i.id === id ? { ...i, descripcion: desc } : i);
+    indicadores = indicadores.map(i => i.id === id && !hasOfficialCurriculum(i) ? { ...i, descripcion: desc } : i);
   }
 
   /**
@@ -605,6 +605,8 @@ import SelectChip from "./SelectChip.svelte";
                                 type="text"
                                 value={ind.descripcion}
                                 oninput={(e) => handleUpdateIndicadorDesc(ind.id, (e.target as HTMLInputElement).value)}
+                                disabled={hasOfficialCurriculum(ind)}
+                                title={hasOfficialCurriculum(ind) ? "Managed by the official curriculum" : undefined}
                                 placeholder={t('ev.ph.indicador')}
                                 class="criterio-input"
                                 style="font-weight:600;" />
@@ -678,7 +680,14 @@ import SelectChip from "./SelectChip.svelte";
                     <span style="font-size: 0.62rem; color: var(--text-muted);">{t('ev.soloLectura')}</span>
                   </div>
                 </div>
-                <input type="text" value={selected.descripcion} oninput={(e) => handleUpdateIndicadorDesc(selected.id, (e.target as HTMLInputElement).value)} placeholder={t('ev.ph.indicador')} class="split-detail-desc" />
+                <input
+                  type="text"
+                  value={selected.descripcion}
+                  oninput={(e) => handleUpdateIndicadorDesc(selected.id, (e.target as HTMLInputElement).value)}
+                  disabled={hasOfficialCurriculum(selected)}
+                  title={hasOfficialCurriculum(selected) ? "Managed by the official curriculum" : undefined}
+                  placeholder={t('ev.ph.indicador')}
+                  class="split-detail-desc" />
                 <div class="split-detail-criterios">
                   {#each selected.criterios as crit (crit.id)}
                     <div class="criterio-row">
