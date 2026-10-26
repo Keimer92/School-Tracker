@@ -94,6 +94,7 @@ CREATE TABLE IF NOT EXISTS indicador (
     descripcion TEXT DEFAULT '',
     activo INTEGER DEFAULT 1,
     instrumento TEXT NOT NULL DEFAULT 'general',
+    unidad_numero INTEGER,
     updated_at TEXT DEFAULT (datetime('now')),
     device_id TEXT
 );

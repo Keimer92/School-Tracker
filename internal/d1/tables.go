@@ -91,7 +91,7 @@ var ColumnasPorTabla = map[string][]string{
 	"grado_asignatura":                 {"grado_id", "asignatura_id", "updated_at"},
 	"colegio_asignatura":               {"colegio_id", "asignatura_id", "updated_at"},
 	"colegio_grado":                    {"colegio_id", "grado_id", "activo", "cualitativo", "updated_at"},
-	"indicador":                        {"id", "grado_id", "asignatura_id", "corte_evaluativo_id", "ano_lectivo_id", "orden", "descripcion", "activo", "instrumento", "updated_at"},
+	"indicador":                        {"id", "grado_id", "asignatura_id", "corte_evaluativo_id", "ano_lectivo_id", "orden", "descripcion", "activo", "instrumento", "unidad_numero", "updated_at"},
 	"criterio":                         {"id", "indicador_id", "orden", "descripcion", "puntaje_maximo", "updated_at"},
 	"indicador_colegio_seccion_activo": {"colegio_id", "seccion_id", "indicador_id", "activo", "updated_at"},
 	"estudiante":                       {"id", "nombre", "codigo", "sexo", "ano_lectivo_id", "grado_id", "seccion_id", "colegio_id", "foto", "updated_at"},

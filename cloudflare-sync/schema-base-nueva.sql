@@ -151,7 +151,7 @@ CREATE TABLE indicador (
     activo INTEGER DEFAULT 1,
     updated_at TEXT DEFAULT (datetime('now')),
     device_id TEXT
-, instrumento TEXT NOT NULL DEFAULT 'general', sk TEXT, ano_lectivo_id INTEGER DEFAULT 0, plantilla_id INTEGER);
+, instrumento TEXT NOT NULL DEFAULT 'general', unidad_numero INTEGER, sk TEXT, ano_lectivo_id INTEGER DEFAULT 0, plantilla_id INTEGER);
 
 CREATE TABLE indicador_colegio_seccion_activo (colegio_id INTEGER NOT NULL, seccion_id INTEGER NOT NULL, indicador_id INTEGER NOT NULL, activo INTEGER NOT NULL DEFAULT 0, updated_at TEXT, sk TEXT, device_id TEXT, PRIMARY KEY (colegio_id, seccion_id, indicador_id));
 

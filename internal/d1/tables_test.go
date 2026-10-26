@@ -73,6 +73,7 @@ func TestColumnasPorTablaCubrenTodasLasTablas(t *testing.T) {
 			t.Errorf("la tabla %q no tiene columnas declaradas", tabla)
 			continue
 		}
+
 		if len(cols) == 0 {
 			t.Errorf("la tabla %q no tiene columnas", tabla)
 		}
@@ -90,6 +91,15 @@ func TestColumnasPorTablaCubrenTodasLasTablas(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestIndicadorSyncIncludesCurriculumUnit(t *testing.T) {
+	for _, col := range d1.ColumnasPorTabla["indicador"] {
+		if col == "unidad_numero" {
+			return
+		}
+	}
+	t.Fatal("indicador sync columns must include unidad_numero to preserve curriculum assignments")
 }
 
 func TestClavesDeNegocio(t *testing.T) {

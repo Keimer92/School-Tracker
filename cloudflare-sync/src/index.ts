@@ -110,7 +110,7 @@ const TABLES: Record<string, { pk: string[]; cols: string[] }> = {
   },
   indicador: {
     pk: ['id'],
-    cols: ['id', 'grado_id', 'asignatura_id', 'corte_evaluativo_id', 'ano_lectivo_id', 'orden', 'descripcion', 'activo', 'instrumento', 'updated_at'],
+    cols: ['id', 'grado_id', 'asignatura_id', 'corte_evaluativo_id', 'ano_lectivo_id', 'orden', 'descripcion', 'activo', 'instrumento', 'unidad_numero', 'updated_at'],
   },
   criterio: {
     pk: ['id'],
@@ -225,7 +225,7 @@ async function ensureSchema(env: Env): Promise<void> {
     `CREATE TABLE IF NOT EXISTS grado_asignatura (grado_id INTEGER NOT NULL, asignatura_id INTEGER NOT NULL, updated_at TEXT, PRIMARY KEY (grado_id, asignatura_id))`,
     `CREATE TABLE IF NOT EXISTS colegio_asignatura (colegio_id INTEGER NOT NULL, asignatura_id INTEGER NOT NULL, updated_at TEXT, PRIMARY KEY (colegio_id, asignatura_id))`,
     `CREATE TABLE IF NOT EXISTS colegio_grado (colegio_id INTEGER NOT NULL, grado_id INTEGER NOT NULL, activo INTEGER DEFAULT 1, cualitativo INTEGER DEFAULT 0, updated_at TEXT, PRIMARY KEY (colegio_id, grado_id))`,
-    `CREATE TABLE IF NOT EXISTS indicador (id INTEGER PRIMARY KEY AUTOINCREMENT, grado_id INTEGER, asignatura_id INTEGER, corte_evaluativo_id INTEGER, ano_lectivo_id INTEGER DEFAULT 0, orden INTEGER, descripcion TEXT DEFAULT '', activo INTEGER DEFAULT 1, instrumento TEXT, updated_at TEXT)`,
+    `CREATE TABLE IF NOT EXISTS indicador (id INTEGER PRIMARY KEY AUTOINCREMENT, grado_id INTEGER, asignatura_id INTEGER, corte_evaluativo_id INTEGER, ano_lectivo_id INTEGER DEFAULT 0, orden INTEGER, descripcion TEXT DEFAULT '', activo INTEGER DEFAULT 1, instrumento TEXT, unidad_numero INTEGER, updated_at TEXT)`,
     `CREATE TABLE IF NOT EXISTS criterio (id INTEGER PRIMARY KEY AUTOINCREMENT, indicador_id INTEGER NOT NULL, orden INTEGER NOT NULL, descripcion TEXT DEFAULT '', puntaje_maximo INTEGER NOT NULL, updated_at TEXT, UNIQUE(indicador_id, orden))`,
     `CREATE TABLE IF NOT EXISTS estudiante (id INTEGER PRIMARY KEY AUTOINCREMENT, nombre TEXT, codigo TEXT, sexo TEXT, ano_lectivo_id INTEGER, grado_id INTEGER, seccion_id INTEGER, colegio_id INTEGER, foto TEXT, updated_at TEXT)`,
     `CREATE TABLE IF NOT EXISTS estudiante_retirado (estudiante_id INTEGER PRIMARY KEY, fecha_retiro TEXT, motivo TEXT, updated_at TEXT)`,
@@ -296,6 +296,15 @@ async function ensureSchema(env: Env): Promise<void> {
       await env.DB.exec(`INSERT OR IGNORE INTO sync_tombstone (tabla, pk, updated_at, device_id, sk)
         SELECT tabla, pk, updated_at, device_id, '' FROM sync_tombstone_old`);
       await env.DB.prepare("DROP TABLE sync_tombstone_old").run();
+    }
+  } catch { /* best effort */ }
+
+  // Migration: preserve the official curriculum unit when applying D1 pulls.
+  try {
+    const indicadorCols3 = await queryRows(env.DB, "SELECT name FROM pragma_table_info('indicador')");
+    if (indicadorCols3.length > 0 && !indicadorCols3.some((c: any) => c.name === 'unidad_numero')) {
+      await env.DB.prepare("ALTER TABLE indicador ADD COLUMN unidad_numero INTEGER").run();
+      console.log('[migration] indicador: added unidad_numero column');
     }
   } catch { /* best effort */ }
 
