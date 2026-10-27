@@ -54,12 +54,54 @@ export const ACCENT_PRESETS = [
     light: { color: "#b58900", hover: "#946f00", rgb: "181, 137, 0" },
   },
   {
-    id: "graphite",
-    label: "appearance.accent.graphite",
-    dark: { color: "#8e8e93", hover: "#a1a1a6", rgb: "142, 142, 147" },
-    light: { color: "#6e6e73", hover: "#55555a", rgb: "110, 110, 115" },
+    id: "pink",
+    label: "appearance.accent.pink",
+    dark: { color: "#ff375f", hover: "#ff6482", rgb: "255, 55, 95" },
+    light: { color: "#d70043", hover: "#b0002f", rgb: "215, 0, 67" },
   },
-] as const;
+  {
+    id: "orange",
+    label: "appearance.accent.orange",
+    dark: { color: "#ff9f0a", hover: "#ffb340", rgb: "255, 159, 10" },
+    light: { color: "#e07b00", hover: "#b86500", rgb: "224, 123, 0" },
+  },
+  {
+    id: "mint",
+    label: "appearance.accent.mint",
+    dark: { color: "#66d4cf", hover: "#40c8e0", rgb: "102, 212, 207" },
+    light: { color: "#00a896", hover: "#008577", rgb: "0, 168, 150" },
+  },
+  {
+    id: "cyan",
+    label: "appearance.accent.cyan",
+    dark: { color: "#5ac8fa", hover: "#64d2ff", rgb: "90, 200, 250" },
+    light: { color: "#0096c7", hover: "#0077b6", rgb: "0, 150, 199" },
+  },
+  {
+    id: "brown",
+    label: "appearance.accent.brown",
+    dark: { color: "#ac8e68", hover: "#c4a882", rgb: "172, 142, 104" },
+    light: { color: "#8b6f47", hover: "#6f5635", rgb: "139, 111, 71" },
+  },
+  {
+    id: "coral",
+    label: "appearance.accent.coral",
+    dark: { color: "#ff6b6b", hover: "#ff8e8e", rgb: "255, 107, 107" },
+    light: { color: "#e05252", hover: "#b83a3a", rgb: "224, 82, 82" },
+  },
+  {
+    id: "lavender",
+    label: "appearance.accent.lavender",
+    dark: { color: "#9b7bd4", hover: "#b39bdb", rgb: "155, 123, 212" },
+    light: { color: "#7c5cbf", hover: "#5f4496", rgb: "124, 92, 191" },
+  },
+  {
+    id: "slate",
+    label: "appearance.accent.slate",
+    dark: { color: "#5b7c99", hover: "#7a9cb8", rgb: "91, 124, 153" },
+    light: { color: "#465f7a", hover: "#334a60", rgb: "70, 95, 122" },
+  },
+];
 
 export type AccentId = (typeof ACCENT_PRESETS)[number]["id"];
 

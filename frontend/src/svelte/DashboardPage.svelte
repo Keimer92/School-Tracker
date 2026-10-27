@@ -755,7 +755,7 @@ import FilterSelect from "./FilterSelect.svelte";
                   <span class="search-result-code">{student.codigo}</span>
                 </span>
                 <span class="search-result-meta">
-                  {[student.sexo === 'M' ? 'M' : (student.sexo === 'F' ? 'F' : ''), colegios.find(c => c.id === student.colegioId)?.nombre, allGrados.find(g => g.id === student.gradoId)?.nombre, allSecciones.find(s => s.id === student.seccionId)?.nombre].filter(Boolean).join(' · ')}
+                  {[student.sexo === 'M' ? 'M' : (student.sexo === 'F' ? 'F' : ''), colegios.find(c => c.id === student.colegioId)?.nombre || '', allGrados.find(g => g.id === student.gradoId)?.nombre || '', allSecciones.find(s => s.id === student.seccionId)?.nombre || ''].filter(Boolean).join(' · ')}
                 </span>
                 <svg class="search-result-arrow" viewBox="0 0 16 16" aria-hidden="true">
                   <path d="M3 8h9m-3-3 3 3-3 3" />

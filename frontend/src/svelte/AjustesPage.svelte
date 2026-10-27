@@ -362,9 +362,9 @@ import { appLock } from "../lib/appLock.svelte";
             class="accent-dot"
             class:on={accentColor === preset.id}
             style="--sw-dark:{preset.dark.color}; --sw-light:{preset.light.color}"
-            aria-label={t(preset.label)}
+            aria-label={t(preset.label as any)}
             aria-pressed={accentColor === preset.id}
-            title={t(preset.label)}
+            title={t(preset.label as any)}
             onclick={() => handleAccentChange(preset.id)}
           >
             <span class="accent-dot-fill"></span>
