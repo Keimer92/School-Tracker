@@ -282,6 +282,13 @@ Reglas:
   tamaño (min-height 40px) y NO se fuerzan a 42px. Los botones dentro de
   modales mantienen su estilo de modal. Esta convención es obligatoria para que
   la fila de acciones se vea uniforme.
+
+- **Filtres en filas de 3**: en `NotasPage` los filtros (Año, Corte, Colegio,
+  Grado, Sección, Asignatura, Sexo) se organizan en filas de tres columnas para
+  un mejor uso del espacio en móvil y desktop. En `AsistenciaPage` se aplicó la
+  misma disposición (`class="filter-rows-three"`) para consistencia visual en
+  todas las páginas principales. Los filtros se adaptan automáticamente a 2
+  columnas en pantallas ≤768px y a 1 columna en ≤400px.
 - **SIN rebote en `:hover`**: en `hover` **nunca** se mueve ni se escala nada
   (`transform: translate*` / `scale()`), ni el elemento ni sus hijos. En macOS
   una tarjeta no "salta" al pasar el mouse: solo cambia el fondo, el borde o la

@@ -252,6 +252,34 @@ button.primary:hover {
   transition: all 0.2s;
 }
 
+/* Filtros en filas de 3 (usado en NotasPage y ahora también en AsistenciaPage) */
+.filter-rows-three {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.filter-rows-three .filter-select {
+  flex: 1 1 calc(33.333% - 0.5rem);
+  min-width: 120px;
+}
+
+/* Filtros en filas de 2 para móviles */
+@media (max-width: 768px) {
+  .filter-rows-three .filter-select {
+    flex: 1 1 calc(50% - 0.25rem);
+    min-width: 100px;
+  }
+}
+
+/* Filtros en fila única para muy pequeño */
+@media (max-width: 400px) {
+  .filter-rows-three .filter-select {
+    flex: 1 1 100%;
+    min-width: 100%;
+  }
+}
+
 .filter-select:hover {
   background: var(--bg-hover);
   border-color: var(--border-hover);
