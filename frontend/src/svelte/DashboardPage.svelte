@@ -755,10 +755,7 @@ import FilterSelect from "./FilterSelect.svelte";
                   <span class="search-result-code">{student.codigo}</span>
                 </span>
                 <span class="search-result-meta">
-                  {#if student.sexo}<span>{student.sexo === 'M' ? 'M' : 'F'}</span>{/if}
-                  {#if colegios.find(c => c.id === student.colegioId)}<span>{colegios.find(c => c.id === student.colegioId)?.nombre}</span>{/if}
-                  {#if allGrados.find(g => g.id === student.gradoId)}<span>{allGrados.find(g => g.id === student.gradoId)?.nombre}</span>{/if}
-                  {#if allSecciones.find(s => s.id === student.seccionId)}<span>{allSecciones.find(s => s.id === student.seccionId)?.nombre}</span>{/if}
+                  {[student.sexo === 'M' ? 'M' : (student.sexo === 'F' ? 'F' : ''), colegios.find(c => c.id === student.colegioId)?.nombre, allGrados.find(g => g.id === student.gradoId)?.nombre, allSecciones.find(s => s.id === student.seccionId)?.nombre].filter(Boolean).join(' · ')}
                 </span>
                 <svg class="search-result-arrow" viewBox="0 0 16 16" aria-hidden="true">
                   <path d="M3 8h9m-3-3 3 3-3 3" />
@@ -1946,8 +1943,7 @@ import FilterSelect from "./FilterSelect.svelte";
   .search-result-info { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 0.1rem; }
   .search-result-name { overflow: hidden; font-size: 0.8rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
   .search-result-code { color: var(--text-muted); font-size: 0.68rem; }
-  .search-result-meta { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 0.15rem; font-size: 0.55rem; color: var(--text-secondary); white-space: nowrap; max-width: 120px; min-width: 0; overflow: hidden; padding-left: 0.3rem; }
-  .search-result-meta span { display: inline-flex; align-items: center; padding: 0.06rem 0.2rem; border-radius: 999px; background: color-mix(in srgb, var(--primary-color) 8%, transparent); border: 1px solid color-mix(in srgb, var(--primary-color) 18%, transparent); white-space: nowrap; flex-shrink: 0; max-width: 60px; overflow: hidden; text-overflow: ellipsis; }
+  .search-result-meta { display: inline-block; font-size: 0.62rem; color: var(--text-secondary); white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; padding-left: 0.4rem; flex: 0 0 auto; }
   .search-result-arrow { width: 15px; height: 15px; fill: none; stroke: var(--text-muted); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   .student-search-empty { padding: 0.8rem 0.65rem; color: var(--text-secondary); font-size: 0.78rem; }
   .pending-card { }
