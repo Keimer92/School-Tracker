@@ -9,8 +9,14 @@
   import type { CategoryConfig, CategoryItem } from "./CategoryTabContent.svelte";
   import ColegioConfigModal from "./globales/ColegioConfigModal.svelte";
   import GradoConfigModal from "./globales/GradoConfigModal.svelte";
-  import AjustesPage from "./AjustesPage.svelte";
+  import DebugPage from "./ajustes/DebugPage.svelte";
+  import InfoPage from "./ajustes/InfoPage.svelte";
   import AppGeneral from "./configuracion/app/AppGeneral.svelte";
+  import AppAppearance from "./configuracion/app/AppAppearance.svelte";
+  import AppColors from "./configuracion/app/AppColors.svelte";
+  import AppLanguage from "./configuracion/app/AppLanguage.svelte";
+  import AppNotifications from "./configuracion/app/AppNotifications.svelte";
+  import AppLockSettings from "./configuracion/app/AppLockSettings.svelte";
   import EvaluacionesConfig from "./configuracion/academico/Evaluaciones.svelte";
   import NotasConfig from "./configuracion/academico/Notas.svelte";
   import PlantillasAcademicas from "./configuracion/academico/Plantillas.svelte";
@@ -51,7 +57,7 @@
 
   interface Seccion {
     id: string; label: string; icono: string; color: string; grupo: string;
-    cat?: CategoryConfig; modulo?: Component<any>; contador?: string; soloAndroid?: boolean; soloEscritorio?: boolean;
+    cat?: CategoryConfig; modulo: Component<any>; contador?: string; soloAndroid?: boolean; soloEscritorio?: boolean;
   }
   // Los grupos son claves de dominio (se usan para agrupar `s.grupo`); la
   // etiqueta visible va aparte en GRUPO_LABEL para poder traducirla.
@@ -86,29 +92,6 @@
     chevron: SVG('<path d="m9 6 6 6-6 6"/>', 16),
   };
 
-  /**
-   * Una línea que explica qué hace cada sección, bajo el título.
-   * Va en `$derived` (y no en `const`) porque lee `t()`: con un `const` se
-   * evaluaría una sola vez al importar el módulo y nunca cambiaría de idioma.
-   */
-  const DESCRIPCIONES = $derived<Record<string, string>>({
-    'ano-lectivo': t('cfg.desc.ano-lectivo'),
-    'corte': t('cfg.desc.corte'),
-    'asignaturas': t('cfg.desc.asignaturas'),
-    'colegios': t('cfg.desc.colegios'),
-    'grados': t('cfg.desc.grados'),
-    'secciones': t('cfg.desc.secciones'),
-    'notas': t('cfg.desc.notas'),
-    'plantillas': t('cfg.desc.plantillas'),
-    // Antes faltaba 'multiplicadores' y el encabezado imprimía `undefined`.
-    'multiplicadores': t('cfg.desc.multiplicadores'),
-    'evaluaciones': t('cfg.desc.evaluaciones'),
-    'general': t('cfg.desc.general'),
-    'notificaciones': t('cfg.desc.notificaciones'),
-    'debug': t('cfg.desc.debug'),
-    'info': t('cfg.desc.info'),
-  });
-
   /** Etiqueta visible de cada grupo (GRUPOS conserva la clave de dominio). */
   const GRUPO_LABEL = $derived<Record<string, string>>({
     'Académico': t('cfg.grupo.academico'),
@@ -121,11 +104,11 @@
   // Catalog modules use the section color for their accent.
   const SECCIONES = $derived<Seccion[]>([
     { id: 'general', label: t('cfg.sec.general'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación', modulo: AppGeneral, soloEscritorio: true },
-    { id: 'apariencia', label: t('cfg.sec.apariencia'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación', soloAndroid: true },
-    { id: 'colores', label: t('cfg.sec.colores'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación', soloAndroid: true },
-    { id: 'notificaciones', label: t('cfg.sec.notificaciones'), icono: 'notificaciones', color: '#fbbf24', grupo: 'Aplicación', soloAndroid: true },
-    { id: 'idioma', label: t('cfg.sec.idioma'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación', soloAndroid: true },
-    { id: 'bloqueo', label: t('cfg.sec.bloqueo'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación', soloAndroid: true },
+    { id: 'apariencia', label: t('cfg.sec.apariencia'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación', modulo: AppAppearance, soloAndroid: true },
+    { id: 'colores', label: t('cfg.sec.colores'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación', modulo: AppColors, soloAndroid: true },
+    { id: 'notificaciones', label: t('cfg.sec.notificaciones'), icono: 'notificaciones', color: '#fbbf24', grupo: 'Aplicación', modulo: AppNotifications, soloAndroid: true },
+    { id: 'idioma', label: t('cfg.sec.idioma'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación', modulo: AppLanguage, soloAndroid: true },
+    { id: 'bloqueo', label: t('cfg.sec.bloqueo'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación', modulo: AppLockSettings, soloAndroid: true },
     { id: 'evaluaciones', label: t('cfg.sec.evaluaciones'), icono: 'evaluaciones', color: '#c084fc', grupo: 'Académico', modulo: EvaluacionesConfig },
     { id: 'notas', label: t('cfg.sec.notas'), icono: 'notas', color: '#fbbf24', grupo: 'Académico', modulo: NotasConfig, contador: 'get_grade_configs' },
     { id: 'plantillas', label: t('cfg.sec.plantillas'), icono: 'plantillas', color: '#38bdf8', grupo: 'Académico', modulo: PlantillasAcademicas },
@@ -136,8 +119,8 @@
     { id: 'colegios', label: t('cfg.sec.colegios'), icono: 'colegios', color: '#34d399', grupo: 'Académico', modulo: ColegioConfig, cat: CATEGORIES[3], contador: 'get_colegios' },
     { id: 'grados', label: t('cfg.sec.grados'), icono: 'grados', color: '#fb923c', grupo: 'Académico', modulo: GradoConfig, cat: CATEGORIES[4], contador: 'get_grados' },
     { id: 'secciones', label: t('cfg.sec.secciones'), icono: 'secciones', color: '#a78bfa', grupo: 'Académico', modulo: SeccionConfig, cat: CATEGORIES[5], contador: 'get_secciones' },
-    { id: 'debug', label: t('cfg.sec.debug'), icono: 'debug', color: '#ef4444', grupo: 'Sistema' },
-    { id: 'info', label: t('cfg.sec.info'), icono: 'info', color: '#a78bfa', grupo: 'Sistema' },
+    { id: 'debug', label: t('cfg.sec.debug'), icono: 'debug', color: '#ef4444', grupo: 'Sistema', modulo: DebugPage },
+    { id: 'info', label: t('cfg.sec.info'), icono: 'info', color: '#a78bfa', grupo: 'Sistema', modulo: InfoPage },
   ]);
 
   const seccionesVisibles = $derived(SECCIONES.filter(s => (!s.soloAndroid || isAndroid) && !(s.soloEscritorio && isAndroid)));
@@ -321,7 +304,7 @@
          además le permite a TS estrechar el tipo dentro del snippet. -->
   {:else if activa.modulo === AppGeneral}
     <AppGeneral {themeMode} {setThemeMode} />
-  {:else if activa.cat && activa.modulo}
+  {:else if activa.cat}
     {@const ModuloCatalogo = activa.modulo}
     <ModuloCatalogo
       config={activa.cat}
@@ -332,11 +315,13 @@
       }}
       headerExtra={activa.id === 'ano-lectivo' ? anoLectivoHeader : undefined}
     />
-  {:else if activa.modulo}
-    {@const Modulo = activa.modulo}
-    <Modulo />
   {:else}
-    <AjustesPage seccion={activa.id} pageActive={pageActive} soloContenido {themeMode} {setThemeMode} />
+    {@const Modulo = activa.modulo}
+    {#if activa.modulo === AppAppearance}
+      <Modulo {themeMode} {setThemeMode} />
+    {:else}
+      <Modulo />
+    {/if}
   {/if}
 {/snippet}
 
@@ -380,19 +365,6 @@
   <div class="aj-gen">
     <section class="contenido">
       {#if activa}
-        {#if !activa.modulo}
-          <header class="cont-head" style="--acento: var(--primary-color);">
-            <span class="cont-head-ico" aria-hidden="true">{@html ICONO_SECCION[activa.icono] ?? ''}</span>
-            <div>
-              <h1>{activa.label}</h1>
-              <p>{DESCRIPCIONES[activa.id]}</p>
-            </div>
-            {#if contadores[activa.id] !== undefined}
-              <div class="cont-contador">{contadores[activa.id]}</div>
-            {/if}
-          </header>
-        {/if}
-
         <div class="cont-body">
           {@render contenidoSeccion()}
         </div>
@@ -472,45 +444,6 @@
   .cfg-item-count { font-size: 0.75rem; font-weight: 700; color: var(--primary-color); }
   .cfg-item-chev { display: flex; color: var(--text-muted); }
 
-  /* -------------------------------------------- cabecera de sección */
-  .cont-head {
-    display: flex;
-    align-items: center;
-    gap: 0.85rem;
-    margin-bottom: 1.25rem;
-  }
-  .cont-head-ico {
-    width: 38px;
-    height: 38px;
-    flex-shrink: 0;
-    border-radius: var(--radius-sm);
-    background: var(--primary-light);
-    color: var(--primary-color);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .cont-head h1 {
-    margin: 0;
-    font-size: 1.4rem;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    color: var(--text-primary);
-  }
-  .cont-head p {
-    margin: 0.25rem 0 0;
-    font-size: 0.82rem;
-    color: var(--text-secondary);
-    line-height: 1.5;
-    max-width: 70ch;
-  }
-  .cont-contador {
-    margin-left: auto;
-    font-size: 1.6rem;
-    font-weight: 700;
-    color: var(--primary-color);
-    line-height: 1;
-  }
   .cont-body{min-width:0}
   .cont-placeholder{color:var(--text-muted);font-size:0.9rem;padding:3rem 0;text-align:center}
 

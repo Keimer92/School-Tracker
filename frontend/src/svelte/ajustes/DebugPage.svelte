@@ -992,11 +992,7 @@ void checkForUpdate();
     .dbg-box { padding: 1.1rem; }
   }
 
-  /* ── Android: lenguaje de tarjetas compactas (`.and-card`) ──────────────
-     La cabecera SE CONSERVA (en Android es el único título de la sección, el
-     shell de AjustesPage no pinta ninguno). Lo que se compacta es el aire:
-     `.dbg-body` sin padding extra y cada `.dbg-box` como tarjeta a sangre con
-     `padding: 0.9rem`. */
+  /* Compact Android cards while keeping the module's own heading visible. */
   .dbg-page.compacto .category-header { margin-bottom: 0.75rem; }
   .dbg-page.compacto .dbg-body { padding: 0 0.35rem; gap: 0.75rem; }
   .dbg-page.compacto .dbg-box {

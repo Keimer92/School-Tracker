@@ -2,9 +2,8 @@
   /**
    * NotificacionesPage — modulo de "Notif. Asistencia" (solo Android).
    *
-   * Extraido de AjustesPage.svelte para que la pagina no dependa de el: aqui viven
-   * TODO su estado, sus funciones y sus estilos (`.notif-*`). AjustesPage solo la
-   * monta cuando `activeTab === "notificaciones"`.
+   * The attendance reminder module owns its state, handlers, and styles
+   * (`.notif-*`). `AppNotifications` combines it with system permission controls.
    *
    * Como funciona: por cada colegio se define una ventana horaria `[inicio, fin]` y
    * cada cuanto repetir (AlarmManager nativo). La config vive en la tabla

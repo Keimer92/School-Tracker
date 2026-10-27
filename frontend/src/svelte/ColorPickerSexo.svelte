@@ -1,12 +1,7 @@
 <script lang="ts">
   /**
-   * Selector de color por sexo. Lo usan AjustesPage en sus dos variantes
-   * (escritorio y Android), que si no quedan como dos copias del mismo bloque.
-   *
-   * No persiste solo al elegir: delega en `onChange` para que la página
-   * escriba por `saveAppSettings`, que es lo que dispara el sync. Si se
-   * guardara desde acá, el `oninput` del color picker dispararía un sync a
-   * Cloudflare y un respaldo a Drive por cada movimiento del selector.
+   * Shared sex-color picker. It delegates persistence to `onChange` so the
+   * settings module controls when the synchronized settings are saved.
    */
   import { PRESET_COLORS } from "../lib/presetsColor";
   import { COLOR_MASCULINO_POR_DEFECTO, COLOR_FEMENINO_POR_DEFECTO } from "../lib/coloresSexo.svelte";

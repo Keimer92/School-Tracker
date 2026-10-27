@@ -2,12 +2,8 @@
   /**
    * Selector de navegador para el login de Google.
    *
-   * Vive en un componente propio (y no dentro de AjustesPage) por una razón
-   * concreta: **el login arranca en el WelcomePage, que se ve ANTES de poder
-   * entrar a Ajustes**. Con el selector solo en Ajustes, el usuario que suffer
-   * el problema de Edge no tiene forma de cambiarlo nunca, porque justamente
-   * no puede pasar el WelcomePage. Por eso se muestra en los dos lugares:
-   * la portada (compacta) y Ajustes → General (con la nota de Windows).
+   * It is shared by the welcome page and general settings so users can choose
+   * a browser before starting Google sign-in.
    *
    * Además muestra la ruta exacta del ejecutable que se va a usar: sin eso el
    * usuario no tiene forma de saber si la preferencia se aplicó o si el

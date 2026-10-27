@@ -1,99 +1,50 @@
 <script lang="ts">
   import { t } from "../../../lib/i18n.svelte";
-  import ModoToggle from "../../ModoToggle.svelte";
-  
-  let { themeMode = 'sistema', setThemeMode = () => {} }: {
+  import AppAppearance from "./AppAppearance.svelte";
+  import AppColors from "./AppColors.svelte";
+  import AppLanguage from "./AppLanguage.svelte";
+  import BrowserPicker from "../../BrowserPicker.svelte";
+
+  let { themeMode = "sistema", setThemeMode = () => {} }: {
     themeMode?: string;
     setThemeMode?: (mode: string) => void;
   } = $props();
-  let isAndroid = /Android/i.test(navigator.userAgent);
-  let isWindows = /Windows/i.test(navigator.userAgent);
-  function cambiarTema(mode: string) {
-    if (mode !== 'sistema' && mode !== 'claro' && mode !== 'oscuro') return;
-    setThemeMode(mode);
-  }
-  
 </script>
 
-<!-- HTML Template -->
-<div class="app-general-page max-w-2xl mx-auto p-4">
-  <header class="mb-8">
-    <h1 class="text-2xl font-bold text-primary-color mb-2">
-      {t('cfg.sec.general')}
-    </h1>
-    <p class="text-text-secondary text-sm">
-      {t('cfg.desc.general')}
-    </p>
+<div class="app-general-page">
+  <header>
+    <h1>{t("cfg.sec.general")}</h1>
+    <p>{t("cfg.desc.general")}</p>
   </header>
-  
-  <section class="cfg-card mt-6">
-    <div class="cfg-head">
-      <h2 class="cfg-head-txt">Tema de la Aplicación</h2>
-    </div>
-    
-    <div class="cfg-body mt-4">
-      <ModoToggle
-        valor={themeMode}
-        opciones={[
-          { id: 'sistema', etiqueta: t('ajustes.tab.temaSistema') },
-          { id: 'claro', etiqueta: t('ajustes.tab.temaClaro') },
-          { id: 'oscuro', etiqueta: t('ajustes.tab.temaOscuro') },
-        ]}
-        onchange={cambiarTema}
-      />
-      
-      <div class="mt-4">
-        <p class="text-text-secondary small-text-text mb-2">
-          El tema seleccionado se guardará en tu base de datos local.
-        </p>
-        <p class="text-caption text-text-muted">
-          Si seleccionas "Según sistema", la app seguirá el tema del sistema operativo.
-        </p>
-      </div>
-    </div>
-  </section>
-  
-  <!-- Sección de información adicional -->
-  <section class="cfg-card mt-6">
-    <div class="cfg-head">
-      <h2 class="cfg-head-txt">Información</h2>
-    </div>
-    
-    <div class="cfg-body">
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <p class="text-caption text-text-muted">Versión</p>
-          <p class="font-medium" id="app-version">Cargando...</p>
-        </div>
-        <div>
-          <p class="text-caption text-text-muted">Plataforma</p>
-          <p class="font-medium" id="app-platform">
-            {isAndroid ? 'Android' : isWindows ? 'Windows' : 'Desktop'}
-          </p>
-        </div>
-      </div>
-    </div>
-  </section>
+
+  <div class="settings-grid">
+    <AppAppearance {themeMode} {setThemeMode} />
+    <AppColors />
+    <AppLanguage />
+    <section class="settings-card">
+      <header>
+        <h2>{t("nav.titulo")}</h2>
+        <p>{t("nav.desc")}</p>
+      </header>
+      <div class="browser-picker"><BrowserPicker /></div>
+    </section>
+  </div>
 </div>
 
-<!-- Estilos CSS -->
 <style>
-  .app-general-page {
-    .small-text-text {
-      font-size: 0.75rem;
-      color: var(--text-muted);
-    }
-    
-    .caption {
-      font-size: 0.85rem;
-      color: var(--text-secondary);
-    }
+  .app-general-page { display: grid; gap: 1rem; width: 100%; }
+  .app-general-page > header h1 { margin: 0; color: var(--text-primary); font-size: 1.35rem; }
+  .app-general-page > header p { margin: 0.3rem 0 0; color: var(--text-secondary); font-size: 0.84rem; }
+  .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 0.85rem; }
+  .settings-card {
+    padding: 1.1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: var(--blur);
   }
-  
-  /* Responsive */
-  @media (max-width: 768px) {
-    .app-general-page {
-      padding: 1rem;
-    }
-  }
+  .settings-card header h2 { margin: 0; color: var(--text-primary); font-size: 1rem; }
+  .settings-card header p { margin: 0.35rem 0 0; color: var(--text-secondary); font-size: 0.82rem; }
+  .browser-picker { margin-top: 1rem; }
 </style>
