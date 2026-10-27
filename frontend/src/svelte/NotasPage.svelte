@@ -4439,7 +4439,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
               {#each filteredNotas as est, index}
                 <tr class="notas-row" style="border-bottom: 2px solid var(--border);">
                   <td class="sticky-cell student-number" style="padding: 0.3rem; text-align: center; position: sticky; left: 0; z-index: 5; border-bottom: 1px solid var(--border-light); font-size: 0.65rem;">{index + 1}</td>
-                  <td class="sticky-cell student-name" style="padding: 0.3rem; position: sticky; left: 35px; z-index: 5; border-bottom: 1px solid var(--border-light); background: var(--bg-secondary);">
+                  <td class="sticky-cell student-name" style="padding: 0.3rem; position: sticky; left: 35px; z-index: 5; border-bottom: 1px solid var(--border-light);">
                     <div style="font-weight: bold; font-size: 0.75rem; color: {colorSexo(est.sexo)}; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; hyphens: auto;">{est.estudianteNombre}</div>
                   </td>
                   {#each indicadoresSeccion as ind}
@@ -5408,7 +5408,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
        Ajustes. No se aplica por defecto para no saturar la tabla. */
     .notas-table tr.notas-row:hover td.sticky-cell,
     .notas-table tr.notas-row:focus-within td.sticky-cell {
-      background: var(--highlight-bg);
+      background: var(--highlight-bg) !important;
     }
     /* Celdas editables: input del design system (fondo, borde y foco). */
     .notas-table input[type="text"]{
