@@ -1404,14 +1404,15 @@ import { primerColegio } from "../lib/catalogo";
   }
 
   /**
-   * Manejo rápido de calificación con mouse sobre el input de notas (escritorio):
-   * botón 0 (izquierdo) = AA
-   * botón 2 (derecho)   = AS
-   * botón 1 (centro)    = AF
-   * Toggle: si ya tiene la misma nota asignada, la limpia.
+   * Quick grade assignment with the mouse on a grade input (desktop):
+   * button 0 (left)   = AA
+   * button 2 (right)  = AS
+   * button 1 (middle) = AF
+   * Works in both qualitative and points-based modes: the input always stores
+   * the letter and the score is derived from `notaMapping`.
+   * Toggle: clicking the grade that is already set clears the cell.
    */
   function handleMouseNotaClick(e: MouseEvent, estudianteId: number, criterioId: number, criterioIndex: number) {
-    if (!isQualitative) return;
     const mapBoton: Record<number, string> = { 0: 'AA', 2: 'AS', 1: 'AF' };
     const targetNota = mapBoton[e.button];
     if (!targetNota) return;
@@ -1475,7 +1476,7 @@ import { primerColegio } from "../lib/catalogo";
     if (rowIndex === undefined) return;
     let nextRow = rowIndex;
     let nextCol = criterioIndex;
-    if (isQualitative && /^[aAsSfFiI]$/.test(e.key)) {
+    if (/^[aAsSfFiI]$/.test(e.key)) {
       const currentCriterio = allCriterios[criterioIndex];
       if (currentCriterio) {
         const k = e.key.toUpperCase();
@@ -4457,8 +4458,8 @@ import { primerColegio } from "../lib/catalogo";
                           value={currentQualitativeValue}
                           onmousedown={(e) => handleMouseNotaClick(e, est.estudianteId, crit.id, criterioIndex)}
                           onauxclick={(e) => e.preventDefault()}
-                          oncontextmenu={(e) => { if (isQualitative) e.preventDefault(); }}
-                          title={isQualitative ? "Clic izq: AA | Clic der: AS | Botón central: AF (teclas A, S, F, I o AI)" : undefined}
+                          oncontextmenu={(e) => e.preventDefault()}
+                          title={t('notas.tooltip.raton')}
                           oninput={(e) => {
                             hasUnsavedRef = true;
                             let rawVal = (e.target as HTMLInputElement).value.toUpperCase();

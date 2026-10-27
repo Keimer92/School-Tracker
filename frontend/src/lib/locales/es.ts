@@ -438,6 +438,7 @@ export const es = {
   'notas.tooltip.inactivo': 'Indicador inactivo: {a} de {b} pts — NO suma al total',
   'notas.tooltip.total': '{a} de {b} pts',
   'notas.tooltip.acumulado': '{a} de {b} pts',
+  'notas.tooltip.raton': 'Clic izq: AA · Clic der: AS · Botón central: AF (teclas A, S, F, I)',
   'notas.btn.instrumentosTitulo': 'Instrumentos de evaluación',
   'notas.btn.instrumentosSub': 'PDF y XLSX de los {a} de {b} activos',
   'notas.btn.distribuirSub': 'Reparto automático de {n} activos',

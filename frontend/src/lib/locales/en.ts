@@ -426,6 +426,7 @@ export const en: Record<Clave, string> = {
   'notas.tooltip.inactivo': 'Inactive indicator: {a} of {b} pts — does NOT count',
   'notas.tooltip.total': '{a} of {b} pts',
   'notas.tooltip.acumulado': '{a} of {b} pts',
+  'notas.tooltip.raton': 'Left click: AA · Right click: AS · Middle click: AF (keys A, S, F, I)',
   'notas.btn.instrumentosTitulo': 'Assessment instruments',
   'notas.btn.instrumentosSub': 'PDF and XLSX for {a} of {b} active',
   'notas.btn.distribuirSub': 'Automatic distribution of {n} active',
