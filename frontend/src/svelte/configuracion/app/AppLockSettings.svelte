@@ -141,7 +141,13 @@
   <div use:portalToBody class="lock-overlay" role="dialog" aria-modal="true" aria-labelledby="lock-title">
     <div class="lock-dialog">
       <h2 id="lock-title">
-        {action === "disable" ? t("applock.desactivar") : confirming ? t("applock.confirmar") : action === "recover" ? t("applock.olvide") : t("applock.crear")}
+        {confirming
+          ? t("applock.confirmar")
+          : action === "disable"
+            ? t("applock.desactivar")
+            : action === "recover"
+              ? t("applock.olvide")
+              : t("applock.crear")}
       </h2>
       <p class="lock-description">
         {confirming
@@ -149,22 +155,17 @@
           : action === "disable"
             ? t("applock.ingresaActual")
             : action === "recover"
-              ? t("applock.ingresaRecovery")
-              : mode === "pin"
-                ? t("applock.ingresaPin")
-                : t("applock.ingresaPatron")}
+              ? (firstEntry === "" ? t("applock.ingresaRecovery") : t("applock.repite"))
+              : (mode === "pin" ? t("applock.ingresaPin") : t("applock.ingresaPatron"))}
       </p>
 
-      {#if action === "create" && !confirming}
-        <input class="recovery-input" type="text" placeholder={t("applock.recoveryPlaceholder")} bind:value={recovery} />
-      {/if}
-      {#if action === "recover" && !confirming}
+      {#if (action === "create" || action === "recover") && !confirming}
         <input class="recovery-input" type="text" placeholder={t("applock.recoveryPlaceholder")} bind:value={recovery} />
       {/if}
 
       <div class="input-dots" aria-label={`${input.length} characters entered`}>
         {#each Array(Math.max(4, input.length)) as _, index}
-          <span class:filled={index < input.length}></span>
+          <span class="dot" class:filled={index < input.length}></span>
         {/each}
       </div>
 
@@ -174,14 +175,19 @@
             {#if key === ""}
               <span></span>
             {:else}
-              <button class="key" type="button" aria-label={key === "⌫" ? "Delete" : key} onclick={() => key === "⌫" ? input = input.slice(0, -1) : addDigit(key)}>
+              <button
+                class="key"
+                type="button"
+                aria-label={key === "⌫" ? "Delete" : key}
+                onclick={() => (key === "⌫" ? (input = input.slice(0, -1)) : addDigit(key))}
+              >
                 {key}
               </button>
             {/if}
           {/each}
         </div>
       {:else}
-        <div class="pattern-grid" role="group" aria-label="Unlock pattern" onpointerup={() => dragging = false} onpointerleave={() => dragging = false}>
+        <div class="pattern-grid" role="group" aria-label="Unlock pattern" onpointerup={() => (dragging = false)} onpointerleave={() => (dragging = false)}>
           {#each Array(9) as _, index}
             <button
               type="button"
@@ -199,7 +205,7 @@
 
       {#if error}<p class="lock-error" role="alert">{error}</p>{/if}
       <div class="dialog-actions">
-        <button class="btn-mac btn-ghost" type="button" onclick={() => modalOpen = false}>{t("comun.cancelar")}</button>
+        <button class="btn-mac btn-ghost" type="button" onclick={() => (modalOpen = false)}>{t("comun.cancelar")}</button>
         <button class="btn-mac btn-primary" type="button" disabled={busy} onclick={submit}>{t("comun.aceptar")}</button>
       </div>
     </div>
@@ -209,44 +215,62 @@
 <style>
   .lock-status { margin: 0 0 0.75rem; color: var(--text-secondary); font-size: 0.84rem; }
   .lock-actions { display: flex; flex-wrap: wrap; gap: 0.55rem; }
-  .lock-actions + .lock-actions { margin-top: 0.75rem; }
   .lock-overlay {
     position: fixed;
     inset: 0;
     z-index: 200000;
-    display: grid;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     padding: 1rem;
-    place-items: center;
     background: var(--modal-overlay);
     backdrop-filter: var(--blur);
     -webkit-backdrop-filter: var(--blur);
   }
   .lock-dialog {
     display: flex;
-    width: min(360px, 100%);
+    width: min(360px, 92vw);
     max-height: 85vh;
     flex-direction: column;
     gap: 0.75rem;
     overflow-y: auto;
-    padding: 1.2rem;
+    padding: 1.25rem;
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     background: var(--bg-elevated);
     box-shadow: var(--shadow-lg);
     text-align: center;
   }
-  .lock-dialog h2 { margin: 0; color: var(--text-primary); font-size: 1.1rem; }
+  .lock-dialog h2 { margin: 0; color: var(--text-primary); font-size: 1.15rem; font-weight: 700; }
   .lock-description, .lock-hint { margin: 0; color: var(--text-secondary); font-size: 0.82rem; }
-  .recovery-input { padding: 0.6rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-tertiary); color: var(--text-primary); }
+  .recovery-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    font-size: 0.88rem;
+  }
   .input-dots { display: flex; justify-content: center; gap: 0.55rem; }
-  .input-dots span { width: 10px; height: 10px; border: 2px solid var(--border); border-radius: 50%; }
-  .input-dots span.filled { border-color: var(--primary-color); background: var(--primary-color); }
-  .keypad { display: grid; max-width: 240px; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin: 0 auto; }
-  .key { height: 46px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-tertiary); color: var(--text-primary); font-size: 1.15rem; }
+  .input-dots .dot { width: 10px; height: 10px; border: 2px solid var(--border); border-radius: 50%; background: transparent; }
+  .input-dots .dot.filled { border-color: var(--primary-color); background: var(--primary-color); }
+  .keypad { display: grid; max-width: 240px; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin: 0 auto; width: 100%; }
+  .key {
+    height: 46px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    font-size: 1.2rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
   .key:active { transform: translateY(1px); }
   .pattern-grid { display: grid; width: 200px; height: 200px; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin: 0 auto; touch-action: none; }
-  .pattern-dot { width: 100%; aspect-ratio: 1; border: 2px solid var(--border); border-radius: 50%; background: var(--bg-tertiary); }
+  .pattern-dot { width: 100%; aspect-ratio: 1; border: 2px solid var(--border); border-radius: 50%; background: var(--bg-tertiary); cursor: pointer; }
   .pattern-dot.active { border-color: var(--primary-color); background: var(--primary-color); }
   .lock-error { margin: 0; color: var(--danger); font-size: 0.84rem; }
-  .dialog-actions { display: flex; justify-content: center; gap: 0.55rem; }
+  .dialog-actions { display: flex; justify-content: center; gap: 0.55rem; margin-top: 0.25rem; }
 </style>

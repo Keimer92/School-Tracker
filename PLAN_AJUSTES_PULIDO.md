@@ -38,8 +38,8 @@ Este documento detalla las tareas de pulido visual, consistencia de diseño macO
 
 ## 2. Pasos de Ejecución
 
-- [ ] **Paso 1**: Refactorizar y limpiar `ColorPickerSexo.svelte` eliminando estilos inline, soportando light/dark mode con tokens.
-- [ ] **Paso 2**: Ajustar `AppColors.svelte` para separar o exponer limpiamente las tarjetas de "Color de Resaltado" y "Color por Sexo" con el acabado visual original.
-- [ ] **Paso 3**: Actualizar `AppGeneral.svelte` para implementar el sistema de rejilla equilibrada de 6 columnas (`cfg-config-grid`) con `span 3` y `span 2`.
-- [ ] **Paso 4**: Limpiar advertencias en `AppLockSettings.svelte` y afinar detalles en `AppAppearance.svelte`.
-- [ ] **Paso 5**: Comprobar el build de producción (`npm run build`) y verificación de tipos.
+- [x] **Paso 1**: Refactorizar y limpiar `ColorPickerSexo.svelte` eliminando estilos inline, soportando light/dark mode con tokens.
+- [x] **Paso 2**: Ajustar `AppColors.svelte` para separar o exponer limpiamente las tarjetas de "Color de Resaltado" y "Color por Sexo" con el acabado visual original.
+- [x] **Paso 3**: Actualizar `AppGeneral.svelte` para implementar el sistema de rejilla equilibrada de 6 columnas (`cfg-config-grid`) con `span 3` y `span 2`.
+- [x] **Paso 4**: Limpiar advertencias en `AppLockSettings.svelte` y afinar detalles en `AppAppearance.svelte`.
+- [x] **Paso 5**: Comprobar el build de producción (`npm run build`) y verificación de tipos.
