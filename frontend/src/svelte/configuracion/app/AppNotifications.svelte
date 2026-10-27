@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { bridge } from "../../../lib/bridge";
   import { t } from "../../../lib/i18n.svelte";
+  import SettingsCard from "../SettingsCard.svelte";
   import NotificacionesPage from "../../notificaciones/NotificacionesPage.svelte";
 
   let enabled = $state(false);
@@ -57,33 +58,24 @@
   }
 </script>
 
-<section class="settings-card">
-  <header>
-    <h2>{t("ajustes.notif.titulo")}</h2>
-    <p>{t("ajustes.notif.desc")}</p>
-  </header>
+<SettingsCard
+  title={t("ajustes.notif.titulo")}
+  description={t("ajustes.notif.desc")}
+  accent="var(--warning)"
+  icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8.5a6 6 0 1 0-12 0c0 6.5-2.5 8.5-2.5 8.5h17S18 15 18 8.5"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg>'
+>
   <div class="permission-row">
     <span>{enabled ? t("ajustes.notif.activadas") : t("ajustes.notif.desactivadas")}</span>
-    <button class="btn-mac btn-ghost" type="button" onclick={manageNotifications}>
+    <button class="btn-mac btn-warning" type="button" onclick={manageNotifications}>
       {enabled ? t("ajustes.notif.abrirAjustes") : t("ajustes.notif.activar")}
     </button>
   </div>
-</section>
+</SettingsCard>
 
 {#if isAndroid}
   <NotificacionesPage />
 {/if}
 
 <style>
-  .settings-card {
-    padding: 1.1rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
-    backdrop-filter: var(--blur);
-    -webkit-backdrop-filter: var(--blur);
-  }
-  header h2 { margin: 0; color: var(--text-primary); font-size: 1rem; }
-  header p { margin: 0.35rem 0 0; color: var(--text-secondary); font-size: 0.82rem; }
-  .permission-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 1rem; color: var(--text-primary); font-size: 0.84rem; }
+  .permission-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; color: var(--text-primary); font-size: 0.84rem; }
 </style>

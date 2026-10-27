@@ -128,7 +128,7 @@
   <div class="lang-picker-full">
     <div class="lang-chips">
       {#each opciones as o (o.id)}
-        <button class="lang-chip" class:activo={actual === o.id} onclick={() => setLocale(o.id)}>
+        <button type="button" class="lang-chip" class:activo={actual === o.id} onclick={() => setLocale(o.id)}>
           {o.label}
         </button>
       {/each}
@@ -164,14 +164,13 @@
     justify-content: center;
     font-size: 1rem;
     cursor: pointer;
-    /* Sin `backdrop-filter`: en WebView2 (Windows) el filtro hacia que el SVG
-       de dentro NO se pintara (el boton se veia como un aro vacio). Se
-       compensa con un fondo translucido mas opaco. */
-    background: rgba(28, 28, 30, 0.72);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    color: #cbd5e1;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
-    transition: all 0.2s ease;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+    box-shadow: var(--shadow);
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: var(--blur);
+    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
   }
   /* El icono no debe encogerse ni estirarse dentro del boton circular. */
   .ic-idioma {
@@ -180,9 +179,9 @@
   }
   .lang-float-btn:hover,
   .lang-float-btn.abierto {
-    border-color: rgba(96, 165, 250, 0.55);
-    background: rgba(96, 165, 250, 0.16);
-    color: #bfdbfe;
+    border-color: var(--primary-color);
+    background: color-mix(in srgb, var(--primary-color) 12%, transparent);
+    color: var(--primary-color);
   }
 
   .lang-popover {
@@ -191,12 +190,12 @@
     right: 0;
     min-width: 168px;
     padding: 8px;
-    border-radius: 14px;
-    background: rgba(20, 24, 31, 0.92);
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    box-shadow: 0 18px 44px -12px rgba(0, 0, 0, 0.6);
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: var(--blur);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-lg);
     animation: langPop 0.14s ease-out;
   }
   @keyframes langPop {
@@ -213,8 +212,8 @@
     font-weight: 700;
     letter-spacing: 0.5px;
     text-transform: uppercase;
-    color: #64748b;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border-light);
     margin-bottom: 6px;
   }
   .lang-pop-ico { font-size: 0.75rem; }
@@ -227,30 +226,30 @@
     gap: 8px;
     width: 100%;
     padding: 8px 10px;
-    border-radius: 9px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
     font-size: 0.82rem;
     font-weight: 600;
     text-align: left;
-    background: rgba(255, 255, 255, 0.03);
+    background: var(--btn-bg);
     border: 1px solid transparent;
-    color: #94a3b8;
-    transition: all 0.18s ease;
+    color: var(--btn-text);
+    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
   }
   .lang-pop-item:hover {
-    background: rgba(255, 255, 255, 0.07);
-    color: #e2e8f0;
+    background: var(--btn-hover);
+    color: var(--text-primary);
   }
   .lang-pop-item.activo {
-    background: rgba(96, 165, 250, 0.2);
-    border-color: rgba(96, 165, 250, 0.55);
-    color: #bfdbfe;
+    background: color-mix(in srgb, var(--primary-color) 12%, transparent);
+    border-color: color-mix(in srgb, var(--primary-color) 45%, transparent);
+    color: var(--primary-color);
   }
 
   .lang-pop-check {
     width: 12px;
     font-size: 0.75rem;
-    color: #60a5fa;
+    color: var(--primary-color);
     flex-shrink: 0;
   }
 
@@ -279,18 +278,18 @@
     font-size: 0.8rem;
     font-weight: 600;
     transition: all 0.2s ease;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    color: #94a3b8;
+    background: var(--btn-bg);
+    border: 1px solid var(--btn-border);
+    color: var(--btn-text);
   }
   .lang-chip:hover {
-    border-color: rgba(96, 165, 250, 0.45);
-    color: #e2e8f0;
+    border-color: var(--primary-color);
+    color: var(--primary-color);
   }
   .lang-chip.activo {
-    background: rgba(96, 165, 250, 0.22);
-    border-color: rgba(96, 165, 250, 0.7);
-    color: #bfdbfe;
-    box-shadow: 0 2px 10px rgba(96, 165, 250, 0.18);
+    background: color-mix(in srgb, var(--primary-color) 12%, transparent);
+    border-color: color-mix(in srgb, var(--primary-color) 45%, transparent);
+    color: var(--primary-color);
+    box-shadow: var(--shadow-sm);
   }
 </style>

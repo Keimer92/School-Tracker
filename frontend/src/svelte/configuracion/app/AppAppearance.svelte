@@ -3,6 +3,7 @@
   import { t } from "../../../lib/i18n.svelte";
   import type { Clave } from "../../../lib/locales/es";
   import { ACCENT_PRESETS, applyAccentColor, DEFAULT_ACCENT, type AccentId } from "../../../lib/theme";
+  import SettingsCard from "../SettingsCard.svelte";
   import ModoToggle from "../../ModoToggle.svelte";
 
   let { themeMode = "sistema", setThemeMode = () => {} }: {
@@ -37,12 +38,12 @@
   }
 </script>
 
-<section class="settings-card">
-  <header class="card-heading">
-    <h2>{t("appearance.title")}</h2>
-    <p>{t("appearance.description")}</p>
-  </header>
-
+<SettingsCard
+  title={t("appearance.title")}
+  description={t("appearance.description")}
+  accent="var(--primary-color)"
+  icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17"/></svg>'
+>
   <div class="setting-block">
     <h3>{t("appearance.theme")}</h3>
     <ModoToggle
@@ -76,21 +77,13 @@
       {/each}
     </div>
   </div>
-</section>
+</SettingsCard>
 
 <style>
-  .settings-card {
-    padding: 1.1rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
-    backdrop-filter: var(--blur);
-    -webkit-backdrop-filter: var(--blur);
-  }
-  .card-heading h2 { margin: 0; color: var(--text-primary); font-size: 1rem; }
-  .card-heading p, .setting-block p { margin: 0.35rem 0 0; color: var(--text-secondary); font-size: 0.82rem; }
-  .setting-block { display: grid; gap: 0.65rem; margin-top: 1.1rem; }
+  .setting-block { display: grid; gap: 0.65rem; }
+  .setting-block + .setting-block { margin-top: 1.1rem; padding-top: 0.85rem; border-top: 1px solid var(--border-light); }
   .setting-block h3 { margin: 0; color: var(--text-primary); font-size: 0.88rem; }
+  .setting-block p { margin: 0; color: var(--text-secondary); font-size: 0.76rem; }
   .accent-options { display: flex; flex-wrap: wrap; gap: 0.65rem; }
   .accent-option {
     display: grid;
@@ -98,17 +91,16 @@
     height: 32px;
     padding: 3px;
     place-items: center;
-    border: 1px solid var(--border);
+    border: 2px solid transparent;
     border-radius: 50%;
-    background: var(--surface);
+    background: var(--bg-tertiary);
     cursor: pointer;
   }
   .accent-option span {
     width: 22px;
     height: 22px;
     border-radius: 50%;
-    background: var(--sw-light);
+    background: linear-gradient(135deg, var(--sw-dark), var(--sw-light));
   }
-  :global([data-theme="dark"]) .accent-option span { background: var(--sw-dark); }
   .accent-option.selected { border-color: var(--primary-color); box-shadow: 0 0 0 2px var(--primary-light); }
 </style>

@@ -3,6 +3,7 @@
   import { bridge } from "../../../lib/bridge";
   import { portalToBody } from "../../../lib/portalToBody";
   import { t } from "../../../lib/i18n.svelte";
+  import SettingsCard from "../SettingsCard.svelte";
 
   type LockMode = "pin" | "pattern";
   type LockAction = "create" | "disable" | "recover";
@@ -112,20 +113,20 @@
   }
 </script>
 
-<section class="settings-card">
-  <header>
-    <h2>{t("applock.tituloAjustes")}</h2>
-    <p>{t("applock.desc")}</p>
-  </header>
-
+<SettingsCard
+  title={t("applock.tituloAjustes")}
+  description={t("applock.desc")}
+  accent="var(--primary-color)"
+  icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'
+>
   {#if appLock.enabled}
     <p class="lock-status">
       {t("applock.tipo")}: {appLock.type === "pin" ? t("applock.pin") : t("applock.patron")}
     </p>
     <div class="lock-actions">
-      <button class="btn-mac btn-ghost" type="button" onclick={() => openModal("disable")}>{t("applock.desactivar")}</button>
-      <button class="btn-mac btn-ghost" type="button" onclick={() => { mode = appLock.type ?? "pin"; openModal("create"); }}>{t("applock.cambiar")}</button>
-      <button class="btn-mac btn-ghost" type="button" onclick={() => appLock.lock()}>{t("applock.bloquearAhora")}</button>
+      <button class="btn-mac btn-danger" type="button" onclick={() => openModal("disable")}>{t("applock.desactivar")}</button>
+      <button class="btn-mac btn-primary" type="button" onclick={() => { mode = appLock.type ?? "pin"; openModal("create"); }}>{t("applock.cambiar")}</button>
+      <button class="btn-mac btn-info" type="button" onclick={() => appLock.lock()}>{t("applock.bloquearAhora")}</button>
       <button class="btn-mac btn-ghost" type="button" onclick={() => { mode = appLock.type ?? "pin"; openModal("recover"); }}>{t("applock.olvide")}</button>
     </div>
   {:else}
@@ -134,7 +135,7 @@
       <button class="btn-mac btn-ghost" type="button" onclick={() => { mode = "pattern"; openModal("create"); }}>{t("applock.usarPatron")}</button>
     </div>
   {/if}
-</section>
+</SettingsCard>
 
 {#if modalOpen}
   <div use:portalToBody class="lock-overlay" role="dialog" aria-modal="true" aria-labelledby="lock-title">
@@ -206,18 +207,9 @@
 {/if}
 
 <style>
-  .settings-card {
-    padding: 1.1rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
-    backdrop-filter: var(--blur);
-    -webkit-backdrop-filter: var(--blur);
-  }
-  header h2 { margin: 0; color: var(--text-primary); font-size: 1rem; }
-  header p { margin: 0.35rem 0 0; color: var(--text-secondary); font-size: 0.82rem; }
-  .lock-status { color: var(--text-secondary); font-size: 0.84rem; }
-  .lock-actions { display: flex; flex-wrap: wrap; gap: 0.55rem; margin-top: 1rem; }
+  .lock-status { margin: 0 0 0.75rem; color: var(--text-secondary); font-size: 0.84rem; }
+  .lock-actions { display: flex; flex-wrap: wrap; gap: 0.55rem; }
+  .lock-actions + .lock-actions { margin-top: 0.75rem; }
   .lock-overlay {
     position: fixed;
     inset: 0;

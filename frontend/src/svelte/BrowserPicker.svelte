@@ -66,6 +66,7 @@
        tarjetas de entrada, que es lo que el usuario tiene que ver primero. -->
   <div class="nav-picker-compact">
     <button
+      type="button"
       class="nav-toggle"
       onclick={() => (expandido = !expandido)}
       title="Con qué navegador se abre el inicio de sesión con Google"
@@ -76,7 +77,7 @@
     {#if expandido}
       <div class="nav-chips">
         {#each OPCIONES_NAVEGADOR as op (op.id)}
-          <button class="nav-chip" class:activo={elegido === op.id} onclick={() => elegir(op.id)}>
+          <button type="button" class="nav-chip" class:activo={elegido === op.id} onclick={() => elegir(op.id)}>
             {t(CLAVE_I18N[op.id])}
           </button>
         {/each}
@@ -96,7 +97,7 @@
   <div class="nav-picker-full">
     <div class="nav-chips">
       {#each OPCIONES_NAVEGADOR as op (op.id)}
-        <button class="nav-chip" class:activo={elegido === op.id} onclick={() => elegir(op.id)}>
+        <button type="button" class="nav-chip" class:activo={elegido === op.id} onclick={() => elegir(op.id)}>
           {t(CLAVE_I18N[op.id])}
         </button>
       {/each}
@@ -134,20 +135,20 @@
     align-items: center;
     gap: 0.45rem;
     padding: 0.4rem 0.85rem;
-    border-radius: 999px;
+    border: 1px solid var(--btn-border);
+    border-radius: var(--btn-radius);
     cursor: pointer;
     font-size: 0.76rem;
     font-weight: 600;
-    /* glassmorphism, igual que el resto de la portada */
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    color: #94a3b8;
-    backdrop-filter: blur(10px);
-    transition: all 0.2s ease;
+    background: var(--btn-bg);
+    color: var(--btn-text);
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: var(--blur);
+    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
   }
   .nav-toggle:hover {
-    border-color: rgba(96, 165, 250, 0.45);
-    color: #e2e8f0;
+    border-color: var(--primary-color);
+    color: var(--primary-color);
   }
   .nav-caret {
     display: inline-block;
@@ -177,24 +178,24 @@
     font-size: 0.8rem;
     font-weight: 600;
     transition: all 0.2s ease;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    color: #94a3b8;
+    background: var(--btn-bg);
+    border: 1px solid var(--btn-border);
+    color: var(--btn-text);
   }
   .nav-chip:hover {
-    border-color: rgba(96, 165, 250, 0.45);
-    color: #e2e8f0;
+    border-color: var(--primary-color);
+    color: var(--primary-color);
   }
   .nav-chip.activo {
-    background: rgba(96, 165, 250, 0.22);
-    border-color: rgba(96, 165, 250, 0.7);
-    color: #bfdbfe;
-    box-shadow: 0 2px 10px rgba(96, 165, 250, 0.18);
+    background: color-mix(in srgb, var(--primary-color) 12%, transparent);
+    border-color: color-mix(in srgb, var(--primary-color) 45%, transparent);
+    color: var(--primary-color);
+    box-shadow: var(--shadow-sm);
   }
 
   .nav-nota {
     margin: 0.85rem 0 0 0;
-    color: #64748b;
+    color: var(--text-secondary);
     font-size: 0.75rem;
     line-height: 1.55;
     text-align: inherit;
@@ -204,10 +205,10 @@
   }
   .nav-nota code {
     font-size: 0.72rem;
-    background: rgba(255, 255, 255, 0.06);
-    border-radius: 4px;
+    background: var(--bg-tertiary);
+    border-radius: var(--radius-sm);
     padding: 0.05rem 0.3rem;
-    color: #94a3b8;
+    color: var(--text-primary);
     word-break: break-all;
   }
   /* La ruta del ejecutable viene dentro de un parametro `{ruta}`, no en su
