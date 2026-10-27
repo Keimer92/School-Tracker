@@ -2060,20 +2060,18 @@ $effect(() => {
    * no `mousedown`, así que nunca llega con `button === 1` y el scroll con la
    * rueda sigue funcionando igual.
    */
-  function handleMouseEstadoClick(e: MouseEvent, estId: number, fecha: string, boton: number) {
-    if (enInforme) return;
-    // botón 0 = izquierdo, 1 = medio, 2 = derecho
-    const map: Record<number, string | null> = { 0: 'P', 2: 'A', 1: 'J' };
-    const nuevo = map[boton];
-    if (nuevo === undefined) return;
-    e.preventDefault();
-    // usar lógica existente de cambio de estado (toggle si repite el mismo botón)
+  /** Effective state of one grid cell: the draft wins over the saved value. */
+  function estadoEfectivoMulti(estId: number, fecha: string): string | null {
+    const est = estudiantesMulti.find(e => e.id === estId);
+    const current = est?.dias[fecha]?.estado || null;
+    const draftD = draftMulti[estId]?.[fecha]?.estado;
+    return draftD !== undefined ? draftD : current;
+  }
+
+  /** Writes the state of one grid cell into the draft and the local list. */
+  function aplicarEstadoMulti(estId: number, fecha: string, newEstado: string | null) {
     const est = estudiantesMulti.find(e => e.id === estId);
     if (!est) return;
-    const current = est.dias[fecha]?.estado || null;
-    const currentDraft = draftMulti[estId]?.[fecha]?.estado;
-    const effectiveCurrent = currentDraft !== undefined ? currentDraft : current;
-    const newEstado = effectiveCurrent === nuevo ? null : nuevo;
     if (!draftMulti[estId]) draftMulti[estId] = {};
     draftMulti[estId][fecha] = { estado: newEstado, observacion: est.dias[fecha]?.observacion || null };
     syncDraftMultiToStorage();
@@ -2082,6 +2080,37 @@ $effect(() => {
       const newDias = { ...e.dias, [fecha]: { ...e.dias[fecha], estado: newEstado } };
       return { ...e, dias: newDias };
     });
+  }
+
+  function handleMouseEstadoClick(e: MouseEvent, estId: number, fecha: string, boton: number) {
+    if (enInforme) return;
+    // button 0 = left, 1 = middle, 2 = right
+    const map: Record<number, string | null> = { 0: 'P', 2: 'A', 1: 'J' };
+    const nuevo = map[boton];
+    if (nuevo === undefined) return;
+    e.preventDefault();
+    // Toggle: pressing the same button again clears the mark.
+    const effectiveCurrent = estadoEfectivoMulti(estId, fecha);
+    aplicarEstadoMulti(estId, fecha, effectiveCurrent === nuevo ? null : nuevo);
+  }
+
+  /**
+   * Touch equivalent of `handleMouseEstadoClick` for the mobile grid
+   * (Android weekly/monthly): a touch device has no right/middle button, so a
+   * tap cycles through every state.
+   *
+   *   empty → P → A → J → empty
+   *
+   * Without the cycle the only reachable state was `P`, which made the cells
+   * look "stuck on Present" no matter how many times they were tapped.
+   */
+  function handleTapEstadoCiclo(estId: number, fecha: string) {
+    if (enInforme) return;
+    const ciclo = ['P', 'A', 'J'] as const;
+    const actual = estadoEfectivoMulti(estId, fecha);
+    const idx = actual ? ciclo.indexOf(actual as typeof ciclo[number]) : -1;
+    const newEstado = idx >= ciclo.length - 1 ? null : ciclo[idx + 1];
+    aplicarEstadoMulti(estId, fecha, newEstado);
   }
 
   function getObsMulti(estudianteId: number, fecha: string): string {
@@ -3528,9 +3557,9 @@ $effect(() => {
                       <div style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px">
                         <span style="font-size:0.55rem;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.2px;white-space:nowrap">{dayName}</span>
                         <div class="semanal-status" style="font-size:0.6rem;padding:0.15rem 0.3rem;{enInforme ? 'cursor:default' : ''}" class:estado-p={effectiveEstado === 'P'} class:estado-a={effectiveEstado === 'A'} class:estado-j={effectiveEstado === 'J'}
-                          onmousedown={(e) => handleMouseEstadoClick(e, est.id, fecha, e.button)}
-                          onauxclick={(e) => e.preventDefault()}
-                          oncontextmenu={(e) => e.preventDefault()}>
+                          onclick={enInforme ? undefined : () => handleTapEstadoCiclo(est.id, fecha)}
+                          oncontextmenu={(e) => e.preventDefault()}
+                          title={enInforme ? etiquetaEstado(effectiveEstado) : 'Tocar para cambiar: P → A → J → vacío'}>
                           {effectiveEstado === 'P' ? 'Pres' : effectiveEstado === 'A' ? 'Aus' : effectiveEstado === 'J' ? 'Just' : '—'}
                         </div>
                         {#if enInforme}
@@ -3582,10 +3611,10 @@ $effect(() => {
                           {@const draftD = draftMulti[est.id]?.[fecha]}
                           {@const effectiveEstado = draftD?.estado !== undefined ? draftD.estado : (d?.estado || null)}
                           <div class="mensual-chip" class:estado-p={effectiveEstado === 'P'} class:estado-a={effectiveEstado === 'A'} class:estado-j={effectiveEstado === 'J'}
-                            onmousedown={(e) => handleMouseEstadoClick(e, est.id, fecha, e.button)}
+                            onclick={enInforme ? undefined : () => handleTapEstadoCiclo(est.id, fecha)}
                             oncontextmenu={(e) => e.preventDefault()}
                             style={enInforme ? 'cursor:default' : ''}
-                            title="D-izq: P | D-der: A | D-centro: J (tocar de nuevo para limpiar)">
+                            title={enInforme ? etiquetaEstado(effectiveEstado) : 'Tocar para cambiar: P → A → J → vacío'}>
                             {new Date(fecha + "T12:00:00").getDate()}
                           </div>
                         {/if}
