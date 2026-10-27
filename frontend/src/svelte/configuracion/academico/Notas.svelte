@@ -1,8 +1,7 @@
 <script lang="ts">
   import { onMount, onDestroy } from "svelte";
-  import { bridge } from "../lib/bridge";
-  import { t } from "../lib/i18n.svelte";
-  import { gradeConfigs } from "../lib/gradeConfigs"; // Ya existe en el proyecto
+  import { bridge } from "../../../lib/bridge";
+  import { t } from "../../../lib/i18n.svelte";
   
   // Estado
   let loading = $state(true);
@@ -13,12 +12,15 @@
   onMount(async () => {
     try {
       // Cargar configuraciones de grado
-      const result = await bridge.invoke<{config: any}>('get_grade_configs', {});
-      configuracion = result.config;
-      
-      // Cargar indicadores
-      const indicadoresResult = await bridge.invoke<{indicadores: any[]}>('get_indicadores_all', {});
-      indicadores = indicadoresResult.indicadores || [];
+      const [gradeConfig, indicadoresResult] = await Promise.all([
+        bridge.invoke<any[]>('get_grade_configs'),
+        bridge.invoke<any[]>('get_indicadores_all'),
+      ]);
+      configuracion = {
+        total_grados: gradeConfig.length,
+        total_indicadores: indicadoresResult.length,
+      };
+      indicadores = indicadoresResult;
     } catch (e: any) {
       error = e.message || 'Error al cargar notas';
       console.error('[Notas] Error:', e);
@@ -62,18 +64,14 @@
       </div>
       <div class="cfg-body">
         {#if configuracion}
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
-              <p class="text-caption text-text-muted">Total Estudiantes</p>
-              <p class="font-medium">{configuracion.total_estudiantes || 0}</p>
+              <p class="text-caption text-text-muted">{t('cfg.sec.grados')}</p>
+              <p class="font-medium">{configuracion.total_grados}</p>
             </div>
             <div>
               <p class="text-caption text-text-muted">Total Indicadores</p>
               <p class="font-medium">{configuracion.total_indicadores || 0}</p>
-            </div>
-            <div>
-              <p class="text-caption text-text-muted">Corte Actual</p>
-              <p class="font-medium">{configuracion.corte_actual?.nombre || 'N/A'}</p>
             </div>
           </div>
         {/if}
@@ -90,9 +88,9 @@
           <div class="grid grid-cols-1 gap-3">
             {#each indicadores as indicador}
               <div class="indicador-chip">
-                <span class="indicador-nombre">{indicador.nombre}</span>
-                <span class="indicador-sigla">{indicador.sigla || ''}</span>
-                <span class="indicador-corte">Corte: {indicador.corte_nombre || 'N/A'}</span>
+                <span class="indicador-nombre">{indicador.descripcion}</span>
+                <span class="indicador-sigla">#{indicador.orden}</span>
+                <span class="indicador-corte">{indicador.activo ? t('comun.activo') : t('comun.no')}</span>
               </div>
             {/each}
           </div>

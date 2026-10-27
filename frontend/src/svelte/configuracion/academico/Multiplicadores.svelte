@@ -1,8 +1,7 @@
 <script lang="ts">
   import { onMount, onDestroy } from "svelte";
-  import { bridge } from "../lib/bridge";
-  import { t } from "../lib/i18n.svelte";
-  import { multiplicadores } from "../lib/multiplicadores"; // Ya existe en el proyecto
+  import { bridge } from "../../../lib/bridge";
+  import { t } from "../../../lib/i18n.svelte";
   
   // Estado
   let loading = $state(true);
@@ -12,9 +11,7 @@
   onMount(async () => {
     try {
       // Cargar multiplicadores actuales
-      const result = await bridge.invoke<{multiplicadores: any; config: any}>('get_multiplicadores', {});
-      configActual = result.config;
-      // El resultado trae los 4 multiplicadores: AA, AS, AF, AI
+      configActual = await bridge.invoke<Array<{id: string; multiplicador: number}>>('get_multiplicadores');
     } catch (e: any) {
       error = e.message || 'Error al cargar multiplicadores';
       console.error('[Multiplicadores] Error:', e);
@@ -26,6 +23,11 @@
   onDestroy(() => {
     // Cleanup
   });
+
+  function multiplicador(id: string, fallback: number) {
+    const item = configActual?.find((entry: { id: string; multiplicador: number }) => entry.id === id);
+    return Number(item?.multiplicador ?? fallback).toFixed(2);
+  }
 </script>
 
 <!-- HTML Template -->
@@ -63,7 +65,7 @@
             <div class="card-category small">
               <div class="category-header">
                 <span class="category-name">AA</span>
-                <span class="category-value">1.00</span>
+                <span class="category-value">{multiplicador('AA', 1)}</span>
               </div>
               <p class="category-desc small-text-text">
                 Aprendizaje Avanzado
@@ -74,7 +76,7 @@
             <div class="card-category small">
               <div class="category-header">
                 <span class="category-name">AS</span>
-                <span class="category-value">0.85</span>
+                <span class="category-value">{multiplicador('AS', 0.85)}</span>
               </div>
               <p class="category-desc small-text-text">
                 Aprendizaje Satisfactorio
@@ -85,7 +87,7 @@
             <div class="card-category small">
               <div class="category-header">
                 <span class="category-name">AF</span>
-                <span class="category-value">0.65</span>
+                <span class="category-value">{multiplicador('AF', 0.65)}</span>
               </div>
               <p class="category-desc small-text-text">
                 Aprendizaje Fundamental
@@ -96,7 +98,7 @@
             <div class="card-category small">
               <div class="category-header">
                 <span class="category-name">AI</span>
-                <span class="category-value">0.40</span>
+                <span class="category-value">{multiplicador('AI', 0.4)}</span>
               </div>
               <p class="category-desc small-text-text">
                 Aprendizaje Inicial

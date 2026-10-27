@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, onDestroy } from "svelte";
-  import { bridge } from "../lib/bridge";
-  import { t } from "../lib/i18n.svelte";
+  import { bridge } from "../../../lib/bridge";
+  import { t } from "../../../lib/i18n.svelte";
   
   // Estado
   let loading = $state(true);
@@ -11,8 +11,15 @@
   onMount(async () => {
     try {
       // Cargar configuración de evaluaciones
-      const result = await bridge.invoke<{config: any; stats: any}>('get_evaluation_config', {});
-      datosSincronizacion = result;
+      const [indicadores, cortes] = await Promise.all([
+        bridge.invoke<any[]>('get_indicadores_all'),
+        bridge.invoke<any[]>('get_cortes'),
+      ]);
+      datosSincronizacion = {
+        corte_actual: cortes.find((corte) => corte.activo) || null,
+        total_cortes: cortes.length,
+        total_indicadores: indicadores.length,
+      };
     } catch (e: any) {
       error = e.message || 'Error al cargar evaluaciones';
       console.error('[Evaluaciones] Error:', e);
@@ -50,7 +57,7 @@
     </div>
   {:else}
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-      {/* Estadísticas principales */}
+      <!-- Estadísticas principales -->
       {#if datosSincronizacion}
         <!-- Corte actual -->
         <div class="card-category">
@@ -61,7 +68,7 @@
             <p class="category-desc small-text-text">
               {datosSincronizacion.corte_actual?.nombre || 'Sin definir'}
             </p>
-            <p class="font-medium">{datosSincronizacion.corte_actual?.fecha || ''}</p>
+            <p class="font-medium">{datosSincronizacion.total_indicadores} indicators</p>
           </div>
         </div>
         
@@ -92,7 +99,7 @@
     </div>
   {/if}
   
-  {/* Acciones rápidas */}
+  <!-- Acciones rápidas -->
   {#if !error}
     <div class="cfg-card mt-6">
       <div class="cfg-head">
@@ -103,7 +110,7 @@
           Realiza operaciones comunes en la configuración de evaluaciones:
         </p>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-          {/* Botón para importar malla curricular */}
+          <!-- Botón para importar malla curricular -->
           <button class="btn-mac btn-primary w-full md:w-auto">
             <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M10 3 7 12h3m5 0v5a2 2 0 0 0 2 2h-4"/>
@@ -111,7 +118,7 @@
             Importar Malla Curricular
           </button>
           
-          {/* Botón para configurar cortes */}
+          <!-- Botón para configurar cortes -->
           <button class="btn-mac btn-info w-full md:w-auto">
             <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="9" cy="21" r="1"/>

@@ -1,18 +1,8 @@
 <script lang="ts">
-  import { onMount, onDestroy, tick, untrack } from "svelte";
-  import { bridge } from "../lib/bridge";
-  import { t } from "../lib/i18n.svelte";
-  
-  // Importar el constructor visual de plantillas (ya existe en globals)
-  import PlantillasConfig from "../globales/PlantillasConfig.svelte";
-  
-  // Handler para obtener plantillas desde Go
-  import { getInstrumentoPlantillasHandler } from "../lib/handlers";
-  
-  let isAndroid = /Android/i.test(navigator.userAgent);
-  let isWindows = /Windows/i.test(navigator.userAgent);
-  let isMobile = $state(window.innerWidth <= 768);
-  let isAndroidMobile = $derived(isAndroid || (isMobile && !isWindows));
+  import { onMount } from "svelte";
+  import { bridge } from "../../../lib/bridge";
+  import { t } from "../../../lib/i18n.svelte";
+  import BotonMod from "../../BotonMod.svelte";
   
   // Estado de carga
   let loading = $state(true);
@@ -21,8 +11,7 @@
   
   onMount(async () => {
     try {
-      const result = await bridge.invoke<{plantillas: any}>('get_instrumento_plantillas', {});
-      plantillas = result.plantillas || [];
+      plantillas = await bridge.invoke<Array<{id: number; nombre: string; descripcion?: string}>>('get_instrumento_plantillas');
     } catch (e: any) {
       error = e.message || 'Error al cargar plantillas';
       console.error('[Plantillas] Error:', e);
@@ -31,9 +20,9 @@
     }
   });
   
-  onDestroy(() => {
-    // Cleanup si es necesario
-  });
+  function trunc(text: string, limit: number) {
+    return text.length > limit ? `${text.slice(0, limit)}…` : text;
+  }
 </script>
 
 <!-- HTML Template -->
@@ -82,12 +71,9 @@
             {/if}
           </div>
           <div class="category-actions">
-            <BotonMod 
-              icono="plantillas" 
-              @click={() => console.log('Abrir plantilla', planta.id)}
-            >
+            <button class="btn-mac btn-ghost" onclick={() => console.log('Abrir plantilla', planta.id)}>
               Ver
-            </BotonMod>
+            </button>
           </div>
         </div>
       {/each}

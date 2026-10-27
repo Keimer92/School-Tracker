@@ -1,36 +1,27 @@
 <script lang="ts">
-    import { onMount, onDestroy, tick, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { bridge } from "../lib/bridge";
-
   import { registerBackHandler } from "../lib/androidBack";
   // OJO: `t()` de i18n. Nunca declarar una variable local llamada `t` en este
   // archivo: taparía la función y el error de runtime apuntaría a otra línea.
   import { t } from "../lib/i18n.svelte";
   import { getAppSettings, saveAppSettings, loadAppSettings, onAppSettingsChange } from "../lib/appSettings";
-  import CategoryTabContent from "./CategoryTabContent.svelte";
-  import CalificacionesConfig from "./globales/CalificacionesConfig.svelte";
-  import MultiplicadoresConfig from "./globales/MultiplicadoresConfig.svelte";
-  import PlantillasConfig from "./globales/PlantillasConfig.svelte";
+  import type { CategoryConfig, CategoryItem } from "./CategoryTabContent.svelte";
   import ColegioConfigModal from "./globales/ColegioConfigModal.svelte";
   import GradoConfigModal from "./globales/GradoConfigModal.svelte";
   import AjustesPage from "./AjustesPage.svelte";
-  import EvaluacionesPage from "./EvaluacionesPage.svelte";
-  // CloudPage and AccountPage are gone: the cloud became the modals
-  // `modales/ModalNubeD1` + `modales/ModalNubeDrive` (opened from the sidebar
-  // cards and the Android header chips), and the account page had nothing left
-  // once the cloud was single-user. Device handover moved to DebugPage.
-
-  interface CategoryItem { id: number; nombre: string; activo?: boolean; cualitativo?: boolean; }
-  interface CategoryConfig {
-    title: string; table: string;
-    endpoints: { get: string; add: string; update: string; delete: string; setActive?: string; updateOrder?: string; };
-    hideDefault?: boolean; noAdd?: boolean;
-    /** Ocultar el toggle de "activo" cuando hay un solo elemento. */
-    ocultarToggleSiUnico?: boolean;
-    /** El activo queda obligado a ser el de mayor año calendario. */
-    soloElMayor?: boolean;
-  }
-
+  import AppGeneral from "./configuracion/app/AppGeneral.svelte";
+  import EvaluacionesConfig from "./configuracion/academico/Evaluaciones.svelte";
+  import NotasConfig from "./configuracion/academico/Notas.svelte";
+  import PlantillasAcademicas from "./configuracion/academico/Plantillas.svelte";
+  import MultiplicadoresAcademicos from "./configuracion/academico/Multiplicadores.svelte";
+  import AnoLectivoConfig from "./configuracion/catalogos/AnoLectivo.svelte";
+  import CorteEvaluativoConfig from "./configuracion/catalogos/CorteEvaluativo.svelte";
+  import AsignaturaConfig from "./configuracion/catalogos/Asignatura.svelte";
+  import ColegioConfig from "./configuracion/catalogos/Colegio.svelte";
+  import GradoConfig from "./configuracion/catalogos/Grado.svelte";
+  import SeccionConfig from "./configuracion/catalogos/Seccion.svelte";
+  import type { Component } from "svelte";
   let { pageActive = true, seccion = $bindable('evaluaciones'), themeMode = 'sistema', setThemeMode = () => {} }: {
     pageActive?: boolean;
     seccion?: string;
@@ -60,7 +51,7 @@
 
   interface Seccion {
     id: string; label: string; icono: string; color: string; grupo: string;
-    cat?: CategoryConfig; contador?: string; soloAndroid?: boolean; soloEscritorio?: boolean;
+    cat?: CategoryConfig; modulo?: Component<any>; contador?: string; soloAndroid?: boolean; soloEscritorio?: boolean;
   }
   // Los grupos son claves de dominio (se usan para agrupar `s.grupo`); la
   // etiqueta visible va aparte en GRUPO_LABEL para poder traducirla.
@@ -127,26 +118,24 @@
 
   // `$derived` y no `const`: las etiquetas cambian al cambiar el idioma.
   // `icono` es la CLAVE del SVG (mapa `ICONO_SECCION`).
-  // `color` es el acento que consume `CategoryTabContent` (componente externo
-  // a esta migración: sus degradados inline necesitan un color literal). La
-  // UI propia de esta página usa SIEMPRE el acento del sistema.
+  // Catalog modules use the section color for their accent.
   const SECCIONES = $derived<Seccion[]>([
-    { id: 'evaluaciones', label: t('cfg.sec.evaluaciones'), icono: 'evaluaciones', color: '#c084fc', grupo: 'Académico' },
-    { id: 'notas', label: t('cfg.sec.notas'), icono: 'notas', color: '#fbbf24', grupo: 'Académico', contador: 'get_grade_configs' },
-    { id: 'plantillas', label: t('cfg.sec.plantillas'), icono: 'plantillas', color: '#38bdf8', grupo: 'Académico' },
-    { id: 'multiplicadores', label: t('cfg.sec.multiplicadores'), icono: 'multiplicadores', color: '#a78bfa', grupo: 'Académico', contador: 'get_multiplicadores' },
-    { id: 'ano-lectivo', label: t('cfg.sec.ano-lectivo'), icono: 'ano-lectivo', color: '#818cf8', grupo: 'Académico', cat: CATEGORIES[0], contador: 'get_anos' },
-    { id: 'corte', label: t('cfg.sec.corte'), icono: 'corte', color: '#f472b6', grupo: 'Académico', cat: CATEGORIES[1], contador: 'get_cortes' },
-    { id: 'asignaturas', label: t('cfg.sec.asignaturas'), icono: 'asignaturas', color: '#60a5fa', grupo: 'Académico', cat: CATEGORIES[2], contador: 'get_asignaturas' },
-    { id: 'colegios', label: t('cfg.sec.colegios'), icono: 'colegios', color: '#34d399', grupo: 'Académico', cat: CATEGORIES[3], contador: 'get_colegios' },
-    { id: 'grados', label: t('cfg.sec.grados'), icono: 'grados', color: '#fb923c', grupo: 'Académico', cat: CATEGORIES[4], contador: 'get_grados' },
-    { id: 'secciones', label: t('cfg.sec.secciones'), icono: 'secciones', color: '#a78bfa', grupo: 'Académico', cat: CATEGORIES[5], contador: 'get_secciones' },
-    { id: 'general', label: t('cfg.sec.general'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación', soloEscritorio: true },
-     { id: 'apariencia', label: t('cfg.sec.apariencia'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación', soloAndroid: true },
-     { id: 'colores', label: t('cfg.sec.colores'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación', soloAndroid: true },
-     { id: 'notificaciones', label: t('cfg.sec.notificaciones'), icono: 'notificaciones', color: '#fbbf24', grupo: 'Aplicación', soloAndroid: true },
-     { id: 'idioma', label: t('cfg.sec.idioma'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación', soloAndroid: true },
-     { id: 'bloqueo', label: t('cfg.sec.bloqueo'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación', soloAndroid: true },
+    { id: 'general', label: t('cfg.sec.general'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación', modulo: AppGeneral, soloEscritorio: true },
+    { id: 'apariencia', label: t('cfg.sec.apariencia'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación', soloAndroid: true },
+    { id: 'colores', label: t('cfg.sec.colores'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación', soloAndroid: true },
+    { id: 'notificaciones', label: t('cfg.sec.notificaciones'), icono: 'notificaciones', color: '#fbbf24', grupo: 'Aplicación', soloAndroid: true },
+    { id: 'idioma', label: t('cfg.sec.idioma'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación', soloAndroid: true },
+    { id: 'bloqueo', label: t('cfg.sec.bloqueo'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación', soloAndroid: true },
+    { id: 'evaluaciones', label: t('cfg.sec.evaluaciones'), icono: 'evaluaciones', color: '#c084fc', grupo: 'Académico', modulo: EvaluacionesConfig },
+    { id: 'notas', label: t('cfg.sec.notas'), icono: 'notas', color: '#fbbf24', grupo: 'Académico', modulo: NotasConfig, contador: 'get_grade_configs' },
+    { id: 'plantillas', label: t('cfg.sec.plantillas'), icono: 'plantillas', color: '#38bdf8', grupo: 'Académico', modulo: PlantillasAcademicas },
+    { id: 'multiplicadores', label: t('cfg.sec.multiplicadores'), icono: 'multiplicadores', color: '#a78bfa', grupo: 'Académico', modulo: MultiplicadoresAcademicos, contador: 'get_multiplicadores' },
+    { id: 'ano-lectivo', label: t('cfg.sec.ano-lectivo'), icono: 'ano-lectivo', color: '#818cf8', grupo: 'Académico', modulo: AnoLectivoConfig, cat: CATEGORIES[0], contador: 'get_anos' },
+    { id: 'corte', label: t('cfg.sec.corte'), icono: 'corte', color: '#f472b6', grupo: 'Académico', modulo: CorteEvaluativoConfig, cat: CATEGORIES[1], contador: 'get_cortes' },
+    { id: 'asignaturas', label: t('cfg.sec.asignaturas'), icono: 'asignaturas', color: '#60a5fa', grupo: 'Académico', modulo: AsignaturaConfig, cat: CATEGORIES[2], contador: 'get_asignaturas' },
+    { id: 'colegios', label: t('cfg.sec.colegios'), icono: 'colegios', color: '#34d399', grupo: 'Académico', modulo: ColegioConfig, cat: CATEGORIES[3], contador: 'get_colegios' },
+    { id: 'grados', label: t('cfg.sec.grados'), icono: 'grados', color: '#fb923c', grupo: 'Académico', modulo: GradoConfig, cat: CATEGORIES[4], contador: 'get_grados' },
+    { id: 'secciones', label: t('cfg.sec.secciones'), icono: 'secciones', color: '#a78bfa', grupo: 'Académico', modulo: SeccionConfig, cat: CATEGORIES[5], contador: 'get_secciones' },
     { id: 'debug', label: t('cfg.sec.debug'), icono: 'debug', color: '#ef4444', grupo: 'Sistema' },
     { id: 'info', label: t('cfg.sec.info'), icono: 'info', color: '#a78bfa', grupo: 'Sistema' },
   ]);
@@ -154,7 +143,7 @@
   const seccionesVisibles = $derived(SECCIONES.filter(s => (!s.soloAndroid || isAndroid) && !(s.soloEscritorio && isAndroid)));
   /** Sección que se abre siempre que se entra a Configuración. */
   const SECCION_POR_DEFECTO = 'evaluaciones';
-  // En escritorio se abre directamente la sección pedida (por defecto Notas):
+  // En escritorio se abre directamente la sección pedida (por defecto Evaluaciones):
   // el rail es navegación secundaria, no una pantalla de bienvenida.
   // Se guarda SOLO la id y `activa` se deriva de SECCIONES: con el objeto
   // guardado, la etiqueta se quedaría con la traducción vieja al cambiar idioma.
@@ -163,18 +152,8 @@
   // Modales de configuracion de catalogo (⚙️ de Colegio y de Grado).
   let colegioConfig = $state<{ id: number; nombre: string; cualitativo?: boolean } | null>(null);
   let gradoConfig = $state<{ id: number; nombre: string; cualitativo?: boolean } | null>(null);
-  let busqueda = $state('');
-  let railExpandido = $state(false);
-  let railFijado = $state(false);
   let contadores = $state<Record<string, number>>({});
   const contadoresCargados = new Set<string>();
-
-  const filtradas = $derived.by(() => {
-    const q = busqueda.trim().toLowerCase();
-    if (!q) return seccionesVisibles;
-    return seccionesVisibles.filter(s => s.label.toLowerCase().includes(q) || s.grupo.toLowerCase().includes(q));
-  });
-  const activaVisible = $derived(!!activa && filtradas.some(s => s.id === activa!.id));
 
   // ── Posición del scroll al volver a la lista (Android) ──
   // En Android la lista de secciones NO es el elemento que scrollea: el scroll
@@ -197,13 +176,11 @@
   }
 
   function abrir(s: Seccion) {
-    cancelarHover();
     // Se guarda la posición ANTES de que la lista se desmonte.
     const sc = scrollerDe(listaRef);
     if (sc) scrollGuardado = sc.scrollTop;
     activaId = s.id;
     seccion = s.id;
-    busqueda = '';
     if (s.contador && !contadoresCargados.has(s.id)) cargarContador(s);
     // El scroller es un ANCESTRO de la lista (el scroll no vive en la lista),
     // así que al desmontarla conserva su `scrollTop`. Sin volver arriba, la
@@ -230,31 +207,6 @@
       });
     });
   });
-
-  /**
-   * Abrir al pasar el cursor por el rail. Va con retardo a propósito: sin él,
-   * recorrer el rail de punta a punta abría las quince secciones y disparaba una
-   * carga de datos por cada una. En táctil no se activa: no hay hover real y un
-   * toque dispararía `mouseenter`, abriendo de a una mientras se navega.
-   */
-  const PUEDE_HOVER = typeof window !== 'undefined'
-    && typeof window.matchMedia === 'function'
-    && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-  const HOVER_ABIERTO_MS = 200;
-  let hoverTimer: ReturnType<typeof setTimeout> | null = null;
-
-  function hoverAbrir(s: Seccion) {
-    if (!PUEDE_HOVER) return;
-    if (activa?.id === s.id) return;
-    cancelarHover();
-    hoverTimer = setTimeout(() => { hoverTimer = null; abrir(s); }, HOVER_ABIERTO_MS);
-  }
-
-  function cancelarHover() {
-    if (hoverTimer) { clearTimeout(hoverTimer); hoverTimer = null; }
-  }
-
-  onDestroy(cancelarHover);
 
   async function cargarContador(s: Seccion) {
     if (!s.contador) return;
@@ -324,13 +276,6 @@
     return registerBackHandler(() => { cerrar(); return true; });
   });
 
-  function onSearchKey(e: KeyboardEvent) {
-    if (e.key === 'Enter' && filtradas.length > 0) abrir(filtradas[0]);
-    if (e.key === 'Escape') { busqueda = ''; railFijado = false; }
-  }
-
-  const railAncho = $derived(railExpandido || railFijado || !!busqueda.trim() ? '252px' : '64px');
-
   // Estado del toggle "Mostrar selector de Año Lectivo" en otras páginas.
   let showAnoDropdown = $state(true);
 
@@ -374,28 +319,22 @@
   {#if !activa}
     <!-- `activa` es null en la lista raíz: acá no se renderiza nada. El guard
          además le permite a TS estrechar el tipo dentro del snippet. -->
-  {:else if activa.cat}
-    <CategoryTabContent
+  {:else if activa.modulo === AppGeneral}
+    <AppGeneral {themeMode} {setThemeMode} />
+  {:else if activa.cat && activa.modulo}
+    {@const ModuloCatalogo = activa.modulo}
+    <ModuloCatalogo
       config={activa.cat}
       accentColor={activa.color}
-      accentIcon=""
-      headerExtra={activa.id === 'ano-lectivo' ? anoLectivoHeader : undefined}
-      onConfigClick={(item) => {
-        // El boton ⚙️ SOLO se renderiza si se le pasa este handler. Sin el, las
-        // opciones de dias/asignaturas/grados de cada colegio y el curriculo de
-        // cada grado no tenian forma de abrirse.
+      onConfigClick={(item: CategoryItem) => {
         if (activa?.id === 'colegios') colegioConfig = item;
         if (activa?.id === 'grados') gradoConfig = item;
       }}
+      headerExtra={activa.id === 'ano-lectivo' ? anoLectivoHeader : undefined}
     />
-  {:else if activa.id === 'notas'}
-    <CalificacionesConfig />
-  {:else if activa.id === 'multiplicadores'}
-    <MultiplicadoresConfig />
-  {:else if activa.id === 'plantillas'}
-    <PlantillasConfig />
-  {:else if activa.id === 'evaluaciones'}
-    <div style="width:100%;height:100%;"><EvaluacionesPage /></div>
+  {:else if activa.modulo}
+    {@const Modulo = activa.modulo}
+    <Modulo />
   {:else}
     <AjustesPage seccion={activa.id} pageActive={pageActive} soloContenido {themeMode} {setThemeMode} />
   {/if}
@@ -408,7 +347,7 @@
         <h1 class="cfg-titulo">{t('cfg.titulo')}</h1>
         <div style="display:flex;flex-direction:column;gap:0.75rem;">
           {#each GRUPOS as grupo (grupo)}
-            {@const delGrupo = filtradas.filter(s => s.grupo === grupo)}
+            {@const delGrupo = seccionesVisibles.filter(s => s.grupo === grupo)}
             {#if delGrupo.length > 0}
               <div class="cfg-grupo">{GRUPO_LABEL[grupo]}</div>
               {#each delGrupo as s (s.id)}
@@ -441,16 +380,18 @@
   <div class="aj-gen">
     <section class="contenido">
       {#if activa}
-        <header class="cont-head" style="--acento: var(--primary-color);">
-          <span class="cont-head-ico" aria-hidden="true">{@html ICONO_SECCION[activa.icono] ?? ''}</span>
-          <div>
-            <h1>{activa.label}</h1>
-            <p>{DESCRIPCIONES[activa.id]}</p>
-          </div>
-          {#if contadores[activa.id] !== undefined}
-            <div class="cont-contador">{contadores[activa.id]}</div>
-          {/if}
-        </header>
+        {#if !activa.modulo}
+          <header class="cont-head" style="--acento: var(--primary-color);">
+            <span class="cont-head-ico" aria-hidden="true">{@html ICONO_SECCION[activa.icono] ?? ''}</span>
+            <div>
+              <h1>{activa.label}</h1>
+              <p>{DESCRIPCIONES[activa.id]}</p>
+            </div>
+            {#if contadores[activa.id] !== undefined}
+              <div class="cont-contador">{contadores[activa.id]}</div>
+            {/if}
+          </header>
+        {/if}
 
         <div class="cont-body">
           {@render contenidoSeccion()}
@@ -601,8 +542,4 @@
   .cfg-fila-titulo { font-size: 0.8rem; color: var(--text-primary); font-weight: 600; }
   .cfg-fila-desc { font-size: 0.7rem; color: var(--text-muted); }
 
-  /* `CategoryTabContent` recibe `accentIcon` vacío (los emojis quedaron
-     atrás): se oculta su caja de icono para que no quede un cuadrado
-     tintado sin glifo. El SVG de la sección lo pone esta misma página. */
-  :global(.cat-head-left > div:first-child) { display: none; }
 </style>

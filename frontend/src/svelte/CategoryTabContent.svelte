@@ -1,3 +1,16 @@
+<script module lang="ts">
+  export interface CategoryItem { id: number; nombre: string; activo?: boolean; cualitativo?: boolean; }
+  export interface CategoryConfig {
+    title: string;
+    table: string;
+    endpoints: { get: string; add: string; update: string; delete: string; setActive?: string; updateOrder?: string };
+    hideDefault?: boolean;
+    noAdd?: boolean;
+    ocultarToggleSiUnico?: boolean;
+    soloElMayor?: boolean;
+  }
+</script>
+
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { bridge } from "../lib/bridge";
@@ -7,20 +20,6 @@
   import { t } from "../lib/i18n.svelte";
   import ModalBase from "./modales/ModalBase.svelte";
 
-  interface CategoryItem { id: number; nombre: string; activo?: boolean; cualitativo?: boolean; }
-  interface CategoryConfig {
-    title: string;
-    table: string;
-    endpoints: { get: string; add: string; update: string; delete: string; setActive?: string; updateOrder?: string };
-    hideDefault?: boolean;
-    noAdd?: boolean;
-    /** No renderizar el toggle de 'activo' cuando el catalogo tiene un solo
-     *  elemento: no hay nada que elegir. Solo para Año Lectivo. */
-    ocultarToggleSiUnico?: boolean;
-    /** El activo queda obligado a ser el de MAYOR anio calendario, y solo se
-     *  puede activar ese. Solo para Año Lectivo. */
-    soloElMayor?: boolean;
-  }
   interface DeleteCheckResponse { hasStudents: boolean; hasGrades: boolean; hasNotes: boolean; hasAttendance: boolean; studentCount: number; noteCount: number; attendanceCount: number; }
 
   let { config, onConfigClick, accentColor = 'var(--primary-color)', accentIcon = '', headerExtra }: {

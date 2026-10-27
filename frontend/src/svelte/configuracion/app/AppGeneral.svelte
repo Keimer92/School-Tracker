@@ -1,39 +1,18 @@
 <script lang="ts">
-  import { onMount, onDestroy } from "svelte";
-  import { bridge } from "../lib/bridge";
-  import { t } from "../lib/i18n.svelte";
-  import { ModoToggle } from "../ModoToggle.svelte";
-  import { SelectMac } from "../SelectMac.svelte";
+  import { t } from "../../../lib/i18n.svelte";
+  import ModoToggle from "../../ModoToggle.svelte";
   
-  // Estado local
-  let themeMode = $state<'sistema' | 'claro' | 'oscuro'>('sistema');
+  let { themeMode = 'sistema', setThemeMode = () => {} }: {
+    themeMode?: string;
+    setThemeMode?: (mode: string) => void;
+  } = $props();
   let isAndroid = /Android/i.test(navigator.userAgent);
   let isWindows = /Windows/i.test(navigator.userAgent);
-  let isMobile = $state(window.innerWidth <= 768);
-  let isAndroidMobile = $derived(isAndroid || (isMobile && !isWindows));
-  
-  // Cargar configuración actual desde Go
-  onMount(async () => {
-    try {
-      const result = await bridge.invoke<'sistema' | 'claro' | 'oscuro'>('get_app_settings', { key: 'theme_mode' });
-      if (result) themeMode = result;
-    } catch (e: any) {
-      console.error('[AppGeneral] Error cargando tema:', e);
-      // Mantener default 'sistema'
-    }
-  });
-  
-  function setThemeMode(mode: 'sistema' | 'claro' | 'oscuro') {
-    themeMode = mode;
-    // Enviar a Go para guardar
-    bridge.invoke('save_app_settings', { key: 'theme_mode', value: mode });
-    // Forzar re-renderización
-    // Svelte manejará esto reactivamente
+  function cambiarTema(mode: string) {
+    if (mode !== 'sistema' && mode !== 'claro' && mode !== 'oscuro') return;
+    setThemeMode(mode);
   }
   
-  onDestroy(() => {
-    // Cleanup
-  });
 </script>
 
 <!-- HTML Template -->
@@ -53,10 +32,14 @@
     </div>
     
     <div class="cfg-body mt-4">
-      <ModoToggle 
-        modoActual={themeMode} 
-        setModo={setThemeMode}
-        soloEscritorio={true}
+      <ModoToggle
+        valor={themeMode}
+        opciones={[
+          { id: 'sistema', etiqueta: t('ajustes.tab.temaSistema') },
+          { id: 'claro', etiqueta: t('ajustes.tab.temaClaro') },
+          { id: 'oscuro', etiqueta: t('ajustes.tab.temaOscuro') },
+        ]}
+        onchange={cambiarTema}
       />
       
       <div class="mt-4">
@@ -70,7 +53,7 @@
     </div>
   </section>
   
-  {/* Sección de información adicional */}
+  <!-- Sección de información adicional -->
   <section class="cfg-card mt-6">
     <div class="cfg-head">
       <h2 class="cfg-head-txt">Información</h2>
