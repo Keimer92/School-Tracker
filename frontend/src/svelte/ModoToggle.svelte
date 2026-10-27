@@ -78,7 +78,7 @@
     background: var(--bg-tertiary);
     border: 1px solid var(--border-light);
     border-radius: var(--radius-sm);
-    height: 28px;
+    height: 40px;
     font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', sans-serif;
     transition: background 0.15s ease, border-color 0.15s ease;
   }
@@ -92,18 +92,18 @@
     align-items: center;
     justify-content: center;
     border: 1px solid transparent;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--text-secondary);
     font-family: inherit;
-    font-size: 0.7rem;
+    font-size: 0.78rem;
     font-weight: 500;
     letter-spacing: 0.1px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     cursor: pointer;
-    padding: 0 0.6rem;
+    padding: 0 0.85rem;
     transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease,
       border-color 0.15s ease;
     -webkit-tap-highlight-color: transparent;
@@ -133,16 +133,16 @@
   /* Mismos escalones de alto que `.filter-select` (App.css): sin esto el control
      quedaba más alto que los chips vecinos en pantallas cortas. */
   @media (max-width: 1400px) {
-    .mt { height: 26px; }
-    .mt-opt { font-size: 0.68rem; padding: 0 0.5rem; }
+    .mt { height: 36px; }
+    .mt-opt { font-size: 0.74rem; padding: 0 0.7rem; }
   }
   @media (max-height: 800px) {
-    .mt { height: 24px; }
-    .mt-opt { font-size: 0.66rem; padding: 0 0.45rem; }
+    .mt { height: 32px; }
+    .mt-opt { font-size: 0.72rem; padding: 0 0.6rem; }
   }
   @media (max-width: 1400px) and (max-height: 800px) {
-    .mt { height: 22px; }
-    .mt-opt { font-size: 0.64rem; padding: 0 0.4rem; }
+    .mt { height: 30px; }
+    .mt-opt { font-size: 0.7rem; padding: 0 0.55rem; }
   }
 
   /* Variante grande para móvil. Va DESPUÉS de los `@media` y con doble clase a
@@ -150,7 +150,7 @@
      alto < 800), que lo dejarían en 22px/0.64rem justo cuando se pidió más
      legible. */
   .mt.mt-grande {
-    height: 38px;
+    height: 40px;
     width: 100%;
     gap: 3px;
     padding: 3px;

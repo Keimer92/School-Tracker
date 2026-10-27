@@ -1219,14 +1219,6 @@ function cambiarModo(id: string) {
     porque en una barra de filtros no entra el título y el riel de acciones al
     mismo tiempo.
   -->
-  {#if !isAndroidMobile}
-    <header class="est-header">
-      <div class="est-header-txt">
-        <h1 class="est-title">{t('sb.estudiantes')}</h1>
-        <p class="est-sub">{t('est.sub.enFiltro', { n: stats.total })}</p>
-      </div>
-    </header>
-  {/if}
   {#if !isAndroidMobile}<SearchFab bind:value={searchTerm} placeholder={t('est.buscarPh')} />{/if}
   {#if isAndroidMobile}
     <!--
