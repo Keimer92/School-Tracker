@@ -47,7 +47,7 @@ import FilterSelect from "./FilterSelect.svelte";
   }
 
   let colegios = $state<Colegio[]>([]);
-  let selectedColegio = $state(0);
+  let selectedColegio = $state<number | null>(null);
   let grados = $state<{ id: number; nombre: string }[]>([]);
   let secciones = $state<{ id: number; nombre: string }[]>([]);
   let allGrados = $state<{ id: number; nombre: string }[]>([]);
@@ -1977,8 +1977,8 @@ import FilterSelect from "./FilterSelect.svelte";
   .search-result-info { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 0.1rem; }
   .search-result-name { overflow: hidden; font-size: 0.8rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
   .search-result-code { color: var(--text-muted); font-size: 0.68rem; }
-  .search-result-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 0.1rem; font-size: 0.62rem; color: var(--text-secondary); white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis; padding-left: 0.4rem; }
-  .search-result-meta span { overflow: hidden; text-overflow: ellipsis; max-width: 140px; }
+  .search-result-meta { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 0.3rem; font-size: 0.62rem; color: var(--text-secondary); white-space: nowrap; max-width: 200px; overflow-x: auto; scrollbar-width: none; padding-left: 0.4rem; }
+  .search-result-meta span { display: inline-flex; align-items: center; padding: 0.1rem 0.35rem; border-radius: 999px; background: color-mix(in srgb, var(--primary-color) 8%, transparent); border: 1px solid color-mix(in srgb, var(--primary-color) 18%, transparent); white-space: nowrap; flex-shrink: 0; overflow: visible; text-overflow: clip; max-width: none; }
   .search-result-arrow { width: 15px; height: 15px; fill: none; stroke: var(--text-muted); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   .student-search-empty { padding: 0.8rem 0.65rem; color: var(--text-secondary); font-size: 0.78rem; }
   .pending-card { }
