@@ -174,6 +174,9 @@ export const wailsAdapter: BridgeAdapter = {
     async url(target: string): Promise<void> {
       await Browser.OpenURL(target);
     },
+    async path(target: string): Promise<void> {
+      await apiCall<void>("open_path", { path: target });
+    },
   },
 
   app: {

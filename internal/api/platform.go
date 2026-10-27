@@ -120,7 +120,13 @@ func registerPlatform(s *Service) {
 		return platform.JoinPath(parts...), nil
 	})
 
-	// --- app ---
+	s.Register("open_path", func(_ context.Context, args map[string]any) (any, error) {
+		path, err := StringArg(args, "path")
+		if err != nil {
+			return nil, err
+		}
+		return nil, platform.OpenPath(path)
+	})
 
 	s.Register("app_version", func(_ context.Context, _ map[string]any) (any, error) {
 		return Version, nil

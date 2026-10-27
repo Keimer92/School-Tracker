@@ -107,6 +107,7 @@ export interface BridgeAdapter {
   // --- sistema ---
   open: {
     url(target: string): Promise<void>;
+    path(target: string): Promise<void>;
   };
 
   app: {
@@ -237,6 +238,7 @@ export const bridge = {
 
   open: {
     url: (target: string) => impl().open.url(target),
+    path: (target: string) => impl().open.path(target),
   },
 
   app: {

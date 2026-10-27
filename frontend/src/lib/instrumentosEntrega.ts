@@ -69,6 +69,6 @@ export async function abrirInstrumentoExportado(fullPath: string, mime: string, 
     if (dir === ultimaCarpetaAbierta && ahora - ultimaApertura < 1500) return;
     ultimaCarpetaAbierta = dir;
     ultimaApertura = ahora;
-    await bridge.open.url(aFileURL(dir));
+    await bridge.open.path(dir);
   } catch {}
 }
