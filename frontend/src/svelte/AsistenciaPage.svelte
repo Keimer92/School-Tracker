@@ -23,6 +23,7 @@ import { fmtFechaCorta, fmtFechaLarga, fmtFechaNica, nombreMes } from "../lib/fe
   import FilterGroup from "./FilterGroup.svelte";
   import SelectChip from "./SelectChip.svelte";
   import { portalToBody } from "../lib/portalToBody";
+import PrintPreviewModal from "./PrintPreviewModal.svelte";
   import FiltroRail from "./FiltroRail.svelte";
   import SearchFab from "./SearchFab.svelte";
   import PageLayout from "./PageLayout.svelte";
@@ -3099,13 +3100,6 @@ $effect(() => {
          salirse por la derecha. Los botones NO encogen (flex-shrink:0 +
          white-space:nowrap en .btn-mod): bajan enteros. -->
             <div style="display:flex;gap:0.3rem;align-items:stretch;flex:0 0 auto;min-width:0;flex-wrap:nowrap;padding-right:0.3rem">
-                {#if !isAndroidMobile}<button onclick={handlePrintWithIframe} disabled={filteredEstudiantesMulti.length === 0 || loading}
-                  style="height:42px;padding:0 1.25rem;font-size:0.85rem;background:var(--success);display:flex;align-items:center;justify-content:center;flex-shrink:0;gap:6px;border:none;border-radius:var(--radius-sm);color:#fff;font-weight:700;cursor:{filteredEstudiantesMulti.length === 0 || loading ? 'default' : 'pointer'};transition:all .14s ease;box-shadow:var(--shadow);letter-spacing:.02em;white-space:nowrap;opacity:{filteredEstudiantesMulti.length === 0 || loading ? 0.7 : 1}"
-                  title={isMobile ? t('inf.btn.compartirReporte') : t('inf.btn.imprimirReporte')}>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-                  {t('inf.btn.imprimir')}
-                </button>
-              {/if}
               {#if !isAndroidMobile}
               <button onclick={exportarPdfAsistencia} disabled={exportandoMasivo || !selectedAno}
                 title={t('inf.btn.exportarTitle')}
@@ -3998,25 +3992,7 @@ $effect(() => {
   {/if}
 
   {#if printHtml}
-    <div class="modal-overlay" use:portalToBody onpointerdown={(e) => { if (e.target === e.currentTarget) printHtml = null; }} role="presentation">
-      <div class="modal-content" style="max-width:900px;width:100%;height:90vh;display:flex;flex-direction:column;overflow:hidden">
-        <div style="padding:15px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background-color:var(--bg-tertiary);gap:10px;flex-wrap:wrap">
-          <span style="font-size:16px;font-weight:600;color:var(--text-primary)">{t('inf.print.titulo')}</span>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-            <button onclick={() => previewZoom = Math.max(0.5, +(previewZoom - 0.1).toFixed(2))} style="padding:6px 10px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">-</button>
-            <span style="min-width:52px;text-align:center;font-size:0.85rem;color:var(--text-secondary)">{Math.round(previewZoom * 100)}%</span>
-            <button onclick={() => previewZoom = Math.min(2, +(previewZoom + 0.1).toFixed(2))} style="padding:6px 10px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">+</button>
-            <button onclick={() => previewZoom = 1} style="padding:6px 10px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">100%</button>
-            {#if !isAndroidMobile}<button onclick={() => { const iframe = document.querySelector('iframe[srcdoc]'); if (iframe instanceof HTMLIFrameElement && iframe.contentWindow) iframe.contentWindow.print(); }}
-              style="padding:8px 16px;background-color:var(--primary-color);color:#fff;border:none;border-radius:var(--radius-sm);cursor:pointer;font-weight:600">{t('inf.print.imprimir')}</button>{/if}
-            <button onclick={() => printHtml = null} style="padding:8px 16px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">{t('comun.cerrar')}</button>
-          </div>
-        </div>
-        <div style="flex:1;overflow:auto;display:flex;justify-content:center;padding:12px;background:var(--bg-tertiary)">
-          <iframe srcdoc={printHtml} style="width:100%;height:100%;border:none;transform:scale({previewZoom});transform-origin:top center" title="Print Preview" />
-        </div>
-      </div>
-    </div>
+    <PrintPreviewModal html={printHtml} onClose={() => printHtml = null} />
   {/if}
 </div>
 
