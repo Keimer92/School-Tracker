@@ -264,6 +264,15 @@ Reglas:
 - **Acento de categoría**: en un ícono pequeño o una barra de 3px, **nunca** en el
   fondo ni en un borde grueso.
 - **Radios**: 7px (controles), 12px (menús), 18px (tarjetas). Nunca 2-4px.
+- **Tamaño de botones de acción (desktop)**: todos los botones de acción de las
+  páginas (Asistencia, Notas, Estudiantes y cualquier otra) usan en escritorio
+  una altura fija de **42px**, padding horizontal `0.95rem`, gap `0.5rem`, fuente
+  `0.8rem`, `border-radius: var(--radius-sm)` e icono SVG de 16×16. En móvil
+  (`isMobile`/`repIsMobile`/`isAndroidMobile`) se permiten tamaños compactos
+  (28–36px). Los dropdowns (`SelectChip`/`FilterSelect`) mantienen su propio
+  tamaño (min-height 40px) y NO se fuerzan a 42px. Los botones dentro de
+  modales mantienen su estilo de modal. Esta convención es obligatoria para que
+  la fila de acciones se vea uniforme.
 - **SIN rebote en `:hover`**: en `hover` **nunca** se mueve ni se escala nada
   (`transform: translate*` / `scale()`), ni el elemento ni sus hijos. En macOS
   una tarjeta no "salta" al pasar el mouse: solo cambia el fondo, el borde o la
