@@ -1939,14 +1939,15 @@ import FilterSelect from "./FilterSelect.svelte";
     font: inherit;
     text-align: left;
     cursor: pointer;
+    overflow: hidden;
   }
   .student-search-result:hover, .student-search-result:focus-visible { outline: none; background: var(--bg-hover); }
   .search-result-avatar { width: 32px; height: 32px; font-size: 0.85rem; }
   .search-result-info { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 0.1rem; }
   .search-result-name { overflow: hidden; font-size: 0.8rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
   .search-result-code { color: var(--text-muted); font-size: 0.68rem; }
-  .search-result-meta { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 0.2rem; font-size: 0.6rem; color: var(--text-secondary); white-space: nowrap; max-width: 150px; overflow-x: auto; scrollbar-width: none; padding-left: 0.3rem; }
-  .search-result-meta span { display: inline-flex; align-items: center; padding: 0.08rem 0.25rem; border-radius: 999px; background: color-mix(in srgb, var(--primary-color) 8%, transparent); border: 1px solid color-mix(in srgb, var(--primary-color) 18%, transparent); white-space: nowrap; flex-shrink: 0; overflow: visible; text-overflow: clip; max-width: none; }
+  .search-result-meta { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 0.15rem; font-size: 0.55rem; color: var(--text-secondary); white-space: nowrap; max-width: 120px; min-width: 0; overflow: hidden; padding-left: 0.3rem; }
+  .search-result-meta span { display: inline-flex; align-items: center; padding: 0.06rem 0.2rem; border-radius: 999px; background: color-mix(in srgb, var(--primary-color) 8%, transparent); border: 1px solid color-mix(in srgb, var(--primary-color) 18%, transparent); white-space: nowrap; flex-shrink: 0; max-width: 60px; overflow: hidden; text-overflow: ellipsis; }
   .search-result-arrow { width: 15px; height: 15px; fill: none; stroke: var(--text-muted); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   .student-search-empty { padding: 0.8rem 0.65rem; color: var(--text-secondary); font-size: 0.78rem; }
   .pending-card { }
