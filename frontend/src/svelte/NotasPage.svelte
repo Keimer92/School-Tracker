@@ -81,12 +81,21 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 
   interface CategoryItem { id: number; nombre: string; activo?: boolean; cualitativo?: boolean; }
   interface Criterio { id: number; orden: number; descripcion: string; puntajeMaximo: number; }
-  interface Indicador { id: number; orden: number; descripcion: string; activo: boolean; instrumento?: string; plantillaId?: number; criterios: Criterio[]; }
+  interface Indicador { id: number; orden: number; descripcion: string; activo: boolean; instrumento?: string; plantillaId?: number; unidadNumero?: number; criterios: Criterio[]; }
   interface Estudiante { id: number; nombre: string; gradoId: number; seccionId: number; grado: string; seccion: string; sexo: string; }
   /** `sexo` se copia del estudiante para poder teñir el nombre en la grilla. */
   interface NotaEstudiante { estudianteId: number; estudianteNombre: string; sexo: string; notas: Record<number, number>; }
   /** Primeras 3 letras distribuibles de un indicador (C1, C2, C3) y su peso. */
   interface IndDist { weight: number; c1: Criterio; c2: Criterio; c3: Criterio; }
+
+  const COLORES_UNIDAD_NOTAS = [
+    'var(--primary-color)', 'var(--success)', 'var(--warning)', 'var(--danger)',
+    'var(--purple, #bf5af2)', 'var(--info)', 'var(--orange, #ff9f0a)',
+  ];
+  function colorUnidadNotas(n: number): string {
+    const idx = ((n - 1) % COLORES_UNIDAD_NOTAS.length + COLORES_UNIDAD_NOTAS.length) % COLORES_UNIDAD_NOTAS.length;
+    return COLORES_UNIDAD_NOTAS[idx];
+  }
 
   let anos: CategoryItem[] = $state([]);
   let cortes: CategoryItem[] = $state([]);
@@ -4382,6 +4391,11 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                       title={ind.activo ? (ind.descripcion || t('notas.indicador', { n: ind.orden })) : `${ind.descripcion || t('notas.indicador', { n: ind.orden })} · ${t('notas.indicadorInactivo')}`}
                       style="background: {ind.activo ? 'rgba(var(--primary-rgb), 0.15)' : 'color-mix(in srgb, var(--text-muted) 8%, transparent)'}; padding: 0.2rem; border-radius:var(--radius-sm); border: 1px solid {ind.activo ? 'rgba(var(--primary-rgb), 0.4)' : 'color-mix(in srgb, var(--text-muted) 30%, transparent)'}; color: {ind.activo ? 'var(--text-secondary)' : 'var(--text-muted)'}; cursor: pointer; {ind.activo ? '' : 'border-style: dashed;'} transition: all 0.15s ease;">
                       <div style="font-weight: bold; font-size: 0.7rem;">Ind. {ind.orden}{ind.activo ? '' : ' ·'} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="11" height="11" aria-hidden="true" style="vertical-align:-1px;opacity:.7"><circle cx="12" cy="12" r="3.1"/><path d="M19.2 14.4a1.5 1.5 0 0 0 .3 1.7l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.5 1.5 0 0 0-2.6 1.1v.2a1.9 1.9 0 1 1-3.8 0v-.1a1.5 1.5 0 0 0-2.6-1.2l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.5 1.5 0 0 0-1.1-2.6h-.2a1.9 1.9 0 1 1 0-3.8h.1a1.5 1.5 0 0 0 1.2-2.6l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.5 1.5 0 0 0 2.6-1.1v-.2a1.9 1.9 0 1 1 3.8 0v.1a1.5 1.5 0 0 0 2.6 1.2l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.5 1.5 0 0 0 1.1 2.6h.2a1.9 1.9 0 1 1 0 3.8h-.1a1.5 1.5 0 0 0-1.4 1z"/></svg></div>
+                      {#if ind.unidadNumero && ind.unidadNumero > 0}
+                        <div style="margin-top: 0.15rem;">
+                          <span style="display: inline-flex; align-items: center; padding: 0.05rem 0.3rem; border-radius: 999px; background: color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 16%, transparent); border: 1px solid color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 40%, transparent); color: {colorUnidadNotas(ind.unidadNumero)}; font-size: 0.5rem; font-weight: 700; white-space: nowrap;">U{ind.unidadNumero}</span>
+                        </div>
+                      {/if}
                     </div>
                   </th>
                 {/each}
