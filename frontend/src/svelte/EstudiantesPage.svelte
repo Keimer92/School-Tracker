@@ -12,8 +12,7 @@
   import { fmtFechaNica } from "../lib/fecha";
 import { primerColegio } from "../lib/catalogo";
   import { destinoParaToast, subcarpetaRelativa } from "../lib/carpetasExport";
-  import { aFileURL } from "../lib/platform";
-  import ModoToggle from "./ModoToggle.svelte";
+import ModoToggle from "./ModoToggle.svelte";
   import { colorSexo } from "../lib/coloresSexo.svelte";
   import FilterContainer from "./FilterContainer.svelte";
   import FilterGroup from "./FilterGroup.svelte";
@@ -378,7 +377,7 @@ import SelectChip from "./SelectChip.svelte";
       });
       if (!isAndroid) {
         try {
-          bridge.open.url(aFileURL(carpeta));
+          bridge.open.path(carpeta);
         } catch (_) { /* abrir la carpeta no es crítico */ }
       }
     } catch (e) {
@@ -658,7 +657,7 @@ async function fetchData(preserveFilters = false) {
       if (path) {
         await bridge.fs.writeFile(path, out);
         bridge.emit("show-toast", { message: t('est.plantilla.guardada', { ruta: path }), type: "success" });
-        bridge.open.url(path);
+        bridge.open.path(path);
       }
     } catch {
       const blob = new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });

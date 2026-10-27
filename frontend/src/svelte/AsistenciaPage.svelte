@@ -18,7 +18,7 @@
 import { fmtFechaCorta, fmtFechaLarga, fmtFechaNica, nombreMes } from "../lib/fecha";
   import { generarPdfAsistencia } from "../lib/asistenciaPdf";
   import type { TablaAsistenciaPdf } from "../lib/asistenciaPdf";
-  import { unirRuta, aFileURL } from "../lib/platform";
+  import { unirRuta } from "../lib/platform";
   import FilterContainer from "./FilterContainer.svelte";
   import FilterGroup from "./FilterGroup.svelte";
   import SelectChip from "./SelectChip.svelte";
@@ -2445,7 +2445,7 @@ $effect(() => {
           await bridge.emit("show-toast", { message: t('inf.export.sinDescargas'), type: 'warning' });
         }
       } else {
-        await bridge.open.url(aFileURL(baseDir));
+        await bridge.open.path(baseDir);
         await bridge.emit("show-toast", { message: t('inf.export.hojas', { n: tablas.length, destino }), type: 'success' });
       }
     } catch (error) {

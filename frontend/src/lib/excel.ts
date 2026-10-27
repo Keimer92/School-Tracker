@@ -365,7 +365,7 @@ export async function guardarLibro(
   await bridge.fs.writeFile(ruta, new Uint8Array(buffer));
   if (opciones.abrir) {
     try {
-      bridge.open.url(ruta);
+      bridge.open.path(ruta);
     } catch (_) { /* no crítico */ }
   }
   return ruta;

@@ -32,7 +32,7 @@ import { primerColegio } from "../lib/catalogo";
     subcarpetaRelativa,
     destinoParaToast,
   } from "../lib/carpetasExport";
-  import { unirRuta, aFileURL } from "../lib/platform";
+  import { unirRuta } from "../lib/platform";
   import { colorSexo, colorSexoExport, coloresSexo } from "../lib/coloresSexo.svelte";
   import { generarPdfNotas } from "../lib/notasPdf";
   
@@ -3172,7 +3172,7 @@ import { primerColegio } from "../lib/catalogo";
       } else {
         await bridge.emit("show-toast", { message: t('rep.export.pdfsOk', { n: repIsAndroid ? copiados : processed, alcance: alcanceTxt, ruta: destino }), type: 'success' });
       }
-      if (!repIsAndroid) { try { await bridge.open.url(aFileURL(baseDir)); } catch {} }
+      if (!repIsAndroid) { try { await bridge.open.path(baseDir); } catch {} }
     } catch (error) {
       console.error("Error en exportación masiva:", error);
       exportandoMasivo = false;
