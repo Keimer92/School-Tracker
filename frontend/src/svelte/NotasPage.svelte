@@ -3562,12 +3562,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                 options={repAsignaturas.map(a => ({ id: a.id, nombre: a.nombre }))} />
             </div>
             <AccionesRail estilo="grid-column:span 2;min-width:0">
-              {#if !repIsAndroid}
-              <button onclick={handlePrintWithIframe} disabled={repEstudiantes.length === 0 || repLoading}
-                style="height:{repIsMobile ? '28px' : '32px'};padding:0 0.4rem;font-size:0.75rem;background:var(--success);color:#fff;border:none;border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;gap:4px;font-weight:700;cursor:{repEstudiantes.length === 0 || repLoading ? 'default' : 'pointer'};transition:all 0.2s ease;box-shadow:0 4px 14px color-mix(in srgb, var(--success) 40%, transparent);flex-shrink:0;white-space:nowrap;opacity:{repEstudiantes.length === 0 || repLoading ? 0.7 : 1}"
-                title={t('inf.btn.imprimir')}>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-              </button>
+            {#if !repIsAndroid}
             {/if}
             <button onclick={verReporteHtml} disabled={filteredReporte.length === 0 || repLoading}
               style="height:{repIsMobile ? '28px' : '32px'};padding:0 0.55rem;display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid var(--border);border-radius:var(--radius-sm);background:color-mix(in srgb, var(--primary-color) 18%, transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--primary-color);font-weight:700;font-size:{repIsMobile ? '0.7rem' : '0.75rem'};cursor:{filteredReporte.length === 0 || repLoading ? 'default' : 'pointer'};box-shadow:0 4px 14px color-mix(in srgb, var(--primary-color) 20%, transparent);white-space:nowrap;opacity:{filteredReporte.length === 0 || repLoading ? 0.65 : 1};transition:transform 0.15s ease,box-shadow 0.2s ease">
@@ -3668,12 +3663,6 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
           </FilterGroup>
           <div style="display:flex;gap:0.3rem;align-items:flex-end;flex:{repIsMobile ? '1 1 100%' : '0 0 auto'};{repIsMobile ? 'overflow-x:auto;-webkit-overflow-scrolling:touch;flex-wrap:nowrap;' : ''}">
             {#if !repIsAndroid}
-              <button onclick={handlePrintWithIframe} disabled={repEstudiantes.length === 0 || repLoading}
-                style="height:42px;padding:0 {repIsMobile ? '0.4rem' : '1.25rem'};font-size:{repIsMobile ? '0.75rem' : '0.85rem'};background:var(--success);color:#fff;border:none;border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;gap:4px;font-weight:700;cursor:{repEstudiantes.length === 0 || repLoading ? 'default' : 'pointer'};transition:all 0.2s ease;box-shadow:0 4px 14px color-mix(in srgb, var(--success) 40%, transparent);flex-shrink:0;white-space:nowrap;opacity:{repEstudiantes.length === 0 || repLoading ? 0.7 : 1}"
-                title={(repIsMobile || repIsAndroid) ? t('rep.btn.compartirPdf') : t('inf.btn.imprimir')}>
-                <svg width="{repIsMobile ? '12' : '14'}" height="{repIsMobile ? '12' : '14'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-                {#if !repIsMobile}{t('inf.btn.imprimir')}{/if}
-              </button>
             {/if}
             <button onclick={verReporteHtml} disabled={filteredReporte.length === 0 || repLoading}
               style="height:{repIsMobile ? '28px' : '32px'};padding:0 0.55rem;display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid var(--border);border-radius:var(--radius-sm);background:color-mix(in srgb, var(--primary-color) 18%, transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--primary-color);font-weight:700;font-size:{repIsMobile ? '0.7rem' : '0.75rem'};cursor:{filteredReporte.length === 0 || repLoading ? 'default' : 'pointer'};box-shadow:0 4px 14px color-mix(in srgb, var(--primary-color) 20%, transparent);white-space:nowrap;opacity:{filteredReporte.length === 0 || repLoading ? 0.65 : 1};transition:transform 0.15s ease,box-shadow 0.2s ease">
@@ -5122,23 +5111,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 {/if}
 
 {#if mostrarReporteHtml && reporteHtml}
-  <div class="modal-overlay" use:portalToBody onpointerdown={(e) => { if (e.target === e.currentTarget) { reporteHtml = null; mostrarReporteHtml = false; } }} role="presentation">
-    <div class="modal-content" style="max-width:900px;width:100%;height:90vh;display:flex;flex-direction:column;overflow:hidden">
-      <div style="padding:15px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background-color:var(--bg-tertiary);gap:10px;flex-wrap:wrap">
-        <span style="font-size:16px;font-weight:600;color:var(--text-primary)">Vista previa - Reporte de Notas</span>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <button onclick={() => reporteZoom = Math.max(0.5, +(reporteZoom - 0.1).toFixed(2))} style="padding:6px 10px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">-</button>
-          <span style="min-width:52px;text-align:center;font-size:0.85rem;color:var(--text-secondary)">{Math.round(reporteZoom * 100)}%</span>
-          <button onclick={() => reporteZoom = Math.min(2, +(reporteZoom + 0.1).toFixed(2))} style="padding:6px 10px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">+</button>
-          <button onclick={() => reporteZoom = 1} style="padding:6px 10px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">100%</button>
-          <button onclick={() => { reporteHtml = null; mostrarReporteHtml = false; }} style="padding:8px 16px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">{t('comun.cerrar')}</button>
-        </div>
-      </div>
-      <div style="flex:1;overflow:auto;display:flex;justify-content:center;padding:12px;background:var(--bg-tertiary)">
-        <iframe srcdoc={reporteHtml} style="width:100%;height:100%;border:none;transform:scale({reporteZoom});transform-origin:top center" title="Vista previa reporte" />
-      </div>
-    </div>
-  </div>
+  <PrintPreviewModal html={reporteHtml} title="Vista previa - Reporte de Notas" onClose={() => { reporteHtml = null; mostrarReporteHtml = false; }} />
 {/if}
 
 <style>
