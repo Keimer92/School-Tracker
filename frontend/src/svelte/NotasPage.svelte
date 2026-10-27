@@ -3810,15 +3810,15 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                 Los chips usan el lenguaje del design system (fondo tenue,
                 borde de 1px, radio 999px, 11px).
               -->
-              <div class="category-header" style="display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:nowrap;padding:.7rem .9rem;border-bottom:1px solid var(--border-light);flex-shrink:0;">
-                <h3 style="margin:0;font-size:1.1rem;font-weight:700;letter-spacing:-.02em;color:var(--text-primary);display:flex;align-items:center;gap:.5rem;min-width:0;flex:0 1 auto">
+              <div class="category-header rep-context-header" style="display:flex;justify-content:space-between;align-items:center;gap:.5rem .75rem;flex-wrap:wrap;padding:.7rem .9rem;border-bottom:1px solid var(--border-light);flex-shrink:0;min-width:0;">
+                <h3 class="rep-context-title" style="margin:0;font-size:1.1rem;font-weight:700;letter-spacing:-.02em;color:var(--text-primary);display:flex;align-items:center;gap:.5rem;min-width:0;flex:0 1 auto">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="17" height="17" aria-hidden="true" style="color:var(--primary-color);flex-shrink:0"><path d="M5 4.5h14v15H5z"/><path d="M8.5 9h7"/><path d="M8.5 12.5h7"/><path d="M8.5 16h4.5"/></svg>
                   <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{selectedNames.colegio || t('rep.subtitulo.todosGrados')}</span>
                 </h3>
-                <div style="display:flex;align-items:center;gap:.35rem;flex-wrap:nowrap;overflow-x:auto;min-width:0;flex:1 1 auto;justify-content:flex-end;-webkit-overflow-scrolling:touch;scrollbar-width:none">
+                <div class="rep-context-chips" style="display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;min-width:min(100%, 320px);flex:1 1 320px;justify-content:flex-start">
                   {#each [selectedNames.ano, selectedNames.grado, selectedNames.seccion, selectedNames.asignatura, selectedNames.corte] as chip}
                     {#if chip}
-                      <span style="display:inline-flex;align-items:center;padding:.15rem .55rem;border-radius:999px;background:color-mix(in srgb, var(--primary-color) 8%, transparent);border:1px solid color-mix(in srgb, var(--primary-color) 20%, transparent);font-size:11px;font-weight:600;color:var(--text-secondary);white-space:nowrap;flex-shrink:0">{chip}</span>
+                      <span style="display:inline-flex;align-items:center;padding:.15rem .55rem;border-radius:999px;background:color-mix(in srgb, var(--primary-color) 8%, transparent);border:1px solid color-mix(in srgb, var(--primary-color) 20%, transparent);font-size:11px;font-weight:600;color:var(--text-secondary);white-space:nowrap;max-width:min(100%, 220px);overflow:hidden;text-overflow:ellipsis">{chip}</span>
                     {/if}
                   {/each}
                 </div>
@@ -4345,13 +4345,13 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 
     <!-- Desktop: Table View -->
     {#if !isMobile && !loading && estudiantes.length > 0}
-      <div class="category-card" style="flex: 1; min-height: 0; width: 100%; max-width: 100%; overflow: hidden; display: flex; flex-direction: column; padding: 0.75rem;">
-        <div class="category-header" style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; flex-shrink: 0; flex-wrap: nowrap;">
-          <h3 style="margin: 0; font-size: 1.1rem; font-weight: 700; letter-spacing: -0.02em; color: var(--text-primary); display: flex; align-items: center; gap: 0.4rem; min-width: 0; flex: 0 1 auto; white-space: nowrap;">
+      <div class="category-card" style="flex: 1; min-height: 0; width: 100%; max-width: 100%; overflow: visible; display: flex; flex-direction: column; padding: 0.75rem;">
+        <div class="category-header notas-context-header" style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; flex-shrink: 0; flex-wrap: wrap; min-width: 0;">
+          <h3 style="margin: 0; font-size: 1.1rem; font-weight: 700; letter-spacing: -0.02em; color: var(--text-primary); display: flex; align-items: center; gap: 0.4rem; flex-shrink: 0; white-space: nowrap;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="17" height="17" aria-hidden="true" style="color:var(--primary-color);flex-shrink:0"><path d="M5 4.5h14v15H5z"/><path d="M8.5 9h7"/><path d="M8.5 12.5h7"/><path d="M8.5 16h4.5"/></svg>
             {t('notas.estudiantes')} <span style="opacity: 0.7; font-size: 0.85em;">({filteredNotas.length})</span>
           </h3>
-          <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: nowrap; overflow-x: auto; min-width: 0; flex: 1 1 auto; justify-content: flex-end; -webkit-overflow-scrolling: touch; scrollbar-width: none;">
+          <div class="notas-context-chips">
             <span title={t('notas.sumanTitulo')} style="display: inline-flex; align-items: center; padding: 0.15rem 0.5rem; border-radius: 999px; background: color-mix(in srgb, var(--primary-color) 10%, transparent); border: 1px solid color-mix(in srgb, var(--primary-color) 22%, transparent); font-size: 0.7rem; font-weight: 600; color: var(--text-secondary); white-space: nowrap; flex-shrink: 0; cursor: help;">
               {t('notas.sumanSeccion')} <strong style="color: var(--primary-color); margin-left: 0.25rem;">{activeIndicadores.length}/{MAX_INDICADORES_ACTIVOS}</strong>
             </span>
@@ -5116,6 +5116,23 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 {/if}
 
 <style>
+    .rep-context-title {
+      flex: 0 1 auto;
+    }
+
+    .rep-context-chips {
+      align-content: center;
+    }
+
+    .notas-context-chips {
+      display: flex;
+      align-items: center;
+      flex: 1 1 320px;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      min-width: min(100%, 320px);
+    }
+
     /*
       Tabla del reporte de notas, en pantallas angostas.
 
