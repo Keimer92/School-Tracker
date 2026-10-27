@@ -51,6 +51,7 @@
 
 .mode-pro {
   color: #10b981;
+}
 
 /* ============= Drawer (móvil, <= 1024px) ============= */
 @media (max-width: 1024px) {
@@ -186,7 +187,6 @@
     padding: 12px !important;
   }
 }
-}
 
 .mode-switch-indicator {
   font-size: 0.9rem;
@@ -197,6 +197,8 @@
 
 .sidebar-header-integrated:hover .mode-switch-indicator {
   color: var(--primary-color);
+  opacity: 1;
+}
 
 /* ============= Drawer (móvil muy estrecho, <= 640px) ============= */
 @media (max-width: 640px) {
@@ -297,6 +299,23 @@
   }
 
   h1 {
+    font-size: 1.75rem !important;
+  }
+  h2 {
+    font-size: 1.4rem !important;
+  }
+  h3 {
+    font-size: 1.15rem !important;
+  }
+  p,
+  span,
+  div,
+  label,
+  td,
+  th {
+    font-size: 0.95rem !important;
+  }
+}
 
 /* ============= Drawer en landscape (<= 1024px) ============= */
 @media (max-width: 1024px) and (orientation: landscape) {
@@ -377,36 +396,4 @@
     position: sticky !important;
     top: 0 !important;
   }
-}
-    font-size: 1.75rem !important;
-  }
-
-  h2 {
-    font-size: 1.4rem !important;
-  }
-
-  h3 {
-    font-size: 1.15rem !important;
-  }
-
-  p,
-  span,
-  div,
-  label,
-  td,
-  th {
-    font-size: 0.95rem !important;
-  }
-
-  .page-content {
-    font-size: 0.95rem !important;
-  }
-
-  .data-table td,
-  .data-table th {
-    font-size: 0.9rem !important;
-    padding: 0.6rem 0.4rem !important;
-  }
-}
-  opacity: 1;
 }
