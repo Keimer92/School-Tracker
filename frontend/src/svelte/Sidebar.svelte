@@ -53,6 +53,20 @@
    */
   let ajustesAbierto = $state(false);
   let ajustesFijado = $state(false);
+
+  // Retardo de cierre del popover de Configuración (hover-out delay): permite
+  // atravesar el gap entre el botón y la lista sin que se cierre.
+  let cierreAjustesTimer: ReturnType<typeof setTimeout> | null = null;
+  function programarCierreAjustes() {
+    if (cierreAjustesTimer) clearTimeout(cierreAjustesTimer);
+    cierreAjustesTimer = setTimeout(() => {
+      if (PUEDE_HOVER) ajustesAbierto = false;
+      cierreAjustesTimer = null;
+    }, 220);
+  }
+  function cancelarCierreAjustes() {
+    if (cierreAjustesTimer) { clearTimeout(cierreAjustesTimer); cierreAjustesTimer = null; }
+  }
   let ultimaSeccionSeleccionada: string | null = $state(null);
 
   /**
@@ -215,19 +229,8 @@
     -->
 <div
       class="acc-wrap"
-      onmouseenter={() => { if (PUEDE_HOVER) ajustesAbierto = true; }}
-      onmouseleave={(e) => {
-        if (PUEDE_HOVER) {
-          const related = e.relatedTarget as Node;
-          if (related && !e.currentTarget.contains(related)) {
-            // If moving to the dropdown, keep open
-            const dropdown = document.querySelector('.acc-lista');
-            if (!dropdown || !dropdown.contains(related)) {
-              ajustesAbierto = false;
-            }
-          }
-        }
-      }}
+      onmouseenter={() => { if (PUEDE_HOVER) { cancelarCierreAjustes(); ajustesAbierto = true; } }}
+      onmouseleave={() => { if (PUEDE_HOVER) programarCierreAjustes(); }}
     >
       <button
         class="sidebar-button {activeTab === 'ajustes' ? 'active' : ''}"
@@ -257,7 +260,7 @@
       </button>
 
       {#if ajustesAbierto || ajustesFijado}
-        <div class="acc-lista">
+        <div class="acc-lista" onmouseenter={cancelarCierreAjustes} onmouseleave={programarCierreAjustes}>
           {#each SECCIONES_AJUSTES as grupo (grupo.grupo)}
             <div class="acc-grupo">{grupo.grupo}</div>
             {#each grupo.items as s (s.id)}
@@ -476,10 +479,8 @@
   }
 
   .acc-lista {
-    position: absolute;
-    left: 0;
-    top: calc(100% + 4px);
-    z-index: 40;
+    position: static;
+    margin-top: 4px;
     width: 100%;
     min-width: 210px;
     max-height: 60vh;
