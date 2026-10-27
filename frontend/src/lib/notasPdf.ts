@@ -112,9 +112,9 @@ export async function generarPdfNotas(meta: MetaPdfNotas): Promise<Uint8Array> {
 
   // Sin columna "Sexo": el nombre ya va teñido con el color de sexo, así que la
   // columna repetía la información y consumía ancho en la hoja.
-  const est = estiloPara(2, meta.filas.length);
-  const headers = ["Estudiante", "Nota Final"];
-  const body = meta.filas.map(f => [f.nombre, f.nota]);
+  const est = estiloPara(3, meta.filas.length);
+  const headers = ["No.", "Estudiante", "Nota Final"];
+  const body = meta.filas.map((f, i) => [i + 1, f.nombre, f.nota]);
 
   autoTable(doc, {
     startY: y,
@@ -145,8 +145,9 @@ export async function generarPdfNotas(meta: MetaPdfNotas): Promise<Uint8Array> {
     alternateRowStyles: { fillColor: [247, 253, 250] },
     tableLineWidth: GROSOR_LINEA_TABLA,
     columnStyles: {
-      0: { cellWidth: "auto", minCellWidth: 50, fontStyle: "bold", halign: "left" },
-      1: { cellWidth: 30, halign: "center", fontStyle: "bold" },
+      0: { cellWidth: 12, halign: "center", fontStyle: "bold" },
+      1: { cellWidth: "auto", minCellWidth: 50, fontStyle: "bold", halign: "left" },
+      2: { cellWidth: 30, halign: "center", fontStyle: "bold" },
     },
     rowPageBreak: "avoid",
     didParseCell: (data: any) => {
@@ -154,14 +155,14 @@ export async function generarPdfNotas(meta: MetaPdfNotas): Promise<Uint8Array> {
       // PDF se lea igual que la pantalla. Es el MISMO ajuste que usa la app
       // (`coloresSexo.svelte.ts`), leído sincrónicamente porque acá no hay
       // reactivity: al momento de exportar ya está cargado.
-      if (data.section === "body" && data.column.index === 0) {
+      if (data.section === "body" && data.column.index === 1) {
         const fila = meta.filas[data.row.index];
         const [r, g, b] = hexToRgb(colorSexoExport(fila?.sexo));
         data.cell.styles.textColor = [r, g, b];
         data.cell.styles.fontStyle = "bold";
         data.cell.styles.halign = "left";
       }
-      if (data.section === "body" && data.column.index === 1) {
+      if (data.section === "body" && data.column.index === 2) {
         const fila = meta.filas[data.row.index];
         if (fila?.color) {
           const [r, g, b] = hexToRgb(fila.color);

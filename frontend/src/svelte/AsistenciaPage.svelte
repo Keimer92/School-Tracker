@@ -2387,7 +2387,7 @@ $effect(() => {
           layout: 'fechas',
           // Sin columna "Sexo": el nombre va teñido con el color de sexo. El dato viaja
           // aparte en `sexos` para que el PDF pueda pintar cada fila.
-          headers: ["Estudiante", ...fechasCols.map(f => fmtFechaCorta(f, getLocale())), "P", "A", "J"],
+          headers: ["No.", "Estudiante", ...fechasCols.map(f => fmtFechaCorta(f, getLocale())), "P", "A", "J"],
           sexos: conSexo.map(est => est.sexo),
           body: conSexo.map(est => {
             const estados = fechasCols.map(f => estadoDelReporte(est, f));
@@ -2469,12 +2469,12 @@ $effect(() => {
       // se ve en pantalla. El `!important` del bloque @media print es lo que
       // hace que el color sobreviva al diálogo de impresión del navegador,
       // que por defecto descarta los colores de fondo y de texto.
-      const headers = ["Estudiante", ...fechasCols.map(f => f.split('-').slice(1).reverse().join('/')), "P", "A", "J"];
-      const rows = filteredEstudiantesMulti.map(est => {
+      const headers = ["No.", "Estudiante", ...fechasCols.map(f => f.split('-').slice(1).reverse().join('/')), "P", "A", "J"];
+      const rows = filteredEstudiantesMulti.map((est, idx) => {
         const p = fechasCols.filter(f => estadoEnFecha(est, f) === 'P').length;
         const a = fechasCols.filter(f => estadoEnFecha(est, f) === 'A').length;
         const j = fechasCols.filter(f => estadoEnFecha(est, f) === 'J').length;
-        return `<tr><td class="nombre" style="color:${colorSexoExport(est.sexo)}">${est.nombre}</td>${fechasCols.map(f => {
+        return `<tr><td style="text-align:center">${idx + 1}</td><td class="nombre" style="color:${colorSexoExport(est.sexo)}">${est.nombre}</td>${fechasCols.map(f => {
           const estado = estadoEnFecha(est, f);
           const cls = estado === 'P' ? 'estado-P' : estado === 'A' ? 'estado-A' : estado === 'J' ? 'estado-J' : '';
           return `<td class="${cls}">${estado}</td>`;

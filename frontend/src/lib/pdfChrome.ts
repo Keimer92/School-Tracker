@@ -116,7 +116,7 @@ export interface EstiloAdaptado {
  * imprimir un PDF que no se puede leer.
  */
 export function estiloPara(nCols: number, nFilas: number): EstiloAdaptado {
-  const porFilas = nFilas > 44 ? 0.8 : nFilas >= 32 ? 0.86 : nFilas >= 26 ? 0.9 : 1;
+  const porFilas = nFilas > 44 ? 0.8 : nFilas >= 28 ? 0.86 : nFilas >= 22 ? 0.9 : 1;
   const base = nCols <= 8
     ? { fontSize: 10, cellPadding: 1.4 }
     : nCols <= 14

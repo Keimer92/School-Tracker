@@ -157,9 +157,11 @@ export async function generarPdfAsistencia(
 
     const n = t.body.length;
     const body: CeldaPdf[][] = t.body.map((fila, idx) => {
-      const f = [...fila];
+      const f = [idx + 1, ...fila];
       if (t.combinada) {
-        f[t.combinada.indice] = idx === 0 && n > 0
+        // El índice combinada viene referido a la fila original; se desplaza
+        // una posición por la columna "No." añadida al frente.
+        f[t.combinada.indice + 1] = idx === 0 && n > 0
           ? {
               content: t.combinada.texto,
               rowSpan: n,
@@ -173,21 +175,22 @@ export async function generarPdfAsistencia(
     const nCols = t.headers.length;
     // Columnas: 0 = nombre, luego N fechas, y al final P/A/J (3).
     // La columna "Sexo" ya no existe: el nombre va teñido.
-    const nFechas = t.layout === "fechas" ? Math.max(0, nCols - 4) : 0;
+    const nFechas = t.layout === "fechas" ? Math.max(0, nCols - 5) : 0;
     const anchoFecha = t.layout === "fechas" ? anchoFechaPara(nFechas, anchoUtil) : 0;
     const fontFecha = t.layout === "fechas" ? fontFechaCabe(anchoFecha, est.cellPadding, est.fontSize) : est.fontSize;
 
     const columnStyles: Record<number, any> = t.layout === "diario"
-      ? { 0: { cellWidth: 'auto' }, 1: { cellWidth: 34 } }
+      ? { 0: { cellWidth: 14, halign: "center", fontStyle: "bold" }, 1: { cellWidth: 'auto' }, 2: { cellWidth: 34 } }
       : {
-          0: { cellWidth: 'auto', minCellWidth: ANCHO_NOMBRE_MIN, fontStyle: "bold", textColor: [0, 0, 0] },
+          0: { cellWidth: 14, halign: "center", fontStyle: "bold" },
+          1: { cellWidth: 'auto', minCellWidth: ANCHO_NOMBRE_MIN, fontStyle: "bold", textColor: [0, 0, 0] },
         };
     if (t.layout === "fechas") {
-      const ultimaFecha = nCols - 4;
-      for (let c = 1; c <= ultimaFecha; c++) {
+      const ultimaFecha = nCols - 5;
+      for (let c = 2; c <= ultimaFecha + 1; c++) {
         columnStyles[c] = { cellWidth: anchoFecha, halign: "center", minCellWidth: 0 };
       }
-      for (let c = Math.max(1, ultimaFecha + 1); c < nCols; c++) {
+      for (let c = Math.max(2, ultimaFecha + 2); c < nCols; c++) {
         columnStyles[c] = { cellWidth: ANCHO_TOTAL, halign: "center", fontStyle: "bold", minCellWidth: 0 };
       }
     }
@@ -227,7 +230,7 @@ export async function generarPdfAsistencia(
           data.cell.styles.overflow = "visible";
           data.cell.styles.fontSize = fontFecha;
         }
-        if (data.section === "body" && data.column.index === 0) {
+        if (data.section === "body" && data.column.index === 1) {
           // El nombre hereda el color de sexo elegido en Ajustes, igual que en
           // la pantalla. Sin `sexos` (o sin dato) el nombre queda negro.
           const sexo = t.sexos?.[data.row.index];
