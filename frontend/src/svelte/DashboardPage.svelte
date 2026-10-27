@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
 import SelectChip from "./SelectChip.svelte";
+import FilterSelect from "./FilterSelect.svelte";
   import { bridge } from "../lib/bridge";
   import { registerBackHandler } from "../lib/androidBack";
   import { portalToBody } from "../lib/portalToBody";
@@ -46,7 +47,13 @@ import SelectChip from "./SelectChip.svelte";
   }
 
   let colegios = $state<Colegio[]>([]);
-  let selectedColegio = $state<number | null>(null);
+  let selectedColegio = $state(0);
+  let grados = $state<{ id: number; nombre: string }[]>([]);
+  let secciones = $state<{ id: number; nombre: string }[]>([]);
+  let searchColegio = $state(0);
+  let searchGrado = $state(0);
+  let searchSeccion = $state(0);
+  let searchSexo = $state('');
 
   let stats = $state<DashboardStats | null>(null);
   let attendanceReport = $state<AttendanceReport | null>(null);
@@ -127,7 +134,7 @@ import SelectChip from "./SelectChip.svelte";
   interface PerformersData { gradeSections: GradeSectionPerf[]; top: Performer[]; bottom: Performer[]; }
   interface PerformerGroup { key: string; label: string; students: Performer[]; }
   interface NotificationItem { id: number; titulo: string; fecha: string; tipo: string; }
-  interface StudentSearchItem { id: number | null; nombre: string; codigo: string; }
+  interface StudentSearchItem { id: number | null; nombre: string; codigo: string; sexo?: string; colegioId?: number; gradoId?: number; seccionId?: number; anoLectivoId?: number; }
   interface StudentSubjectStats { asignatura: string; promedio: number; totalNotas: number; }
   interface StudentAttendance { fecha: string; estado: 'P' | 'A' | 'J'; }
   interface StudentFinalGrade { nombre: string; nota: number; maximo: number; totalNotas: number; disponible: boolean; }
@@ -174,10 +181,16 @@ import SelectChip from "./SelectChip.svelte";
     const query = studentSearchQuery.trim().toLocaleLowerCase();
     if (!query) return [];
     return studentSearchItems
-      .filter((student) =>
-        student.nombre.toLocaleLowerCase().includes(query) ||
-        student.codigo.toLocaleLowerCase().includes(query)
-      )
+      .filter((student) => {
+        if (searchColegio && (student.colegioId ?? 0) !== searchColegio) return false;
+        if (searchGrado && (student.gradoId ?? 0) !== searchGrado) return false;
+        if (searchSeccion && (student.seccionId ?? 0) !== searchSeccion) return false;
+        if (searchSexo && (student.sexo ?? '') !== searchSexo) return false;
+        return (
+          student.nombre.toLocaleLowerCase().includes(query) ||
+          student.codigo.toLocaleLowerCase().includes(query)
+        );
+      })
       .slice(0, 8);
   });
 
@@ -565,6 +578,30 @@ import SelectChip from "./SelectChip.svelte";
     isMobile = window.innerWidth <= 768;
   }
 
+  $effect(() => {
+    const c = searchColegio;
+    if (!c) { grados = []; secciones = []; searchGrado = 0; searchSeccion = 0; return; }
+    void (async () => {
+      try {
+        const data = await bridge.invoke<{ id: number; nombre: string }[]>('get_grados_by_colegio', { colegioId: c, anoLectivoId: 0 });
+        grados = data || [];
+        if (grados.length > 0 && !grados.some(g => g.id === searchGrado)) searchGrado = grados[0].id;
+      } catch (e) { console.error(e); }
+    })();
+  });
+
+  $effect(() => {
+    const g = searchGrado;
+    if (!g) { secciones = []; searchSeccion = 0; return; }
+    void (async () => {
+      try {
+        const data = await bridge.invoke<{ id: number; nombre: string }[]>('get_secciones_by_grado_colegio', { gradoId: g, colegioId: searchColegio, anoLectivoId: 0 });
+        secciones = data || [];
+        if (secciones.length > 0 && !secciones.some(s => s.id === searchSeccion)) searchSeccion = secciones[0].id;
+      } catch (e) { console.error(e); }
+    })();
+  });
+
   onMount(() => {
     checkMobile();
     window.addEventListener("resize", checkMobile);
@@ -691,6 +728,38 @@ import SelectChip from "./SelectChip.svelte";
         >
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
         </button>
+      {/if}
+      {#if studentSearchFocused}
+        <div class="dash-search-filters" style="display:flex;gap:0.4rem;flex-wrap:wrap;width:100%;margin-top:0.4rem">
+          <div style="flex:1;min-width:120px">
+            <FilterSelect
+              value={searchColegio}
+              onChange={(v) => { searchColegio = Number(v); }}
+              options={[{ id: 0, nombre: t('asis.filtro.todos') }, ...colegios.map(c => ({ id: c.id, nombre: c.nombre }))]} />
+          </div>
+          <div style="flex:1;min-width:120px">
+            <FilterSelect
+              value={searchGrado}
+              onChange={(v) => { searchGrado = Number(v); }}
+              options={[{ id: 0, nombre: t('asis.filtro.todos') }, ...grados.map(g => ({ id: g.id, nombre: g.nombre }))]} />
+          </div>
+          <div style="flex:1;min-width:120px">
+            <FilterSelect
+              value={searchSeccion}
+              onChange={(v) => { searchSeccion = Number(v); }}
+              options={[{ id: 0, nombre: t('asis.filtro.todos') }, ...secciones.map(s => ({ id: s.id, nombre: s.nombre }))]} />
+          </div>
+          <div style="flex:1;min-width:100px">
+            <FilterSelect
+              value={searchSexo || 'ALL'}
+              onChange={(v) => { searchSexo = v === 'ALL' ? '' : String(v); }}
+              options={[
+                { id: 'ALL', nombre: t('asis.filtro.todos') },
+                { id: 'M', nombre: t('asis.filtros.masculino') },
+                { id: 'F', nombre: t('asis.filtros.femenino') },
+              ]} />
+          </div>
+        </div>
       {/if}
       {#if studentSearchFocused && studentSearchQuery.trim()}
         <div id="student-search-options" class="student-search-results" role="listbox" aria-label={t('dash.search.results')}>
