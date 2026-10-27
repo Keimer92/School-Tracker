@@ -75,6 +75,11 @@
 
   const ICONO_GENERICO = `${SVG_OPEN}<circle cx="12" cy="12" r="8.5"/><path d="M12 11v6"/><path d="M12 7.5h.01"/>${SVG_CLOSE}`;
 
+  /** Mapea el tono a la clase CSS correspondiente. */
+  function tonoClase(t: Tono): string {
+    return `tono-${t}`;
+  }
+
   /** Traduce el emoji de `opts.icono` a SVG inline; fallback genérico. */
   function svgIcono(emoji: string): string {
     // Solo se quita el selector de variación (U+FE0F): el ZWJ se conserva porque
@@ -97,14 +102,13 @@
 -->
 <button
   type="button"
-  class="btn-mod"
+  class="btn-mod btn-mac {tonoClase(opts.tono)}{opts.compacto ? ' btn-compacto' : ''}"
   bind:this={ref}
   onclick={opts.onclick}
   disabled={opts.disabled ?? false}
   title={opts.title ?? ''}
-  style={tonoBoton(opts.tono) + (opts.compacto ? ';padding:0 0.55rem' : '')}
 >
-  <span class="chip">{@html svgIcono(opts.icono)}</span>
+  {#if opts.icono}<span class="btn-ico">{@html svgIcono(opts.icono)}</span>{/if}
   <span class="txt">
     <span>{opts.etiqueta}</span>
     {#if opts.sub}<span class="sub">{opts.sub}</span>{/if}
@@ -113,62 +117,21 @@
 
 <style>
   .btn-mod {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.35rem 0.7rem;
-    border-radius: var(--radius);
-    border: 1px solid var(--border);
-    background: var(--bg-tertiary);
-    backdrop-filter: var(--blur);
-    -webkit-backdrop-filter: var(--blur);
-    color: var(--text-primary);
-    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', sans-serif;
-    font-size: 0.78rem;
-    line-height: 1.15;
-    cursor: pointer;
+    /* Hereda de .btn-mac (components.css). Solo ajustes de layout interno. */
     text-align: left;
-    box-shadow: var(--shadow-sm);
-    transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease,
-      color 0.15s ease;
   }
-  .btn-mod:hover:not(:disabled) {
-    border-color: var(--b-accent, var(--border-hover));
-    background: var(--bg-hover);
-  }
-  .btn-mod:active:not(:disabled) {
-    background: var(--bg-active);
-  }
-  .btn-mod:focus-visible {
-    outline: none;
-    border-color: var(--input-focus-border);
-    box-shadow: 0 0 0 3.5px var(--primary-light);
-  }
-  .btn-mod:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-
-  .btn-mod .chip {
+  .btn-mod .btn-ico {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    background: var(--bg-hover);
-    color: var(--b-chitxt, var(--text-secondary));
     flex-shrink: 0;
-    transition: background 0.15s ease;
+    width: 16px;
+    height: 16px;
   }
-  .btn-mod:hover:not(:disabled) .chip {
-    background: var(--bg-active);
+  .btn-mod .btn-ico :global(svg) {
+    width: 16px;
+    height: 16px;
   }
-  .btn-mod .chip :global(svg) {
-    width: 14px;
-    height: 14px;
-  }
-
   .btn-mod .txt {
     display: flex;
     flex-direction: column;
@@ -184,5 +147,16 @@
     font-size: 0.6rem;
     font-weight: 500;
     color: var(--text-secondary);
+    line-height: 1.1;
   }
+  .btn-mod.btn-compacto {
+    padding: 0 0.55rem;
+  }
+  /* Tono: aplicar color de texto según el tono (sobrescribe .btn-mac base) */
+  .btn-mod.tono-azul { color: var(--primary-color); border-color: color-mix(in srgb, var(--primary-color) 40%, transparent); }
+  .btn-mod.tono-rojo { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
+  .btn-mod.tono-ambar { color: var(--warning); border-color: color-mix(in srgb, var(--warning) 40%, transparent); }
+  .btn-mod.tono-violeta { color: #a78bfa; border-color: color-mix(in srgb, #a78bfa 40%, transparent); }
+  .btn-mod.tono-verde { color: var(--success); border-color: color-mix(in srgb, var(--success) 40%, transparent); }
+  .btn-mod.tono-pizarra { color: var(--text-secondary); border-color: var(--border); }
 </style>

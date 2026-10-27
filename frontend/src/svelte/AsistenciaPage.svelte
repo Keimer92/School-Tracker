@@ -3103,10 +3103,8 @@ $effect(() => {
               {#if !isAndroidMobile}
               <button onclick={handlePrintWithIframe} disabled={filteredEstudiantesMulti.length === 0 || loading}
                 title={t('rep.btn.vistaPrevia')}
-                style="height:{isMobile ? '36px' : '42px'};padding:0 {isMobile ? '0.45rem' : '0.95rem'};display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid color-mix(in srgb,var(--primary-color) 50%,transparent);border-radius:var(--radius-sm);background:color-mix(in srgb,var(--primary-color) 18%,transparent);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);color:var(--primary-color);font-weight:700;font-size:{isMobile ? '0.68rem' : '0.8rem'};cursor:{filteredEstudiantesMulti.length === 0 || loading ? 'default' : 'pointer'};box-shadow:var(--shadow);white-space:nowrap;opacity:{filteredEstudiantesMulti.length === 0 || loading ? 0.65 : 1};transition:transform .14s ease,box-shadow .14s ease,background .14s ease"
-                onmouseenter={(e) => { if (!(filteredEstudiantesMulti.length === 0 || loading)) e.currentTarget.style.transform = 'translateY(-1px)'; }}
-                onmouseleave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
-                onmousedown={(e) => e.currentTarget.style.transform = 'translateY(1px)'}>
+                class="btn-mac btn-primary"
+                style="height:{isMobile ? '36px' : '42px'};padding:0 {isMobile ? '0.45rem' : '0.95rem'};flex-shrink:0;white-space:nowrap;opacity:{filteredEstudiantesMulti.length === 0 || loading ? 0.65 : 1};cursor:{filteredEstudiantesMulti.length === 0 || loading ? 'default' : 'pointer'}">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                 {t('rep.btn.vistaPrevia')}
               </button>
@@ -3114,11 +3112,8 @@ $effect(() => {
               {#if !isAndroidMobile}
               <button onclick={exportarPdfAsistencia} disabled={exportandoMasivo || !selectedAno}
                 title={t('inf.btn.exportarTitle')}
-                style="height:{isMobile ? '36px' : '42px'};padding:0 {isMobile ? '0.45rem' : '0.95rem'};display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid color-mix(in srgb,var(--primary-color) 45%,transparent);border-radius:var(--radius-sm);background:color-mix(in srgb,var(--primary-color) 18%,transparent);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);color:var(--text-primary);font-weight:700;font-size:{isMobile ? '0.68rem' : '0.8rem'};cursor:{exportandoMasivo || !selectedAno ? 'default' : 'pointer'};box-shadow:var(--shadow);white-space:nowrap;opacity:{exportandoMasivo || !selectedAno ? 0.65 : 1};transition:transform .14s ease,box-shadow .14s ease,background .14s ease"
-                onmouseenter={(e) => { if (!exportandoMasivo) e.currentTarget.style.transform = 'translateY(-1px)'; }}
-                onmouseleave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
-                onmousedown={(e) => e.currentTarget.style.transform = 'translateY(1px)'}
-                onmouseup={(e) => e.currentTarget.style.transform = 'translateY(-1px)'}>
+                class="btn-mac"
+                style="height:{isMobile ? '36px' : '42px'};padding:0 {isMobile ? '0.45rem' : '0.95rem'};flex-shrink:0;white-space:nowrap;opacity:{exportandoMasivo || !selectedAno ? 0.65 : 1};cursor:{exportandoMasivo || !selectedAno ? 'default' : 'pointer'}">
                 <span style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:var(--radius-sm);background:color-mix(in srgb,var(--primary-color) 24%,transparent);color:var(--primary-color);flex-shrink:0">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
                 </span>
@@ -3243,17 +3238,17 @@ $effect(() => {
                        tamaño de lo que tocan: la sección es la más suave y la que
                        abarca todos los colegios la más llamativa, que es justo el
                        aviso de "esto toca todo". -->
-                  <button type="button" class="pop-sem" style="justify-content:center;border-radius:var(--radius-sm);border-left:2px solid var(--primary-color);background:color-mix(in srgb,var(--primary-color) 14%,transparent);color:var(--primary-color)" disabled={!sinClasesDescripcion.trim() || sinClasesGuardando || faltaElegirSemana}
+                  <button type="button" class="btn-mac" style="justify-content:center;color:var(--primary-color);border-color:color-mix(in srgb,var(--primary-color) 40%,transparent)" disabled={!sinClasesDescripcion.trim() || sinClasesGuardando || faltaElegirSemana}
                     onclick={() => activarSinClases(false)}
                     title={t('asis.sinClases.tituloSeccion', { seccion: secciones.find(s => s.id === selectedSeccion)?.nombre || t('asis.limpiar.alcanceSeccion'), grado: grados.find(g => g.id === selectedGrado)?.nombre || t('asis.limpiar.alcanceGrado') })}>
                     {t('asis.sinClases.marcarSeccion')}
                   </button>
-                  <button type="button" class="pop-sem" style="justify-content:center;border-radius:var(--radius-sm);border-left:2px solid var(--success);background:color-mix(in srgb,var(--success) 14%,transparent);color:var(--success)" disabled={!sinClasesDescripcion.trim() || sinClasesGuardando || faltaElegirSemana}
+                  <button type="button" class="btn-mac" style="justify-content:center;color:var(--success);border-color:color-mix(in srgb,var(--success) 40%,transparent)" disabled={!sinClasesDescripcion.trim() || sinClasesGuardando || faltaElegirSemana}
                     onclick={() => activarSinClases(true)}
                     title={t('asis.sinClases.tituloColegio', { colegio: colegios.find(c => c.id === selectedColegio)?.nombre || t('asis.limpiar.alcanceColegio') })}>
                     {t('asis.sinClases.marcarColegio')}
                   </button>
-                  <button type="button" class="pop-sem" style="justify-content:center;border-radius:var(--radius-sm);border-left:2px solid var(--warning);background:color-mix(in srgb,var(--warning) 16%,transparent);color:var(--warning)" disabled={!sinClasesDescripcion.trim() || sinClasesGuardando || faltaElegirSemana}
+                  <button type="button" class="btn-mac" style="justify-content:center;color:var(--warning);border-color:color-mix(in srgb,var(--warning) 40%,transparent)" disabled={!sinClasesDescripcion.trim() || sinClasesGuardando || faltaElegirSemana}
                     onclick={activarSinClasesTodosColegios}
                     title={t('asis.sinClases.tituloTodos', { n: colegios.length })}>
                     {t('asis.sinClases.marcarTodos')}

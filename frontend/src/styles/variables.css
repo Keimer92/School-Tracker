@@ -56,6 +56,18 @@
   --warning: #ff9f0a;
   --danger: #ff453a;
   --info: #64d2ff;
+
+  /* Botones (macOS) */
+  --btn-bg: var(--bg-tertiary);
+  --btn-border: var(--border);
+  --btn-text: var(--text-primary);
+  --btn-hover: var(--bg-hover);
+  --btn-active: var(--bg-active);
+  --btn-shadow: var(--shadow-sm);
+  --btn-radius: var(--radius-sm);
+  --btn-h: 42px;
+  --btn-h-mobile: 36px;
+  --btn-gap: 0.5rem;
 }
 
 /* ============= Tema Claro ============= */
@@ -101,4 +113,16 @@
 
   --table-row-even: rgba(0, 0, 0, 0.02);
   --table-row-odd: rgba(255, 255, 255, 0.6);
+
+  /* Botones (macOS) */
+  --btn-bg: var(--bg-tertiary);
+  --btn-border: var(--border);
+  --btn-text: var(--text-primary);
+  --btn-hover: var(--bg-hover);
+  --btn-active: var(--bg-active);
+  --btn-shadow: var(--shadow-sm);
+  --btn-radius: var(--radius-sm);
+  --btn-h: 42px;
+  --btn-h-mobile: 36px;
+  --btn-gap: 0.5rem;
 }

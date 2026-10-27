@@ -157,6 +157,87 @@ button.primary:hover {
   background: rgba(239, 68, 68, 0.2);
 }
 
+/* ============= Botón macOS base (.btn-mac) ============= */
+.btn-mac {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--btn-gap, 0.5rem);
+  height: var(--btn-h, 42px);
+  padding: 0 0.95rem;
+  border-radius: var(--btn-radius, var(--radius-sm));
+  border: 1px solid var(--btn-border, var(--border));
+  background: var(--btn-bg, var(--bg-tertiary));
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  color: var(--btn-text, var(--text-primary));
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', sans-serif;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.15;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: var(--btn-shadow, var(--shadow-sm));
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.btn-mac:hover:not(:disabled) {
+  background: var(--btn-hover, var(--bg-hover));
+  border-color: var(--border-hover);
+}
+.btn-mac:active:not(:disabled) {
+  background: var(--btn-active, var(--bg-active));
+  transform: translateY(1px);
+}
+.btn-mac:focus-visible {
+  outline: none;
+  border-color: var(--input-focus-border);
+  box-shadow: 0 0 0 3.5px var(--primary-light);
+}
+.btn-mac:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Variantes de tono: solo color de texto/borde, nunca fondo sólido */
+.btn-mac.btn-primary {
+  color: var(--primary-color);
+  border-color: color-mix(in srgb, var(--primary-color) 40%, transparent);
+}
+.btn-mac.btn-success {
+  color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 40%, transparent);
+}
+.btn-mac.btn-danger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+}
+.btn-mac.btn-warning {
+  color: var(--warning);
+  border-color: color-mix(in srgb, var(--warning) 40%, transparent);
+}
+.btn-mac.btn-info {
+  color: var(--info);
+  border-color: color-mix(in srgb, var(--info) 40%, transparent);
+}
+.btn-mac.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.btn-mac.btn-ghost:hover:not(:disabled) {
+  background: var(--btn-hover, var(--bg-hover));
+  border-color: var(--border);
+}
+
+/* Tamaño móvil compacto */
+@media (max-width: 600px) {
+  .btn-mac {
+    height: var(--btn-h-mobile, 36px);
+    padding: 0 0.6rem;
+    font-size: 0.72rem;
+  }
+}
+
 /* ============= Filtros ============= */
 .filter-select {
   background: var(--input-bg);
