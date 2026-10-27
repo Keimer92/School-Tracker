@@ -3841,6 +3841,9 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                         {#each configIndicadores as ind}
                           <th title={ind.descripcion} style="padding:1rem;text-align:center;background-color:var(--border-light);border-bottom:2px solid var(--border);color:var(--text-secondary);font-size:0.85rem;cursor:help">
                             Ind. {ind.orden}
+                            {#if ind.unidadNumero && ind.unidadNumero > 0}
+                              <span style="display: inline-block; margin-left: 0.25rem; padding: 0.075rem 0.45rem; border-radius: 999px; background: color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 16%, transparent); border: 1px solid color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 40%, transparent); color: {colorUnidadNotas(ind.unidadNumero)}; font-size: 0.75rem; font-weight: 700; white-space: nowrap;">U{ind.unidadNumero}</span>
+                            {/if}
                           </th>
                         {/each}
                       {/if}
@@ -4393,7 +4396,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                       <div style="font-weight: bold; font-size: 0.7rem;">Ind. {ind.orden}{ind.activo ? '' : ' ·'} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="11" height="11" aria-hidden="true" style="vertical-align:-1px;opacity:.7"><circle cx="12" cy="12" r="3.1"/><path d="M19.2 14.4a1.5 1.5 0 0 0 .3 1.7l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.5 1.5 0 0 0-2.6 1.1v.2a1.9 1.9 0 1 1-3.8 0v-.1a1.5 1.5 0 0 0-2.6-1.2l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.5 1.5 0 0 0-1.1-2.6h-.2a1.9 1.9 0 1 1 0-3.8h.1a1.5 1.5 0 0 0 1.2-2.6l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.5 1.5 0 0 0 2.6-1.1v-.2a1.9 1.9 0 1 1 3.8 0v.1a1.5 1.5 0 0 0 2.6 1.2l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.5 1.5 0 0 0 1.1 2.6h.2a1.9 1.9 0 1 1 0 3.8h-.1a1.5 1.5 0 0 0-1.4 1z"/></svg></div>
                       {#if ind.unidadNumero && ind.unidadNumero > 0}
                         <div style="margin-top: 0.15rem;">
-                          <span style="display: inline-flex; align-items: center; padding: 0.05rem 0.3rem; border-radius: 999px; background: color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 16%, transparent); border: 1px solid color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 40%, transparent); color: {colorUnidadNotas(ind.unidadNumero)}; font-size: 0.5rem; font-weight: 700; white-space: nowrap;">U{ind.unidadNumero}</span>
+                          <span style="display: inline-flex; align-items: center; padding: 0.075rem 0.45rem; border-radius: 999px; background: color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 16%, transparent); border: 1px solid color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 40%, transparent); color: {colorUnidadNotas(ind.unidadNumero)}; font-size: 0.75rem; font-weight: 700; white-space: nowrap;">U{ind.unidadNumero}</span>
                         </div>
                       {/if}
                     </div>
