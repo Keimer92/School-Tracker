@@ -4973,9 +4973,22 @@ import { primerColegio } from "../lib/catalogo";
       <div use:portalToBody style="position: fixed; inset: 0; z-index: 200000; display: flex; align-items: center; justify-content: center; padding: calc(env(safe-area-inset-top, 0px) + 60px) 1rem 1rem;">
         <div onclick={() => showInstrumentosModal = false} style="position: absolute; inset: 0; background: var(--modal-overlay); backdrop-filter: blur(4px);"></div>
         <div style="position: relative; background: var(--bg-elevated); border: 1px solid color-mix(in srgb, var(--info) 25%, transparent); border-radius:var(--radius-lg); width: min(1240px, 98vw); max-height: 88vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 60px -12px var(--modal-overlay);">
-          <div style="display: flex; align-items: center; justify-content: space-between; padding: 1.25rem 1.75rem; border-bottom: 1px solid var(--border); flex-shrink: 0;">
-            <h3 style="margin: 0; color: var(--text-primary); font-size: 1.15rem; font-weight: 700;">{t('notas.inst.titulo')}</h3>
-            <button onclick={() => showInstrumentosModal = false} aria-label={t('comun.cerrar')} title={t('comun.cerrar')} style="background: transparent; border: none; color: var(--text-muted); cursor: pointer;display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></button>
+          <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; padding: 1.1rem 1.75rem; border-bottom: 1px solid var(--border); flex-shrink: 0;">
+            <div style="min-width: 0;">
+              <h3 style="margin: 0; color: var(--text-primary); font-size: 1.15rem; font-weight: 700;">{t('notas.inst.titulo')}</h3>
+              {#if contextoChips.some(c => c.label)}
+                <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.4rem;">
+                  {#each contextoChips as chip (chip.titulo)}
+                    {#if chip.label}
+                      <span title={t('notas.dist.chipTitle', { titulo: chip.titulo, label: chip.label })} style="display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.18rem 0.5rem; border-radius: 999px; background: color-mix(in srgb, {chip.color} 12%, transparent); border: 1px solid color-mix(in srgb, {chip.color} 28%, transparent); font-size: 0.7rem; color: var(--text-primary); white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis;">
+                        <span style="display:flex;align-items:center;color:{chip.color}">{@html chip.icon}</span>{chip.label}
+                      </span>
+                    {/if}
+                  {/each}
+                </div>
+              {/if}
+            </div>
+            <button onclick={() => showInstrumentosModal = false} aria-label={t('comun.cerrar')} title={t('comun.cerrar')} style="background: transparent; border: none; color: var(--text-muted); cursor: pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></button>
           </div>
 
           <div style="display: flex; gap: 0.5rem; padding: 1rem 1.75rem 0; flex-shrink: 0;">
