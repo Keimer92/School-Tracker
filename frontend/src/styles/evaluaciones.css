@@ -71,6 +71,11 @@
 }
 
 .ev-score-bar {
+  height: 6px;
+  background: var(--bg-active);
+  border-radius: 3px;
+  overflow: hidden;
+}
 
 /* ============= Loading & Empty States ============= */
 .ev-loading {
@@ -388,6 +393,10 @@
 
 .accordion-chevron {
   font-size: 0.6rem;
+  color: var(--text-muted);
+  transition: transform 0.25s ease;
+  display: inline-block;
+}
 
 /* ============= View Mode C — Split Panel ============= */
 .split-layout {
@@ -607,10 +616,6 @@
     font-size: 1rem;
   }
 }
-  color: var(--text-muted);
-  transition: transform 0.25s ease;
-  display: inline-block;
-}
 
 .accordion-chevron.open {
   transform: rotate(180deg);
@@ -656,11 +661,6 @@
   background: var(--primary-light);
   color: var(--primary-color);
   border: 1px solid var(--primary-light);
-}
-  height: 6px;
-  background: var(--bg-active);
-  border-radius: 3px;
-  overflow: hidden;
 }
 
 .ev-score-fill {
