@@ -76,6 +76,52 @@ select,
   -webkit-backdrop-filter: blur(18px) saturate(1.6) !important;
 }
 
+/* === FIX: Empty state centering on Android WebView ===
+   Android WebView a veces no respeta `text-align: center` en block elements
+   o `margin: 0 auto` en ciertos contextos. Estas reglas forzan el centrado
+   para los estados vacíos de la app. */ .is-android .empty-state-center {
+  text-align: center !important;
+}
+
+/* Forzar que los párrafos dentro de estados vacíos se centren */
+.is-android .empty-state-center p {
+  margin: 0 auto !important;
+  text-align: center !important;
+}
+
+/* Forzar que los divs con display:flex dentro de estados vacíos centren su contenido */
+.is-android .empty-state-center > div {
+  justify-content: center !important;
+}
+
+/* Asegurar que los SVGs y íconos dentro de estados vacíos sean visibles */
+.is-android .empty-state-center svg {
+  width: auto !important;
+  height: auto !important;
+  max-width: 100% !important;
+  display: block !important;
+  margin: 0 auto !important;
+}
+
+/* Clase utility para estados vacíos: asegura centrado completo */
+.empty-state-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+/* Estados vacíos con SVG centrado vertical y horizontalmente */
+.empty-state-center .centered-svg {
+  margin: 0 auto 1rem auto;
+  display: block;
+}
+
+/* Reducir padding en Android para móvil para mejor vista */
+.is-android .empty-state-center {
+  padding: 2rem 1rem !important;
+}
+
 /* Asegurar que el body respete los safe areas */
 html,
 body {
