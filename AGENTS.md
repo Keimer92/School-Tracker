@@ -263,7 +263,16 @@ Reglas:
 - **Modales**: montarlos con `portalToBody` (ver GOTCHA `position: fixed`).
 - **Acento de categoría**: en un ícono pequeño o una barra de 3px, **nunca** en el
   fondo ni en un borde grueso.
-- **Radios**: 7px (controles), 12px (menús), 18px (tarjetas). Nunca 2-4px.
+- **Botones de acción**: usar SIEMPRE la clase `.btn-mac` (base) + variantes de tono
+  (`.btn-primary`, `.btn-success`, `.btn-danger`, `.btn-warning`, `.btn-info`, `.btn-ghost`)
+  definidas en `frontend/src/styles/components.css`. Prohibido estilos inline en botones
+  para colores, radios, sombras o tamaños. Las variantes de tono solo cambian color de
+  texto y borde (nunca fondo sólido). Usar `BotonMod.svelte` cuando se necesite un
+  botón con ícono + texto. **Sin `transform` en `:hover`** (solo color/borde/sombra).
+  Acento de categoría solo en color de texto/borde sutil, nunca en fondo ni borde grueso.
+  Botones dentro de modales mantienen su estilo de modal (no forzar 42px).
+  - Tokens: `--btn-bg`, `--btn-border`, `--btn-text`, `--btn-hover`, `--btn-active`,
+    `--btn-shadow`, `--btn-radius`, `--btn-h` (42px desktop / 36px móvil).
 - **Tamaño de botones de acción (desktop)**: todos los botones de acción de las
   páginas (Asistencia, Notas, Estudiantes y cualquier otra) usan en escritorio
   una altura fija de **42px**, padding horizontal `0.95rem`, gap `0.5rem`, fuente

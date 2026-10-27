@@ -1,0 +1,112 @@
+/* ==========================================================================
+   SCROLLBAR.CSS — Módulo compartido de barras de desplazamiento
+   ==========================================================================
+   Fuente única de verdad para el estilo de los scrollbars de la app.
+   Cualquier página que necesite scroll vertical u horizontal debe añadir una
+   de las clases de este módulo a su contenedor scrollable en vez de
+   redefinir `::-webkit-scrollbar` por su cuenta.
+
+   Tamaños (el doble de los valores anteriores):
+     - .scrollbar         → 20px (estándar, desktop y móvil)
+     - .scrollbar-compact → 16px (contenedores densos, p. ej. tablas de notas)
+
+   Variantes de dirección:
+     - .scrollbar-x  → solo horizontal
+     - .scrollbar-y  → solo vertical
+     - (sin variante) → ambos ejes
+
+   Funciona en desktop (WebKit/Chromium) y en Android (WebView), donde el
+   scrollbar se pinta como overlay; las dimensiones se respetan igualmente.
+   ========================================================================== */
+
+:root {
+  --scrollbar-size: 20px;
+  --scrollbar-size-compact: 16px;
+}
+
+/* Base compartida: track + thumb con el mismo aspecto en todas las páginas */
+.scrollbar,
+.scrollbar-x,
+.scrollbar-y,
+.scrollbar-compact,
+.scrollbar-compact-x,
+.scrollbar-compact-y {
+  scrollbar-width: auto;
+}
+
+/* Eje horizontal + vertical (por defecto) */
+.scrollbar::-webkit-scrollbar,
+.scrollbar-compact::-webkit-scrollbar {
+  width: var(--scrollbar-size);
+  height: var(--scrollbar-size);
+}
+
+.scrollbar-compact::-webkit-scrollbar {
+  width: var(--scrollbar-size-compact);
+  height: var(--scrollbar-size-compact);
+}
+
+/* Solo horizontal */
+.scrollbar-x::-webkit-scrollbar {
+  height: var(--scrollbar-size);
+}
+.scrollbar-x::-webkit-scrollbar:vertical {
+  width: 0;
+  display: none;
+}
+.scrollbar-compact-x::-webkit-scrollbar {
+  height: var(--scrollbar-size-compact);
+}
+.scrollbar-compact-x::-webkit-scrollbar:vertical {
+  width: 0;
+  display: none;
+}
+
+/* Solo vertical */
+.scrollbar-y::-webkit-scrollbar {
+  width: var(--scrollbar-size);
+}
+.scrollbar-y::-webkit-scrollbar:horizontal {
+  height: 0;
+  display: none;
+}
+.scrollbar-compact-y::-webkit-scrollbar {
+  width: var(--scrollbar-size-compact);
+}
+.scrollbar-compact-y::-webkit-scrollbar:horizontal {
+  height: 0;
+  display: none;
+}
+
+/* Track + thumb compartidos */
+.scrollbar::-webkit-scrollbar-track,
+.scrollbar-x::-webkit-scrollbar-track,
+.scrollbar-y::-webkit-scrollbar-track,
+.scrollbar-compact::-webkit-scrollbar-track,
+.scrollbar-compact-x::-webkit-scrollbar-track,
+.scrollbar-compact-y::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: var(--radius-sm);
+}
+
+.scrollbar::-webkit-scrollbar-thumb,
+.scrollbar-x::-webkit-scrollbar-thumb,
+.scrollbar-y::-webkit-scrollbar-thumb,
+.scrollbar-compact::-webkit-scrollbar-thumb,
+.scrollbar-compact-x::-webkit-scrollbar-thumb,
+.scrollbar-compact-y::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: var(--radius-sm);
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+
+.scrollbar::-webkit-scrollbar-thumb:hover,
+.scrollbar-x::-webkit-scrollbar-thumb:hover,
+.scrollbar-y::-webkit-scrollbar-thumb:hover,
+.scrollbar-compact::-webkit-scrollbar-thumb:hover,
+.scrollbar-compact-x::-webkit-scrollbar-thumb:hover,
+.scrollbar-compact-y::-webkit-scrollbar-thumb:hover {
+  background: var(--border-hover);
+  background-clip: content-box;
+}

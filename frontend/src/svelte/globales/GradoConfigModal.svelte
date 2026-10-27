@@ -98,7 +98,7 @@
       </div>
     </div>
 
-    <div class="gc-lista">
+    <div class="gc-lista scrollbar-compact-y">
       {#each todasAsignaturas as sub (sub.id)}
         {@const on = asignadasIds.includes(sub.id)}
         <button type="button" class="gc-item" class:on={on} onclick={() => toggle(sub.id)}>

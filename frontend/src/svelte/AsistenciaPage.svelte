@@ -3191,7 +3191,7 @@ $effect(() => {
           {#if popSinClasesAbierta}
             <div use:portalToBody class="modal-overlay" onclick={(e) => { if (e.target === e.currentTarget) cerrarPopSinClases(); }}
               style="z-index:2000;{isAndroidMobile ? '' : 'background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;align-items:center;justify-content:center;padding-top:14vh;'}">
-              <div bind:this={popModalSinClasesEl} class="pop-panel" tabindex="-1"
+              <div bind:this={popModalSinClasesEl} class="pop-panel scrollbar-compact-y" tabindex="-1"
                 style="position:relative;top:auto;left:auto;right:auto;bottom:auto;width:{modalCardWidth};max-width:{modalCardWidth};max-height:85vh;overflow-y:auto;{isAndroidMobile ? '' : 'box-shadow:var(--shadow-lg);'}">
                 <button type="button" onclick={cerrarPopSinClases} title={t('comun.cerrar')} style="position:absolute;top:.6rem;right:.6rem;width:28px;height:28px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--bg-tertiary);color:var(--text-secondary);font-size:.9rem;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:1">{@html ICONO.cerrar}</button>
                 <div class="pop-mes"><span class="pop-mes-txt">{colFechaObjetivo ? t('asis.sinClases.marcarFecha', { fecha: fmtDM(colFechaObjetivo) }) : periodoEfectivo === 'mensual' ? t('asis.sinClases.tituloSemana') : t('asis.sinClases.motivo')}</span></div>
@@ -3814,6 +3814,7 @@ $effect(() => {
       use:portalToBody
       role="menu"
       aria-label="Marcar asistencias masivamente"
+      class="scrollbar-compact-y"
       style="position:fixed; z-index:99995; left:{popSel.x}px; top:{popSel.y}px; bottom:{popSel.abajo}; width:{ANCHO_POP_MASIVOS}px; max-height:min(420px, calc(100vh - 32px)); overflow-y:auto; background:var(--bg-elevated); backdrop-filter:blur(24px); -webkit-backdrop-filter:blur(24px); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow-lg); padding:0.4rem; box-sizing:border-box; display:flex; flex-direction:column; gap:3px;"
     >
       {#if !esEscritorio}

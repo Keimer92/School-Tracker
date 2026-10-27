@@ -3735,7 +3735,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
             {searchTerm ? t('inf.vacio.busqueda', { q: searchTerm }) : t('rep.vacio.seleccione')}
           </p>
           {#if searchTerm}
-            <button onclick={() => searchTerm = ""} style="margin-top:1.5rem;padding:0.5rem 1rem;border-radius:var(--radius-sm);background:var(--bg-tertiary);border:1px solid var(--border);color:var(--text-primary);font-weight:600;font-size:0.85rem;cursor:pointer;transition:background .13s ease,border-color .13s ease">{t('asis.limpiarBusqueda')}</button>
+            <button class="btn-mac btn-ghost" onclick={() => searchTerm = ""} style="margin-top:1.5rem">{t('asis.limpiarBusqueda')}</button>
           {/if}
         </div>
       {:else}
@@ -3823,7 +3823,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                   {/each}
                 </div>
               </div>
-              <div class="notas-table-container" style="overflow:auto;padding:0;width:100%;max-width:100%;-webkit-overflow-scrolling:touch;border:none;border-radius:0;flex:1;min-height:0">
+              <div class="notas-table-container scrollbar-compact" style="overflow:auto;padding:0;width:100%;max-width:100%;-webkit-overflow-scrolling:touch;border:none;border-radius:0;flex:1;min-height:0">
                 <table class="rep-tabla" style="width:100%;min-width:max-content;border-collapse:separate;border-spacing:0">
                   <thead style="position:sticky;top:0;z-index:100">
                     <tr>
@@ -4309,7 +4309,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
               <div style="color: var(--text-primary); font-weight: bold; font-size: 1rem;">{t('notas.estudiantes')}</div>
               <div style="color: var(--text-muted); font-size: 0.75rem;">{t('notas.estudiantesConteo', { n: filteredNotas.length })}</div>
             </div>
-            <button onclick={() => showStudentList = false} aria-label={t('comun.cerrar')} title={t('comun.cerrar')} style="background: var(--border-light); border: 1px solid var(--border); color: var(--text-secondary); border-radius:var(--radius-sm); padding: 0.3rem 0.7rem; font-size: 0.85rem; cursor: pointer; display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></button>
+            <button class="btn-mac btn-ghost" onclick={() => showStudentList = false} aria-label={t('comun.cerrar')} title={t('comun.cerrar')} style="padding:0.3rem 0.5rem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></button>
           </div>
           <div style="flex: 1; overflow: auto; padding: 0.3rem 0; -webkit-overflow-scrolling: touch;">
             {#each filteredNotas as est, idx}
@@ -4366,7 +4366,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
           </div>
         </div>
 
-        <div class="notas-table-container" style="flex: 1; min-height: 0; overflow: auto; padding: 0; width: 100%; max-width: 100%; -webkit-overflow-scrolling: touch; border: 1px solid var(--border); border-radius:var(--radius-sm);">
+        <div class="notas-table-container scrollbar-compact" style="flex: 1; min-height: 0; overflow: auto; padding: 0; width: 100%; max-width: 100%; -webkit-overflow-scrolling: touch; border: 1px solid var(--border); border-radius:var(--radius-sm);">
           <table class="notas-table" style="width: 100%; min-width: max-content; border-collapse: separate; border-spacing: 0; font-size: 0.7rem;">
             <thead style="position: sticky; top: 0; z-index: 100;">
               <tr style="background: var(--bg-secondary);">
@@ -4565,7 +4565,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
           <div style="display:flex;justify-content:center;margin-bottom:1rem;color:var(--text-muted)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="44" height="44" aria-hidden="true"><circle cx="11" cy="11" r="6.8"/><path d="m20 20-3.6-3.6"/></svg></div>
           <h4 style="color: var(--text-secondary); margin-bottom: 0.5rem;">{t('notas.vacio.titulo')}</h4>
           <p style="color: var(--text-secondary); max-width: 400px; margin: 0 auto;">{t('notas.vacio.sinResultados', { q: searchTerm })}</p>
-          <button onclick={() => searchTerm = ""} style="margin-top: 1.5rem; padding: 0.5rem 1rem; border-radius: var(--radius-sm); background: var(--bg-tertiary); border: 1px solid var(--border); color: var(--text-primary); font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: background .13s ease, border-color .13s ease;">{t('notas.limpiarBusqueda')}</button>
+          <button class="btn-mac btn-ghost" onclick={() => searchTerm = ""} style="margin-top:1.5rem">{t('notas.limpiarBusqueda')}</button>
         </div>
       {:else if estudiantes.length === 0 && selectedGrado > 0 && selectedSeccion > 0}
         <div style="text-align: center; padding: 5rem 2rem; border: 2px dashed var(--border); border-radius:var(--radius-lg); margin: 1rem 0;">
@@ -4966,7 +4966,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                 </div>
               {/if}
             </div>
-            <button onclick={() => showInstrumentosModal = false} aria-label={t('comun.cerrar')} title={t('comun.cerrar')} style="background: transparent; border: none; color: var(--text-muted); cursor: pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></button>
+            <button class="btn-mac btn-ghost" onclick={() => showInstrumentosModal = false} aria-label={t('comun.cerrar')} title={t('comun.cerrar')} style="padding:0.2rem 0.4rem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></button>
           </div>
 
           <div style="display: flex; gap: 0.5rem; padding: 1rem 1.75rem 0; flex-shrink: 0;">
@@ -5330,10 +5330,8 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     .table-row-hover:hover{background-color:var(--bg-hover)!important}
     .filter-select{width:100%;background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-primary);padding:0.6rem;border-radius:var(--radius-sm);outline:none;cursor:pointer;transition:border-color .13s ease,box-shadow .13s ease}
     .filter-select:focus{border-color:var(--input-focus-border);box-shadow:0 0 0 3.5px var(--primary-light)}
-    .notas-table-container::-webkit-scrollbar{width:8px;height:8px}
-    .notas-table-container::-webkit-scrollbar-track{background:transparent;border-radius:var(--radius-sm)}
-    .notas-table-container::-webkit-scrollbar-thumb{background:var(--scrollbar-thumb);border-radius:var(--radius-sm)}
-    .notas-table-container::-webkit-scrollbar-thumb:hover{background:var(--border-hover)}
+    /* Scrollbar styling lives in the shared module (src/styles/scrollbar.css):
+       .notas-table-container also carries .scrollbar-compact. */
     .notas-table-container table thead th{background:var(--bg-secondary)!important;position:sticky;top:0;z-index:100}
 
     /*

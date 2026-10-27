@@ -32,16 +32,16 @@
       <div style="padding:15px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background-color:var(--bg-tertiary);gap:10px;flex-wrap:wrap">
         <span style="font-size:16px;font-weight:600;color:var(--text-primary)">{title || t('inf.print.titulo')}</span>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <button onclick={() => ajustarZoom(-0.1)} style="padding:6px 10px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">-</button>
+          <button class="btn-mac btn-ghost" onclick={() => ajustarZoom(-0.1)}>-</button>
           <span style="min-width:52px;text-align:center;font-size:0.85rem;color:var(--text-secondary)">{Math.round(zoom * 100)}%</span>
-          <button onclick={() => ajustarZoom(0.1)} style="padding:6px 10px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">+</button>
-          <button onclick={() => zoom = 1} style="padding:6px 10px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">100%</button>
+          <button class="btn-mac btn-ghost" onclick={() => ajustarZoom(0.1)}>+</button>
+          <button class="btn-mac btn-ghost" onclick={() => zoom = 1}>100%</button>
           <button onclick={imprimir}
             style="padding:8px 16px;background-color:var(--primary-color);color:#fff;border:none;border-radius:var(--radius-sm);cursor:pointer;font-weight:600">{t('inf.print.imprimir')}</button>
-          <button onclick={onClose} style="padding:8px 16px;background-color:var(--bg-tertiary);border:1px solid var(--border);color:var(--text-primary);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">{t('comun.cerrar')}</button>
+          <button class="btn-mac btn-ghost" onclick={onClose}>{t('comun.cerrar')}</button>
         </div>
       </div>
-      <div style="flex:1;overflow:auto;display:flex;justify-content:center;padding:12px;background:var(--bg-tertiary)">
+      <div class="scrollbar-compact" style="flex:1;overflow:auto;display:flex;justify-content:center;padding:12px;background:var(--bg-tertiary)">
         <iframe srcdoc={html} style="width:100%;height:100%;border:none;transform:scale({zoom});transform-origin:top center" title="Print Preview" />
       </div>
     </div>

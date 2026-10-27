@@ -90,7 +90,7 @@
           </svg>
         </button>
       </div>
-      <div class="mb-cuerpo">
+      <div class="mb-cuerpo scrollbar-compact-y">
         {@render children()}
       </div>
     </div>

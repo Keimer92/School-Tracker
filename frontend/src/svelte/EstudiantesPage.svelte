@@ -2157,7 +2157,7 @@ function cambiarModo(id: string) {
           <button onclick={() => estudiantesHtml = null} style="padding:8px 16px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">{t('comun.cerrar')}</button>
         </div>
       </div>
-      <div style="flex:1;overflow:auto;display:flex;justify-content:center;padding:12px;background:var(--bg-tertiary)">
+      <div class="scrollbar-compact" style="flex:1;overflow:auto;display:flex;justify-content:center;padding:12px;background:var(--bg-tertiary)">
         <iframe srcdoc={estudiantesHtml} style="width:100%;height:100%;border:none;transform:scale({estudiantesZoom});transform-origin:top center" title="Vista previa estudiantes" />
       </div>
     </div>
