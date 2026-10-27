@@ -283,9 +283,9 @@
     solo afectaba al rango 769-1024 px y dejaba al usuario SIN acceso a la
     nube en una ventana de escritorio estrecha.
   -->
-  {#if !(ajustesAbierto || ajustesFijado)}
-  <CloudCards />
-  {/if}
+  <div class="sidebar-cloud-sticky">
+    <CloudCards />
+  </div>
 </nav>
 
 <style>
@@ -546,7 +546,20 @@
   }
   .acc-icono :global(svg) { width: 17px; height: 17px; }
 
-  .acc-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* ------------------------------------------------- CloudCards al pie (sticky) */
+  .sidebar-cloud-sticky {
+    position: sticky;
+    bottom: 0;
+    margin-top: auto;
+    padding-top: 0.75rem;
+    background: linear-gradient(180deg, transparent 0%, var(--sidebar-bg) 40%);
+  }
+  .sidebar-cloud-sticky :global(.cloud-card) {
+    padding: 0.4rem 0.6rem;
+  }
+  .sidebar-cloud-sticky :global(.cloud-head) {
+    gap: 0.35rem;
+  }
 
   /* ------------------------------------------------- drawer (móvil) */
   .sidebar.drawer .sidebar-button {
