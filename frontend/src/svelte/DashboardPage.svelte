@@ -50,6 +50,8 @@ import FilterSelect from "./FilterSelect.svelte";
   let selectedColegio = $state(0);
   let grados = $state<{ id: number; nombre: string }[]>([]);
   let secciones = $state<{ id: number; nombre: string }[]>([]);
+  let allGrados = $state<{ id: number; nombre: string }[]>([]);
+  let allSecciones = $state<{ id: number; nombre: string }[]>([]);
   let searchColegio = $state(0);
   let searchGrado = $state(0);
   let searchSeccion = $state(0);
@@ -618,6 +620,10 @@ import FilterSelect from "./FilterSelect.svelte";
     
     loadColegios().then(() => loadStats());
     void loadStudentSearchItems();
+    void (async () => {
+      try { allGrados = await bridge.invoke<{ id: number; nombre: string }[]>('get_grados') || []; } catch (e) { console.error(e); }
+      try { allSecciones = await bridge.invoke<{ id: number; nombre: string }[]>('get_secciones') || []; } catch (e) { console.error(e); }
+    })();
 
     const unsubs: (() => void)[] = [];
     
@@ -779,6 +785,12 @@ import FilterSelect from "./FilterSelect.svelte";
                 <span class="search-result-info">
                   <span class="search-result-name">{student.nombre}</span>
                   <span class="search-result-code">{student.codigo}</span>
+                </span>
+                <span class="search-result-meta">
+                  {#if student.sexo}<span>{student.sexo === 'M' ? 'M' : 'F'}</span>{/if}
+                  {#if colegios.find(c => c.id === student.colegioId)}<span>{colegios.find(c => c.id === student.colegioId)?.nombre}</span>{/if}
+                  {#if allGrados.find(g => g.id === student.gradoId)}<span>{allGrados.find(g => g.id === student.gradoId)?.nombre}</span>{/if}
+                  {#if allSecciones.find(s => s.id === student.seccionId)}<span>{allSecciones.find(s => s.id === student.seccionId)?.nombre}</span>{/if}
                 </span>
                 <svg class="search-result-arrow" viewBox="0 0 16 16" aria-hidden="true">
                   <path d="M3 8h9m-3-3 3 3-3 3" />
@@ -1965,6 +1977,8 @@ import FilterSelect from "./FilterSelect.svelte";
   .search-result-info { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 0.1rem; }
   .search-result-name { overflow: hidden; font-size: 0.8rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
   .search-result-code { color: var(--text-muted); font-size: 0.68rem; }
+  .search-result-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 0.1rem; font-size: 0.62rem; color: var(--text-secondary); white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis; padding-left: 0.4rem; }
+  .search-result-meta span { overflow: hidden; text-overflow: ellipsis; max-width: 140px; }
   .search-result-arrow { width: 15px; height: 15px; fill: none; stroke: var(--text-muted); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   .student-search-empty { padding: 0.8rem 0.65rem; color: var(--text-secondary); font-size: 0.78rem; }
   .pending-card { }
