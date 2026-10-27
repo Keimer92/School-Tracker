@@ -735,38 +735,6 @@ import FilterSelect from "./FilterSelect.svelte";
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
         </button>
       {/if}
-      {#if studentSearchFocused}
-        <div class="dash-search-filters" style="display:flex;gap:0.4rem;flex-wrap:wrap;width:100%;margin-top:0.4rem">
-          <div style="flex:1;min-width:120px">
-            <FilterSelect
-              value={searchColegio}
-              onChange={(v) => { searchColegio = Number(v); }}
-              options={[{ id: 0, nombre: t('asis.filtro.todos') }, ...colegios.map(c => ({ id: c.id, nombre: c.nombre }))]} />
-          </div>
-          <div style="flex:1;min-width:120px">
-            <FilterSelect
-              value={searchGrado}
-              onChange={(v) => { searchGrado = Number(v); }}
-              options={[{ id: 0, nombre: t('asis.filtro.todos') }, ...grados.map(g => ({ id: g.id, nombre: g.nombre }))]} />
-          </div>
-          <div style="flex:1;min-width:120px">
-            <FilterSelect
-              value={searchSeccion}
-              onChange={(v) => { searchSeccion = Number(v); }}
-              options={[{ id: 0, nombre: t('asis.filtro.todos') }, ...secciones.map(s => ({ id: s.id, nombre: s.nombre }))]} />
-          </div>
-          <div style="flex:1;min-width:100px">
-            <FilterSelect
-              value={searchSexo || 'ALL'}
-              onChange={(v) => { searchSexo = v === 'ALL' ? '' : String(v); }}
-              options={[
-                { id: 'ALL', nombre: t('asis.filtro.todos') },
-                { id: 'M', nombre: t('asis.filtros.masculino') },
-                { id: 'F', nombre: t('asis.filtros.femenino') },
-              ]} />
-          </div>
-        </div>
-      {/if}
       {#if studentSearchFocused && studentSearchQuery.trim()}
         <div id="student-search-options" class="student-search-results" role="listbox" aria-label={t('dash.search.results')}>
           {#if studentSearchError}
@@ -1977,8 +1945,8 @@ import FilterSelect from "./FilterSelect.svelte";
   .search-result-info { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 0.1rem; }
   .search-result-name { overflow: hidden; font-size: 0.8rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
   .search-result-code { color: var(--text-muted); font-size: 0.68rem; }
-  .search-result-meta { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 0.3rem; font-size: 0.62rem; color: var(--text-secondary); white-space: nowrap; max-width: 200px; overflow-x: auto; scrollbar-width: none; padding-left: 0.4rem; }
-  .search-result-meta span { display: inline-flex; align-items: center; padding: 0.1rem 0.35rem; border-radius: 999px; background: color-mix(in srgb, var(--primary-color) 8%, transparent); border: 1px solid color-mix(in srgb, var(--primary-color) 18%, transparent); white-space: nowrap; flex-shrink: 0; overflow: visible; text-overflow: clip; max-width: none; }
+  .search-result-meta { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 0.2rem; font-size: 0.6rem; color: var(--text-secondary); white-space: nowrap; max-width: 150px; overflow-x: auto; scrollbar-width: none; padding-left: 0.3rem; }
+  .search-result-meta span { display: inline-flex; align-items: center; padding: 0.08rem 0.25rem; border-radius: 999px; background: color-mix(in srgb, var(--primary-color) 8%, transparent); border: 1px solid color-mix(in srgb, var(--primary-color) 18%, transparent); white-space: nowrap; flex-shrink: 0; overflow: visible; text-overflow: clip; max-width: none; }
   .search-result-arrow { width: 15px; height: 15px; fill: none; stroke: var(--text-muted); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   .student-search-empty { padding: 0.8rem 0.65rem; color: var(--text-secondary); font-size: 0.78rem; }
   .pending-card { }
