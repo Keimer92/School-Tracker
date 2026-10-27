@@ -804,7 +804,10 @@ void checkForUpdate();
     color: var(--text-primary);
   }
   .dbg-page > * { width: 100%; min-width: 0; box-sizing: border-box; }
-  .dbg-body { padding: 2rem; display: flex; flex-direction: column; gap: 1rem; }
+  .dbg-body { padding: 1.5rem; display: grid; grid-template-columns: 1fr; gap: 1rem; }
+  @media (min-width: 900px) {
+    .dbg-body { grid-template-columns: repeat(2, 1fr); }
+  }
 
   /* Cabecera de la sección: ícono en un cuadro pequeño con el acento. */
   .dbg-card { border-left: 3px solid var(--danger); }

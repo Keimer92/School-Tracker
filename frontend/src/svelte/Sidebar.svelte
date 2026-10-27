@@ -283,7 +283,9 @@
     solo afectaba al rango 769-1024 px y dejaba al usuario SIN acceso a la
     nube en una ventana de escritorio estrecha.
   -->
+  {#if !(ajustesAbierto || ajustesFijado)}
   <CloudCards />
+  {/if}
 </nav>
 
 <style>
@@ -479,8 +481,10 @@
   }
 
   .acc-lista {
-    position: static;
-    margin-top: 4px;
+    position: absolute;
+    left: 0;
+    top: calc(100% + 4px);
+    z-index: 40;
     width: 100%;
     min-width: 210px;
     max-height: 60vh;
