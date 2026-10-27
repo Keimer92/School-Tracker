@@ -1,0 +1,256 @@
+/* ==========================================================================
+   LAYOUT — Estructura principal, sidebar, contenido, drawer móvil
+   ========================================================================== */
+
+/* Aplicar tema al botón principal */
+button.primary {
+  background: linear-gradient(
+    135deg,
+    var(--primary-color) 0%,
+    var(--primary-hover) 100%
+  );
+  box-shadow: 0 4px 12px var(--primary-light);
+}
+
+button.primary:hover {
+  filter: brightness(1.1);
+}
+
+/* Aplicar tema a bordes y efectos */
+.category-card:hover {
+  border-color: var(--primary-light);
+}
+
+.input-container:focus-within {
+  border-color: var(--primary-color);
+}
+
+.item-row:hover {
+  border-color: var(--primary-light);
+}
+
+.icon-button.edit {
+  background: var(--primary-light);
+  color: var(--primary-color);
+}
+
+.icon-button.edit:hover {
+  background: rgba(245, 158, 11, 0.2);
+}
+
+.icon-button.delete {
+  background: rgba(239, 68, 68, 0.1);
+  color: #f87171;
+}
+
+.icon-button.delete:hover {
+  background: rgba(239, 68, 68, 0.2);
+}
+
+/* Layout de la Aplicación */
+.app-layout {
+  display: grid;
+  grid-template-columns: 260px 4px 1fr;
+  grid-template-rows: 1fr;
+  height: 100vh;
+  height: 100dvh;
+  height: 100lvh;
+  width: 100vw;
+  width: 100dvw;
+  overflow: hidden;
+  background-color: var(--bg-primary);
+}
+
+/* Asegurar que la raíz ocupe todo el espacio disponible */
+#root {
+  height: 100%;
+  width: 100%;
+}
+
+html {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+}
+
+body {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.resizer {
+  width: 4px;
+  cursor: col-resize;
+  background: transparent;
+  transition: background 0.2s;
+  z-index: 1000;
+  position: relative;
+}
+
+.resizer:hover,
+.resizer.resizing {
+  background: var(--primary-color);
+  opacity: 0.5;
+}
+
+/* Contenedor principal de cada página para controlar el ancho máximo */
+.page-container {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+/* ============= Main Content ============= */
+.main-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 1rem;
+  background: var(--bg-primary);
+  position: relative;
+  z-index: 10;
+}
+
+/* ============= Mobile Header ============= */
+.mobile-header {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(56px + var(--sat, env(safe-area-inset-top, 0px)));
+  padding-top: var(--sat, env(safe-area-inset-top, 0px));
+  background: var(--mobile-header-bg);
+  padding-left: 16px;
+  padding-right: 16px;
+  padding-bottom: 8px;
+  align-items: center;
+  gap: 16px;
+}
+
+/* Chip de nube a la derecha del título (móvil): tap → pestaña Nube */
+.mobile-sync-chip {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mobile-sync-chip:active {
+  transform: scale(0.94);
+}
+
+.msc-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #94a3b8;
+  flex-shrink: 0;
+}
+
+.mobile-sync-chip.ok .msc-dot {
+  background: #22c55e;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.5);
+}
+
+.mobile-sync-chip.syncing .msc-dot {
+  background: #f59e0b;
+  animation: mscPulse 1s ease-in-out infinite;
+}
+
+.mobile-sync-chip.err .msc-dot {
+  background: #ef4444;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.5);
+}
+
+@keyframes mscPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (max-width: 1024px) {
+  .mobile-header {
+    display: flex !important;
+  }
+}
+
+.mobile-menu-btn {
+  background: none;
+  border: none;
+  color: var(--text-bright);
+  font-size: 2.0rem;
+  cursor: pointer;
+  padding: 8px;
+  transition: opacity 0.15s ease, visibility 0.15s ease;
+}
+
+.mobile-menu-btn.hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Con el drawer abierto el header queda ENCIMA (botón ✔ visible y tocable) */
+.mobile-header.encima-drawer {
+  z-index: 10000;
+}
+
+.mobile-menu-btn.drawer-abierto {
+  color: var(--text-bright);
+}
+
+.mobile-title {
+  color: var(--text-primary);
+  font-weight: 600;
+  font-size: 1.1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.mobile-title-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  object-fit: cover;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.drawer-close-btn {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 1.6rem;
+  cursor: pointer;
+  padding: 8px;
+  position: absolute;
+  right: 8px;
+  top: 8px;
+}

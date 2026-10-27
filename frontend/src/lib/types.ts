@@ -1,0 +1,1 @@
+export type Tab = "dashboard" | "notas" | "estudiantes" | "ajustes" | "asistencia";

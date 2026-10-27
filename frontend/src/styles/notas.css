@@ -1,0 +1,227 @@
+/* ==========================================================================
+   NOTAS — Estilos específicos de la página de Notas
+   ========================================================================== */
+
+/* ============= Notas Table — Row Highlight via CSS :focus-within =============
+   Eliminates React re-renders on focus/blur transitions.
+   ========================================================================== */
+.notas-row {
+  transition: background 0.15s ease;
+}
+
+.notas-row:nth-child(even) {
+  --row-bg: var(--table-row-even);
+}
+
+.notas-row:nth-child(odd) {
+  --row-bg: var(--table-row-odd);
+}
+
+.notas-row .sticky-cell {
+  background: var(--row-bg);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.notas-row .student-name {
+  color: var(--text-primary);
+  transition: color 0.15s ease;
+}
+
+.notas-row .student-number {
+  color: var(--text-secondary);
+  transition: color 0.15s ease;
+}
+
+.notas-row:focus-within {
+  background: var(--highlight-bg, rgba(74, 222, 128, 0.2)) !important;
+}
+
+.notas-row:focus-within .sticky-cell {
+  background: var(--bg-secondary) !important;
+}
+
+.notas-row:focus-within .student-name {
+  color: var(--highlight-color, #4ade80) !important;
+}
+
+.notas-row:focus-within .student-number {
+  color: var(--highlight-color, #4ade80) !important;
+}
+
+/* ============= Responsive Fixes for Galaxy S9 Mini ============= */
+.category-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)) !important;
+  gap: 1.5rem !important;
+}
+
+@media (max-width: 400px) {
+  .category-grid {
+    gap: 1rem !important;
+  }
+
+  .main-content {
+    padding: 8px !important;
+    padding-bottom: 8px !important;
+  }
+
+  .category-card {
+    padding: 0.75rem !important;
+    border-radius: 12px !important;
+  }
+
+  h1 {
+    font-size: 1.5rem !important;
+  }
+  h3 {
+    font-size: 1.1rem !important;
+  }
+
+  .filters-row {
+    gap: 0.2rem !important;
+  }
+
+  .filter-select {
+    font-size: 0.85rem !important;
+    padding: 0.3rem 0.5rem !important;
+  }
+
+  .sticky-filters {
+    padding: 0.2rem !important;
+  }
+
+  .btn-modern {
+    padding: 0.4rem 0.8rem !important;
+    font-size: 0.8rem !important;
+    height: 36px !important;
+  }
+
+  .auth-container {
+    padding: 1rem !important;
+  }
+}
+
+/* ============= Layout de cada página ============= */
+.page-container {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+/* ============= Tarjetas y contenedores de rejilla ============= */
+.category-grid {
+  display: grid;
+  gap: 1.5rem;
+  width: 100%;
+  max-width: 100%;
+  margin: 0 !important;
+}
+
+/* ============= Alineación de etiquetas y títulos ============= */
+.category-title,
+.section-title,
+h1,
+h2,
+h3,
+label,
+.input-label {
+  text-align: left !important;
+  display: block;
+  width: 100%;
+  margin-bottom: 0.5rem;
+}
+
+/* ============= Input container ============= */
+.input-container {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: auto; /* Cambiado de 100% a auto para no forzar verticalidad */
+}
+
+.filter-group,
+.form-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+}
+
+/* Nueva clase para contenedores de filtros horizontales */
+.filters-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  width: 100%;
+}
+
+.input-container-small {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.input-container-small label {
+  font-size: 0.7rem;
+  margin-bottom: 0;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+@media (max-width: 1400px) {
+  .main-content {
+    padding: 0.75rem;
+  }
+  .category-card {
+    padding: 0.85rem;
+    border-radius: 16px;
+  }
+  .sticky-filters {
+    padding: 0.6rem !important;
+  }
+  .sticky-filters .filters-row {
+    gap: 0.4rem;
+  }
+  .sticky-filters .filter-select {
+    padding: 0.25rem 0.35rem !important;
+    font-size: 0.7rem !important;
+    height: 26px !important;
+  }
+}
+
+@media (max-height: 800px) {
+  .sticky-filters {
+    padding: 0.4rem !important;
+  }
+  .sticky-filters .filters-row {
+    gap: 0.3rem;
+  }
+  .sticky-filters .filter-select {
+    padding: 0.2rem 0.3rem !important;
+    font-size: 0.65rem !important;
+    height: 24px !important;
+  }
+  .main-content {
+    padding: 0.5rem;
+  }
+  .category-card {
+    padding: 0.7rem;
+  }
+}
+
+@media (max-width: 1400px) and (max-height: 800px) {
+  .sticky-filters {
+    padding: 0.3rem !important;
+  }
+  .sticky-filters .filter-select {
+    padding: 0.15rem 0.25rem !important;
+    font-size: 0.65rem !important;
+    height: 22px !important;
+  }
+}

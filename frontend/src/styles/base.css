@@ -1,0 +1,111 @@
+/* ==========================================================================
+   BASE — Fuentes, reset, user-select, html/body
+   ========================================================================== */
+
+@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap");
+
+:root {
+  font-family: "Outfit", system-ui, sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  box-sizing: border-box;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: inherit;
+}
+
+/* Bloqueo de selección/copia accidental en toda la interfaz.
+   Sin esto, arrastrar el mouse o mantener el dedo elige texto de botones y
+   etiquetas y deja la UI "sucedida" con el resaltado azul del sistema.
+   -webkit-touch-callout:none es lo que en Android WebView suprime el menú de
+   copiar/seleccionar al mantener pulsado.
+   Se EXCEPTA todo lo editable (inputs, textareas, contenteditable) porque ahí
+   el usuario necesita posicionar el cursor y corregir texto. Los botones de
+   "copiar" usan navigator.clipboard y no dependen de la selección. */
+*,
+*::before,
+*::after {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+input,
+textarea,
+select,
+[contenteditable],
+[contenteditable="true"],
+.selectable {
+  -webkit-user-select: text;
+  -moz-user-select: text;
+  -ms-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+/* Android (gama baja): el blur de fondo es carísimo en WebView y causa jank en
+   scroll, drawer y modales. Se apaga en TODOS los elementos con un solo override
+   (gana a los estilos inline porque estos no usan !important). */
+.is-android * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Se puede recuperar un blur ligero SOLO donde aporta mucho y es barato. */
+.is-android .mobile-header {
+  backdrop-filter: blur(4px) !important;
+  -webkit-backdrop-filter: blur(4px) !important;
+}
+
+/* La barra superior de navegación es el otro elemento que vale la pena: sin
+   blur queda un rectángulo translúcido plano detrás de los iconos. app.css es
+   global (no viene con scope de Svelte), así que esta regla global sí pega sobre
+   `.topbar`, que sí está scopeada en MobileTopBar.svelte. */
+.is-android .topbar {
+  backdrop-filter: blur(18px) saturate(1.6) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.6) !important;
+}
+
+/* Asegurar que el body respete los safe areas */
+html,
+body {
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  height: 100%;
+  height: 100dvh;
+  width: 100%;
+  width: 100dvw;
+  /* Variables para safe areas */
+  --system-top: 0px;
+  --system-bottom: 0px;
+  /*
+    Altura de la barra superior de navegación en móvil (`MobileTopBar`).
+    Es UNA sola fuente para la barra y para el hueco que deja en el contenido:
+    si se escribieran los dos números por separado, cualquier cambio en el alto de
+    los botones dejaba una franja oscura o un hueco sin barra. Antes pasaba
+    exactamente eso con el header viejo (`56px` hardcodeado acá y otro `56px` en
+    su `height`), y al eliminarlo el padding se quedó solo.
+
+    56px = 44px de los botones (mínimo táctil) + 6px arriba + 6px abajo.
+  */
+  --topbar-h: calc(52px + env(safe-area-inset-top, 0px));
+}
+
+@media (max-width: 1024px) {
+  html,
+  body {
+    height: 100dvh;
+    height: -webkit-fill-available;
+  }
+}

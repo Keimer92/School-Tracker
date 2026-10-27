@@ -1,0 +1,412 @@
+/* ==========================================================================
+   SIDEBAR — Estilos específicos de la barra lateral y drawer
+   ========================================================================== */
+
+/* Nombres de páginas más grandes en el drawer de Android */
+.sidebar.drawer .sidebar-button span:last-child {
+  font-size: 1.22rem;
+  font-weight: 600;
+}
+
+.sidebar.drawer .sidebar-button {
+  padding: 0.85rem 1rem;
+}
+
+.sidebar.drawer .sidebar-button span:first-child {
+  font-size: 1.45rem;
+}
+
+.sidebar.drawer .sidebar-section-header {
+  font-size: 0.72rem;
+}
+
+.mode-info {
+  display: flex;
+  flex-direction: column;
+  line-height: 1;
+}
+
+.mode-label,
+.mode-name,
+.mode-pro {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.mode-label {
+  color: var(--text-muted);
+  margin-bottom: 1px;
+}
+
+.mode-name-line {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+}
+
+.mode-name {
+  color: var(--text-bright);
+}
+
+.mode-pro {
+  color: #10b981;
+
+/* ============= Drawer (móvil, <= 1024px) ============= */
+@media (max-width: 1024px) {
+  html,
+  body,
+  #root {
+    height: 100svh !important;
+    height: 100dvh !important;
+    overflow: hidden !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+  }
+
+  .app-layout {
+    height: 100svh !important;
+    height: 100dvh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    padding-top: var(--topbar-h) !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    position: relative !important;
+    overflow: hidden !important;
+    inset: 0 !important;
+  }
+
+  .mobile-header {
+    display: none !important;
+  }
+
+  .main-content {
+    flex: 1 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding: 16px !important;
+    padding-bottom: 16px !important;
+    box-sizing: border-box !important;
+    margin: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    position: relative !important;
+  }
+
+  .sidebar.drawer {
+    position: fixed !important;
+    top: 0;
+    left: 0;
+    width: 85% !important;
+    max-width: 320px;
+    height: 100vh;
+    transform: translate3d(-100%, 0, 0);
+    will-change: transform;
+    backface-visibility: hidden;
+    transition: transform 0.25s ease-out;
+    z-index: 9999 !important;
+    padding: calc(60px + var(--sat, env(safe-area-inset-top, 0px))) 0 calc(20px + var(--sab, env(safe-area-inset-bottom, 0px))) 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    background: var(--drawer-bg) !important;
+    box-shadow: 2px 0 8px rgba(0, 0, 0, 0.35) !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+  }
+
+  .sidebar.drawer.open {
+    transform: translate3d(0, 0, 0) !important;
+  }
+
+  .drawer-backdrop {
+    z-index: 9998 !important;
+  }
+
+  .sidebar-nav {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 1px !important;
+    padding: 0 12px;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    flex: 1 !important;
+    min-height: 0 !important;
+  }
+
+  .sidebar-header-integrated {
+    display: none !important;
+  }
+
+  .drawer-backdrop {
+    position: fixed !important;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--modal-overlay) !important;
+    z-index: 999 !important;
+    opacity: 1;
+    transition: opacity 0.25s ease, visibility 0.25s ease;
+    pointer-events: auto;
+    visibility: visible;
+  }
+
+  .drawer-backdrop.closed {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    visibility: hidden !important;
+  }
+
+  .sidebar-button {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    cursor: pointer;
+    pointer-events: auto !important;
+    position: relative;
+    z-index: 1001;
+    min-height: 34px;
+    width: 100% !important;
+    text-align: left !important;
+  }
+
+  .sidebar-button span:last-child {
+    display: block !important;
+  }
+
+  .main-content {
+    padding: 12px !important;
+  }
+}
+}
+
+.mode-switch-indicator {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  transition: all 0.3s ease;
+  opacity: 0.5;
+}
+
+.sidebar-header-integrated:hover .mode-switch-indicator {
+  color: var(--primary-color);
+
+/* ============= Drawer (móvil muy estrecho, <= 640px) ============= */
+@media (max-width: 640px) {
+  html,
+  body,
+  #root {
+    height: 100svh !important;
+    height: 100dvh !important;
+    overflow: hidden !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+  }
+
+  .app-layout {
+    height: 100svh !important;
+    height: 100dvh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    padding-top: var(--topbar-h) !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    position: relative !important;
+    overflow: hidden !important;
+    inset: 0 !important;
+  }
+
+  .mobile-header {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    height: 56px !important;
+    z-index: 10000 !important;
+    flex-shrink: 0 !important;
+    box-sizing: border-box !important;
+  }
+
+  .main-content {
+    flex: 1 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding: 16px !important;
+    padding-bottom: 16px !important;
+    box-sizing: border-box !important;
+    margin: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    position: relative !important;
+  }
+
+  .sidebar-button {
+    height: auto;
+    padding: 0.4rem 0 !important;
+    margin-bottom: 0 !important;
+  }
+
+  .main-content {
+    grid-row: 1;
+    grid-column: 3;
+    padding: 0.5rem;
+    padding-bottom: 0.5rem;
+    height: 100vh;
+    overflow-y: auto;
+  }
+
+  .sticky-filters {
+    position: relative !important;
+    top: auto !important;
+    margin-bottom: 0.5rem !important;
+    padding: 0.5rem !important;
+    z-index: 100;
+  }
+
+  .filters-row {
+    gap: 0.3rem !important;
+  }
+
+  .filter-select {
+    padding: 0.4rem 0.6rem !important;
+    font-size: 0.9rem !important;
+  }
+
+  .sidebar-button span:last-child {
+    font-size: 0.85rem;
+  }
+
+  .sidebar-button span:first-child,
+  .back-to-mode-selection span {
+    font-size: 1.6rem !important;
+  }
+
+  h1 {
+
+/* ============= Drawer en landscape (<= 1024px) ============= */
+@media (max-width: 1024px) and (orientation: landscape) {
+  .sticky-filters {
+    position: relative !important;
+    top: auto !important;
+    max-height: 35vh !important;
+    overflow-y: auto !important;
+  }
+
+  .filters-row {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+  }
+
+  .app-layout {
+    padding-top: var(--topbar-h) !important;
+  }
+
+  .main-content {
+    flex: 1 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow-y: auto !important;
+    z-index: 1 !important;
+  }
+
+  .sidebar.drawer {
+    z-index: 10001 !important;
+    top: 0 !important;
+    padding-top: calc(60px + var(--sat, env(safe-area-inset-top, 0px))) !important;
+  }
+
+  .drawer-backdrop {
+    z-index: 10000 !important;
+  }
+
+  .mobile-header {
+    z-index: 10002 !important;
+  }
+
+  .notas-page-root {
+    height: 100% !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  .notas-page-root .category-grid {
+    height: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  .notas-page-root .sticky-filters {
+    position: sticky !important;
+    top: auto !important;
+    left: 0 !important;
+    flex-shrink: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    z-index: 50 !important;
+  }
+  .notas-page-root .category-card {
+    flex: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+  .notas-page-root .notas-table-container {
+    flex: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+  .notas-page-root .notas-table thead {
+    position: sticky !important;
+    top: 0 !important;
+  }
+}
+    font-size: 1.75rem !important;
+  }
+
+  h2 {
+    font-size: 1.4rem !important;
+  }
+
+  h3 {
+    font-size: 1.15rem !important;
+  }
+
+  p,
+  span,
+  div,
+  label,
+  td,
+  th {
+    font-size: 0.95rem !important;
+  }
+
+  .page-content {
+    font-size: 0.95rem !important;
+  }
+
+  .data-table td,
+  .data-table th {
+    font-size: 0.9rem !important;
+    padding: 0.6rem 0.4rem !important;
+  }
+}
+  opacity: 1;
+}

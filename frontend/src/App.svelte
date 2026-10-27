@@ -18,12 +18,8 @@
   import { registrarDeepLink } from "./lib/deepLink";
   import { conectarConKeyManual } from "./lib/d1KeyImport";
   import appIcon from "./assets/app-icon.png";
-  import AsistenciaMainPage from "./svelte/asistencia/AsistenciaMainPage.svelte";
-  import NotasMainPage from "./svelte/notas/NotasMainPage.svelte";
-  import EstudiantesPage from "./svelte/EstudiantesPage.svelte";
-  import ConfiguracionPage from "./svelte/ConfiguracionPage.svelte";
-
-  import DashboardPage from "./svelte/DashboardPage.svelte";
+  import AppTabContent from "./components/AppTabContent.svelte";
+  import AppDrawer from "./components/AppDrawer.svelte";
   import Sidebar from "./svelte/Sidebar.svelte";
   import WelcomePage from "./svelte/WelcomePage.svelte";
   import MobileTopBar from "./svelte/MobileTopBar.svelte";
@@ -36,7 +32,7 @@
   import ModalNubeD1 from "./svelte/modales/ModalNubeD1.svelte";
   import ModalNubeDrive from "./svelte/modales/ModalNubeDrive.svelte";
 
-  type Tab = "dashboard" | "notas" | "estudiantes" | "ajustes" | "asistencia";
+  import type { Tab } from "./lib/types";
 
   // Every page mounts from startup; `visitedTabs` only keeps the history so it
   // can be rehydrated without flickering. It must always include the active tab
@@ -721,45 +717,18 @@
       onmousedown={startResize}
     ></div>
 
-  <!--
-    Botón hamburguesa (rango 769-1024 px) y fondo del drawer.
+  <AppDrawer {isNarrow} {drawerOpen} {toggleDrawer} {closeDrawer} />
 
-    Van FUERA de `<main class="main-content">` a propósito: ese contenedor
-    tiene `overflow-y: auto` (es el que scrollea) y un hijo `position: fixed`
-    dentro de él queda en una capa propia que, al redimensionar la ventana,
-    WebView2 no repinta bien (el ícono SVG del botón salía invisible). Como
-    hermano directo de `<main>` el botón vive en la capa de la ventana y
-    siempre pinta.
-  -->
-  {#if isNarrow}
-    <button
-      class="narrow-menu-btn"
-      onclick={toggleDrawer}
-      aria-label="Abrir menú"
-      type="button"
-    ><span class="hamb-icon" aria-hidden="true"><span></span><span></span><span></span></span></button>
-    {#if drawerOpen}
-      <div class="drawer-backdrop" onclick={closeDrawer}></div>
-    {/if}
-  {/if}
-
-  <main class="main-content">
-    {#if visitedTabs.has('dashboard')}
-      <div style="display: {activeTab === 'dashboard' ? 'block' : 'none'}; width: 100%; height: 100%;"><DashboardPage onNavigate={handleTabChange} /></div>
-    {/if}
-    {#if visitedTabs.has('asistencia')}
-      <div style="display: {activeTab === 'asistencia' ? 'block' : 'none'}; width: 100%; height: 100%;"><AsistenciaMainPage pageActive={activeTab === 'asistencia'} subTabRequest={asistenciaSubTabRequest} /></div>
-    {/if}
-    {#if visitedTabs.has('notas')}
-      <div style="display: {activeTab === 'notas' ? 'block' : 'none'}; width: 100%; height: 100%;"><NotasMainPage pageActive={activeTab === 'notas'} subTabRequest={notasSubTabRequest} /></div>
-    {/if}
-    {#if visitedTabs.has('estudiantes')}
-      <div style="display: {activeTab === 'estudiantes' ? 'block' : 'none'}; width: 100%; height: 100%;"><EstudiantesPage /></div>
-    {/if}
-    {#if visitedTabs.has('ajustes')}
-      <div style="display: {activeTab === 'ajustes' ? 'block' : 'none'}; width: 100%; height: 100%;"><ConfiguracionPage pageActive={activeTab === 'ajustes'} bind:seccion={ajustesSeccion} {themeMode} {setThemeMode} /></div>
-    {/if}
-  </main>
+  <AppTabContent
+    {activeTab}
+    {visitedTabs}
+    {handleTabChange}
+    {asistenciaSubTabRequest}
+    {notasSubTabRequest}
+    {ajustesSeccion}
+    {themeMode}
+    {setThemeMode}
+  />
 
   {#if toast.isOpen}
     <div use:portalToBody class="toast-notification {toast.type}" role="status" aria-live="polite">

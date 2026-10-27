@@ -1,0 +1,158 @@
+/* ==========================================================================
+   ASISTENCIA — Estilos específicos de la página de Asistencia (móvil)
+   ========================================================================== */
+
+/* ============= Estilos para Asistencia en Móvil (Android) ============= */
+.asistencia-options-mobile {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+}
+
+.asistencia-options-mobile .asistencia-opt {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-hover);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  position: relative;
+}
+
+.asistencia-options-mobile .asistencia-opt input {
+  position: absolute;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.asistencia-options-mobile .asistencia-opt span {
+  font-weight: bold;
+  font-size: 1rem;
+  color: var(--text-secondary);
+}
+
+.asistencia-options-mobile .asistencia-opt.active.p {
+  background: #22c55e;
+  border-color: #4ade80;
+}
+
+.asistencia-options-mobile .asistencia-opt.active.a {
+  background: #ef4444;
+  border-color: #f87171;
+}
+
+.asistencia-options-mobile .asistencia-opt.active.j {
+  background: #f59e0b;
+  border-color: #fbbf24;
+}
+
+.asistencia-options-mobile .asistencia-opt.active span {
+  color: white;
+}
+
+/* ============= Botón de Observaciones Premium ============= */
+.obs-toggle-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(30, 41, 59, 0.6);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+  margin: 0 auto;
+}
+
+.obs-toggle-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+}
+
+.obs-toggle-btn:active {
+  transform: scale(0.95);
+}
+
+.obs-toggle-btn.has-obs {
+  background: linear-gradient(135deg, rgba(var(--primary-rgb), 0.8), rgba(var(--primary-rgb), 0.6));
+  border-color: rgba(var(--primary-rgb), 0.4);
+  color: white;
+  box-shadow: 0 0 10px rgba(var(--primary-rgb), 0.4);
+}
+
+.obs-toggle-btn.active {
+  background: linear-gradient(135deg, var(--primary-color), var(--primary-hover));
+  border-color: transparent;
+  color: white;
+  transform: scale(1.1);
+  box-shadow: 0 0 15px rgba(var(--primary-rgb), 0.5);
+}
+
+/* ============= Contenedor de observación expandido ============= */
+.obs-container-mobile {
+  background: var(--card-bg);
+  border: 1px solid rgba(var(--primary-rgb), 0.3);
+  border-radius: 12px;
+  padding: 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  animation: slideDown 0.2s ease-out;
+}
+
+.asistencia-obs-mobile {
+  width: 100%;
+  min-height: 80px;
+  background: var(--bg-hover);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  color: var(--text-primary);
+  padding: 0.6rem;
+  font-size: 0.9rem;
+  resize: vertical;
+}
+
+.close-obs-btn {
+  align-self: flex-end;
+  padding: 0.4rem 1rem;
+  background: var(--primary-color);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-weight: bold;
+  font-size: 0.85rem;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.row-expanded {
+  background: var(--bg-hover) !important;
+}
+
+.obs-row-expanded {
+  background: transparent !important;
+}
+
+.obs-row-expanded td {
+  border-top: none !important;
+}

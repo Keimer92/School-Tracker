@@ -1,0 +1,265 @@
+/* ==========================================================================
+   UTILIDADES — Toast, scrollbar, impresión, colores por género, rail buttons
+   ========================================================================== */
+
+/* ============= Item rows ============= */
+.item-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-height: 250px;
+  overflow-y: auto;
+  padding-right: 0.5rem;
+}
+
+.item-list::-webkit-scrollbar {
+  width: 5px;
+}
+
+.item-list::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 10px;
+}
+
+.item-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.8rem 1rem;
+  background: var(--bg-hover);
+  border-radius: 12px;
+  border: 1px solid transparent;
+  transition: all 0.2s;
+  animation: fadeIn 0.3s ease-out;
+}
+
+.item-row:hover {
+  background: var(--bg-active);
+  border-color: var(--border-hover);
+}
+
+.item-name {
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+
+/* ============= Toast notification ============= */
+.toast-notification {
+  position: fixed;
+  bottom: calc(26px + var(--sab, env(safe-area-inset-bottom, 0px)));
+  left: 50%;
+  transform: translate(-50%, 0);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 240px;
+  max-width: min(460px, 88vw);
+  padding: 0.7rem 0.95rem;
+  border-radius: var(--radius, 12px);
+  background: var(--bg-elevated);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: left;
+  z-index: 300000;
+  animation: slideUpToast 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.toast-msg {
+  min-width: 0;
+}
+
+.toast-ico {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.toast-notification.success .toast-ico {
+  background: color-mix(in srgb, var(--success) 22%, transparent);
+  color: var(--success);
+}
+
+.toast-notification.error .toast-ico {
+  background: color-mix(in srgb, var(--danger) 22%, transparent);
+  color: var(--danger);
+}
+
+.toast-notification.warning .toast-ico {
+  background: color-mix(in srgb, var(--warning) 24%, transparent);
+  color: var(--warning);
+}
+
+.toast-notification.info .toast-ico {
+  background: color-mix(in srgb, var(--primary-color) 22%, transparent);
+  color: var(--primary-color);
+}
+
+/* ============= Colores por sexo de los estudiantes =============
+   Las variables --sexo-m / --sexo-f las escribe App.svelte en el <html>
+   desde los ajustes (ver coloresSexo.svelte.ts), así que el color elegido
+   en Ajustes llega a TODAS las páginas, incluidas las que no son de la tabla
+   de asistencia.
+
+   Estas reglas viven acá y no en el CSS de una página porque las usan varias
+   (NotasPage y AsistenciaPage). Antes estaban solo en AsistenciaPage, con su
+   CSS de scope: en NotasPage los spans gender-m/gender-f no chocaban con
+   ninguna regla, salían del color heredado y el M:/F: salía sin distinguir. */
+.gender-m {
+  color: var(--sexo-m, #60a5fa);
+}
+
+.gender-f {
+  color: var(--sexo-f, #f472b6);
+}
+
+/* ============= Regla global de impresión =============
+   Elementos de UI que no deben salir en el PDF.
+   ReportesPage ya la declara en su CSS propio, pero otros componentes no, y
+   el buscador (un div, no un outton) se imprimía con el texto de búsqueda
+   arriba del reporte. */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
+
+/* ============= Scrollbar ============= */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 6px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb);
+  background-clip: content-box;
+}
+
+/* ============= Chips de acción del riel móvil =============
+   Botones compactos que comparten fila con el último desplegable del riel
+   (Estudiantes: Nuevo/Importar/Exportar/⋯, Asistencia: Guardar/Sin clases/
+   Limpiar/Marcar, Notas: Guardar/Deshacer/Rehacer/⋯). Viven acá y NO en cada
+   página para que los cuatro tengan exactamente el mismo alto (32 px, el de los
+   `SelectMac` del riel), el mismo radio y el mismo hover. El acento va en el
+   texto, nunca en el fondo (regla del design system). */
+.rail-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  height: 32px;
+  min-width: 0;
+  padding: 0 0.4rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.64rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.rail-btn:hover:not(:disabled) {
+  border-color: var(--border-hover);
+  background: var(--bg-hover);
+}
+
+.rail-btn:active:not(:disabled) {
+  background: var(--bg-tertiary);
+}
+
+.rail-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.rail-btn .rb-ico {
+  display: flex;
+  align-items: center;
+}
+
+.rail-btn .rb-ico svg {
+  width: 13px;
+  height: 13px;
+}
+
+.rail-btn.azul {
+  color: var(--primary-color);
+  border-color: color-mix(in srgb, var(--primary-color) 34%, transparent);
+}
+
+.rail-btn.verde {
+  color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 34%, transparent);
+}
+
+.rail-btn.info {
+  color: var(--info);
+  border-color: color-mix(in srgb, var(--info) 34%, transparent);
+}
+
+.rail-btn.violeta {
+  color: #a78bfa;
+  border-color: color-mix(in srgb, #a78bfa 34%, transparent);
+}
+
+.rail-btn.ambar {
+  color: var(--warning);
+  border-color: color-mix(in srgb, var(--warning) 42%, transparent);
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+}
+
+/* Solo icono (el disparador del popover de acciones): mismo cuerpo de chip que
+   los demás, sin etiqueta. */
+.rail-btn.icono {
+  width: 30px;
+  padding: 0;
+  color: var(--text-secondary);
+}
+
+.rail-btn.icono:hover:not(:disabled) {
+  color: var(--text-primary);
+}
+
+.rail-btn.icono svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.6;
+}
+.item-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.active-item {
+  color: #4ade80 !important;
+  font-weight: bold;
+}

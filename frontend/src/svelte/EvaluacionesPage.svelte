@@ -374,6 +374,24 @@ import FilterSelect from "./FilterSelect.svelte";
     return unit?.descripcion?.trim() || inds[0]?.descripcion || `Unit ${unitNumber}`;
   }
 
+  /** Paleta de colores para las unidades (chips). Cada unidad recibe un color
+   *  distinto del conjunto de acentos del design system; se repite si hay
+   *  más unidades que colores. */
+  const COLORES_UNIDAD = [
+    'var(--primary-color)',
+    'var(--success)',
+    'var(--warning)',
+    'var(--danger)',
+    'var(--purple, #bf5af2)',
+    'var(--info)',
+    'var(--orange, #ff9f0a)',
+    '#32d74b',
+  ];
+  function colorUnidad(n: number): string {
+    const idx = ((n - 1) % COLORES_UNIDAD.length + COLORES_UNIDAD.length) % COLORES_UNIDAD.length;
+    return COLORES_UNIDAD[idx];
+  }
+
   function handleUpdateIndicadorDesc(id: number, desc: string) {
     indicadores = indicadores.map(i => i.id === id && !hasOfficialCurriculum(i) ? { ...i, descripcion: desc } : i);
   }
@@ -621,7 +639,7 @@ import FilterSelect from "./FilterSelect.svelte";
                   unitsOpen = next;
                 }}>
                   <div class="unit-header-left">
-                    <span class="unit-badge">Unidad {unitId}</span>
+                    <span class="unit-badge" style="background: color-mix(in srgb, {colorUnidad(unitId)} 16%, transparent); border: 1px solid color-mix(in srgb, {colorUnidad(unitId)} 40%, transparent); color: {colorUnidad(unitId)};">Unidad {unitId}</span>
                     <span class="unit-name">{nombreUnidadCurricular(unitId, inds)}</span>
                   </div>
                   <span class="accordion-chevron" class:open={isOpen} aria-hidden="true">{@html ICONO.chevron}</span>
@@ -692,7 +710,7 @@ import FilterSelect from "./FilterSelect.svelte";
                     unitsOpen = next;
                   }}>
                     <div class="unit-header-left">
-                      <span class="unit-badge">Unidad {unitId}</span>
+                      <span class="unit-badge" style="background: color-mix(in srgb, {colorUnidad(unitId)} 16%, transparent); border: 1px solid color-mix(in srgb, {colorUnidad(unitId)} 40%, transparent); color: {colorUnidad(unitId)};">Unidad {unitId}</span>
                       <span class="unit-name">{nombreUnidadCurricular(unitId, inds)}</span>
                     </div>
                     <span class="accordion-chevron" class:open={isOpen} aria-hidden="true">{@html ICONO.chevron}</span>
@@ -823,6 +841,19 @@ import FilterSelect from "./FilterSelect.svelte";
   .ev-inline-warn { color: var(--warning); font-weight: 700; display: inline-flex; align-items: center; gap: 0.25rem; }
   .ev-inline-ok { color: var(--success); font-weight: 700; display: inline-flex; align-items: center; gap: 0.25rem; }
   .ev-inline-ico { display: inline-flex; align-items: center; }
+
+  /* Chip de unidad: píldora con el color asignado a esa unidad. */
+  .unit-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.18rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.62rem;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+    letter-spacing: 0.02em;
+  }
 
   /* Píldora de estado del indicador seleccionado. */
   .ev-estado-pill {
