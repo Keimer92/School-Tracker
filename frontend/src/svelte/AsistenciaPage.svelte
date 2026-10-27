@@ -3101,6 +3101,17 @@ $effect(() => {
          white-space:nowrap en .btn-mod): bajan enteros. -->
             <div style="display:flex;gap:0.3rem;align-items:stretch;flex:0 0 auto;min-width:0;flex-wrap:nowrap;padding-right:0.3rem">
               {#if !isAndroidMobile}
+              <button onclick={handlePrintWithIframe} disabled={filteredEstudiantesMulti.length === 0 || loading}
+                title={t('rep.btn.vistaPrevia')}
+                style="height:{isMobile ? '36px' : '42px'};padding:0 {isMobile ? '0.45rem' : '0.95rem'};display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid color-mix(in srgb,var(--primary-color) 50%,transparent);border-radius:var(--radius-sm);background:color-mix(in srgb,var(--primary-color) 18%,transparent);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);color:var(--primary-color);font-weight:700;font-size:{isMobile ? '0.68rem' : '0.8rem'};cursor:{filteredEstudiantesMulti.length === 0 || loading ? 'default' : 'pointer'};box-shadow:var(--shadow);white-space:nowrap;opacity:{filteredEstudiantesMulti.length === 0 || loading ? 0.65 : 1};transition:transform .14s ease,box-shadow .14s ease,background .14s ease"
+                onmouseenter={(e) => { if (!(filteredEstudiantesMulti.length === 0 || loading)) e.currentTarget.style.transform = 'translateY(-1px)'; }}
+                onmouseleave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
+                onmousedown={(e) => e.currentTarget.style.transform = 'translateY(1px)'}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                {t('rep.btn.vistaPrevia')}
+              </button>
+              {/if}
+              {#if !isAndroidMobile}
               <button onclick={exportarPdfAsistencia} disabled={exportandoMasivo || !selectedAno}
                 title={t('inf.btn.exportarTitle')}
                 style="height:{isMobile ? '36px' : '42px'};padding:0 {isMobile ? '0.45rem' : '0.95rem'};display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid color-mix(in srgb,var(--primary-color) 45%,transparent);border-radius:var(--radius-sm);background:color-mix(in srgb,var(--primary-color) 18%,transparent);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);color:var(--text-primary);font-weight:700;font-size:{isMobile ? '0.68rem' : '0.8rem'};cursor:{exportandoMasivo || !selectedAno ? 'default' : 'pointer'};box-shadow:var(--shadow);white-space:nowrap;opacity:{exportandoMasivo || !selectedAno ? 0.65 : 1};transition:transform .14s ease,box-shadow .14s ease,background .14s ease"
