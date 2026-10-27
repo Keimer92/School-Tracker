@@ -3810,7 +3810,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                 Los chips usan el lenguaje del design system (fondo tenue,
                 borde de 1px, radio 999px, 11px).
               -->
-              <div class="category-header" style="display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:nowrap;padding:.7rem .9rem;border-bottom:1px solid var(--border-light);flex-shrink:0;overflow:hidden">
+              <div class="category-header" style="display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:nowrap;padding:.7rem .9rem;border-bottom:1px solid var(--border-light);flex-shrink:0;">
                 <h3 style="margin:0;font-size:1.1rem;font-weight:700;letter-spacing:-.02em;color:var(--text-primary);display:flex;align-items:center;gap:.5rem;min-width:0;flex:0 1 auto">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="17" height="17" aria-hidden="true" style="color:var(--primary-color);flex-shrink:0"><path d="M5 4.5h14v15H5z"/><path d="M8.5 9h7"/><path d="M8.5 12.5h7"/><path d="M8.5 16h4.5"/></svg>
                   <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{selectedNames.colegio || t('rep.subtitulo.todosGrados')}</span>
@@ -4346,7 +4346,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     <!-- Desktop: Table View -->
     {#if !isMobile && !loading && estudiantes.length > 0}
       <div class="category-card" style="flex: 1; min-height: 0; width: 100%; max-width: 100%; overflow: hidden; display: flex; flex-direction: column; padding: 0.75rem;">
-        <div class="category-header" style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; flex-shrink: 0; flex-wrap: nowrap; overflow: hidden;">
+        <div class="category-header" style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; flex-shrink: 0; flex-wrap: nowrap;">
           <h3 style="margin: 0; font-size: 1.1rem; font-weight: 700; letter-spacing: -0.02em; color: var(--text-primary); display: flex; align-items: center; gap: 0.4rem; min-width: 0; flex: 0 1 auto; white-space: nowrap;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="17" height="17" aria-hidden="true" style="color:var(--primary-color);flex-shrink:0"><path d="M5 4.5h14v15H5z"/><path d="M8.5 9h7"/><path d="M8.5 12.5h7"/><path d="M8.5 16h4.5"/></svg>
             {t('notas.estudiantes')} <span style="opacity: 0.7; font-size: 0.85em;">({filteredNotas.length})</span>
