@@ -546,6 +546,32 @@
   }
   .acc-icono :global(svg) { width: 17px; height: 17px; }
 
+  .acc-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Animación de entrada escalonada (Fase 3). */
+  .sidebar .sidebar-button,
+  .sidebar .sidebar-section-header,
+  .sidebar .sidebar-header-integrated {
+    animation: sidebarFadeIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .sidebar .sidebar-button:nth-of-type(1),
+  .sidebar .sidebar-section-header:nth-of-type(1),
+  .sidebar .sidebar-header-integrated:nth-of-type(1) { animation-delay: 0.02s; }
+  .sidebar .sidebar-button:nth-of-type(2),
+  .sidebar .sidebar-section-header:nth-of-type(2) { animation-delay: 0.05s; }
+  .sidebar .sidebar-button:nth-of-type(3),
+  .sidebar .sidebar-section-header:nth-of-type(3) { animation-delay: 0.08s; }
+  .sidebar .sidebar-button:nth-of-type(4),
+  .sidebar .sidebar-section-header:nth-of-type(4) { animation-delay: 0.11s; }
+  .sidebar .sidebar-button:nth-of-type(5),
+  .sidebar .sidebar-section-header:nth-of-type(5) { animation-delay: 0.14s; }
+  .sidebar .sidebar-button:nth-of-type(6),
+  .sidebar .sidebar-section-header:nth-of-type(6) { animation-delay: 0.17s; }
+  @keyframes sidebarFadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
   /* ------------------------------------------------- CloudCards al pie (sticky) */
   .sidebar-cloud-sticky {
     position: sticky;
