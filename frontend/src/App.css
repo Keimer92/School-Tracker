@@ -139,7 +139,7 @@ html, body {
   --border-hover: rgba(255, 255, 255, 0.22);
 
   /* Barra lateral translúcida (vibrancy) */
-  --sidebar-bg: rgba(44, 44, 46, 0.72);
+  --sidebar-bg: rgba(44, 44, 46, 0.60);
   --body-bg: #1c1c1e;
   --mobile-header-bg: rgba(38, 38, 40, 0.78);
   --drawer-bg: rgba(38, 38, 40, 0.92);

@@ -379,7 +379,7 @@
     padding: 7px 10px;
     margin-bottom: 2px;
     border: 1px solid transparent;
-    border-radius: var(--radius-sm);
+    border-radius: 10px;
     background: transparent;
     color: var(--text-primary);
     font-family: inherit;
@@ -387,7 +387,7 @@
     font-weight: 500;
     text-align: left;
     cursor: pointer;
-    transition: background 0.12s ease, color 0.12s ease;
+    transition: background 0.18s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   /* Sin la barra de acento lateral global: el activo se marca con color. */
@@ -417,15 +417,15 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 26px;
-    height: 26px;
+    width: 22px;
+    height: 22px;
     flex-shrink: 0;
     border-radius: var(--radius-sm);
     background: transparent;
     font-size: 1rem;
     transition: background 0.12s ease;
   }
-  .sidebar .sidebar-button .nav-ico svg { width: 18px; height: 18px; }
+  .sidebar .sidebar-button .nav-ico svg { width: 16px; height: 16px; }
   .sidebar .sidebar-button:hover .nav-ico {
     background: var(--bg-active);
 
@@ -443,14 +443,20 @@
 
   /* ------------------------------------------- encabezado de sección */
   .sidebar .sidebar-section-header {
-    font-size: 0.64rem;
+    font-size: 0.62rem;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.1em;
     color: var(--text-muted);
-    padding: 12px 10px 4px;
-    margin-top: 6px;
+    padding: 16px 10px 6px;
+    margin-top: 12px;
     opacity: 1;
+    border-top: 1px solid var(--border);
+  }
+  .sidebar .sidebar-section-header:first-of-type {
+    border-top: none;
+    margin-top: 0;
+    padding-top: 4px;
   }
 
   /* ----------------------------------------------- acordeón de ajustes */
@@ -468,17 +474,7 @@
   .acc-flecha-on { transform: rotate(90deg); opacity: 1; }
   .sidebar .sidebar-button.acc-abierto { border-color: var(--border-light); }
 
-  /* Filete de acento: indica la última sección elegida dentro de Ajustes. */
-  .sidebar .sidebar-button.acc-sel::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 7px;
-    bottom: 7px;
-    width: 3px;
-    border-radius: 0 3px 3px 0;
-    background: var(--acento, var(--primary-color));
-  }
+  /* Filete de acento eliminado: el activo se marca solo con el relleno azul. */
 
   .acc-lista {
     position: absolute;
