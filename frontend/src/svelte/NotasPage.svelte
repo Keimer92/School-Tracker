@@ -3788,6 +3788,9 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                             <b style="color:{noteColor}">{isMissing ? '—' : Math.round(nota)}</b>
                             {#if !isMissing && label}<i style="color:{noteColor}">{label}</i>{/if}
                           {/if}
+                          {#if ind.unidadNumero && ind.unidadNumero > 0}
+                            <span style="display: inline-flex; align-items: center; padding: 0.075rem 0.45rem; border-radius: 999px; background: color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 16%, transparent); border: 1px solid color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 40%, transparent); color: {colorUnidadNotas(ind.unidadNumero)}; font-size: 0.7rem; font-weight: 700; white-space: nowrap;">U{ind.unidadNumero}</span>
+                          {/if}
                         </span>
                       {/each}
                     </div>
