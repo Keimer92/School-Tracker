@@ -3509,7 +3509,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
             nunca 4). El default del FiltroRail es `auto-fit`, que en anchos
             intermedios armaba filas de 4 y dejaba la última fila a medias.
           -->
-          <FiltroRail estilo="width:100%;margin-bottom:0.3rem">
+          <FiltroRail estilo="width:100%;margin-bottom:0.3rem;grid-template-columns:repeat(3,minmax(0,1fr))">
             {#if showAnoDropdown}
               <div title={t('rep.filtro.ano')} style="min-width:0">
                 <FilterSelect
@@ -3568,7 +3568,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                 onChange={(v) => { repSelectedAsignatura = Number(v); }}
                 options={repAsignaturas.map(a => ({ id: a.id, nombre: a.nombre }))} />
             </div>
-            <AccionesRail estilo="flex-wrap:wrap;min-width:0">
+            <AccionesRail estilo="grid-column:span 3;flex-wrap:nowrap;min-width:0">
             {#if !repIsAndroid}
             {/if}
             <button onclick={verReporteHtml} disabled={filteredReporte.length === 0 || repLoading}
