@@ -3511,7 +3511,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
             nunca 4). El default del FiltroRail es `auto-fit`, que en anchos
             intermedios armaba filas de 4 y dejaba la última fila a medias.
           -->
-          <FiltroRail estilo="margin-bottom:0.3rem;grid-template-columns:repeat(3,minmax(0,1fr))">
+          <FiltroRail estilo="width:100%;margin-bottom:0.3rem">
             {#if showAnoDropdown}
               <div title={t('rep.filtro.ano')} style="min-width:0">
                 <FilterSelect
@@ -3601,7 +3601,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
           <!-- El modo va PRIMERO: es lo que define si esta barra reporta o
                captura notas. En Android no se renderiza: ahí el único control
                del modo es el swipe horizontal del wrapper. -->
-          <FilterGroup label={t('comun.modo')} {isMobile}>
+          <FilterGroup label={t('comun.modo')} {isMobile} flex="0 0 auto">
             <ModoToggle
               valor={modo}
               etiquetaGrupo={t('comun.modo')}
@@ -3613,14 +3613,14 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
           </FilterGroup>
 
           {#if showAnoDropdown}
-          <FilterGroup label={t('rep.filtro.ano')} {isMobile}>
+          <FilterGroup label={t('rep.filtro.ano')} {isMobile} flex="0 0 auto">
             <SelectChip
               value={repSelectedAno}
               onchange={(v) => { repSelectedAno = Number(v); }}
               options={repAnos.map(a => ({ value: a.id, label: a.nombre }))} />
           </FilterGroup>
           {/if}
-          <FilterGroup label={t('rep.filtro.corte')} {isMobile}>
+          <FilterGroup label={t('rep.filtro.corte')} {isMobile} flex="0 0 auto">
             <SelectChip
               value={specialCorte || repSelectedCorte}
               onchange={(v) => {
@@ -3635,25 +3635,25 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                 { value: 'NF', label: t('rep.corte.nf'), grupo: t('rep.grupo.promedios') },
               ]} />
           </FilterGroup>
-          <FilterGroup label={t('inf.filtro.colegio')} {isMobile}>
+          <FilterGroup label={t('inf.filtro.colegio')} {isMobile} flex="0 0 auto">
             <SelectChip
               value={repSelectedColegio}
               onchange={(v) => { repSelectedColegio = Number(v); }}
               options={repColegios.map(c => ({ value: c.id, label: c.nombre }))} />
           </FilterGroup>
-          <FilterGroup label={t('inf.filtro.grado')} {isMobile}>
+          <FilterGroup label={t('inf.filtro.grado')} {isMobile} flex="0 0 auto">
             <SelectChip
               value={repSelectedGrado}
               onchange={(v) => { repSelectedGrado = Number(v); }}
               options={repGrados.map(g => ({ value: g.id, label: g.nombre }))} />
           </FilterGroup>
-          <FilterGroup label={t('inf.filtro.seccion')} {isMobile}>
+          <FilterGroup label={t('inf.filtro.seccion')} {isMobile} flex="0 0 auto">
             <SelectChip
               value={repSelectedSeccion}
               onchange={(v) => { repSelectedSeccion = Number(v); }}
               options={repSecciones.map(s => ({ value: s.id, label: s.nombre }))} />
           </FilterGroup>
-          <FilterGroup label={t('inf.filtro.sexo')} {isMobile}>
+          <FilterGroup label={t('inf.filtro.sexo')} {isMobile} flex="0 0 auto">
             <SelectChip
               value={repSelectedSexo}
               onchange={(v) => { repSelectedSexo = String(v); }}
@@ -3663,14 +3663,14 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                 { value: 'F', label: t('asis.filtros.femenino') },
               ]} />
           </FilterGroup>
-          <FilterGroup label={t('rep.filtro.asignatura')} {isMobile}>
+          <FilterGroup label={t('rep.filtro.asignatura')} {isMobile} flex="0 0 auto">
             <SelectChip
               value={repSelectedAsignatura}
               onchange={(v) => { repSelectedAsignatura = Number(v); }}
               placeholder={repAsignaturas.length === 0 ? t('rep.sinAsignaturas') : '—'}
               options={repAsignaturas.map(a => ({ value: a.id, label: a.nombre }))} />
           </FilterGroup>
-          <div style="display:flex;gap:0.3rem;align-items:flex-end;flex:{isMobile ? '1 1 100%' : '0 0 auto'};{isMobile ? 'overflow-x:auto;-webkit-overflow-scrolling:touch;flex-wrap:nowrap;' : ''}">
+          <div style="display:flex;gap:0.5rem;align-items:flex-end;margin-left:0.5rem;flex:{isMobile ? '1 1 100%' : '0 0 auto'};{isMobile ? 'overflow-x:auto;-webkit-overflow-scrolling:touch;flex-wrap:nowrap;' : ''}">
             {#if !repIsAndroid}
             {/if}
             <button onclick={verReporteHtml} disabled={filteredReporte.length === 0 || repLoading}
@@ -4061,7 +4061,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         <!-- Tres columnas fijas: el riel de Notas se lee igual que el de
              Asistencia (3 + 3 + Sexo/acciones) en vez de 4 + 3, que dejaba la
              última fila a medias. -->
-        <FiltroRail estilo="margin-bottom:0.3rem;grid-template-columns:repeat(3,minmax(0,1fr))">
+        <FiltroRail estilo="width:100%;margin-bottom:0.3rem">
           {#if showAnoDropdown}
             <div title={t('notas.filtro.anoLectivo')} style="min-width:0">
               <FilterSelect

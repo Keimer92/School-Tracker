@@ -208,7 +208,8 @@
   .sc-trigger {
     font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', sans-serif;
     width: auto !important;
-    min-width: max-content !important;
+    min-width: 0 !important;
+    max-width: 100%;
   }
   .filter-select.chip-abierto { border-color: var(--input-focus-border); }
 
@@ -230,7 +231,8 @@
     color: var(--text-primary) !important;
     transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
     width: auto !important;
-    min-width: max-content !important;
+    min-width: 0 !important;
+    max-width: 100%;
   }
   :global(.sticky-filters .filter-select.ev-filter-select) {
     height: auto !important;
