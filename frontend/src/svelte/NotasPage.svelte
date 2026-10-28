@@ -3455,8 +3455,9 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 {/snippet}
 
 
-<div class="page-container" style="height:100%;min-height:0">
-  {#if !repIsAndroidMobile}<SearchFab bind:value={searchTerm} placeholder={t('inf.buscar')} />{/if}
+<div class="page-container notas-page-root" style="height:100%;min-height:0">
+  <div class="category-grid" style="display:flex;flex-direction:column;height:100%">
+    {#if !repIsAndroidMobile}<SearchFab bind:value={searchTerm} placeholder={t('inf.buscar')} />{/if}
 <div class="print-header" style="display:none">
     <div class="print-title">Reporte de Calificaciones</div>
     <div class="print-grid">
@@ -3910,6 +3911,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   {#if showClipboardMenu}
     {@render menuCopiar()}
   {/if}
+</div>
 </div>
 
 {:else}
