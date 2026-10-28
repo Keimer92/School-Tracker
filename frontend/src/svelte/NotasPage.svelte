@@ -5376,17 +5376,17 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       border:1px solid color-mix(in srgb, var(--warning) 30%, transparent);
     }
 
-    /* Pestañas de indicador: ocupan todo el ancho disponible y se distribuyen
-       equitativamente, sin scroll horizontal. En móvil se envuelven en filas. */
+    /* Pestañas de indicador: filas de 4 chips en todo el ancho disponible,
+       sin scroll horizontal. En móvil se envuelven en filas de 4. */
     .ind-tabs{
       display:flex;flex-wrap:wrap;gap:.3rem;overflow-x:visible;-webkit-overflow-scrolling:touch;
-      padding:0 .05rem .35rem;flex-shrink:0;width:100%;
+      padding:0 .05rem .15rem;flex-shrink:0;width:100%;
     }
     .ind-tab{
-      flex:1 1 auto;display:flex;align-items:center;gap:.28rem;height:34px;padding:0 .6rem;
-      border-radius:var(--radius-sm);background:var(--bg-tertiary);border:1px solid var(--border);
+      flex:0 0 auto;display:flex;align-items:center;gap:.28rem;height:34px;padding:0 .45rem;
+      width:calc(25% - 0.225rem);border-radius:var(--radius-sm);background:var(--bg-tertiary);border:1px solid var(--border);
       color:var(--text-secondary);font-weight:700;font-size:.78rem;cursor:pointer;transition:all .15s ease;
-      min-width:0;
+      min-width:0;box-sizing:border-box;
     }
     .ind-tab.activo{background:rgba(var(--primary-rgb),.16);border-color:rgba(var(--primary-rgb),.55);color:var(--text-primary)}
     .ind-tab.sin-suma{opacity:.55}
