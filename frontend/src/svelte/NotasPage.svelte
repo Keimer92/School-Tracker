@@ -3612,7 +3612,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
           </FilterGroup>
 
           {#if showAnoDropdown}
-          <FilterGroup label={t('rep.filtro.ano')} {isMobile} flex="0 0 auto">
+          <FilterGroup label={t('notas.filtro.anoLectivo')} {isMobile} flex="0 0 auto">
             <SelectChip
               value={repSelectedAno}
               onchange={(v) => { repSelectedAno = Number(v); }}

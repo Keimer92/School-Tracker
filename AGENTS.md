@@ -464,6 +464,7 @@ archivos, se copian y se adaptan acá. **Nunca se edita.**
   `TABLES` del Worker (Cloudflare) — el worker y el cliente deben coincidir.
 - **Un componente nuevo**: usar los tokens del design system; no inventar valores.
 - **Dropdown de año en NotasPage**: el filtro de año lectivo debe etiquetarse siempre como `Año Lectivo` (no solo `Año`) tanto en el modo `registrar` como en el modo `reportes`, para mantener la convención de código uniforme entre ambos modos.
+- **Wrapper de NotasPage (`.category-grid`)**: tanto el modo `registrar` como el modo `reportes` deben usar la misma envoltura (`.page-container.notas-page-root > .category-grid`) para que el wrapper de buscar + filtros no cambie de posición ni tamaño al cambiar de modo; no envolver el modo reportes en un contenedor adicional diferente al de registrar.
 
 ## Defaults: el original es la verdad
 
