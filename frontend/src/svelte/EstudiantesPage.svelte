@@ -1592,7 +1592,7 @@ function cambiarModo(id: string) {
       </div>
     {:else}
       <div class="summary-row" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0.4rem;margin:0.5rem 0;padding:0;width:100%;max-width:100%">
-        <SummaryCard title={t('est.resumen.general')} value={stats.total} icon={ICON.personas} accentColor="--primary-color" />
+        <SummaryCard title={t('est.resumen.general')} value={students.length} icon={ICON.personas} accentColor="--primary-color" />
         <SummaryCard title={t('est.resumen.total')} value={stats.total} icon={ICON.personas} accentColor="--info" />
         <SummaryCard title={t('est.resumen.femenino')} value={stats.f} icon={ICON.femenino} accentColor="--sexo-f" />
         <SummaryCard title={t('est.resumen.masculino')} value={stats.m} icon={ICON.masculino} accentColor="--sexo-m" />
