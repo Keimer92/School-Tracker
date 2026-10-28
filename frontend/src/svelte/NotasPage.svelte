@@ -3817,7 +3817,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="17" height="17" aria-hidden="true" style="color:var(--primary-color);flex-shrink:0"><path d="M5 4.5h14v15H5z"/><path d="M8.5 9h7"/><path d="M8.5 12.5h7"/><path d="M8.5 16h4.5"/></svg>
                   <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{selectedNames.colegio || t('rep.subtitulo.todosGrados')}</span>
                 </h3>
-                <div class="rep-context-chips" style="display:flex;align-items:center;gap:.35rem;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;flex:0 1 auto;justify-content:flex-start;-webkit-overflow-scrolling:touch;">
+                <div class="rep-context-chips" style="display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;flex:0 1 auto;justify-content:flex-start;">
                   {#each [selectedNames.ano, selectedNames.grado, selectedNames.seccion, selectedNames.asignatura, selectedNames.corte] as chip}
                     {#if chip}
                       <span style="display:inline-flex;align-items:center;padding:.15rem .55rem;border-radius:999px;background:color-mix(in srgb, var(--primary-color) 8%, transparent);border:1px solid color-mix(in srgb, var(--primary-color) 20%, transparent);font-size:11px;font-weight:600;color:var(--text-secondary);white-space:nowrap;max-width:min(100%, 220px);overflow:hidden;text-overflow:ellipsis">{chip}</span>
