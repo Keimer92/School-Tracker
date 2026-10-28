@@ -463,6 +463,7 @@ archivos, se copian y se adaptan acá. **Nunca se edita.**
 - **Una tabla sincronizable**: crearla en `internal/db` y añadirla a la lista de
   `TABLES` del Worker (Cloudflare) — el worker y el cliente deben coincidir.
 - **Un componente nuevo**: usar los tokens del design system; no inventar valores.
+- **Dropdown de año en NotasPage**: el filtro de año lectivo debe etiquetarse siempre como `Año Lectivo` (no solo `Año`) tanto en el modo `registrar` como en el modo `reportes`, para mantener la convención de código uniforme entre ambos modos.
 
 ## Defaults: el original es la verdad
 
