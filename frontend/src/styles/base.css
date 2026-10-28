@@ -92,12 +92,12 @@ select,
   text-align: center !important;
 }
 
-/* Forzar que los divs con display:flex dentro de estados vacíos centren su contenido */
+/* Flex wrappers inside empty states must center their content */
 .is-android .empty-state-center > div {
   justify-content: center !important;
 }
 
-/* Asegurar que los SVGs y íconos dentro de estados vacíos sean visibles */
+/* SVGs and icons inside empty states must stay visible */
 .is-android .empty-state-center svg {
   width: auto !important;
   height: auto !important;
@@ -106,7 +106,7 @@ select,
   margin: 0 auto !important;
 }
 
-/* Clase utility para estados vacíos: asegura centrado completo */
+/* Utility class for empty states: guarantees full centering */
 .empty-state-center {
   display: flex;
   flex-direction: column;
@@ -114,7 +114,7 @@ select,
   text-align: center;
 }
 
-/* Estados vacíos con SVG centrado vertical y horizontalmente */
+/* Empty states with a vertically and horizontally centered SVG */
 .empty-state-center .centered-svg {
   margin: 0 auto 1rem auto;
   display: block;
@@ -145,16 +145,12 @@ select,
   max-width: 100% !important;
 }
 
-/* Tarjetas trend, pending y glass-card deben ser full-width */
+/* Card surfaces must keep the full width too */
 .is-android .trend-card,
 .is-android .pending-card,
 .is-android .glass-card {
   width: 100% !important;
   max-width: 100% !important;
-}
-
-/* Reducir padding en Android para móvil para mejor vista */ .is-android .empty-state-center {
-  padding: 2rem 1rem !important;
 }
 
 /* Asegurar que el body respete los safe areas */
