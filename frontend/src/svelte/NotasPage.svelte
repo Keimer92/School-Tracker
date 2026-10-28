@@ -3472,12 +3472,12 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   </div>
 
   
-      <div class="category-card sticky-filters" style="margin-bottom:0.3rem;padding:0.8rem;position:sticky;top:0;z-index:999;background:var(--bg-elevated);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:var(--shadow-sm);border-radius:0 0 12px 12px;border:1px solid var(--border-light);border-top:none">
         {#if printHtml}
           <PrintPreviewModal html={printHtml} onClose={() => printHtml = null} />
         {/if}
 
         {#if repIsAndroidMobile}
+          <div class="category-card sticky-filters" style="margin-bottom:0.3rem;padding:0.8rem;position:sticky;top:0;z-index:999;background:var(--bg-elevated);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:var(--shadow-sm);border-radius:0 0 12px 12px;border:1px solid var(--border-light);border-top:none">
           <!-- Mismo control que en `registrar`: un único ModoToggle visible en
                Android, sin swipe. Ver el comentario gemelo en esa rama. -->
           <div style="width:100%;display:flex;gap:0.4rem;align-items:center;padding:0 0 0.4rem;">
@@ -3593,6 +3593,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
             {@render botonCopiar(true)}
             </AccionesRail>
           </FiltroRail>
+          </div>
         {:else}
         <FilterContainer {isMobile} nowrap={false} style="margin-bottom:0.25rem">
           <!-- El modo va PRIMERO: es lo que define si esta barra reporta o
@@ -3712,7 +3713,8 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
           </div>
         </FilterContainer>
         {/if}
-      </div>
+
+
     
 
     <div style="position:relative;flex:1;min-height:400px;display:flex;flex-direction:column;overflow:hidden">
