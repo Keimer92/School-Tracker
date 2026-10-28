@@ -4257,7 +4257,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
             <div>
               {#each (indicadorSel ? [indicadorSel] : []) as ind}
                 {@const r = resumenIndicador(est.estudianteId, ind)}
-                <div style="margin-bottom: 0.5rem; border-radius: var(--radius); border: 1px solid {ind.activo ? 'rgba(var(--primary-rgb), 0.25)' : 'color-mix(in srgb, var(--text-muted) 30%, transparent)'}; background: {ind.activo ? 'var(--bg-secondary)' : 'var(--bg-secondary)'};">
+                                 <div style="margin-bottom: 0.15rem; border-radius: var(--radius); border: 1px solid {ind.activo ? 'rgba(var(--primary-rgb), 0.25)' : 'color-mix(in srgb, var(--text-muted) 30%, transparent)'}; background: {ind.activo ? 'var(--bg-secondary)' : 'var(--bg-secondary)'};">
                   <div style="padding: 0.4rem 0.6rem; background: var(--bg-elevated); backdrop-filter: blur(8px); border-bottom: 1px solid {ind.activo ? 'rgba(var(--primary-rgb), 0.15)' : 'color-mix(in srgb, var(--text-muted) 20%, transparent)'}; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10; border-top-left-radius: 11px; border-top-right-radius: 11px;">
                       <div
                         role="button" tabindex="0"
@@ -5370,7 +5370,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
        sin scroll horizontal. En móvil se envuelven en filas de 4. */
      .ind-tabs{
        display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;overflow-x:visible;-webkit-overflow-scrolling:touch;
-       padding:0 .05rem 7px;flex-shrink:0;width:100%;
+       padding:0 .05rem 2px;flex-shrink:0;width:100%;
      }
      .ind-tab{
        flex:none;display:flex;align-items:center;gap:.28rem;height:34px;padding:0 .45rem;
