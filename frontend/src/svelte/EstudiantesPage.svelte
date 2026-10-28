@@ -22,6 +22,7 @@ import SelectChip from "./SelectChip.svelte";
   import FiltroRail from "./FiltroRail.svelte";
   import FilterSelect from "./FilterSelect.svelte";
   import SelectMac from "./SelectMac.svelte";
+  import SummaryCard from "./SummaryCard.svelte";
   import ModalBase from "./modales/ModalBase.svelte";
   /* ------------------------------------------------------------------ *
    * Iconos SVG (nada de emojis).
