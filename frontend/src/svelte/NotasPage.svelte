@@ -5343,7 +5343,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
        propia fila en vez de robarle ancho al nombre. Antes eran una sola fila
        (~52px) pero el nombre se recortaba con elipsis. */
     .notas-barra-estudiante{
-      display:flex;flex-direction:column;align-items:stretch;gap:.3rem;padding:.3rem;margin-top:.4rem;flex-shrink:0;
+       display:flex;flex-direction:column;align-items:stretch;gap:.3rem;padding:.2rem;margin-top:0;flex-shrink:0;width:100%;
       background:var(--bg-elevated);border:1px solid var(--border-light);border-radius:var(--radius);
     }
     .nav-est-fila{
