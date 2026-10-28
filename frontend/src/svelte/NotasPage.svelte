@@ -4237,6 +4237,9 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                 title={ind.activo ? t('notas.indicador', { n: ind.orden }) : `${t('notas.indicador', { n: ind.orden })} ${t('notas.noSuma')}`}>
                 <span class="ind-tab-dot" style="background: {ind.activo ? r.color : 'var(--text-muted)'}"></span>
                 <span>{ind.orden}</span>
+                {#if ind.unidadNumero && ind.unidadNumero > 0}
+                  <span style="display: inline-flex; align-items: center; padding: 0.075rem 0.45rem; border-radius: 999px; background: color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 16%, transparent); border: 1px solid color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 40%, transparent); color: {colorUnidadNotas(ind.unidadNumero)}; font-size: 0.65rem; font-weight: 700; white-space: nowrap;">U{ind.unidadNumero}</span>
+                {/if}
                 {#if !isQualitative}
                   <span class="ind-tab-sep" aria-hidden="true">·</span>
                   <span class="ind-tab-val">{Math.round(r.total)}</span>
