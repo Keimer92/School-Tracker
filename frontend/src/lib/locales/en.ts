@@ -2118,7 +2118,7 @@ to print. It is saved in Documents/SchoolTrackerPro/Instruments.`,
   'subtab.tomarCorto': 'Attendance',
   'subtab.informe': 'Report',
   'subtab.registrar': 'Record',
-  'subtab.registrarCorto': 'Grades',
+  'subtab.registrarCorto': 'Record',
   'subtab.reportes': 'Reports',
 
   // ── DatePickerGlass ──

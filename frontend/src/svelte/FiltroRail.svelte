@@ -33,7 +33,7 @@
   .filtro-rail {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
-    gap: 0.3rem;
+    gap: 0.5rem;
     /* Tamaño por defecto de los selectores del riel (los `SelectMac` que se
        cuelgan directamente). Va en el riel, no en el control, para que un
        `FilterSelect` más abajo pueda sobrescribirlo con su propio valor. */

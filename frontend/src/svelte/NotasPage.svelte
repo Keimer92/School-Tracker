@@ -4061,7 +4061,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         <!-- Tres columnas fijas: el riel de Notas se lee igual que el de
              Asistencia (3 + 3 + Sexo/acciones) en vez de 4 + 3, que dejaba la
              última fila a medias. -->
-        <FiltroRail estilo="margin-top:0.3rem;grid-template-columns:repeat(3,minmax(0,1fr))">
+        <FiltroRail estilo="margin-bottom:0.3rem;grid-template-columns:repeat(3,minmax(0,1fr))">
           {#if showAnoDropdown}
             <div title={t('notas.filtro.anoLectivo')} style="min-width:0">
               <FilterSelect

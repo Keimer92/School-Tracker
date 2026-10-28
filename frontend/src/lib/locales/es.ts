@@ -2143,7 +2143,7 @@ imprimir. Se guarda en Documentos/SchoolTrackerPro/Instrumentos.`,
   'subtab.tomarCorto': 'Asistencia',
   'subtab.informe': 'Informe',
   'subtab.registrar': 'Registrar',
-  'subtab.registrarCorto': 'Notas',
+  'subtab.registrarCorto': 'Registrar',
   'subtab.reportes': 'Reportes',
 
   // ── DatePickerGlass ──
