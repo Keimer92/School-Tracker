@@ -3375,10 +3375,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       {#if compacto}
         <span>{t('rep.copiar.btn')}</span>
       {:else}
-        <span style="display:flex;flex-direction:column;align-items:flex-start;line-height:1.15;gap:1px;min-width:0">
-          <span>{t('rep.copiar.btn')}</span>
-          <span style="font-size:0.6rem;font-weight:600;color:var(--primary-color);letter-spacing:0.2px">{t('rep.copiar.resumen', { n: filteredReporte.length })}</span>
-        </span>
+        <span>{t('rep.copiar.btn')}</span>
       {/if}
       {#if showClipboardMenu}
         <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="margin-left:2px;transform:rotate(180deg);flex-shrink:0"><polyline points="6 9 12 15 18 9"/></svg>
@@ -3670,7 +3667,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
               placeholder={repAsignaturas.length === 0 ? t('rep.sinAsignaturas') : '—'}
               options={repAsignaturas.map(a => ({ value: a.id, label: a.nombre }))} />
           </FilterGroup>
-          <div style="display:flex;gap:0.5rem;align-items:flex-end;margin-left:0.5rem;flex:{isMobile ? '1 1 100%' : '0 0 auto'};{isMobile ? 'overflow-x:auto;-webkit-overflow-scrolling:touch;flex-wrap:nowrap;' : ''}">
+          <div style="display:flex;gap:0.5rem;align-items:flex-end;margin-left:0.5rem;flex:{isMobile ? '1 1 100%' : '0 0 auto'};{isMobile ? 'flex-wrap:wrap;' : ''}">
             {#if !repIsAndroid}
             {/if}
             <button onclick={verReporteHtml} disabled={filteredReporte.length === 0 || repLoading}
@@ -3687,14 +3684,11 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
               <span style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:var(--radius-sm);background:color-mix(in srgb, var(--danger) 40%, transparent);color:var(--danger);flex-shrink:0">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
               </span>
-              {#if repIsMobile}
-                <span>{exportandoMasivo ? progresoMasivo : 'PDF'}</span>
-              {:else}
-                <span style="display:flex;flex-direction:column;align-items:flex-start;line-height:1.15;gap:1px;min-width:0">
+                {#if repIsMobile}
+                  <span>{exportandoMasivo ? progresoMasivo : 'PDF'}</span>
+                {:else}
                   <span>{exportandoMasivo ? progresoMasivo : t('rep.btn.pdfColegio')}</span>
-                  <span style="font-size:0.6rem;font-weight:600;color:var(--danger);letter-spacing:0.2px;max-width:150px;overflow:hidden;text-overflow:ellipsis">{exportandoMasivo ? t('inf.btn.generandoPdf') : subtituloColegio}</span>
-                </span>
-              {/if}
+                {/if}
             </button>
             <button onclick={() => exportarPdfs('todos')} disabled={exportandoMasivo || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte}
               title={t('rep.btn.exportarTodoTitle')}
@@ -3706,14 +3700,11 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
               <span style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:var(--radius-sm);background:color-mix(in srgb, var(--primary-color) 45%, transparent);color:var(--info);flex-shrink:0">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" aria-hidden="true"><path d="M4.5 19.2A2.7 2.7 0 0 1 7.2 16.5h12.3"/><path d="M7.2 3.5h12.3v17H7.2a2.7 2.7 0 0 1-2.7-2.7V6.2a2.7 2.7 0 0 1 2.7-2.7z"/></svg>
               </span>
-              {#if repIsMobile}
-                <span>{exportandoMasivo ? progresoMasivo : t('rep.btn.todo')}</span>
-              {:else}
-                <span style="display:flex;flex-direction:column;align-items:flex-start;line-height:1.15;gap:1px;min-width:0">
+                {#if repIsMobile}
+                  <span>{exportandoMasivo ? progresoMasivo : t('rep.btn.todo')}</span>
+                {:else}
                   <span>{exportandoMasivo ? progresoMasivo : t('inf.btn.exportarTodo')}</span>
-                  <span style="font-size:0.6rem;font-weight:600;color:var(--primary-color);letter-spacing:0.2px;max-width:150px;overflow:hidden;text-overflow:ellipsis">{exportandoMasivo ? t('inf.btn.generandoPdf') : subtituloTodos}</span>
-                </span>
-              {/if}
+                {/if}
             </button>
             {@render botonCopiar(false)}
             <div style="flex:1;min-width:100px">
