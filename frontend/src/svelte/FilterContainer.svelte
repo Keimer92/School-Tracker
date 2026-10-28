@@ -11,22 +11,23 @@
   `App.css`.
 -->
 <script lang="ts">
-  let { children, isMobile = false, className = '', style = '' }: {
+  let { children, isMobile = false, className = '', style = '', nowrap = true }: {
     children: import('svelte').Snippet;
     isMobile?: boolean;
     className?: string;
     style?: string;
+    nowrap?: boolean;
   } = $props();
 </script>
 
 <div
   class="category-card sticky-filters {className}"
-  style="position: sticky; top: 0; z-index: 999; box-shadow: var(--shadow); background: var(--bg-elevated); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); margin-bottom: {isMobile ? '0.3rem' : '1.5rem'}; width: 100%; padding: {isMobile ? '0.2rem' : '0.6rem'}; border-radius: 0 0 var(--radius) var(--radius); border: 1px solid var(--border); border-top: none; {style}"
->
-  <div
-    class="filters-row"
-    style="padding: {isMobile ? '0.1rem' : '0.4rem'}; display: flex; flex-wrap: {isMobile ? 'wrap' : 'nowrap'}; gap: {isMobile ? '0.2rem' : '0.4rem'}; justify-content: flex-start; align-items: flex-end; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;"
+    style="position: sticky; top: 0; z-index: 999; box-shadow: var(--shadow); background: var(--bg-elevated); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); margin-bottom: {isMobile ? '0.3rem' : '1.5rem'}; width: 100%; padding: {isMobile ? '0.2rem' : '0.6rem'}; border-radius: 0 0 var(--radius) var(--radius); border: 1px solid var(--border); border-top: none; {style}"
   >
+    <div
+      class="filters-row"
+      style="padding: {isMobile ? '0.1rem' : '0.4rem'}; display: flex; flex-wrap: {nowrap ? (isMobile ? 'wrap' : 'nowrap') : 'wrap'}; gap: {isMobile ? '0.2rem' : '0.4rem'}; justify-content: flex-start; align-items: flex-end; width: 100%; {nowrap ? 'overflow-x: auto; -webkit-overflow-scrolling: touch;' : ''}"
+    >
     {@render children()}
   </div>
 </div>

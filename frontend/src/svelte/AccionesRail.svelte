@@ -21,7 +21,7 @@
     display: flex;
     gap: 0.3rem;
     align-items: center;
-    overflow-x: auto;
+    overflow-x: visible;
     -webkit-overflow-scrolling: touch;
     flex-wrap: nowrap;
     padding-bottom: 0.15rem;

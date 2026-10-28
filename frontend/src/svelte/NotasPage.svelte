@@ -3567,7 +3567,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                 onChange={(v) => { repSelectedAsignatura = Number(v); }}
                 options={repAsignaturas.map(a => ({ id: a.id, nombre: a.nombre }))} />
             </div>
-            <AccionesRail estilo="grid-column:span 2;min-width:0">
+            <AccionesRail estilo="flex-wrap:wrap;min-width:0">
             {#if !repIsAndroid}
             {/if}
             <button onclick={verReporteHtml} disabled={filteredReporte.length === 0 || repLoading}
@@ -3594,7 +3594,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
             </AccionesRail>
           </FiltroRail>
         {:else}
-        <FilterContainer {isMobile} style="margin-bottom:0.25rem">
+        <FilterContainer {isMobile} nowrap={false} style="margin-bottom:0.25rem">
           <!-- El modo va PRIMERO: es lo que define si esta barra reporta o
                captura notas. En Android no se renderiza: ahí el único control
                del modo es el swipe horizontal del wrapper. -->
