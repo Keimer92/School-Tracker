@@ -18,4 +18,8 @@ void st_store_vm(JNIEnv *env);
 // (malloc) de la respuesta, o NULL si falló. El llamador la libera con free().
 char *st_call_bridge(const char *method, const char *json);
 
+// st_jstring_to_utf8 returns a malloc-owned copy of a Java string in modified
+// UTF-8. The caller must free it.
+char *st_jstring_to_utf8(JNIEnv *env, jstring value);
+
 #endif // SCHOOLTRACKER_JNI_ANDROID_H

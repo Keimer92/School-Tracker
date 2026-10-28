@@ -89,6 +89,12 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
+
         <!-- Recordatorio de asistencia: la alarma la dispara el sistema con la
              app cerrada. -->
         <receiver

@@ -11,6 +11,14 @@ export { d1SyncManager };
 
 let cachedD1Configured: boolean | null = null;
 
+async function configureAndroidBackgroundSync(enabled: boolean): Promise<void> {
+  try {
+    await bridge.invoke('d1_configure_background_sync', { enabled });
+  } catch (e) {
+    console.error('[D1] failed to configure Android background sync:', e);
+  }
+}
+
 /**
  * Is the cloud sync ACTIVE? Two conditions, and the second one is easy to
  * forget: having credentials is not the same as being connected.
@@ -56,13 +64,18 @@ export async function setD1Connected(v: boolean): Promise<void> {
   invalidateD1Cache();
 
   if (!v) {
+    await configureAndroidBackgroundSync(false);
     d1SyncService.stopPeriodicSync();
     stopWsSync();
     d1SyncManager.setState({ status: 'idle', message: null });
     return;
   }
 
-  if (!(await isD1Configured())) return;   // no credentials: nothing to start
+  if (!(await isD1Configured())) {
+    await configureAndroidBackgroundSync(false);
+    return;   // no credentials: nothing to start
+  }
+  await configureAndroidBackgroundSync(true);
   try {
     await bridge.invoke('d1_sync_all', { full: true, force: true, source: 'reconnect' });
     // The state is set here instead of calling `syncAllSilent` again: that
@@ -99,6 +112,11 @@ export const syncService = {
   setD1Connected,
   ensurePeriodicSync: async (): Promise<void> => {
     const svc = await active();
+    if (!d1Conectado()) {
+      await configureAndroidBackgroundSync(false);
+      return;
+    }
+    if (await isD1Configured()) await configureAndroidBackgroundSync(true);
     svc.ensurePeriodicSync();
   },
   syncAllSilent: async (dispatchEvents: boolean = true, source: string = 'unspecified'): Promise<void> => {

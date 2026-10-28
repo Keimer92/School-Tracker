@@ -6,19 +6,10 @@
 // compila igual en todas las plataformas.
 package android
 
-import "errors"
-
-// ErrNoAndroid es el error que devuelven todas las operaciones del puente
-// cuando la app no corre en Android.
-var ErrNoAndroid = errors.New(
-	"esta función nativa solo está disponible en Android (el puente JNI no existe en esta plataforma)",
-)
-
 // callJava siempre falla fuera de Android.
 func callJava(method, payload string) (string, error) {
 	return "", ErrNoAndroid
 }
 
-// (stubs for the new helpers are unnecessary: commands.go calls callJava,
-// which returns ErrNoAndroid on desktop, so they fail with the standard
-// message and the frontend, which only invokes them on Android, never notices.)
+// Background sync configuration treats ErrNoAndroid as a desktop no-op in
+// the shared command wrappers.

@@ -159,6 +159,13 @@ export const d1SyncService = {
     }
     self._syncLock = true;
     try {
+      try {
+        if (await bridge.invoke<boolean>('d1_take_background_sync_changes')) {
+          await emitUpdates();
+        }
+      } catch (e) {
+        console.warn('[D1Sync] failed to check for background-applied changes:', e);
+      }
       const cfg = await getConfig();
       if (!cfg) return null;
       if (!navigator.onLine) {

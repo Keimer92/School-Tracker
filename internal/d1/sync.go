@@ -23,6 +23,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -189,7 +190,12 @@ type Result struct {
 }
 
 // SyncAll: sync bilateral (push de lo local + pull de la nube + apply).
+var syncAllMu sync.Mutex
+
 func SyncAll(conn *sql.DB, client *Client, opts Options, emit Emitter) (*Result, error) {
+	syncAllMu.Lock()
+	defer syncAllMu.Unlock()
+
 	nowEpoch := time.Now().Unix()
 
 	// ── Fase local ─────────────────────────────────────────────────────────

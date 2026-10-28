@@ -15,7 +15,12 @@ import "C"
 import (
 	"errors"
 	"fmt"
+	"log"
+	"path/filepath"
 	"unsafe"
+
+	"schooltracker/internal/d1"
+	"schooltracker/internal/db"
 )
 
 // Java_com_wails_app_SchoolTracker_nativeInit es el punto de entrada que
@@ -28,6 +33,57 @@ import (
 //export Java_com_wails_app_SchoolTracker_nativeInit
 func Java_com_wails_app_SchoolTracker_nativeInit(env *C.JNIEnv, obj C.jobject) {
 	C.st_store_vm(env)
+}
+
+// Java_com_wails_app_SyncOnConnectWorker_nativeSyncD1 runs the shared D1 sync
+// engine from WorkManager without starting the WebView.
+//
+// Return values: 0 = retryable failure, 1 = success without local changes,
+// 2 = success with rows applied locally, 3 = D1 is no longer configured.
+//
+//export Java_com_wails_app_SyncOnConnectWorker_nativeSyncD1
+func Java_com_wails_app_SyncOnConnectWorker_nativeSyncD1(env *C.JNIEnv, clazz C.jclass, filesDir C.jstring) C.jint {
+	cPath := C.st_jstring_to_utf8(env, filesDir)
+	if cPath == nil {
+		return 0
+	}
+	dir := C.GoString(cPath)
+	C.free(unsafe.Pointer(cPath))
+	if dir == "" {
+		return 0
+	}
+
+	conn, err := db.Open(filepath.Join(dir, db.FileName))
+	if err != nil {
+		log.Printf("[D1 background] open database: %v", err)
+		return 0
+	}
+	defer conn.Close()
+
+	cfg, err := d1.ReadConfig(conn)
+	if err != nil {
+		log.Printf("[D1 background] read config: %v", err)
+		return 0
+	}
+	if cfg == nil || cfg.WorkerURL == "" || cfg.SchoolKey == "" {
+		return 3
+	}
+
+	result, err := d1.SyncAll(conn, d1.NewClient(cfg.WorkerURL, cfg.SchoolKey),
+		d1.Options{Source: "android-workmanager"}, nil)
+	if err != nil {
+		log.Printf("[D1 background] sync failed: %v", err)
+		return 0
+	}
+
+	changed := result.DeletedApplied > 0
+	for _, count := range result.Pulled {
+		changed = changed || count > 0
+	}
+	if changed {
+		return 2
+	}
+	return 1
 }
 
 // callJava invoca `com.wails.app.SchoolTracker.call(method, json)` y devuelve

@@ -28,6 +28,21 @@ import (
 func registerAndroid(s *Service) {
 	// --- 1. Puente JNI propio ------------------------------------------------
 
+	s.Register("d1_configure_background_sync", func(_ context.Context, args map[string]any) (any, error) {
+		enabled, err := BoolArg(args, "enabled")
+		if err != nil {
+			return nil, err
+		}
+		if err := native.ConfigureD1BackgroundSync(enabled); err != nil {
+			return nil, err
+		}
+		return nil, nil
+	})
+
+	s.Register("d1_take_background_sync_changes", func(_ context.Context, _ map[string]any) (any, error) {
+		return native.TakeD1BackgroundSyncChanges()
+	})
+
 	// schedule_attendance_alarm programa la alarma de asistencia.
 	//
 	// `config` es el JSON de la configuración de la alarma y `dbPath` la ruta

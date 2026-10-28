@@ -130,3 +130,19 @@ char *st_call_bridge(const char *method, const char *json) {
     st_release_env(detach);
     return result;
 }
+
+char *st_jstring_to_utf8(JNIEnv *env, jstring value) {
+    if (env == NULL || value == NULL) {
+        return NULL;
+    }
+
+    const char *chars = (*env)->GetStringUTFChars(env, value, NULL);
+    if (chars == NULL) {
+        st_clear_exception(env);
+        return NULL;
+    }
+
+    char *copy = strdup(chars);
+    (*env)->ReleaseStringUTFChars(env, value, chars);
+    return copy;
+}

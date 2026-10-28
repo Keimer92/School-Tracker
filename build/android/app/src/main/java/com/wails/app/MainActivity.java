@@ -58,6 +58,7 @@ public class MainActivity extends AppCompatActivity {
     private static final String WAILS_SCHEME = "https";
     private static final String WAILS_HOST = "wails.localhost";
     private static final int FILE_PICKER_REQUEST = 7001;
+    private static volatile boolean appInForeground;
 
     private WebView webView;
     private WailsBridge bridge;
@@ -88,6 +89,10 @@ public class MainActivity extends AppCompatActivity {
     private BroadcastReceiver powerSaveReceiver;
     private ConnectivityManager connectivityManager;
     private ConnectivityManager.NetworkCallback networkCallback;
+
+    static boolean isAppInForeground() {
+        return appInForeground;
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -892,6 +897,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
+        appInForeground = true;
         // Battery: only monitor system events while the app is visible.
         if (!systemReceiversRegistered) {
             registerSystemEventReceivers();
@@ -921,6 +927,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onStop() {
         super.onStop();
+        appInForeground = false;
         if (systemReceiversRegistered) {
             unregisterSystemEventReceivers();
             systemReceiversRegistered = false;

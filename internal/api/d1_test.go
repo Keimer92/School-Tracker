@@ -235,10 +235,29 @@ func TestD1ComandosRegistrados(t *testing.T) {
 		"d1_push_en_espera", "d1_remote_stats", "d1_daily_usage", "d1_status",
 		"d1_sync_all", "d1_wipe_remote", "d1_reset_remote", "d1_restore_from_cloud",
 		"d1_reserve_ids", "contar_filas_sincronizables",
+		"d1_configure_background_sync", "d1_take_background_sync_changes",
 	} {
 		if !registrados[c] {
 			t.Errorf("el comando %q no está registrado", c)
 		}
+	}
+}
+
+func TestD1BackgroundSyncCommandsAreSafeOutsideAndroid(t *testing.T) {
+	svc := api.New()
+	if _, err := svc.Call(api.Request{
+		Command: "d1_configure_background_sync",
+		Args:    map[string]any{"enabled": true},
+	}); err != nil {
+		t.Fatalf("configuring background sync on desktop: %v", err)
+	}
+
+	result, err := svc.Call(api.Request{Command: "d1_take_background_sync_changes"})
+	if err != nil {
+		t.Fatalf("reading background sync marker on desktop: %v", err)
+	}
+	if result != false {
+		t.Fatalf("expected no background marker on desktop, got %v", result)
 	}
 }
 

@@ -58,6 +58,7 @@ public class MainActivity extends AppCompatActivity {
     private static final String WAILS_SCHEME = "https";
     private static final String WAILS_HOST = "wails.localhost";
     private static final int FILE_PICKER_REQUEST = 7001;
+    private static volatile boolean appInForeground;
 
     private WebView webView;
     private WailsBridge bridge;
@@ -88,6 +89,10 @@ public class MainActivity extends AppCompatActivity {
     private BroadcastReceiver powerSaveReceiver;
     private ConnectivityManager connectivityManager;
     private ConnectivityManager.NetworkCallback networkCallback;
+
+    static boolean isAppInForeground() {
+        return appInForeground;
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -892,6 +897,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
+        appInForeground = true;
         // Battery: only monitor system events while the app is visible.
         if (!systemReceiversRegistered) {
             registerSystemEventReceivers();
@@ -921,6 +927,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onStop() {
         super.onStop();
+        appInForeground = false;
         if (systemReceiversRegistered) {
             unregisterSystemEventReceivers();
             systemReceiversRegistered = false;
@@ -951,23 +958,24 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /**
-     * Boton fisico "atras".
+     * Hardware back button.
      *
-     * NO se puede delegar a la pila del WebView: la app es una SPA (una sola
-     * pagina), asi que `canGoBack()` da false siempre y se caia en
-     * `super.onBackPressed()`, que CIERRA la app desde cualquier pantalla.
+     * The WebView history cannot be used: the app is a SPA (single page), so
+     * `canGoBack()` is always false and `super.onBackPressed()` used to CLOSE
+     * the app from any screen.
      *
-     * Ahora el JS decide (`schooltracker:back`): cierra el modal/popover abierto,
-     * vuelve a la pestana anterior o, si ya no hay nada, pide salir con el
-     * comando `finish_app` -> `SchoolTracker.call("finishApp")`.
-     *
-     * Antes de que la pagina cargue (splash) no hay listener de JS: ahi si se
-     * deja el comportamiento por defecto (salir).
+     * The JS decides now (`schooltracker:back`): it closes the open
+     * modal/popover, returns to the dashboard or, already on the dashboard,
+     * asks for confirmation before running `finish_app` ->
+     * `SchoolTracker.call("finishApp")`.
      */
     @Override
     public void onBackPressed() {
         if (bridge == null || !pageLoaded) {
-            super.onBackPressed();
+            // While the splash is still showing there is no JS listener yet.
+            // Ignoring the press (instead of `super.onBackPressed()`) avoids
+            // closing the app while it is starting up.
+            if (DEBUG) Log.d(TAG, "Back ignored: page not loaded yet");
             return;
         }
         bridge.emitEvent("schooltracker:back", "{}");

@@ -18,9 +18,8 @@
 //   - expone los helpers de negocio (alarmas, ringtone, share, print,
 //     Downloads, Google Sign-In) que usa `internal/api`.
 //
-// En el resto de plataformas (`bridge_other.go`) las mismas funciones
-// devuelven un error explícito: el código de negocio compila y se comporta
-// igual en todas partes.
+// Android-only operations fail explicitly on other platforms. Background
+// sync configuration is a no-op outside Android.
 package android
 
 import (
@@ -36,6 +35,11 @@ type envelope struct {
 	Value json.RawMessage `json:"value"`
 	Error string          `json:"error"`
 }
+
+// ErrNoAndroid identifies bridge calls made outside Android.
+var ErrNoAndroid = errors.New(
+	"native Android functionality is unavailable on this platform (the JNI bridge is not present)",
+)
 
 // callJavaRaw llama al método del puente y devuelve el `value` del sobre.
 //
@@ -148,6 +152,31 @@ func ScheduleAlarm(config, dbPath string) error {
 func FinishApp() error {
 	_, err := callJavaRaw("finishApp", "{}")
 	return err
+}
+
+// ConfigureD1BackgroundSync enables or disables the network-constrained
+// WorkManager sync.
+func ConfigureD1BackgroundSync(enabled bool) error {
+	_, err := callJavaRaw("configureD1BackgroundSync", mustJSON(map[string]any{
+		"enabled": enabled,
+	}))
+	if errors.Is(err, ErrNoAndroid) {
+		return nil
+	}
+	return err
+}
+
+// TakeD1BackgroundSyncChanges reports and clears the marker set by a
+// background pull that applied local changes.
+func TakeD1BackgroundSyncChanges() (bool, error) {
+	value, err := callJavaRaw("takeD1BackgroundSyncChanges", "{}")
+	if err != nil {
+		if errors.Is(err, ErrNoAndroid) {
+			return false, nil
+		}
+		return false, err
+	}
+	return value == "true", nil
 }
 
 // ConfigureLocalBackup programa (o cancela) la alarma del RESPALDO AUTOMATICO

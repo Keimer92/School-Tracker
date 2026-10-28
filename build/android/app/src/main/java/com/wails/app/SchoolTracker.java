@@ -130,6 +130,10 @@ public class SchoolTracker {
                     return ok(requestDriveToken(in));
                 case "finishApp":
                     return ok(finishApp());
+                case "configureD1BackgroundSync":
+                    return ok(configureD1BackgroundSync(in));
+                case "takeD1BackgroundSyncChanges":
+                    return ok(String.valueOf(SyncOnConnectWorker.takeAppliedChanges(requireContext())));
                 case "configureLocalBackup":
                     return ok(configureLocalBackup(in));
                 case "requestNotificationPermission":
@@ -272,6 +276,11 @@ public class SchoolTracker {
                 }
             }
         });
+        return "";
+    }
+
+    private static String configureD1BackgroundSync(JSONObject in) {
+        SyncOnConnectWorker.configure(requireContext(), in.optBoolean("enabled", false));
         return "";
     }
 
