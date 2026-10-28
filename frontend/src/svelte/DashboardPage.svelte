@@ -8,8 +8,10 @@ import FilterSelect from "./FilterSelect.svelte";
   import { t, fmtFecha, fmtFechaHora } from "../lib/i18n.svelte";
   import { getLocalDateISOString } from "../lib/dateUtils";
 
-  /** Permite que el aviso de "sin estudiantes" mande al usuario a esa página. */
-  let { onNavigate }: { onNavigate?: (tab: string) => void } = $props();
+  import type { Tab } from "../lib/types";
+
+  /** Allows the "no students yet" warning to send the user to that page. */
+  let { onNavigate }: { onNavigate?: (tab: Tab) => void } = $props();
 
   interface DashboardStats {
     totalEstudiantes: number;
@@ -64,7 +66,7 @@ import FilterSelect from "./FilterSelect.svelte";
   let error = $state("");
   let isMobile = $state(false);
 
-  const quickActions = [
+  const quickActions: { tab: Tab; label: string; icon: string }[] = [
     { tab: 'estudiantes', label: 'dash.qa.estudiantes', icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M17 11a3 3 0 0 1 0 6"/></svg>' },
     { tab: 'asistencia', label: 'dash.qa.asistencia', icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>' },
     { tab: 'notas', label: 'dash.qa.notas', icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v16H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>' },
@@ -72,7 +74,7 @@ import FilterSelect from "./FilterSelect.svelte";
   ];
 
   let pendingWork = $derived.by(() => {
-    const out: { texto: string; color: string; tab?: string }[] = [];
+    const out: { texto: string; color: string; tab?: Tab }[] = [];
     if (stats && stats.totalEstudiantes === 0) {
       out.push({ texto: t('dash.pending.sinEstudiantes'), color: 'var(--primary-color)', tab: 'estudiantes' });
     }
@@ -572,7 +574,7 @@ import FilterSelect from "./FilterSelect.svelte";
     }
   }
 
-  function goTo(tab: string) {
+  function goTo(tab: Tab) {
     if (onNavigate) onNavigate(tab);
   }
 
@@ -779,7 +781,7 @@ import FilterSelect from "./FilterSelect.svelte";
               <span class="pending-dot" style="background: {p.color}"></span>
               <span class="pending-text">{p.texto}</span>
               {#if p.tab}
-                <button class="pending-go" onclick={() => onNavigate?.(p.tab)} type="button">{t('dash.pending.ir')}</button>
+                <button class="pending-go" onclick={() => { if (p.tab) onNavigate?.(p.tab); }} type="button">{t('dash.pending.ir')}</button>
               {/if}
             </li>
           {/each}

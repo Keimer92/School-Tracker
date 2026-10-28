@@ -2853,7 +2853,7 @@ $effect(() => {
 
   <PageLayout>
     {#snippet filters()}
-      <FilterContainer {isMobile} style="padding:{isAndroidMobile ? '0.5rem' : '0.4rem'}" class="filter-rows-three">
+      <FilterContainer {isMobile} style="padding:{isAndroidMobile ? '0.5rem' : '0.4rem'}">
         <div class="filter-rows-three" style="gap:0.4rem;width:100%;align-items:flex-end">
           <!-- El modo va PRIMERO porque es lo que define todo lo demás (en informe
                no hay borradores ni marcado). En Android no se renderiza: ahí el
