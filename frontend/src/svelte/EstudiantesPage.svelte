@@ -55,6 +55,8 @@ import SelectChip from "./SelectChip.svelte";
     puntos: SVG('<path d="M6 12h.01"/><path d="M12 12h.01"/><path d="M18 12h.01"/>'),
     cerrar: SVG('<path d="M6 6l12 12"/><path d="M18 6 6 18"/>'),
     alerta: SVG('<path d="M12 4.6 21 19.4H3z"/><path d="M12 10v4"/><path d="M12 16.8h.01"/>'),
+    femenino: SVG('<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20"/><path d="M12 12a2 2 0 1 1 0-4 2 2 0 0 1 0 4"/><path d="M12 16v4"/>'),
+    masculino: SVG('<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20"/><path d="M12 12a2 2 0 1 1 0-4 2 2 0 0 1 0 4"/><path d="M16 16L12 12L8 16"/>')
   };
 
   interface CategoryItem { id: number; nombre: string; activo?: boolean; }
@@ -1590,10 +1592,10 @@ function cambiarModo(id: string) {
       </div>
     {:else}
       <div class="summary-row" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0.4rem;margin:0.5rem 0;padding:0;width:100%;max-width:100%">
-        <SummaryCard title={t('est.resumen.general')} value={students.length} icon={ICON.personas} accentColor="--primary-color" />
+        <SummaryCard title={t('est.resumen.general')} value={stats.total} icon={ICON.personas} accentColor="--primary-color" />
         <SummaryCard title={t('est.resumen.total')} value={stats.total} icon={ICON.personas} accentColor="--info" />
-        <SummaryCard title={t('est.resumen.femenino')} value={stats.f} icon={ICON.usuario} accentColor="--sexo-f" />
-        <SummaryCard title={t('est.resumen.masculino')} value={stats.m} icon={ICON.usuario} accentColor="--sexo-m" />
+        <SummaryCard title={t('est.resumen.femenino')} value={stats.f} icon={ICON.femenino} accentColor="--sexo-f" />
+        <SummaryCard title={t('est.resumen.masculino')} value={stats.m} icon={ICON.masculino} accentColor="--sexo-m" />
       </div>
     {/if}
   {/if}

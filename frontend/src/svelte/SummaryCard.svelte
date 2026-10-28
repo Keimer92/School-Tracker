@@ -4,25 +4,16 @@
   import { fade } from "svelte/transition";
 
   const { title = "", value = 0, icon = "", accentColor = "--primary-color", showGender = false, genderData = { m: 0, f: 0 }, showIcon = true } = $props();
-
-  // Create local state copies for the card's internal use
-  const t = $state(title);
-  const v = $state(value);
-  const i = $state(icon);
-  const a = $state(accentColor);
-  const sg = $state(showGender);
-  const gd = $state(genderData);
-  const si = $state(showIcon);
 </script>
 
 <div class="summary-card" transition:fade={{ duration: 150 }}>
   <!-- 3px accent bar at top -->
-  <div class="card-accent" style="background: var({a})"></div>
+  <div class="card-accent" style="background: var({accentColor})"></div>
   
-  {#if si}
-    <div class="card-icon">
-      {#if i}
-        {@html i}
+  {#if showIcon}
+    <div class="card-icon" style="color: var({accentColor})">
+      {#if icon}
+        {@html icon}
       {:else}
         <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="10"></circle>
@@ -36,13 +27,13 @@
     </div>
   {/if}
   
-  <div class="card-value">{v}</div>
-  <div class="card-label">{t}</div>
+  <div class="card-value">{value}</div>
+  <div class="card-label">{title}</div>
   
-  {#if sg}
+  {#if showGender}
     <div class="card-gender">
-      <span>{gd.m > 0 ? `M: ${gd.m}` : ""}</span>
-      <span>{gd.f > 0 ? `F: ${gd.f}` : ""}</span>
+      <span>{genderData.m > 0 ? `M: ${genderData.m}` : ""}</span>
+      <span>{genderData.f > 0 ? `F: ${genderData.f}` : ""}</span>
     </div>
   {/if}
 </div>
