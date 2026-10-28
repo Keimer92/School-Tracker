@@ -4231,25 +4231,12 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
           -->
           <div class="ind-tabs">
             {#each indicadoresSeccion as ind, i}
-              {#if i === 0 || indicadoresSeccion[i - 1]?.unidadNumero !== ind.unidadNumero}
-                {#if ind.unidadNumero && ind.unidadNumero > 0}
-                  <div style="display:flex;align-items:center;gap:0.3rem;margin:0.5rem 0 0.25rem 0;padding:0 0.6rem;font-size:0.65rem;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:var(--text-muted);flex-wrap:wrap;">
-                    <span style="display: inline-flex; align-items: center; padding: 0.075rem 0.45rem; border-radius: 999px; background: color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 16%, transparent); border: 1px solid color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 40%, transparent); color: {colorUnidadNotas(ind.unidadNumero)}; font-size: 0.65rem; font-weight: 700; white-space: nowrap;">U{ind.unidadNumero}</span>
-                    <span style="flex:1;height:1px;background:color-mix(in srgb, var(--border) 40%, transparent);"></span>
-                  </div>
-                {:else if i === 0}
-                  <div style="margin:0.5rem 0 0.25rem 0;padding:0 0.6rem;font-size:0.65rem;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:var(--text-muted);">Sin unidad</div>
-                {/if}
-              {/if}
               {@const r = resumenIndicador(estTab.estudianteId, ind)}
               <button class="ind-tab" class:activo={ind.id === indicadorSel?.id} class:sin-suma={!ind.activo}
                 onclick={() => { indicadorSelId = ind.id; }}
                 title={ind.activo ? t('notas.indicador', { n: ind.orden }) : `${t('notas.indicador', { n: ind.orden })} ${t('notas.noSuma')}`}>
                 <span class="ind-tab-dot" style="background: {ind.activo ? r.color : 'var(--text-muted)'}"></span>
                 <span>{ind.orden}</span>
-                {#if ind.unidadNumero && ind.unidadNumero > 0}
-                  <span style="display: inline-flex; align-items: center; padding: 0.075rem 0.45rem; border-radius: 999px; background: color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 16%, transparent); border: 1px solid color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 40%, transparent); color: {colorUnidadNotas(ind.unidadNumero)}; font-size: 0.65rem; font-weight: 700; white-space: nowrap;">U{ind.unidadNumero}</span>
-                {/if}
                 {#if !isQualitative}
                   <span class="ind-tab-sep" aria-hidden="true">·</span>
                   <span class="ind-tab-val">{Math.round(r.total)}</span>
@@ -5379,8 +5366,8 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     /* Pestañas de indicador: filas de 4 chips en todo el ancho disponible,
        sin scroll horizontal. En móvil se envuelven en filas de 4. */
     .ind-tabs{
-      display:flex;flex-wrap:wrap;gap:.3rem;overflow-x:visible;-webkit-overflow-scrolling:touch;
-      padding:0 .05rem .15rem;flex-shrink:0;width:100%;
+      display:flex;flex-wrap:wrap;gap:7px;overflow-x:visible;-webkit-overflow-scrolling:touch;
+      padding:0 .05rem 7px;flex-shrink:0;width:100%;
     }
     .ind-tab{
       flex:0 0 auto;display:flex;align-items:center;gap:.28rem;height:34px;padding:0 .45rem;
