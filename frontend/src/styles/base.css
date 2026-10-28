@@ -22,14 +22,13 @@
   box-sizing: inherit;
 }
 
-/* Bloqueo de selección/copia accidental en toda la interfaz.
-   Sin esto, arrastrar el mouse o mantener el dedo elige texto de botones y
-   etiquetas y deja la UI "sucedida" con el resaltado azul del sistema.
-   -webkit-touch-callout:none es lo que en Android WebView suprime el menú de
-   copiar/seleccionar al mantener pulsado.
-   Se EXCEPTA todo lo editable (inputs, textareas, contenteditable) porque ahí
-   el usuario necesita posicionar el cursor y corregir texto. Los botones de
-   "copiar" usan navigator.clipboard y no dependen de la selección. */
+/*
+ * Bloqueo de selección/copia accidental en toda la interfaz.
+ * DESACTIVADO temporalmente (desarrollo Windows): permitir copiar con el mouse.
+ * Se EXCEPTA todo lo editable (inputs, textareas, contenteditable) porque ahí
+ * el usuario necesita posicionar el cursor y corregir texto. Los botones de
+ * "copiar" usan navigator.clipboard y no dependen de la selección. */
+/*,
 *,
 *::before,
 *::after {
@@ -38,7 +37,7 @@
   -ms-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
-}
+}*/
 
 input,
 textarea,

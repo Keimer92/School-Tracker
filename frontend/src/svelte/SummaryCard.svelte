@@ -17,7 +17,7 @@
 
 <div class="summary-card" transition:fade={{ duration: 150 }}>
   <!-- 3px accent bar at top -->
-  <div class="card-accent" style="background: var({{a}})"></div>
+  <div class="card-accent" style="background: var({a})"></div>
   
   {#if si}
     <div class="card-icon">
@@ -36,8 +36,8 @@
     </div>
   {/if}
   
-  <div class="card-value">{{ v }}</div>
-  <div class="card-label">{{ t }}</div>
+  <div class="card-value">{v}</div>
+  <div class="card-label">{t}</div>
   
   {#if sg}
     <div class="card-gender">
