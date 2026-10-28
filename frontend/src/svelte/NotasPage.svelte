@@ -3601,7 +3601,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
           <!-- El modo va PRIMERO: es lo que define si esta barra reporta o
                captura notas. En Android no se renderiza: ahí el único control
                del modo es el swipe horizontal del wrapper. -->
-          <FilterGroup label={t('comun.modo')} isMobile={repIsMobile}>
+          <FilterGroup label={t('comun.modo')} {isMobile}>
             <ModoToggle
               valor={modo}
               etiquetaGrupo={t('comun.modo')}
@@ -3613,14 +3613,14 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
           </FilterGroup>
 
           {#if showAnoDropdown}
-          <FilterGroup label={t('rep.filtro.ano')} isMobile={repIsMobile}>
+          <FilterGroup label={t('rep.filtro.ano')} {isMobile}>
             <SelectChip
               value={repSelectedAno}
               onchange={(v) => { repSelectedAno = Number(v); }}
               options={repAnos.map(a => ({ value: a.id, label: a.nombre }))} />
           </FilterGroup>
           {/if}
-          <FilterGroup label={t('rep.filtro.corte')} isMobile={repIsMobile}>
+          <FilterGroup label={t('rep.filtro.corte')} {isMobile}>
             <SelectChip
               value={specialCorte || repSelectedCorte}
               onchange={(v) => {
@@ -3635,25 +3635,25 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                 { value: 'NF', label: t('rep.corte.nf'), grupo: t('rep.grupo.promedios') },
               ]} />
           </FilterGroup>
-          <FilterGroup label={t('inf.filtro.colegio')} isMobile={repIsMobile}>
+          <FilterGroup label={t('inf.filtro.colegio')} {isMobile}>
             <SelectChip
               value={repSelectedColegio}
               onchange={(v) => { repSelectedColegio = Number(v); }}
               options={repColegios.map(c => ({ value: c.id, label: c.nombre }))} />
           </FilterGroup>
-          <FilterGroup label={t('inf.filtro.grado')} isMobile={repIsMobile}>
+          <FilterGroup label={t('inf.filtro.grado')} {isMobile}>
             <SelectChip
               value={repSelectedGrado}
               onchange={(v) => { repSelectedGrado = Number(v); }}
               options={repGrados.map(g => ({ value: g.id, label: g.nombre }))} />
           </FilterGroup>
-          <FilterGroup label={t('inf.filtro.seccion')} isMobile={repIsMobile}>
+          <FilterGroup label={t('inf.filtro.seccion')} {isMobile}>
             <SelectChip
               value={repSelectedSeccion}
               onchange={(v) => { repSelectedSeccion = Number(v); }}
               options={repSecciones.map(s => ({ value: s.id, label: s.nombre }))} />
           </FilterGroup>
-          <FilterGroup label={t('inf.filtro.sexo')} isMobile={repIsMobile}>
+          <FilterGroup label={t('inf.filtro.sexo')} {isMobile}>
             <SelectChip
               value={repSelectedSexo}
               onchange={(v) => { repSelectedSexo = String(v); }}
@@ -3663,14 +3663,14 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                 { value: 'F', label: t('asis.filtros.femenino') },
               ]} />
           </FilterGroup>
-          <FilterGroup label={t('rep.filtro.asignatura')} isMobile={repIsMobile}>
+          <FilterGroup label={t('rep.filtro.asignatura')} {isMobile}>
             <SelectChip
               value={repSelectedAsignatura}
               onchange={(v) => { repSelectedAsignatura = Number(v); }}
               placeholder={repAsignaturas.length === 0 ? t('rep.sinAsignaturas') : '—'}
               options={repAsignaturas.map(a => ({ value: a.id, label: a.nombre }))} />
           </FilterGroup>
-          <div style="display:flex;gap:0.3rem;align-items:flex-end;flex:{repIsMobile ? '1 1 100%' : '0 0 auto'};{repIsMobile ? 'overflow-x:auto;-webkit-overflow-scrolling:touch;flex-wrap:nowrap;' : ''}">
+          <div style="display:flex;gap:0.3rem;align-items:flex-end;flex:{isMobile ? '1 1 100%' : '0 0 auto'};{isMobile ? 'overflow-x:auto;-webkit-overflow-scrolling:touch;flex-wrap:nowrap;' : ''}">
             {#if !repIsAndroid}
             {/if}
             <button onclick={verReporteHtml} disabled={filteredReporte.length === 0 || repLoading}
