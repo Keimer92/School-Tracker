@@ -4230,13 +4230,26 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
             elige con tap, que es lo que el teléfono pide.
           -->
           <div class="ind-tabs">
-            {#each indicadoresSeccion as ind}
+            {#each indicadoresSeccion as ind, i}
+              {#if i === 0 || indicadoresSeccion[i - 1]?.unidadNumero !== ind.unidadNumero}
+                {#if ind.unidadNumero && ind.unidadNumero > 0}
+                  <div style="display:flex;align-items:center;gap:0.3rem;margin:0.5rem 0 0.25rem 0;padding:0 0.6rem;font-size:0.65rem;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:var(--text-muted);flex-wrap:wrap;">
+                    <span style="display: inline-flex; align-items: center; padding: 0.075rem 0.45rem; border-radius: 999px; background: color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 16%, transparent); border: 1px solid color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 40%, transparent); color: {colorUnidadNotas(ind.unidadNumero)}; font-size: 0.65rem; font-weight: 700; white-space: nowrap;">U{ind.unidadNumero}</span>
+                    <span style="flex:1;height:1px;background:color-mix(in srgb, var(--border) 40%, transparent);"></span>
+                  </div>
+                {:else if i === 0}
+                  <div style="margin:0.5rem 0 0.25rem 0;padding:0 0.6rem;font-size:0.65rem;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:var(--text-muted);">Sin unidad</div>
+                {/if}
+              {/if}
               {@const r = resumenIndicador(estTab.estudianteId, ind)}
               <button class="ind-tab" class:activo={ind.id === indicadorSel?.id} class:sin-suma={!ind.activo}
                 onclick={() => { indicadorSelId = ind.id; }}
                 title={ind.activo ? t('notas.indicador', { n: ind.orden }) : `${t('notas.indicador', { n: ind.orden })} ${t('notas.noSuma')}`}>
                 <span class="ind-tab-dot" style="background: {ind.activo ? r.color : 'var(--text-muted)'}"></span>
                 <span>{ind.orden}</span>
+                {#if ind.unidadNumero && ind.unidadNumero > 0}
+                  <span style="display: inline-flex; align-items: center; padding: 0.075rem 0.45rem; border-radius: 999px; background: color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 16%, transparent); border: 1px solid color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 40%, transparent); color: {colorUnidadNotas(ind.unidadNumero)}; font-size: 0.65rem; font-weight: 700; white-space: nowrap;">U{ind.unidadNumero}</span>
+                {/if}
                 {#if !isQualitative}
                   <span class="ind-tab-sep" aria-hidden="true">·</span>
                   <span class="ind-tab-val">{Math.round(r.total)}</span>
@@ -4256,15 +4269,18 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                 {@const r = resumenIndicador(est.estudianteId, ind)}
                 <div style="margin-bottom: 0.5rem; border-radius: var(--radius); border: 1px solid {ind.activo ? 'rgba(var(--primary-rgb), 0.25)' : 'color-mix(in srgb, var(--text-muted) 30%, transparent)'}; background: {ind.activo ? 'var(--bg-secondary)' : 'var(--bg-secondary)'};">
                   <div style="padding: 0.4rem 0.6rem; background: var(--bg-elevated); backdrop-filter: blur(8px); border-bottom: 1px solid {ind.activo ? 'rgba(var(--primary-rgb), 0.15)' : 'color-mix(in srgb, var(--text-muted) 20%, transparent)'}; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10; border-top-left-radius: 11px; border-top-right-radius: 11px;">
-                    <div
-                      role="button" tabindex="0"
-                      onclick={(e) => abrirPopover('indicador', ind.id, 0, e)}
-                      onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirPopover('indicador', ind.id, 0, e as unknown as MouseEvent); } }}
-                      style="color: {ind.activo ? 'var(--text-secondary)' : 'var(--text-muted)'}; font-weight: bold; font-size: 0.8rem; cursor: pointer;">
-                      {t('notas.indicador', { n: ind.orden })}
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="12" height="12" aria-hidden="true" style="vertical-align:-2px;opacity:.7"><circle cx="12" cy="12" r="3.1"/><path d="M19.2 14.4a1.5 1.5 0 0 0 .3 1.7l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.5 1.5 0 0 0-2.6 1.1v.2a1.9 1.9 0 1 1-3.8 0v-.1a1.5 1.5 0 0 0-2.6-1.2l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.5 1.5 0 0 0-1.1-2.6h-.2a1.9 1.9 0 1 1 0-3.8h.1a1.5 1.5 0 0 0 1.2-2.6l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.5 1.5 0 0 0 2.6-1.1v-.2a1.9 1.9 0 1 1 3.8 0v.1a1.5 1.5 0 0 0 2.6 1.2l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.5 1.5 0 0 0 1.1 2.6h.2a1.9 1.9 0 1 1 0 3.8h-.1a1.5 1.5 0 0 0-1.4 1z"/></svg>
-                      {#if !ind.activo}<span style="font-size: 0.6rem; color: var(--text-muted);">{' '}{t('notas.noSuma')}</span>{/if}
-                    </div>
+                      <div
+                        role="button" tabindex="0"
+                        onclick={(e) => abrirPopover('indicador', ind.id, 0, e)}
+                        onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirPopover('indicador', ind.id, 0, e as unknown as MouseEvent); } }}
+                        style="color: {ind.activo ? 'var(--text-secondary)' : 'var(--text-muted)'}; font-weight: bold; font-size: 0.8rem; cursor: pointer;">
+                        {t('notas.indicador', { n: ind.orden })}
+                        {#if ind.unidadNumero && ind.unidadNumero > 0}
+                          <span style="display: inline-flex; align-items: center; padding: 0.075rem 0.45rem; border-radius: 999px; background: color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 16%, transparent); border: 1px solid color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 40%, transparent); color: {colorUnidadNotas(ind.unidadNumero)}; font-size: 0.65rem; font-weight: 700; white-space: nowrap; margin-left: 0.3rem;">U{ind.unidadNumero}</span>
+                        {/if}
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="12" height="12" aria-hidden="true" style="vertical-align:-2px;opacity:.7"><circle cx="12" cy="12" r="3.1"/><path d="M19.2 14.4a1.5 1.5 0 0 0 .3 1.7l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.5 1.5 0 0 0-2.6 1.1v.2a1.9 1.9 0 1 1-3.8 0v-.1a1.5 1.5 0 0 0-2.6-1.2l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.5 1.5 0 0 0-1.1-2.6h-.2a1.9 1.9 0 1 1 0-3.8h.1a1.5 1.5 0 0 0 1.2-2.6l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.5 1.5 0 0 0 2.6-1.1v-.2a1.9 1.9 0 1 1 3.8 0v.1a1.5 1.5 0 0 0 2.6 1.2l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.5 1.5 0 0 0 1.1 2.6h.2a1.9 1.9 0 1 1 0 3.8h-.1a1.5 1.5 0 0 0-1.4 1z"/></svg>
+                        {#if !ind.activo}<span style="font-size: 0.6rem; color: var(--text-muted);">{' '}{t('notas.noSuma')}</span>{/if}
+                      </div>
                     <!-- Score del indicador: sale de `resumenIndicador` (el mismo
                          helper que alimenta las pestañas), no de un IIFE duplicado. -->
                     <div style="color: {ind.activo ? r.color : 'var(--text-muted)'}; font-weight: bold; font-size: 0.75rem;{ind.activo ? '' : ' opacity: 0.75;'}">
@@ -5360,15 +5376,17 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       border:1px solid color-mix(in srgb, var(--warning) 30%, transparent);
     }
 
-    /* Pestañas de indicador: un solo indicador visible, sin scroll vertical. */
+    /* Pestañas de indicador: ocupan todo el ancho disponible y se distribuyen
+       equitativamente, sin scroll horizontal. En móvil se envuelven en filas. */
     .ind-tabs{
-      display:flex;gap:.3rem;overflow-x:auto;-webkit-overflow-scrolling:touch;
-      padding:0 .05rem .35rem;flex-shrink:0;
+      display:flex;flex-wrap:wrap;gap:.3rem;overflow-x:visible;-webkit-overflow-scrolling:touch;
+      padding:0 .05rem .35rem;flex-shrink:0;width:100%;
     }
     .ind-tab{
-      flex:0 0 auto;display:flex;align-items:center;gap:.28rem;height:34px;padding:0 .6rem;
+      flex:1 1 auto;display:flex;align-items:center;gap:.28rem;height:34px;padding:0 .6rem;
       border-radius:var(--radius-sm);background:var(--bg-tertiary);border:1px solid var(--border);
       color:var(--text-secondary);font-weight:700;font-size:.78rem;cursor:pointer;transition:all .15s ease;
+      min-width:0;
     }
     .ind-tab.activo{background:rgba(var(--primary-rgb),.16);border-color:rgba(var(--primary-rgb),.55);color:var(--text-primary)}
     .ind-tab.sin-suma{opacity:.55}
