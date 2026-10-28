@@ -1,6 +1,8 @@
 <!-- SummaryCard.svelte -->
 <!-- Reusable summary card component matching the layout from AsistenciaPage -->
 <script lang="ts">
+  import { fade } from "svelte/transition";
+
   const { title = "", value = 0, icon = "", accentColor = "--primary-color", showGender = false, genderData = { m: 0, f: 0 }, showIcon = true } = $props();
 
   // Create local state copies for the card's internal use
@@ -13,7 +15,7 @@
   const si = $state(showIcon);
 </script>
 
-<div class="summary-card" transition:fade={150}>
+<div class="summary-card" transition:fade={{ duration: 150 }}>
   <!-- 3px accent bar at top -->
   <div class="card-accent" style="background: var({{a}})"></div>
   

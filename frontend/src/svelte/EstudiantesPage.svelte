@@ -1589,23 +1589,11 @@ function cambiarModo(id: string) {
         </div>
       </div>
     {:else}
-      <div class="summary-row">
-        <div class="stat-tile" style="--c: var(--primary-color)" title={t('est.resumen.totalTitle')}>
-          <span class="stat-label">{isMobile ? t('est.resumen.generalCorto') : t('est.resumen.general')}</span>
-          <span class="stat-value" style="color: var(--c)">{students.length}</span>
-        </div>
-        <div class="stat-tile" style="--c: var(--info)" title={t('est.resumen.totalTitleFiltro')}>
-          <span class="stat-label">{isMobile ? t('est.resumen.totalCorto') : t('est.resumen.total')}</span>
-          <span class="stat-value" style="color: var(--c)">{stats.total}</span>
-        </div>
-        <div class="stat-tile" style="--c: var(--sexo-f, #f472b6)" title={t('est.resumen.femTitle')}>
-          <span class="stat-label">{isMobile ? t('est.resumen.femeninoCorto') : t('est.resumen.femenino')}</span>
-          <span class="stat-value" style="color: var(--c)">{stats.f}</span>
-        </div>
-        <div class="stat-tile" style="--c: var(--sexo-m, #60a5fa)" title={t('est.resumen.mascTitle')}>
-          <span class="stat-label">{isMobile ? t('est.resumen.masculinoCorto') : t('est.resumen.masculino')}</span>
-          <span class="stat-value" style="color: var(--c)">{stats.m}</span>
-        </div>
+      <div class="summary-row" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0.4rem;margin:0.5rem 0;padding:0;width:100%;max-width:100%">
+        <SummaryCard title={t('est.resumen.general')} value={students.length} icon={ICON.personas} accentColor="--primary-color" />
+        <SummaryCard title={t('est.resumen.total')} value={stats.total} icon={ICON.personas} accentColor="--info" />
+        <SummaryCard title={t('est.resumen.femenino')} value={stats.f} icon={ICON.usuario} accentColor="--sexo-f" />
+        <SummaryCard title={t('est.resumen.masculino')} value={stats.m} icon={ICON.usuario} accentColor="--sexo-m" />
       </div>
     {/if}
   {/if}

@@ -465,6 +465,7 @@ archivos, se copian y se adaptan acá. **Nunca se edita.**
 - **Un componente nuevo**: usar los tokens del design system; no inventar valores.
 - **Dropdown de año en NotasPage**: el filtro de año lectivo debe etiquetarse siempre como `Año Lectivo` (no solo `Año`) tanto en el modo `registrar` como en el modo `reportes`, para mantener la convención de código uniforme entre ambos modos.
 - **Wrapper de NotasPage (`.category-grid`)**: tanto el modo `registrar` como el modo `reportes` deben usar la misma envoltura (`.page-container.notas-page-root > .category-grid`) para que el wrapper de buscar + filtros no cambie de posición ni tamaño al cambiar de modo; no envolver el modo reportes en un contenedor adicional diferente al de registrar.
+- **Tarjetas de resumen compartidas (`SummaryCard`)**: `EstudiantesPage` y `AsistenciaPage` usan el componente `SummaryCard.svelte` para las tarjetas de resumen/estadísticas, no `<div class="summary-card">` en línea. Usar siempre este componente para mantener el mismo layout (barra de acento superior, ícono, valor grande, etiqueta).
 
 ## Defaults: el original es la verdad
 
