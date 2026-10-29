@@ -106,6 +106,7 @@
   let authPasswordConfirm = $state('');
   let showPassword = $state(false);
   let showOpcionesAvanzadas = $state(false);
+  let preserveCloudSetup = $state(false);
 
   async function handleCloudEmailAuth() {
     errorMsg = '';
@@ -203,17 +204,25 @@
       : t('welcome.nube.creando');
 
     try {
-      const res = nubeAuthTab === 'login'
-        ? await loginWithEmail(DEFAULT_WORKER, email, pass)
-        : await registerWithEmail(DEFAULT_WORKER, email, pass);
+      const isRegistration = nubeAuthTab === 'register';
+      const res = isRegistration
+        ? await registerWithEmail(DEFAULT_WORKER, email, pass)
+        : await loginWithEmail(DEFAULT_WORKER, email, pass);
 
       await d1SyncService.saveConfig(DEFAULT_WORKER, res.schoolKey);
       setCurrentEmail(res.email);
 
       await bridge.emit('show-toast', {
-        message: t(nubeAuthTab === 'login' ? 'welcome.nube.loginExito' : 'welcome.nube.nuevaTitulo'),
+        message: t(isRegistration ? 'welcome.nube.nuevaTitulo' : 'welcome.nube.loginExito'),
         type: 'success'
       });
+
+      if (isRegistration) {
+        preserveCloudSetup = true;
+        viewNube = false;
+        goToWizard();
+        return;
+      }
 
       viewNube = false;
       await detectarCredencialNube();
@@ -1321,7 +1330,7 @@
     loading = true;
     errorMsg = '';
     try {
-      await desvincularSiHaceFalta();
+      if (!preserveCloudSetup) await desvincularSiHaceFalta();
       // El sistema anexa " grado" a lo que el usuario escriba en Grados
       // (p. ej. "1er" -> "1er grado"), salvo que ya lo incluya.
       const grados = inputGrados.map((g) => {
@@ -1341,6 +1350,7 @@
         }
       });
       await entrarALaApp();
+      preserveCloudSetup = false;
       setTimeout(() => { solicitarPermisoNotificaciones(); }, 1800);
     } catch (e: any) {
       errorMsg = t('welcome.wizard.errorGuardando', { msg: e?.message || String(e) });
