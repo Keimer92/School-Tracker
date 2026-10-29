@@ -306,7 +306,8 @@ Reglas:
 `BtnRail`, `AccionesRail`, `WelcomePage`, `DashboardPage`, `EvaluacionesPage`,
 `ConfiguracionPage`, `CategoryTabContent`, `AsistenciaPage`, `NotasPage`,
 `EstudiantesPage`, `AjustesPage`, `NotificacionesPage`, `globales/*` (los 5),
-`modales/ModalNubeD1`, `modales/ModalNubeDrive`, `ajustes/DebugPage`.
+`modales/ModalNubeD1`, `modales/ModalNubeDrive`, `ajustes/DebugPage`,
+`ajustes/AdminAccounts`.
 
 **El shim de light-mode fue retirado**: ya no queda ninguna página con estilos
 legacy. Si algo se ve mal en modo claro, el problema es del componente: se arregla
@@ -591,6 +592,22 @@ Causa (dos bugs del `build/Taskfile.yml`):
 Resultado tras el arreglo: el segundo build baja de ~27 s a ~5 s (solo
 `go mod tidy` + `go build`, ambos cacheados). Si el frontend se recompila, es
 porque un archivo de `frontend/src/**` cambió de verdad.
+
+### 18. `display: flex` en un `<td>` rompe la tabla
+
+Síntoma (panel de cuentas): las filas medían ~130 px, el contenido de cada celda
+quedaba desalineado (avatar arriba, rol/fecha/estado abajo) y los botones de
+acciones se apilaban en vertical con la columna comprimida.
+
+Causa: la celda de cuenta era un `<td>` con `display: flex`. Un `td` con un
+`display` distinto de `table-cell` deja de ser celda de tabla (el navegador crea
+una celda anónima alrededor), se pierde la alineación vertical y la fila crece al
+alto del contenido de la columna más alta.
+
+Regla: el `<td>` se queda como celda; si hace falta un layout flex, va en un
+**wrapper interno** (`.adm-cuenta-fila`). Para columnas que deben ajustarse al
+contenido: `width: 1px` + `white-space: nowrap` en el `th`/`td` y
+`flex-wrap: nowrap` en el contenedor interno de los botones.
 
 ## Git: el frontend tiene que ser visible
 
@@ -980,9 +997,20 @@ nombre, color, mínimo, multiplicador, flag `cualitativo`, nombres de la semilla
   `cloudflare-sync/README.md`.
 - La URL del worker es configurable: `VITE_D1_WORKER_URL` en `frontend/.env`
   (sin eso usa el worker de la distribución directa).
-- **Worker admin CLI**: from `cloudflare-sync/`, run `npm run admin -- list`,
-  `suspend <email>`, `restore <email>`, `delete-data <email>`, or
-  `delete-account <email>`. Set `SCHOOLTRACKER_ADMIN_ID_TOKEN` to a current
+- **Gestión de cuentas (panel in-app)**: `Configuración → Sistema → Cuentas (admin)`
+  (`frontend/src/svelte/ajustes/AdminAccounts.svelte`). Lista, suspende, restaura,
+  purga datos y elimina cuentas contra los endpoints `/admin/*` del worker, usando
+  el ID token que la app ya tiene (`cloudAuth.getValidAuthToken()`, refresh
+  silencioso): no hay que copiar tokens a mano. La sección solo aparece con
+  `rol === 'admin'` (`soloAdmin` en el `SECCIONES` de `ConfiguracionPage`, que
+  además relee `getPerfilLocal()` al entrar) y el componente lo vuelve a verificar
+  al montar (deep-link). Los dos borrados exigen **escribir el email exacto** en el
+  modal de confirmación (mismo estándar que el CLI); el worker rechaza borrar
+  administradores. `deleteAccount()` (`lib/cloudAuth.ts`) manda
+  `{ email, confirmEmail: email }`.
+- **Worker admin CLI (respaldo para scripting)**: from `cloudflare-sync/`, run
+  `npm run admin -- list`, `suspend <email>`, `restore <email>`, `delete-data <email>`,
+  or `delete-account <email>`. Set `SCHOOLTRACKER_ADMIN_ID_TOKEN` to a current
   Google ID token for an administrator. Deletion commands require email
   confirmation; `delete-account` permanently removes the account and its data.
   See [`cloudflare-sync/ADMIN_COMMANDS.md`](./cloudflare-sync/ADMIN_COMMANDS.md).
@@ -1130,6 +1158,35 @@ Prueba de red (contra el worker real, con la release publicada):
 SCHOOLTRACKER_TEST_UPDATER_LIVE=1 go test -run TestProviderCheckLive ./internal/updater/
 ```
 
+## La nube en la app: una sola sesión de Google
+
+Hay **un único flujo de inicio de sesión**: la tarjeta "Cuenta de Google (nube)"
+de `ModalNubeD1` (Nube → Cloudflare D1). `iniciarSesionGoogleConNube()`
+(`lib/cloudLogin.ts`) hace el OAuth y guarda **dos cosas**:
+
+1. la sesión de Drive (`guardarSesionDrive` → `schooltracker-google-drive-settings`),
+   con la misma cuenta de Google, y
+2. el perfil de nube y el ID token (`stp_cloud_perfil`, `stp_cloud_idtoken`).
+
+Por eso **`ModalNubeDrive` ya no tiene login propio**: sin sesión de nube muestra
+"Acceso de Drive bloqueado" y un botón que abre el panel de D1
+(`closeCloudPanel(); openCloudPanel('d1')`). Es el **único flujo admitido**; si se
+agrega otro punto de entrada (móvil, deep link, etc.), debe pasar por
+`iniciarSesionGoogleConNube` — nunca por un OAuth de Drive aparte.
+
+Detalles que importan:
+
+- La tarjeta de sesión vive **arriba del `{#if d1Cfg}`**, así el login también
+  está disponible cuando la nube todavía no está configurada.
+- La clave, el worker, el QR, la importación `.key` y los códigos de recuperación
+  se movieron a un **submodal "Acceso"** (`mostrarAcceso`), no al cuerpo del modal.
+  Los modales anidados son válidos porque `ModalBase` portaliza a `<body>` y
+  `registerBackHandler` es una **pila**: el último registrado atiende el botón
+  atrás primero.
+- Anchos en escritorio: D1 **860 px**, Drive **1200 px**, Acceso **560 px**.
+- Es la misma cuenta en Android (sign-in nativo → `exchangeServerAuthCode`); el
+  comportamiento en móvil es idéntico.
+
 ## El QR de la conexión con la nube
 
 El QR **no** apunta al esquema `schooltracker://` (las cámaras de los teléfonos no
@@ -1141,7 +1198,7 @@ teléfono y el enlace profundo llega solo.
 |---|---|
 | Redirect del worker | `cloudflare-sync/src/index.ts` → `GET /conectar` |
 | Generación del QR | `frontend/src/lib/qr.ts` (`qrSVG`, `urlDeConexion`) |
-| Dónde se ve | `ModalNubeD1.svelte` → botón "Compartir con QR" (junto a la clave) |
+| Dónde se ve | `ModalNubeD1.svelte` → botón "Compartir con QR" del submodal **Acceso** |
 
 Usa `qrcode-generator` (sin dependencias) y devuelve **SVG** (nítido a cualquier
 tamaño, sin canvas). Es la única dependencia nueva del frontend.
