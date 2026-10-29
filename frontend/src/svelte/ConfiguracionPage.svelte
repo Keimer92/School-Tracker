@@ -11,6 +11,8 @@
   import GradoConfigModal from "./globales/GradoConfigModal.svelte";
   import DebugPage from "./ajustes/DebugPage.svelte";
   import InfoPage from "./ajustes/InfoPage.svelte";
+  import AdminAccounts from "./ajustes/AdminAccounts.svelte";
+  import { getPerfilLocal, onCloudPerfilChange } from "../lib/cloudAuth";
   import AppGeneral from "./configuracion/app/AppGeneral.svelte";
   import AppAppearance from "./configuracion/app/AppAppearance.svelte";
   import AppColors from "./configuracion/app/AppColors.svelte";
@@ -57,7 +59,7 @@
 
   interface Seccion {
     id: string; label: string; icono: string; color: string; grupo: string;
-    cat?: CategoryConfig; modulo: Component<any>; contador?: string; soloAndroid?: boolean; soloEscritorio?: boolean;
+    cat?: CategoryConfig; modulo: Component<any>; contador?: string; soloAndroid?: boolean; soloEscritorio?: boolean; soloAdmin?: boolean;
   }
   // Los grupos son claves de dominio (se usan para agrupar `s.grupo`); la
   // etiqueta visible va aparte en GRUPO_LABEL para poder traducirla.
@@ -89,6 +91,7 @@
     debug: SVG('<rect x="8.5" y="6.5" width="7" height="13" rx="3.5"/><path d="M8.5 12H4.5M19.5 12h-4M9.8 8 7.5 5.7M14.2 8l2.3-2.3M9.8 16l-2.3 2.3M14.2 16l2.3 2.3"/>'),
     info: SVG('<path d="M5 4.5h11a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3z"/><path d="M19 19.5v-12"/>'),
     calendario: SVG('<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 9.8h17M8.2 3.2v3.4M15.8 3.2v3.4"/>'),
+    admin: SVG('<path d="M12 3.5 5 6v5.2c0 4.3 2.9 7.3 7 9.3 4.1-2 7-5 7-9.3V6z"/><path d="m9.4 11.8 1.8 1.9 3.4-3.7"/>'),
     chevron: SVG('<path d="m9 6 6 6-6 6"/>', 16),
   };
 
@@ -120,10 +123,18 @@
     { id: 'grados', label: t('cfg.sec.grados'), icono: 'grados', color: '#fb923c', grupo: 'Académico', modulo: GradoConfig, cat: CATEGORIES[4], contador: 'get_grados' },
     { id: 'secciones', label: t('cfg.sec.secciones'), icono: 'secciones', color: '#a78bfa', grupo: 'Académico', modulo: SeccionConfig, cat: CATEGORIES[5], contador: 'get_secciones' },
     { id: 'debug', label: t('cfg.sec.debug'), icono: 'debug', color: '#ef4444', grupo: 'Sistema', modulo: DebugPage },
+    { id: 'admin-accounts', label: t('cfg.sec.adminAccounts'), icono: 'admin', color: '#34d399', grupo: 'Sistema', modulo: AdminAccounts, soloAdmin: true },
     { id: 'info', label: t('cfg.sec.info'), icono: 'info', color: '#a78bfa', grupo: 'Sistema', modulo: InfoPage },
   ]);
 
-  const seccionesVisibles = $derived(SECCIONES.filter(s => (!s.soloAndroid || isAndroid) && !(s.soloEscritorio && isAndroid)));
+  // Cloud role of the signed-in profile (localStorage). Re-read every time the
+  // page becomes active, so a login/logout updates the rail without a reload.
+  let esAdmin = $state(false);
+  $effect(() => {
+    if (pageActive) esAdmin = getPerfilLocal()?.rol === 'admin';
+  });
+
+  const seccionesVisibles = $derived(SECCIONES.filter(s => (!s.soloAndroid || isAndroid) && !(s.soloEscritorio && isAndroid) && (!s.soloAdmin || esAdmin)));
   /** Sección que se abre siempre que se entra a Configuración. */
   const SECCION_POR_DEFECTO = 'evaluaciones';
   // En escritorio se abre directamente la sección pedida (por defecto Evaluaciones):
@@ -267,10 +278,12 @@
     // este shell (sección Año Lectivo): hay que suscribirse a los ajustes.
     loadAppSettings().then(s => { showAnoDropdown = s.showAnoDropdown; });
     const unsub = onAppSettingsChange(s => { showAnoDropdown = s.showAnoDropdown; });
+    // Keep the admin-only sections in sync with cloud login/logout mid-session.
+    const offPerfil = onCloudPerfilChange(() => { esAdmin = getPerfilLocal()?.rol === 'admin'; });
     // Contadores de TODAS las secciones de una vez, para que el número del rail
     // esté siempre visible y no solo en la sección abierta.
     void cargarTodosLosContadores();
-    return unsub;
+    return () => { unsub(); offPerfil(); };
   });
 
   function toggleAnoDropdown() {

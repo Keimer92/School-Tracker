@@ -35,6 +35,17 @@ export interface AuthResult {
 
 const PERFIL_KEY = "stp_cloud_perfil";
 const TOKEN_KEY = "stp_cloud_idtoken";
+const PERFIL_EVENT = "schooltracker-cloud-perfil";
+
+function notificarPerfil(): void {
+  try { window.dispatchEvent(new CustomEvent(PERFIL_EVENT)); } catch { /* sin DOM (tests) */ }
+}
+
+/** Subscribe to cloud profile changes (login/logout/role). Returns the unsubscribe. */
+export function onCloudPerfilChange(cb: () => void): () => void {
+  window.addEventListener(PERFIL_EVENT, cb);
+  return () => window.removeEventListener(PERFIL_EVENT, cb);
+}
 
 const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || "";
 const CLIENT_SECRET = import.meta.env.VITE_GOOGLE_CLIENT_SECRET || "";
@@ -48,10 +59,12 @@ export function getPerfilLocal(): CloudPerfil | null {
 
 export function setPerfilLocal(p: CloudPerfil): void {
   localStorage.setItem(PERFIL_KEY, JSON.stringify(p));
+  notificarPerfil();
 }
 
 export function clearPerfilLocal(): void {
   localStorage.removeItem(PERFIL_KEY);
+  notificarPerfil();
 }
 
 interface TokenBundle { idToken: string; refreshToken: string; expiresAt: number; }
@@ -156,6 +169,16 @@ export async function suspendUser(email: string, suspend: boolean, workerUrl = D
 export async function deleteUserData(email: string, workerUrl = DEFAULT_WORKER_URL): Promise<number> {
   const d = await adminFetch(workerUrl, "/admin/delete-data", { email });
   return d.borradas ?? 0;
+}
+
+/**
+ * Permanently deletes an account: its D1 namespace, routing entry, profile,
+ * credentials, OTP and recovery-code records. The Worker requires the
+ * `confirmEmail` field to match `email` and refuses administrator accounts.
+ */
+export async function deleteAccount(email: string, workerUrl = DEFAULT_WORKER_URL): Promise<number> {
+  const d = await adminFetch(workerUrl, "/admin/delete-account", { email, confirmEmail: email });
+  return d.deletedRows ?? d.borradas ?? 0;
 }
 
 /** Login/registro contra el Worker usando un ID token de Google. */

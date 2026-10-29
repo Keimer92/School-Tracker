@@ -1,5 +1,13 @@
 # Cloudflare account administration
 
+> **Preferred way: the in-app admin panel.** School Tracker ships a GUI for the
+> same operations: sign in to the cloud with the administrator Google account,
+> then open **Configuración → Cuentas (admin)** (desktop: the ⚙️ accordion in
+> the sidebar, group "Sistema"; visible only for the `admin` role). It uses the
+> session token already stored in the app and refreshes it silently, so the
+> token-copying steps below are not needed there. The CLI documented here
+> remains for headless scripting and as a fallback when the app is unavailable.
+
 Run these commands from `cloudflare-sync/`. The CLI uses the deployed Worker
 admin API and requires a current Google ID token for an active administrator.
 It does not use or print the Wrangler API token.

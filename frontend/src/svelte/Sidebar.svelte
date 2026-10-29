@@ -2,6 +2,7 @@
     import { onMount, onDestroy, tick, untrack } from "svelte";
   import { bridge } from "../lib/bridge";
   import { t } from "../lib/i18n.svelte";
+  import { getPerfilLocal, onCloudPerfilChange } from "../lib/cloudAuth";
   import appIcon from '../assets/app-icon.png';
   import CloudCards from './CloudCards.svelte';
 
@@ -94,7 +95,13 @@
     secciones: SVG('<circle cx="9.3" cy="8.2" r="3.1"/><path d="M3.6 19.6a5.7 5.7 0 0 1 11.4 0"/><path d="M16.1 5.6a3.1 3.1 0 0 1 0 5.9M17.6 19.6a5.6 5.6 0 0 0-2.3-4.5"/>'),
     debug: SVG('<rect x="8.5" y="6.5" width="7" height="13" rx="3.5"/><path d="M8.5 12H4.5M19.5 12h-4M9.8 8 7.5 5.7M14.2 8l2.3-2.3M9.8 16l-2.3 2.3M14.2 16l2.3 2.3"/>'),
     info: SVG('<path d="M5 4.5h11a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3z"/><path d="M19 19.5v-12"/>'),
+    admin: SVG('<path d="M12 3.5 5 6v5.2c0 4.3 2.9 7.3 7 9.3 4.1-2 7-5 7-9.3V6z"/><path d="m9.4 11.8 1.8 1.9 3.4-3.7"/>'),
   };
+
+  // Cloud role of the signed-in profile: the admin section only shows for
+  // administrators and follows login/logout mid-session.
+  let esAdmin = $state(getPerfilLocal()?.rol === 'admin');
+  $effect(() => onCloudPerfilChange(() => { esAdmin = getPerfilLocal()?.rol === 'admin'; }));
 
   /** Canales de secciones de Configuración, para el acordeón del sidebar. */
   const SECCIONES_AJUSTES = $derived([
@@ -117,6 +124,7 @@
     ]},
     { grupo: t('cfg.grupo.sistema'), items: [
       { id: 'debug', label: t('cfg.sec.debug'), icono: 'debug', color: 'var(--primary-color)' },
+      ...(esAdmin ? [{ id: 'admin-accounts', label: t('cfg.sec.adminAccounts'), icono: 'admin', color: 'var(--primary-color)' }] : []),
       { id: 'info', label: t('cfg.sec.info'), icono: 'info', color: 'var(--primary-color)' },
     ]},
   ]);
