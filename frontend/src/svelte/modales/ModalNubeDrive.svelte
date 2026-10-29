@@ -26,10 +26,10 @@
   } from '../../lib/driveSyncService';
   import { isInstantBackupEnabled, setInstantBackupEnabled } from '../../lib/driveInstantBackup';
   import { syncManager, type SyncStatus } from '../../lib/syncService';
-  import { navegadorLoginArg } from '../../lib/oauthBrowser';
   import { explicarSignInNativo } from '../../lib/googleSignInError';
   import { setBackAuthInProgress } from '../../lib/androidBack';
-  import { isCloudPanelOpen, closeCloudPanel } from '../../lib/cloudPanels.svelte';
+  import { isCloudPanelOpen, openCloudPanel, closeCloudPanel } from '../../lib/cloudPanels.svelte';
+  import { getPerfilLocal, onCloudPerfilChange, type CloudPerfil } from '../../lib/cloudAuth';
   import { t, getLocale } from '../../lib/i18n.svelte';
   import { fmtFechaHoraNica, fmtHoraNica } from '../../lib/fecha';
   import ModalBase from './ModalBase.svelte';
@@ -319,93 +319,15 @@ const isConnected = $derived(isDriveSettingsLive(settings));
     } catch {}
   }
 
-  async function initGoogleAuth(forceSelectAccount: boolean = false) {
-    if (!settings.clientId) { await bridge.emit('show-toast', { message: t('cloud.noClientId'), type: 'error' }); return; }
-    /**
-     * `authHandled` se resetea al EMPEZAR cada intento.
-     *
-     * Antes quedaba en `true` para siempre después del primer login exitoso
-     * (se ponía en las líneas del intercambio de código y no lo bajaba nadie).
-     * Como el modal está montado una sola vez en `App.svelte`, el SEGUNDO intento
-     * moría en el acto:
-     *
-     *   1. `gd_take_last_native_result` devuelve el resultado
-     *   2. `handleGoogleNativeResult` → línea `if (authHandled) return;`
-     *   3. sale SIN limpiar `isAuthLoading` y SIN avisar nada
-     *   4. el polling ve `authHandled` y sale por el `break`
-     *   5. el aviso de timeout no se dispara, porque dice `&& !authHandled`
-     *
-     * Resultado: el botón queda en "Conectando" para siempre, sin error. Es el
-     * mismo auto-bloqueo que ya se había corregido una vez en este archivo
-     * (ver AGENTS.md → GOTCHAs del sign-in nativo), regresó por la misma causa:
-     * la flag se sube antes de terminar y nunca se baja.
-     */
-    authHandled = false;
-    authCancelled = false;
-    isAuthLoading = true;
-    if (isAndroid) {
-      // Native account picker: the app never loses the foreground, which avoids
-      // Android freezing the process and killing the TCP server / deep link.
-      try {
-        await bridge.invoke('gd_start_native_signin', { serverClientId: settings.clientId });
-      } catch (e) {
-        console.error('Native Google Auth failed:', e);
-        await bridge.emit('show-toast', { message: t('cloud.error.selectorGoogle', { e: String(e) }), type: 'error' });
-        isAuthLoading = false;
-        return;
-      }
-      // Fallback polling: if a WebView reload dropped the event, the result is still
-      // sitting in MainActivity.
-      const deadline = Date.now() + 180000;
-      let gotResult = false;
-      // El selector nativo no se cierra por código: tras "Cancelar" el bottom
-      // sheet sigue ahí y su resultado llega igual. El chequeo corta el sondeo
-      // ANTES de consumir el resultado, así que un login cancelado no se concreta
-      // y además el resultado queda en el slot del lado nativo para el próximo
-      // intento (que empieza con `authCancelled = false`).
-      while (Date.now() < deadline && !authCancelled) {
-        await new Promise((r) => setTimeout(r, 1000));
-        if (authCancelled || authHandled) break;
-        try {
-          const res = await bridge.invoke<string | null>('gd_take_last_native_result');
-          if (res) {
-            gotResult = true;
-            handleGoogleNativeResult(res);
-            break;
-          }
-        } catch (e) {
-          console.error('[NativePoll] invoke falló:', e);
-        }
-      }
-      if (!gotResult && !authHandled && !authCancelled) {
-        isAuthLoading = false;
-        await bridge.emit('show-toast', { message: t('cloud.error.timeoutSelector'), type: 'error' });
-      }
-      return;
-
-    }
-    setBackAuthInProgress(true);
-    try {
-      const port = 51733;
-      const redirectUri = `${isAndroid ? 'http://127.0.0.1' : 'http://localhost'}:${port}/callback`;
-      const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${settings.clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${encodeURIComponent('https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile')}&access_type=offline&prompt=${forceSelectAccount ? 'select_account' : 'consent'}`;
-      const code = await bridge.invoke<string>('gd_open_auth_webview', { url: authUrl, browser: navegadorLoginArg() });
-      // `!authCancelled`: cancelar limpia el código del lado de Rust, pero si el
-      // canje llegara igual (carrera) el login cancelado se concretaba solo.
-      if (code && !authHandled && !authCancelled) {
-        authHandled = true;
-        await exchangeCode(code, redirectUri);
-      }
-    } catch (e) {
-      // Si el usuario canceló, el error es el propio aborto del flujo: ya avisó
-      // "Cancelada" y no corresponde un segundo toast rojo ("no se pudo
-      // autenticar") por algo que el usuario hizo a propósito.
-      if (!authHandled && !authCancelled) {
-        console.error('Google Auth failed:', e);
-        await bridge.emit('show-toast', { message: t('cloud.error.autenticar', { e: String(e) }), type: 'error' });
-      }
-    } finally { isAuthLoading = false; setBackAuthInProgress(false); }
-  }
+  /**
+   * Session handling shared with the Android native flow.
+   *
+   * The Drive modal no longer starts a Google login of its own: the cloud
+   * sign-in (Cloud → Cloudflare D1) is the only accepted flow and it already
+   * stores these Drive tokens. What remains here is the half-finished-login
+   * recovery (a WebView reload during the OAuth flow leaves the code parked in
+   * Rust) and the native callback listeners below.
+   */
 
   // Result of the native Google picker: MainActivity emits a CustomEvent on
   // window and, when the global exists, a Tauri event with the same name.
@@ -516,16 +438,6 @@ const isConnected = $derived(isDriveSettingsLive(settings));
         saveSettings();
       }
     } catch {}
-  }
-
-  async function cancelAuth() {
-    setBackAuthInProgress(false);
-    // Corta el sondeo del sign-in nativo y descarta el resultado que llegue
-    // después: el bottom sheet de Google no se puede cerrar por código.
-    authCancelled = true;
-    try { await bridge.invoke('gd_cancel_oauth'); } catch {}
-    isAuthLoading = false;
-    await bridge.emit('show-toast', { message: t('cloud.toast.cancelada'), type: 'info' });
   }
 
   async function disconnect() {
@@ -708,6 +620,24 @@ const isConnected = $derived(isDriveSettingsLive(settings));
   });
 
   const abierto = $derived(isCloudPanelOpen('drive'));
+
+  /**
+   * Drive is unlocked by the CLOUD Google sign-in, not by its own button.
+   *
+   * `iniciarSesionGoogleConNube` already stores the Drive tokens in
+   * `schooltracker-google-drive-settings` (same Google account, `drive.file`
+   * scope), so a second, independent login here would only split the session
+   * in two. While the cloud session is missing this modal shows the lock and
+   * sends the user to Cloud → Cloudflare D1.
+   */
+  let perfilNube = $state<CloudPerfil | null>(getPerfilLocal());
+  $effect(() => onCloudPerfilChange(() => { perfilNube = getPerfilLocal(); }));
+
+  function irANubeD1() {
+    closeCloudPanel();
+    openCloudPanel('d1');
+  }
+
 </script>
 
 <ModalBase
@@ -715,7 +645,7 @@ const isConnected = $derived(isDriveSettingsLive(settings));
   titulo={t('cloud.driveTitulo')}
   subtitulo={t('cloud.driveSubtitulo')}
   ancho="100%"
-  anchoMaximo="1100px"
+  anchoMaximo="1200px"
   ajustarAltura
   onCerrar={closeCloudPanel}
 >
@@ -744,9 +674,9 @@ const isConnected = $derived(isDriveSettingsLive(settings));
         {t('cloud.sinRefresh.titulo')}
       </div>
       <div class="alerta-msg">{t('cloud.sinRefresh.desc')}</div>
-      <button class="btn-secundario chico" onclick={() => initGoogleAuth(true)} type="button">
+      <button class="btn-secundario chico" onclick={irANubeD1} type="button">
         <span class="ic">{@html ICONO.refrescar}</span>
-        <span>{t('cloud.sinRefresh.reintentar')}</span>
+        <span>{t('cloud.lock.btn')}</span>
       </button>
     </div>
   {/if}
@@ -774,55 +704,24 @@ const isConnected = $derived(isDriveSettingsLive(settings));
       {#if mostrarDiagnostico}
         <p class="vacio-txt dbg">[dbg] {porQueNoConectado}</p>
       {/if}
-      <!--
-        Estado "desconectado" explícito. Antes de esta marca no había forma de
-        distinguir "nunca conecté" de "me desconecté y volví a entrar": en los dos
-        casos aparecía el mismo formulario, y el usuario no sabía si su cuenta
-        seguía vinculada.
-      -->
-      {#if settings.googleUserEmail || settings.googleUserName}
-        <div class="tarjeta alerta alerta-aviso mini">
-          <div class="alerta-titulo">
-            <span class="ic">{@html ICONO.aviso}</span>
-            {t('cloud.sesion.revocada')}
-          </div>
+      <!-- No own login button: the only accepted flow is the cloud one. -->
+      <div class="tarjeta alerta alerta-aviso candado">
+        <div class="alerta-titulo">
+          <span class="ic">{@html ICONO.llave}</span>
+          {t('cloud.lock.titulo')}
         </div>
-      {/if}
-      {#if settings.clientId}
-        {#if isAuthLoading}
-          <div class="conectando">
-            <div class="btn-primario grande cargando">
-              <span class="ic">{@html ICONO.usuario}</span>
-              <span>{t('cloud.conectando')}</span>
-            </div>
-            {#if !isAndroid}
-              <!-- On desktop the login happens in the SYSTEM BROWSER, not in an app window:
-                   the embedded WebView is unreliable with Google and does not
-                   share its session. Here we only wait for the code returned by
-                   the local TCP server. Without this notice users think the app
-                   froze. -->
-              <p class="espera-navegador">
-                <span class="ic">{@html ICONO.wifi}</span>
-                <span>{sinEmoji(t('cloud.esperaNavegador'))}</span>
-              </p>
-            {/if}
-            <button class="btn-secundario" onclick={cancelAuth} type="button">{t('comun.cancelar')}</button>
+        <div class="alerta-msg">{t('cloud.lock.desc')}</div>
+        {#if perfilNube}
+          <div class="candado-cuenta">
+            <span class="ic">{@html ICONO.usuario}</span>
+            <span>{perfilNube.email}</span>
           </div>
-        {:else}
-          <button class="btn-primario grande" onclick={() => initGoogleAuth()} type="button">
-            <span class="ic">{@html ICONO.google}</span>
-            <span>{t('cloud.vincular')}</span>
-          </button>
         {/if}
-      {:else}
-        <!-- Sin Client ID: aviso en caja de advertencia, con icono SVG. -->
-        <div class="tarjeta alerta alerta-aviso">
-          <div class="alerta-titulo">
-            <span class="ic">{@html ICONO.aviso}</span>
-            {sinEmoji(t('cloud.noClientId'))}
-          </div>
-        </div>
-      {/if}
+      </div>
+      <button class="btn-primario grande" onclick={irANubeD1} type="button">
+        <span class="ic">{@html ICONO.google}</span>
+        <span>{t('cloud.lock.btn')}</span>
+      </button>
     </div>
   {:else}
     <!-- Signed-in user -->
@@ -1045,6 +944,20 @@ const isConnected = $derived(isDriveSettingsLive(settings));
     background: color-mix(in srgb, var(--info) 10%, var(--card-bg));
   }
   .alerta.mini { padding: 0.55rem 0.65rem; margin: 0 auto 0.9rem; max-width: 420px; text-align: left; }
+  /* Lock panel: keep it narrow and centred so it reads as a notice, not a form. */
+  .tarjeta.candado { max-width: 440px; margin: 0 auto 0.9rem; text-align: left; }
+  .candado-cuenta {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.5rem;
+    color: var(--text-secondary);
+    font-size: 0.72rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .candado-cuenta .ic { color: var(--text-muted); }
   .alerta-titulo {
     display: flex;
     align-items: center;
@@ -1148,25 +1061,6 @@ const isConnected = $derived(isDriveSettingsLive(settings));
   }
   .vacio-txt { color: var(--text-secondary); font-size: 0.85rem; margin: 0 0 1.1rem; line-height: 1.5; }
   .vacio-txt.dbg { opacity: 0.65; font-size: 0.68rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-
-  .conectando {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.75rem;
-  }
-  .espera-navegador {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.4rem;
-    color: var(--text-muted);
-    font-size: 0.78rem;
-    max-width: 380px;
-    margin: 0;
-    text-align: left;
-    line-height: 1.5;
-  }
-  .espera-navegador .ic { margin-top: 2px; }
 
   /* ---------- Usuario conectado ---------- */
   .usuario {

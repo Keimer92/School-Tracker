@@ -33,6 +33,17 @@ func main() {
 	platform.SetPendingDeepLink(platform.DeepLinkFromArgs(os.Args))
 	api.Version = version
 
+	// Diagnostic builds: setting `SCHOOLTRACKER_REMOTE_DEBUG=<port>` opens the
+	// WebView2 CDP remote-debugging port so the page can be inspected from a
+	// real browser (http://localhost:<port>). It exists because Wails hard
+	// `AreBrowserAcceleratorKeysEnabled(false)` in Windows webviews, so F12
+	// never opens devtools inside a Wails window. Without the env var the port
+	// is never opened (normal releases are unaffected).
+	var winOptions application.WindowsOptions
+	if port := os.Getenv("SCHOOLTRACKER_REMOTE_DEBUG"); port != "" {
+		winOptions.AdditionalBrowserArgs = []string{"--remote-debugging-port=" + port}
+	}
+
 	app := application.New(application.Options{
 		Name:        "School Tracker",
 		Description: "School Tracker — gestión escolar",
@@ -45,6 +56,7 @@ func main() {
 		Mac: application.MacOptions{
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
+		Windows: winOptions,
 	})
 
 	windowOptions := application.WebviewWindowOptions{

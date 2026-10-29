@@ -27,6 +27,8 @@
   import { regenerarCodigos, guardarCodigosComoArchivo, textoCodigos } from '../../lib/nubeSinCuenta';
   import { d1Conectado } from '../../lib/d1Connection.svelte';
   import { isCloudPanelOpen, closeCloudPanel } from '../../lib/cloudPanels.svelte';
+  import { getPerfilLocal, onCloudPerfilChange, type CloudPerfil } from '../../lib/cloudAuth';
+  import { iniciarSesionGoogleConNube } from '../../lib/cloudLogin';
   import { t, getLocale } from '../../lib/i18n.svelte';
   import { fmtFechaHoraNica } from '../../lib/fecha';
   import ModalBase from './ModalBase.svelte';
@@ -148,6 +150,7 @@
     reloj: SVG('<circle cx="12" cy="12" r="8.6"/><path d="M12 7.3V12l3.1 1.9"/>', 15),
     enchufe: SVG('<path d="M9 3.6v4.6M15 3.6v4.6"/><path d="M6.4 8.2h11.2v3.2a5.6 5.6 0 0 1-11.2 0z"/><path d="M12 17v3.4"/>', 16),
     base: SVG('<ellipse cx="12" cy="6.2" rx="7.4" ry="3"/><path d="M4.6 6.2v11.6c0 1.65 3.31 3 7.4 3s7.4-1.35 7.4-3V6.2"/><path d="M4.6 12c0 1.65 3.31 3 7.4 3s7.4-1.35 7.4-3"/>', 16),
+    cuenta: SVG('<circle cx="12" cy="8.4" r="3.8"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0"/>', 16),
   };
 
   /**
@@ -322,6 +325,51 @@
   /** Punto de estado: verde conectado, gris desconectado, rojo con error. */
   const hayError = $derived(!!conectado && d1SyncState.status === 'error');
 
+  /**
+   * Google cloud session (id token + perfil in localStorage).
+   *
+   * Only WelcomePage used to create it. When the app was connected through a
+   * `.key` file, a recovery code or a Drive-only login ("sin-nube"), the
+   * session simply does not exist and cloud features that authenticate with
+   * Google (the admin panel, silent re-auth) have nothing to work with. This
+   * card gives an already-connected user a way to create it without going
+   * through the Welcome screen (which would mean resetting local data).
+   */
+  let perfilNube = $state<CloudPerfil | null>(getPerfilLocal());
+  let iniciandoSesion = $state(false);
+  let mensajeSesion = $state('');
+  let sesionError = $state('');
+  /** Key + recovery live in a sub-modal so the main panel stays short. */
+  let mostrarAcceso = $state(false);
+
+  async function iniciarSesionGoogle() {
+    if (iniciandoSesion) return;
+    iniciandoSesion = true;
+    sesionError = '';
+    mensajeSesion = t('d1m.sesion.esperando');
+    try {
+      const res = await iniciarSesionGoogleConNube({ onStatus: (m) => { mensajeSesion = m; } });
+      if (res.status === 'ok') {
+        await bridge.emit('show-toast', { message: t('d1m.sesion.conectada'), type: 'success' });
+      } else if (res.status === 'sin-nube') {
+        sesionError = t('d1m.sesion.sinNube', { msg: res.motivo });
+        await bridge.emit('show-toast', { message: sesionError, type: 'warning' });
+      } else if (res.status === 'error') {
+        sesionError = res.error;
+      }
+      await loadD1Config();
+    } finally {
+      iniciandoSesion = false;
+      mensajeSesion = '';
+      perfilNube = getPerfilLocal();
+    }
+  }
+
+  $effect(() => {
+    const off = onCloudPerfilChange(() => { perfilNube = getPerfilLocal(); });
+    return off;
+  });
+
   $effect(() => {
     if (!abierto || !conectado || !d1Cfg) return;
     untrack(() => { void loadDailyUsage(); });
@@ -351,7 +399,7 @@
   titulo={t('d1m.titulo')}
   subtitulo={t('cloud.sync.subtitle')}
   ancho="100%"
-  anchoMaximo="520px"
+  anchoMaximo="860px"
   ajustarAltura
   onCerrar={closeCloudPanel}
 >
@@ -381,6 +429,47 @@
       </div>
     {/if}
 
+    <!-- Sesión de Google (nube): la necesitan el panel admin y el refresh silencioso. -->
+    <section class="tarjeta sesion-card" aria-label={t('d1m.sesion.titulo')}>
+      <div class="seccion-titulo con-ic">
+        <span class="ic">{@html ICONO.cuenta}</span>
+        {t('d1m.sesion.titulo')}
+      </div>
+      {#if perfilNube}
+        <div class="sesion-fila">
+          <span class="sesion-email" title={perfilNube.email}>{perfilNube.email}</span>
+          <span class="sesion-rol" class:es-admin={perfilNube.rol === 'admin'}>
+            {t(perfilNube.rol === 'admin' ? 'adm.role.admin' : 'adm.role.user')}
+          </span>
+          <button
+            class="btn-secundario chico sesion-rec"
+            type="button"
+            onclick={iniciarSesionGoogle}
+            disabled={iniciandoSesion}
+            title={t('d1m.sesion.reconectar')}
+          >
+            <span class="ic" class:gira={iniciandoSesion}>{@html ICONO.sync}</span>
+            <span>{t('d1m.sesion.reconectar')}</span>
+          </button>
+        </div>
+        <div class="uso-descripcion">{t('d1m.sesion.activa')}</div>
+      {:else}
+        <div class="uso-descripcion">{t('d1m.sesion.sin')}</div>
+        {#if sesionError}
+          <div class="sesion-error">{sesionError}</div>
+        {/if}
+        <button
+          class="btn-secundario importar"
+          type="button"
+          onclick={iniciarSesionGoogle}
+          disabled={iniciandoSesion}
+        >
+          <span class="ic" class:gira={iniciandoSesion}>{@html ICONO.sync}</span>
+          <span>{iniciandoSesion ? mensajeSesion || t('d1m.sesion.esperando') : t('d1m.sesion.btn')}</span>
+        </button>
+      {/if}
+    </section>
+
     <!-- Acciones principales. -->
     <div class="acciones">
       <button class="btn-primario" onclick={syncD1} disabled={isD1Syncing || !conectado} title={t('cloud.sync.title')} type="button">
@@ -393,6 +482,10 @@
           <span>{t('d1m.conectar.desconectar')}</span>
         </button>
       {/if}
+      <button class="btn-secundario" onclick={() => (mostrarAcceso = true)} type="button">
+        <span class="ic">{@html ICONO.llave}</span>
+        <span>{t('d1m.acceso.btn')}</span>
+      </button>
     </div>
 
     <!-- Última sincronización. -->
@@ -516,10 +609,37 @@
       </div>
     {/if}
 
+  {:else}
+    <div class="vacio">
+      <div class="vacio-ico">{@html iconoCloudflare(34)}</div>
+      <p class="vacio-txt">{t('d1m.vacio')}</p>
+      <button class="btn-primario grande" onclick={importarKey} disabled={isImporting} type="button">
+        <span class="ic">{@html ICONO.llave}</span>
+        <span>{isImporting ? sinEmoji(t('d1m.importando')) : sinEmoji(t('d1m.importar'))}</span>
+      </button>
+      <p class="vacio-hint">{t('d1m.vacioHint')}</p>
+    </div>
+  {/if}
+</ModalBase>
+
+<!--
+  Access sub-modal: school key (copy, share by QR, import) and recovery codes.
+  They used to be cards in the main panel; they are setup/recovery tools, not
+  something read on every visit, so they now live behind the "Access" button.
+-->
+<ModalBase
+  abierto={mostrarAcceso && !!d1Cfg}
+  titulo={t('d1m.acceso.titulo')}
+  subtitulo={t('d1m.acceso.sub')}
+  ancho="100%"
+  anchoMaximo="560px"
+  ajustarAltura
+  onCerrar={() => (mostrarAcceso = false)}
+>
+  {#if d1Cfg}
     <!--
-      Conexión activa + importación. La clave se muestra ENMASCARADA: alcanza
-      para reconocerla, no para filtrarla en una captura. El botón de copiar
-      sí copia la clave real.
+      La clave se muestra ENMASCARADA: alcanza para reconocerla, no para
+      filtrarla en una captura. El botón de copiar sí copia la clave real.
     -->
     <section class="tarjeta clave-card">
       <div class="seccion-titulo con-ic">
@@ -559,7 +679,7 @@
       </div>
 
       <!--
-        QR para pasar la conexion a otro dispositivo (el telefono lo escanea y
+        QR para pasar la conexión a otro dispositivo (el teléfono lo escanea y
         la app se abre sola con la clave puesta).
       -->
       <button
@@ -641,16 +761,6 @@
         </button>
       {/if}
     </section>
-  {:else}
-    <div class="vacio">
-      <div class="vacio-ico">{@html iconoCloudflare(34)}</div>
-      <p class="vacio-txt">{t('d1m.vacio')}</p>
-      <button class="btn-primario grande" onclick={importarKey} disabled={isImporting} type="button">
-        <span class="ic">{@html ICONO.llave}</span>
-        <span>{isImporting ? sinEmoji(t('d1m.importando')) : sinEmoji(t('d1m.importar'))}</span>
-      </button>
-      <p class="vacio-hint">{t('d1m.vacioHint')}</p>
-    </div>
   {/if}
 </ModalBase>
 
@@ -824,6 +934,52 @@
     color: var(--text-muted);
     font-size: 0.62rem;
     line-height: 1.4;
+  }
+
+  /* ---------- Sesión de Google (nube) ---------- */
+  .tarjeta.sesion-card { margin-top: 0.6rem; }
+  .sesion-card .uso-descripcion { margin-bottom: 0.55rem; }
+  .sesion-fila {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.45rem;
+  }
+  .sesion-email {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-primary);
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+  .sesion-rol {
+    flex-shrink: 0;
+    padding: 0.15rem 0.45rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--card-border);
+    color: var(--text-muted);
+    font-size: 0.6rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .sesion-rol.es-admin {
+    color: var(--primary-color);
+    border-color: color-mix(in srgb, var(--primary-color) 45%, transparent);
+  }
+  .sesion-error {
+    margin-bottom: 0.55rem;
+    padding: 0.4rem 0.55rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid color-mix(in srgb, var(--danger) 38%, transparent);
+    background: color-mix(in srgb, var(--danger) 12%, transparent);
+    color: var(--text-primary);
+    font-size: 0.66rem;
+    line-height: 1.4;
+    word-break: break-word;
   }
 
   /* ---------- Códigos de recuperación ---------- */
