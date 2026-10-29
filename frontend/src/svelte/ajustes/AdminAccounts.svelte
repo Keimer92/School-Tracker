@@ -31,8 +31,6 @@
   const isWindows = /Windows/i.test(navigator.userAgent);
   const isPhone = isAndroid || (window.innerWidth <= 768 && !isWindows);
 
-  const ACCENT = 'var(--success)';
-
   const SVG = (paths: string, size = 16) =>
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="${size}" height="${size}" aria-hidden="true">${paths}</svg>`;
 
@@ -140,13 +138,6 @@
       procesando = false;
     }
   }
-
-  function fechaCreado(v: string): string {
-    if (!v) return '—';
-    const d = new Date(v.includes('T') || v.includes('-') ? v : Number(v) * 1000);
-    return Number.isNaN(d.getTime()) ? v : d.toLocaleDateString();
-  }
-</script>
 
   function fechaCreado(v: string): string {
     if (!v) return '—';
@@ -297,11 +288,13 @@
                   {@const esAdmin = u.rol === 'admin'}
                   <tr class:adm-fila-susp={u.suspendido}>
                     <td class="adm-td-cuenta">
-                      <span class="adm-avatar" class:adm-avatar-admin={esAdmin}>{iniciales(u)}</span>
-                      <span class="adm-cuenta-txt">
-                        <span class="adm-nombre">{u.nombre || '—'}</span>
-                        <span class="adm-mail">{u.email}</span>
-                      </span>
+                      <div class="adm-cuenta-fila">
+                        <span class="adm-avatar" class:adm-avatar-admin={esAdmin}>{iniciales(u)}</span>
+                        <span class="adm-cuenta-txt">
+                          <span class="adm-nombre">{u.nombre || '—'}</span>
+                          <span class="adm-mail">{u.email}</span>
+                        </span>
+                      </div>
                     </td>
                     <td>
                       <span class="adm-pill" class:adm-pill-admin={esAdmin}>
@@ -390,3 +383,472 @@
   {/if}
 </ModalBase>
 
+<style>
+  .adm-page {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.25rem 0;
+  }
+
+  .adm-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+
+  /* ── Header ── */
+  .adm-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .adm-head-txt {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.7rem;
+    min-width: 0;
+  }
+
+  .adm-head-ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+    border-radius: var(--radius);
+    border: 1px solid color-mix(in srgb, var(--success) 35%, transparent);
+    background: color-mix(in srgb, var(--success) 12%, transparent);
+    color: var(--success);
+  }
+
+  .adm-head-txt h3 {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    letter-spacing: -0.01em;
+  }
+
+  .adm-desc {
+    margin: 0.15rem 0 0;
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    line-height: 1.45;
+  }
+
+  /* ── Stats strip ── */
+  .adm-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 0.6rem;
+  }
+
+  .adm-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius);
+    background: var(--bg-tertiary);
+    min-width: 0;
+  }
+
+  .adm-stat-valor {
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+    line-height: 1.15;
+  }
+
+  .adm-stat-label {
+    font-size: 0.62rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .adm-stat-ok .adm-stat-valor { color: var(--success); }
+  .adm-stat-warn .adm-stat-valor { color: var(--warning); }
+  .adm-stat-accent .adm-stat-valor { color: var(--primary-color); }
+
+  /* ── Estados de carga / error ── */
+  .adm-estado {
+    padding: 1.25rem 0.5rem;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+
+  .adm-error {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding: 0.75rem 0.9rem;
+    border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--danger) 8%, transparent);
+    color: var(--text-primary);
+    font-size: 0.8rem;
+  }
+
+  .adm-error-det {
+    color: var(--danger);
+    font-size: 0.72rem;
+    word-break: break-word;
+  }
+
+  /* ── Tabla (escritorio) ── */
+  .adm-tabla-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius);
+    background: var(--card-bg);
+  }
+
+  .adm-tabla {
+    width: 100%;
+    min-width: 660px;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+    table-layout: auto;
+  }
+
+  .adm-tabla th {
+    text-align: left;
+    padding: 0.55rem 0.75rem;
+    color: var(--text-muted);
+    font-weight: 600;
+    font-size: 0.64rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border-bottom: 1px solid var(--border);
+    background: color-mix(in srgb, var(--bg-tertiary) 55%, transparent);
+    white-space: nowrap;
+  }
+
+  /* Every column but the account one shrinks to its content, so the account
+     column takes the remaining width instead of spreading all five evenly. */
+  .adm-tabla th:not(:first-child),
+  .adm-tabla td:not(:first-child) {
+    width: 1px;
+    white-space: nowrap;
+  }
+
+  .adm-tabla td {
+    padding: 0.55rem 0.75rem;
+    border-bottom: 1px solid var(--border-light);
+    color: var(--text-primary);
+    vertical-align: middle;
+  }
+
+  .adm-tabla tr:last-child td {
+    border-bottom: none;
+  }
+
+  .adm-tabla tbody tr {
+    transition: background 0.14s ease;
+  }
+
+  .adm-tabla tbody tr:hover {
+    background: var(--bg-hover);
+  }
+
+  .adm-fila-susp td {
+    opacity: 0.72;
+  }
+
+  /* A <td> must stay a table cell: `display: flex` on it breaks the row and
+     stretches every row to the height of the tallest cell. */
+  .adm-cuenta-fila {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+  }
+
+  .adm-cuenta-txt {
+    display: flex;
+    flex-direction: column;
+    gap: 0.05rem;
+    min-width: 0;
+  }
+
+  .adm-col-acciones {
+    text-align: right;
+  }
+
+  .adm-tabla .adm-acciones {
+    flex-wrap: nowrap;
+  }
+
+  .adm-nombre {
+    font-weight: 600;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .adm-mail {
+    color: var(--text-secondary);
+    font-size: 0.72rem;
+    word-break: break-all;
+  }
+
+  .adm-fecha {
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+
+  /* ── Avatar ── */
+  .adm-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--text-muted) 16%, transparent);
+    color: var(--text-secondary);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    user-select: none;
+  }
+
+  .adm-avatar-admin {
+    background: color-mix(in srgb, var(--primary-color) 16%, transparent);
+    color: var(--primary-color);
+  }
+
+  /* ── Pills ── */
+  .adm-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.12rem 0.5rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    font-size: 0.64rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .adm-pill::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .adm-pill-admin {
+    color: var(--primary-color);
+    border-color: color-mix(in srgb, var(--primary-color) 40%, transparent);
+    background: color-mix(in srgb, var(--primary-color) 8%, transparent);
+  }
+
+  .adm-pill-ok {
+    color: var(--success);
+    border-color: color-mix(in srgb, var(--success) 40%, transparent);
+    background: color-mix(in srgb, var(--success) 8%, transparent);
+  }
+
+  .adm-pill-susp {
+    color: var(--warning);
+    border-color: color-mix(in srgb, var(--warning) 40%, transparent);
+    background: color-mix(in srgb, var(--warning) 8%, transparent);
+  }
+
+  .adm-pill-celda {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--success);
+    font-size: 0.72rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .adm-pill-celda::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .adm-pill-celda.adm-pill-susp {
+    color: var(--warning);
+  }
+
+  .adm-protected {
+    color: var(--text-muted);
+    font-size: 0.7rem;
+    font-style: italic;
+  }
+
+  .adm-acciones {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .adm-btn {
+    padding: 0 0.7rem;
+  }
+
+  .adm-btn-icono {
+    padding: 0 0.6rem;
+  }
+
+  .adm-btn-ico {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .adm-btn-ico.girando {
+    animation: adm-girar 1s linear infinite;
+  }
+
+  @keyframes adm-girar {
+    to { transform: rotate(360deg); }
+  }
+
+  /* ── Tarjetas (teléfono) ── */
+  .adm-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+
+  .adm-card-fila {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    padding: 0.75rem 0.8rem;
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius);
+    background: var(--card-bg);
+    transition: border-color 0.14s ease;
+  }
+
+  .adm-card-fila:hover {
+    border-color: var(--card-hover-border);
+  }
+
+  .adm-card-susp {
+    opacity: 0.8;
+  }
+
+  .adm-card-l1 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .adm-card-l2 {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .adm-card-l1 .adm-nombre {
+    font-size: 0.85rem;
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* ── Modal de confirmación ── */
+  .adm-confirm {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .adm-confirm-txt {
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--text-primary);
+    line-height: 1.45;
+  }
+
+  .adm-confirm-label {
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+  }
+
+  .adm-confirm-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid var(--input-border);
+    border-radius: var(--radius-sm);
+    background: var(--input-bg);
+    color: var(--text-primary);
+    font-size: 0.85rem;
+    outline: none;
+  }
+
+  .adm-confirm-input:focus {
+    border-color: var(--input-focus-border);
+  }
+
+  .adm-confirm-acciones {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+  }
+
+  /* ── Sin autorización (deep-link a la sección sin rol admin) ── */
+  .adm-notauth {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  .adm-notauth-ico {
+    display: inline-flex;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius);
+    align-items: center;
+    justify-content: center;
+    background: color-mix(in srgb, var(--success) 12%, transparent);
+    color: var(--success);
+    flex-shrink: 0;
+  }
+
+  .adm-notauth-titulo {
+    margin: 0 0 0.2rem;
+    font-size: 0.9rem;
+    color: var(--text-primary);
+  }
+
+  .adm-notauth-txt {
+    margin: 0;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    line-height: 1.45;
+  }
+</style>

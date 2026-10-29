@@ -403,32 +403,6 @@
   ajustarAltura
   onCerrar={closeCloudPanel}
 >
-  {#if d1Cfg}
-    <!-- Estado de la conexión: punto de color + texto + switch. -->
-    <label class="tarjeta estado" class:es-error={hayError}>
-      <span class="punto" class:on={conectado && !hayError} class:err={hayError} aria-hidden="true"></span>
-      <span class="estado-txt">
-        <span class="estado-titulo">{t('d1m.conectar.titulo')}</span>
-        <span class="estado-desc">{conectado ? t('d1m.conectar.activo') : t('d1m.conectar.inactivo')}</span>
-      </span>
-      <span class="switch">
-        <input type="checkbox" checked={conectado} onchange={alternarConexion} disabled={cambiandoConexion} />
-        <span class="slider round"></span>
-      </span>
-    </label>
-
-    {#if !conectado}
-      <div class="aviso aviso-info">
-        <span class="ic">{@html ICONO.aviso}</span>
-        <span>{sinEmoji(t('d1m.conectar.aviso'))}</span>
-      </div>
-    {:else if d1SyncState.message && d1SyncState.status !== 'error'}
-      <div class="aviso aviso-info">
-        <span class="ic">{@html ICONO.aviso}</span>
-        <span>{d1SyncState.message}</span>
-      </div>
-    {/if}
-
     <!-- Sesión de Google (nube): la necesitan el panel admin y el refresh silencioso. -->
     <section class="tarjeta sesion-card" aria-label={t('d1m.sesion.titulo')}>
       <div class="seccion-titulo con-ic">
@@ -469,6 +443,32 @@
         </button>
       {/if}
     </section>
+
+  {#if d1Cfg}
+    <!-- Estado de la conexión: punto de color + texto + switch. -->
+    <label class="tarjeta estado" class:es-error={hayError}>
+      <span class="punto" class:on={conectado && !hayError} class:err={hayError} aria-hidden="true"></span>
+      <span class="estado-txt">
+        <span class="estado-titulo">{t('d1m.conectar.titulo')}</span>
+        <span class="estado-desc">{conectado ? t('d1m.conectar.activo') : t('d1m.conectar.inactivo')}</span>
+      </span>
+      <span class="switch">
+        <input type="checkbox" checked={conectado} onchange={alternarConexion} disabled={cambiandoConexion} />
+        <span class="slider round"></span>
+      </span>
+    </label>
+
+    {#if !conectado}
+      <div class="aviso aviso-info">
+        <span class="ic">{@html ICONO.aviso}</span>
+        <span>{sinEmoji(t('d1m.conectar.aviso'))}</span>
+      </div>
+    {:else if d1SyncState.message && d1SyncState.status !== 'error'}
+      <div class="aviso aviso-info">
+        <span class="ic">{@html ICONO.aviso}</span>
+        <span>{d1SyncState.message}</span>
+      </div>
+    {/if}
 
     <!-- Acciones principales. -->
     <div class="acciones">
