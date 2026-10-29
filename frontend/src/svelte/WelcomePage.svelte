@@ -760,6 +760,13 @@
   let loadingMessageFile = $state('');
   type DriveFileInfo = { name: string; size: number; modified: string };
 
+  async function restoreCloudHasData(): Promise<boolean> {
+    await bridge.invoke('d1_restore_from_cloud');
+    // The local initialized flag may belong to a previous session. Clear it
+    // after the authoritative restore so initialization reflects restored data.
+    await bridge.invoke('clear_app_initialized');
+    return bridge.invoke<boolean>('is_app_initialized');
+  }
 
 
   /** Reintenta el restore sin volver a pedir login (ya autenticado). */
@@ -769,8 +776,7 @@
     cloudRetryError = '';
     loadingMessage = t('welcome.nube.reintentando');
     try {
-      await bridge.invoke('d1_restore_from_cloud');
-      const hasData = await bridge.invoke('is_app_initialized');
+      const hasData = await restoreCloudHasData();
       if (hasData) {
         await entrarALaApp();
         setTimeout(() => { solicitarPermisoNotificaciones(); }, 1800);
@@ -1252,8 +1258,7 @@
 
       await conTope(
         async () => {
-          await bridge.invoke('d1_restore_from_cloud');
-          const hasData = await bridge.invoke<boolean>('is_app_initialized');
+          const hasData = await restoreCloudHasData();
           if (hasData) { await entrarALaApp(); return; }
           // El Worker respondió bien pero la base llegó vacía. Es una respuesta
           // CONCLUYENTE de que no hay nada que recuperar, no un fallo transitorio.
