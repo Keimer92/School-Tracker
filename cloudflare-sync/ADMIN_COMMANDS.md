@@ -4,10 +4,46 @@ Run these commands from `cloudflare-sync/`. The CLI uses the deployed Worker
 admin API and requires a current Google ID token for an active administrator.
 It does not use or print the Wrangler API token.
 
-## Set up the admin token in PowerShell
+## Sign in and set the admin token in PowerShell
 
-Acquire the ID token through the trusted administrator sign-in flow. Enter it
-without echoing it to the terminal:
+The CLI does not start Google sign-in itself. It needs a short-lived Google ID
+token from an administrator who is already signed in to School Tracker. Wrangler
+login is separate: it authenticates Cloudflare deployments, not Worker admin
+requests.
+
+1. Open School Tracker and sign in to Cloudflare using the administrator Google
+   account.
+2. Open the app's developer console. In the desktop app, press `Ctrl+Shift+I`
+   to open developer tools, then select **Console**. If the shortcut is
+   unavailable, open the app's developer tools using its configured Wails
+   development workflow.
+3. Paste and run this snippet in the console:
+
+   ```js
+   (() => {
+     const raw = localStorage.getItem('stp_cloud_idtoken');
+     if (!raw) return 'No Google token found. Sign in to Cloudflare in the app first.';
+     try {
+       const bundle = JSON.parse(raw);
+       return bundle.idToken || raw;
+     } catch {
+       return raw;
+     }
+   })()
+   ```
+
+4. Copy the returned value. It is a long string with three sections separated
+   by periods (`.`). Do not copy the JSON wrapper, quotes, or any refresh token.
+   If the console says no token was found, confirm the administrator signed in
+   to Cloudflare (not only Google Drive), then run the snippet again.
+5. In PowerShell, change to this directory if needed:
+
+   ```powershell
+   Set-Location "D:\Mis Proyectos\Go + Wails v3\school-tracker\cloudflare-sync"
+   ```
+
+6. Enter the token into a hidden secure prompt. Paste the copied value when
+   prompted and press Enter; PowerShell does not display the pasted token:
 
 ```powershell
 $secure = Read-Host "Google admin ID token" -AsSecureString
@@ -19,13 +55,30 @@ try {
 }
 ```
 
-The token remains in the current PowerShell process environment until removed.
-Do not save it in a file, command history, or source control. Remove it when
-finished:
+7. Check that the CLI can authenticate and list accounts:
+
+   ```powershell
+   npm run admin -- list
+   ```
+
+   If it reports authentication failure, sign in again to refresh the Google
+   ID token and repeat steps 3–6. The token expires; `wrangler login` does not
+   refresh it.
+
+The token remains in this PowerShell process environment until removed. Do not
+save it in a file, command history, or source control. Remove it when finished:
 
 ```powershell
 Remove-Item Env:SCHOOLTRACKER_ADMIN_ID_TOKEN
 $secure.Dispose()
+```
+
+If you opened a new PowerShell window, repeat the steps above; environment
+variables do not carry over between windows. The separate Cloudflare deployment
+login is only needed to publish Worker changes:
+
+```powershell
+npx wrangler login
 ```
 
 Optionally override the production Worker URL:

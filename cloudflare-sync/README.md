@@ -75,10 +75,104 @@ Content-Type: application/json
 
 ### Terminal account management
 
-The CLI calls the protected Worker endpoints. Setup, secure token handling, and
-all command details are documented in
-[`ADMIN_COMMANDS.md`](./ADMIN_COMMANDS.md). By default, commands target the
-production Worker; `SCHOOLTRACKER_WORKER_URL` can override it.
+The CLI calls the protected Worker endpoints. It does not open a Google login
+flow itself: it needs a current Google ID token from an administrator already
+signed in to School Tracker. `wrangler login` is separate and only authenticates
+Cloudflare deployment commands.
+
+#### Sign in and provide the token
+
+1. Open School Tracker and sign in to Cloudflare with the administrator Google
+   account.
+2. Open the app's developer tools and select **Console**. In the desktop app,
+   `Ctrl+Shift+I` commonly opens them. If that shortcut is disabled in the
+   installed build, use the app's configured Wails development workflow to open
+   its WebView console.
+3. Paste and run this snippet:
+
+   ```js
+   (() => {
+     const raw = localStorage.getItem('stp_cloud_idtoken');
+     if (!raw) return 'No Google token found. Sign in to Cloudflare in the app first.';
+     try {
+       const bundle = JSON.parse(raw);
+       return bundle.idToken || raw;
+     } catch {
+       return raw;
+     }
+   })()
+   ```
+
+4. Copy the returned token. It is a long value with three sections separated
+   by periods (`.`). Copy only the token—not quotes, JSON, or a refresh token.
+   If the snippet reports that no token was found, make sure you signed in to
+   **Cloudflare** in the app (a Google Drive login alone is not sufficient) and
+   run the snippet again.
+5. In PowerShell, move to `cloudflare-sync`:
+
+   ```powershell
+   Set-Location "D:\Mis Proyectos\Go + Wails v3\school-tracker\cloudflare-sync"
+   ```
+
+6. Paste the following block. When prompted, paste the token and press Enter;
+   the secure prompt does not display it:
+
+   ```powershell
+   $secure = Read-Host "Google admin ID token" -AsSecureString
+   $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+   try {
+     $env:SCHOOLTRACKER_ADMIN_ID_TOKEN = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer)
+   } finally {
+     [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer)
+   }
+   ```
+
+7. Verify authentication by listing accounts:
+
+   ```powershell
+   npm run admin -- list
+   ```
+
+   If the Worker reports an authentication error, sign in again to Cloudflare
+   in School Tracker, retrieve a fresh token, and repeat steps 3–7. Google ID
+   tokens expire; `wrangler login` does not refresh them.
+
+The token remains in that PowerShell process environment until removed. Do not
+save it in a file, command history, or source control. At the end of the session,
+run:
+
+```powershell
+Remove-Item Env:SCHOOLTRACKER_ADMIN_ID_TOKEN
+$secure.Dispose()
+```
+
+If you open a new PowerShell window, repeat the setup because environment
+variables do not carry over. The CLI targets the production Worker by default;
+set `SCHOOLTRACKER_WORKER_URL` to override it.
+
+#### Commands
+
+```powershell
+npm run admin -- list
+npm run admin -- suspend teacher@example.com
+npm run admin -- restore teacher@example.com
+npm run admin -- delete-data teacher@example.com
+npm run admin -- delete-account teacher@example.com
+```
+
+- `list` displays registered accounts, roles, creation dates, and suspension
+  status.
+- `suspend` revokes the account's Worker routing without deleting its data;
+  `restore` re-enables routing.
+- `delete-data` permanently deletes the account's D1 rows and tombstones but
+  keeps its profile and credentials.
+- `delete-account` permanently deletes the D1 namespace and the account's
+  routing entry, profile, email/password credentials, OTP, and recovery-code
+  records. Administrator accounts cannot be deleted.
+
+Both deletion commands prompt for the exact email before proceeding.
+`delete-account` is irreversible. Full command and token-handling notes are in
+[`ADMIN_COMMANDS.md`](./ADMIN_COMMANDS.md).
 
 ---
 
