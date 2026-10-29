@@ -11,9 +11,11 @@ import android.util.Log;
 
 import androidx.core.app.NotificationCompat;
 import androidx.work.Constraints;
+import androidx.work.ExistingWorkPolicy;
 import androidx.work.ExistingPeriodicWorkPolicy;
 import androidx.work.ForegroundInfo;
 import androidx.work.NetworkType;
+import androidx.work.OneTimeWorkRequest;
 import androidx.work.PeriodicWorkRequest;
 import androidx.work.WorkManager;
 import androidx.work.Worker;
@@ -24,6 +26,7 @@ import java.util.concurrent.TimeUnit;
 public class SyncOnConnectWorker extends Worker {
     private static final String TAG = "SyncOnConnectWorker";
     private static final String UNIQUE_WORK = "d1_background_sync";
+    private static final String CONNECTIVITY_WORK = "d1_sync_on_connect";
     private static final String PREFS = "schooltracker_d1_background_sync";
     private static final String KEY_ENABLED = "enabled";
     private static final String KEY_APPLIED_CHANGES = "applied_changes";
@@ -85,7 +88,18 @@ public class SyncOnConnectWorker extends Worker {
             schedule(context);
         } else {
             WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_WORK);
+            WorkManager.getInstance(context).cancelUniqueWork(CONNECTIVITY_WORK);
         }
+    }
+
+    public static void scheduleImmediate(Context context) {
+        if (!isEnabled(context)) return;
+        Constraints constraints = networkConstraints();
+        OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(SyncOnConnectWorker.class)
+                .setConstraints(constraints)
+                .build();
+        WorkManager.getInstance(context).enqueueUniqueWork(
+                CONNECTIVITY_WORK, ExistingWorkPolicy.KEEP, request);
     }
 
     public static boolean takeAppliedChanges(Context context) {
@@ -106,12 +120,15 @@ public class SyncOnConnectWorker extends Worker {
     }
 
     private static PeriodicWorkRequest request() {
-        Constraints constraints = new Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.CONNECTED)
-                .build();
         return new PeriodicWorkRequest.Builder(
                 SyncOnConnectWorker.class, SYNC_INTERVAL_MINUTES, TimeUnit.MINUTES)
-                .setConstraints(constraints)
+                .setConstraints(networkConstraints())
+                .build();
+    }
+
+    private static Constraints networkConstraints() {
+        return new Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
                 .build();
     }
 

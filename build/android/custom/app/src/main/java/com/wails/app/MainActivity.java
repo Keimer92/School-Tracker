@@ -111,6 +111,8 @@ public class MainActivity extends AppCompatActivity {
         // com.wails.app.SchoolTracker / RingtonePicker / GoogleSignInHelper
         // classes. No import needed: same package (com.wails.app).
         SchoolTracker.init(this);
+        appInForeground = true;
+        registerNetworkCallback();
 
         // Rearma la alarma del respaldo automatico local si estaba activa.
         //
@@ -720,22 +722,45 @@ public class MainActivity extends AppCompatActivity {
         screenFilter.addAction(Intent.ACTION_USER_PRESENT);
         registerReceiver(screenReceiver, screenFilter);
 
-        // Network connectivity / transport type / cellular signal strength.
+    }
+
+    private void registerNetworkCallback() {
         connectivityManager = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
-        if (connectivityManager != null) {
-            networkCallback = new ConnectivityManager.NetworkCallback() {
-                @Override public void onAvailable(Network network) { emitNetwork(network); }
-                @Override public void onLost(Network network) { emitNetworkDisconnected(); }
-                @Override public void onCapabilitiesChanged(Network network, NetworkCapabilities caps) {
-                    emitNetwork(network);
-                }
-            };
-            try {
-                connectivityManager.registerDefaultNetworkCallback(networkCallback);
-            } catch (Exception e) {
-                Log.e(TAG, "registerDefaultNetworkCallback failed", e);
+        if (connectivityManager == null) return;
+        networkCallback = new ConnectivityManager.NetworkCallback() {
+            @Override
+            public void onAvailable(Network network) {
+                emitNetwork(network);
             }
+
+            @Override
+            public void onLost(Network network) {
+                emitNetworkDisconnected();
+            }
+
+            @Override
+            public void onCapabilitiesChanged(Network network, NetworkCapabilities caps) {
+                emitNetwork(network);
+                if (!appInForeground
+                        && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                    SyncOnConnectWorker.scheduleImmediate(MainActivity.this);
+                }
+            }
+        };
+        try {
+            connectivityManager.registerDefaultNetworkCallback(networkCallback);
+        } catch (Exception e) {
+            Log.e(TAG, "registerDefaultNetworkCallback failed", e);
         }
+    }
+
+    private void unregisterNetworkCallback() {
+        if (connectivityManager == null || networkCallback == null) return;
+        try {
+            connectivityManager.unregisterNetworkCallback(networkCallback);
+        } catch (Exception ignored) {
+        }
+        networkCallback = null;
     }
 
     private void unregisterSystemEventReceivers() {
@@ -745,13 +770,6 @@ public class MainActivity extends AppCompatActivity {
         powerSaveReceiver = null;
         safeUnregister(screenReceiver);
         screenReceiver = null;
-        if (connectivityManager != null && networkCallback != null) {
-            try {
-                connectivityManager.unregisterNetworkCallback(networkCallback);
-            } catch (Exception ignored) {
-            }
-            networkCallback = null;
-        }
     }
 
     private void safeUnregister(BroadcastReceiver r) {
@@ -928,6 +946,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onStop() {
         super.onStop();
         appInForeground = false;
+        SyncOnConnectWorker.scheduleImmediate(this);
         if (systemReceiversRegistered) {
             unregisterSystemEventReceivers();
             systemReceiversRegistered = false;
@@ -949,6 +968,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         unregisterSystemEventReceivers();
+        unregisterNetworkCallback();
         if (bridge != null) {
             bridge.shutdown();
         }
