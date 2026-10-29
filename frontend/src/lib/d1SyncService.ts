@@ -4,6 +4,7 @@ import { d1Conectado } from './d1Connection.svelte';
 import { t, getLocale } from './i18n.svelte';
 import { fmtHoraNica } from './fecha';
 import { notificarSyncD1 } from './d1SyncNotify';
+import { soundUploaded, soundDownloaded, soundError } from './sound';
 
 /** Minutos entre sincronizaciones periódicas. Fijo, sin ajuste en la UI. */
 export const SYNC_PERIODICO_MIN = 20;
@@ -198,6 +199,9 @@ export const d1SyncService = {
       // `lib/d1SyncNotify`. Va acá, en el único embudo real de sync, para no
       // depender de que cada trigger se acuerde de avisar.
       if (hadChanges) notificarSyncD1(result);
+      // Sonido distintivo en Windows y Android (no solo toast en Android).
+      if (p > 0) soundUploaded();
+      if (l > 0) soundDownloaded();
       // El push puede haberse saltado por el freno de reintentos: no es un
       // error, pero conviene decirlo para que no parezca que todo vanished.
       if (result?.pushOmitido) {
@@ -237,6 +241,7 @@ export const d1SyncService = {
         message: t('d1s.errorSync', { msg: detalle.mensaje }),
       });
       console.error('[D1Sync] Error en syncAllSilent:', e);
+      soundError();
       return null;
     } finally {
       (d1SyncService as any)._syncLock = false;
