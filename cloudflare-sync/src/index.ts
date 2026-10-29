@@ -7,9 +7,10 @@
  *   POST /pull             -> { since, deviceId }  =>  { rows, deleted }
  *   POST /ids              -> reserva de bloques de ids
  *   POST /auth             -> { idToken } (Google) => login/registro + schoolKey
- *   POST /admin/users      -> lista de usuarios (solo admin)
- *   POST /admin/suspend    -> revoca acceso de un usuario (datos quedan)
- *   POST /admin/delete-data-> purga TODOS los datos de un usuario
+ *   POST /admin/users       -> lista de usuarios (solo admin)
+ *   POST /admin/suspend     -> revoca acceso de un usuario (datos quedan)
+ *   POST /admin/delete-data -> purga TODOS los datos de un usuario
+ *   POST /admin/delete-account -> permanently deletes a user's data and credentials
  *
  * Ruteo: header `X-School-Key` -> KV SCHOOL_ROUTING -> database_id.
  * Aislamiento: TODA fila lleva columna `sk` = hash corto del school key;
@@ -763,6 +764,23 @@ async function requireAdmin(env: Env, req: Request): Promise<UserRecord> {
   return user;
 }
 
+async function purgeNamespace(env: Env, schoolKey: string): Promise<number> {
+  const sk = await skOf(schoolKey);
+  const statements = [
+    ...[...VALID_TABLES].map(table => ({
+      sql: `DELETE FROM ${table} WHERE sk = ?1`,
+      params: [sk],
+    })),
+    { sql: 'DELETE FROM sync_tombstone WHERE sk = ?1', params: [sk] },
+  ];
+  let deletedRows = 0;
+  for (let i = 0; i < statements.length; i += BATCH_STMT) {
+    const results = await batchExec(env.DB, statements.slice(i, i + BATCH_STMT));
+    deletedRows += results.reduce((total, result) => total + result.changes, 0);
+  }
+  return deletedRows;
+}
+
 async function route(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     const path = url.pathname;
@@ -1299,7 +1317,7 @@ async function route(req: Request, env: Env): Promise<Response> {
 
       // ── Endpoints admin (requieren X-Auth-Token de un admin) ──
       if (path.startsWith('/admin/')) {
-        await requireAdmin(env, req);
+        const admin = await requireAdmin(env, req);
 
         if (path === '/admin/users' && req.method === 'POST') {
           const list = await env.USERS.list({ prefix: 'user:' });
@@ -1336,18 +1354,53 @@ async function route(req: Request, env: Env): Promise<Response> {
           const target = String(body.email || '').toLowerCase();
           const u = await loadUserByEmail(env, target);
           if (!u) throw new Error('Usuario no encontrado');
-          const sk = await skOf(u.schoolKey);
-          const stmts = [
-            ...[...VALID_TABLES].map(t => ({ sql: `DELETE FROM ${t} WHERE sk = ?1`, params: [sk] })),
-            { sql: `DELETE FROM sync_tombstone WHERE sk = ?1`, params: [sk] },
-          ];
-          let borradas = 0;
-          for (let i = 0; i < stmts.length; i += BATCH_STMT) {
-            const res = await batchExec(env.DB, stmts.slice(i, i + BATCH_STMT));
-            borradas += res.reduce((a, b) => a + b.changes, 0);
+          const deletedRows = await purgeNamespace(env, u.schoolKey);
+          console.log(`[admin] datos de ${target} purgados: ${deletedRows} filas`);
+          return json({ ok: true, borradas: deletedRows });
+        }
+
+        if (path === '/admin/delete-account' && req.method === 'POST') {
+          const body: any = await req.json();
+          const target = String(body.email || '').trim().toLowerCase();
+          const confirmation = String(body.confirmEmail || '').trim().toLowerCase();
+          if (!target || confirmation !== target) {
+            return json({ ok: false, error: 'Repeat the target email in confirmEmail to confirm deletion' }, 400);
           }
-          console.log(`[admin] datos de ${target} purgados: ${borradas} filas`);
-          return json({ ok: true, borradas });
+
+          const user = await loadUserByEmail(env, target);
+          if (!user) throw new Error('User not found');
+          if (user.rol === 'admin' || admin.email.toLowerCase() === target) {
+            return json({ ok: false, error: 'Administrator accounts cannot be deleted' }, 403);
+          }
+
+          // Purge D1 first. If that fails, keep the account credentials so the
+          // administrator can retry without leaving an unmanageable account.
+          const deletedRows = await purgeNamespace(env, user.schoolKey);
+
+          const recoveryMetaKey = `recoverymeta:${user.schoolKey}`;
+          const recoveryMetaRaw = await env.USERS.get(recoveryMetaKey);
+          if (recoveryMetaRaw) {
+            const recoveryMeta = JSON.parse(recoveryMetaRaw) as { hashes?: string[] };
+            if (recoveryMeta.hashes && !Array.isArray(recoveryMeta.hashes)) {
+              throw new Error('Metadatos de recuperación inválidos');
+            }
+            for (const hash of recoveryMeta.hashes || []) {
+              if (!/^[a-f0-9]{64}$/i.test(hash)) {
+                throw new Error('Hash de recuperación inválido');
+              }
+              await env.USERS.delete(`recovery:${hash}`);
+            }
+            await env.USERS.delete(recoveryMetaKey);
+          }
+
+          await env.SCHOOL_ROUTING.delete(user.schoolKey);
+          await env.USERS.delete(`anon:${user.schoolKey}`);
+          await env.USERS.delete(`otp:${target}`);
+          await env.USERS.delete(`user_cred:${target}`);
+          await env.USERS.delete(`user:${target}`);
+
+          console.log(`[admin] deleted account ${target}: ${deletedRows} rows`);
+          return json({ ok: true, email: target, deletedRows });
         }
 
         return json({ ok: false, error: 'Ruta admin desconocida' }, 404);

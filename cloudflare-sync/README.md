@@ -57,9 +57,21 @@ Tracker. Define el contrato HTTP que consume el cliente Go (`internal/d1/`).
 | `/admin/users`         | POST   | Lista de usuarios (solo admin).                               |
 | `/admin/suspend`       | POST   | Suspende/restaura un usuario.                                 |
 | `/admin/delete-data`   | POST   | Purga los datos de un usuario.                                |
+| `/admin/delete-account` | POST  | Permanently deletes a non-admin account, its data, and credentials. Requires `{ "email": "...", "confirmEmail": "..." }` with matching values. |
 
 Auth: header `X-School-Key` para las rutas de datos; `X-Auth-Token` (idToken
 de Google) para las de admin.
+
+`/admin/delete-account` is irreversible. It rejects administrator accounts and
+requires the target email to be repeated in `confirmEmail`. For example:
+
+```http
+POST /admin/delete-account
+X-Auth-Token: <Google ID token for an administrator>
+Content-Type: application/json
+
+{"email":"user@example.com","confirmEmail":"user@example.com"}
+```
 
 ---
 
