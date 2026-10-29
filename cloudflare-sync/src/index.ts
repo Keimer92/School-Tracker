@@ -1373,26 +1373,28 @@ async function route(req: Request, env: Env): Promise<Response> {
             return json({ ok: false, error: 'Administrator accounts cannot be deleted' }, 403);
           }
 
-          // Purge D1 first. If that fails, keep the account credentials so the
-          // administrator can retry without leaving an unmanageable account.
-          const deletedRows = await purgeNamespace(env, user.schoolKey);
-
           const recoveryMetaKey = `recoverymeta:${user.schoolKey}`;
           const recoveryMetaRaw = await env.USERS.get(recoveryMetaKey);
+          let recoveryHashes: string[] = [];
           if (recoveryMetaRaw) {
             const recoveryMeta = JSON.parse(recoveryMetaRaw) as { hashes?: string[] };
             if (recoveryMeta.hashes && !Array.isArray(recoveryMeta.hashes)) {
               throw new Error('Metadatos de recuperación inválidos');
             }
-            for (const hash of recoveryMeta.hashes || []) {
+            recoveryHashes = recoveryMeta.hashes || [];
+            for (const hash of recoveryHashes) {
               if (!/^[a-f0-9]{64}$/i.test(hash)) {
                 throw new Error('Hash de recuperación inválido');
               }
-              await env.USERS.delete(`recovery:${hash}`);
             }
-            await env.USERS.delete(recoveryMetaKey);
           }
 
+          // Purge D1 first. If that fails, keep the account credentials so the
+          // administrator can retry without leaving an unmanageable account.
+          const deletedRows = await purgeNamespace(env, user.schoolKey);
+
+          for (const hash of recoveryHashes) await env.USERS.delete(`recovery:${hash}`);
+          await env.USERS.delete(recoveryMetaKey);
           await env.SCHOOL_ROUTING.delete(user.schoolKey);
           await env.USERS.delete(`anon:${user.schoolKey}`);
           await env.USERS.delete(`otp:${target}`);

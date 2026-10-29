@@ -73,6 +73,13 @@ Content-Type: application/json
 {"email":"user@example.com","confirmEmail":"user@example.com"}
 ```
 
+### Terminal account management
+
+The CLI calls the protected Worker endpoints. Setup, secure token handling, and
+all command details are documented in
+[`ADMIN_COMMANDS.md`](./ADMIN_COMMANDS.md). By default, commands target the
+production Worker; `SCHOOLTRACKER_WORKER_URL` can override it.
+
 ---
 
 ## Paso a paso del setup

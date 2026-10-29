@@ -980,6 +980,12 @@ nombre, color, mínimo, multiplicador, flag `cualitativo`, nombres de la semilla
   `cloudflare-sync/README.md`.
 - La URL del worker es configurable: `VITE_D1_WORKER_URL` en `frontend/.env`
   (sin eso usa el worker de la distribución directa).
+- **Worker admin CLI**: from `cloudflare-sync/`, run `npm run admin -- list`,
+  `suspend <email>`, `restore <email>`, `delete-data <email>`, or
+  `delete-account <email>`. Set `SCHOOLTRACKER_ADMIN_ID_TOKEN` to a current
+  Google ID token for an administrator. Deletion commands require email
+  confirmation; `delete-account` permanently removes the account and its data.
+  See [`cloudflare-sync/ADMIN_COMMANDS.md`](./cloudflare-sync/ADMIN_COMMANDS.md).
 
 ### Reglas que el motor respeta (si las tocas, rompes el sync)
 
