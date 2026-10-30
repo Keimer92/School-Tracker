@@ -11,6 +11,15 @@
 :root {
   --ui-solid: 1;
   --ui-alpha: calc(0.35 + 0.65 * var(--ui-solid));
+
+  /* Geometry and vibrancy shared by both themes */
+  --radius-sm: 7px;
+  --radius: 12px;
+  --radius-lg: 18px;
+  --blur: saturate(180%) blur(20px);
+
+  /* Text drawn on top of a solid accent fill */
+  --text-on-accent: #ffffff;
 }
 
 /* ============= Tema Oscuro (default) ============= */
@@ -64,6 +73,11 @@
   /* Sticky table head band (weeks row). Opaque on purpose: it is never derived
      from --ui-solid, so scrolling rows cannot show through the header. */
   --table-head-band: #3b3b3d;
+
+  /* Elevation (dark theme needs stronger shadows to read as depth) */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+  --shadow-lg: 0 24px 48px rgba(0, 0, 0, 0.46);
 
   /* Colores semánticos del sistema (macOS) */
   --success: #32d74b;
@@ -130,6 +144,11 @@
   /* Sticky table head band (weeks row). Opaque on purpose: it is never derived
      from --ui-solid, so scrolling rows cannot show through the header. */
   --table-head-band: #f3f3f5;
+
+  /* Elevation (light theme: softer, diffuse shadows) */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06);
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 24px 48px rgba(0, 0, 0, 0.16);
 
   /* Botones (macOS) */
   --btn-bg: var(--bg-tertiary);
