@@ -592,7 +592,7 @@
 
   /* Side submenu for short windows where neither side fits the whole list. */
   .acc-lista.acc-lista-lateral {
-    left: calc(100% + 6px);
+    left: calc(100% + 12px);
     width: max-content;
     min-width: 230px;
     max-width: 280px;
