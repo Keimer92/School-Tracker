@@ -1611,6 +1611,11 @@
        `view`. Sin `!viewNube` acá, la tarjeta de la nube ponía `viewNube = true`
        y seguía renderizando la portada (el click parecía no hacer nada). -->
   {#if view === 'landing' && !viewNube}
+    {#if !introSeen}
+      <!-- First run: the interactive tour replaces the landing cards until
+           the user finishes or skips it. -->
+      <WelcomeIntro onFinish={finishIntro} />
+    {:else}
     <div class="welcome-container" class:android={isAndroidMobile}>
       <div class="welcome-brand">
         {#if isAndroidMobile}
@@ -1716,15 +1721,24 @@
            Windows le abre Edge no tiene forma de cambiarlo si la única entrada
            está más adentro. Se compacta en una línea para no competir con las
            tarjetas de entrada. -->
-      {#if !isAndroidMobile}
-        <BrowserPicker compacto />
-      {/if}
+      <!-- Secondary controls share one row so the replay entry does not push
+           the browser picker below the fold on 768px tall desktops. -->
+      <div class="welcome-secondary">
+        {#if !isAndroidMobile}
+          <BrowserPicker compacto />
+        {/if}
+        <button class="welcome-link" onclick={replayIntro}>
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6c0 .5.55.8.97.55l10.5-6.8a.65.65 0 0 0 0-1.1L8.97 4.65A.65.65 0 0 0 8 5.2z"/></svg>
+          {t('intro.replay')}
+        </button>
+      </div>
       {#if driveSinRespaldo}
         <!-- El respaldo de Drive no sirvió. Las otras dos opciones siguen
              accesibles desde la portada, así que solo alcanza con volver. -->
         <button class="welcome-link" onclick={() => { driveSinRespaldo = false; errorMsg = ''; }}>{t("welcome.wizard.volver")}</button>
       {/if}
     </div>
+    {/if}
 
   {:else if viewNube}
     <!--
@@ -2653,6 +2667,14 @@
   }
   .welcome-link:hover:not(:disabled) { background: var(--bg-hover); color: var(--text-primary); border-color: var(--border-hover); }
   .welcome-link:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* Browser picker + tour replay on a single row. */
+  .welcome-secondary {
+    display: flex; align-items: center; justify-content: center;
+    flex-wrap: wrap; gap: 0.55rem;
+  }
+  /* The picker brings its own top margin for the stacked layout. */
+  .welcome-secondary :global(.nav-picker-compact) { margin-top: 0; }
 
   /* ── Errores ── */
   .welcome-error {

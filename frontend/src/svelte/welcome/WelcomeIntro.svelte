@@ -576,8 +576,9 @@
 
   /* ── Responsive ── */
   @media (max-width: 820px) {
+    /* Keep the full-height shell: with `min-height: auto` the parent's auto
+       margins centered the whole tour and the topbar floated mid-screen. */
     .intro-shell {
-      min-height: auto;
       gap: 0.9rem;
     }
 
