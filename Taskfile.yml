@@ -39,6 +39,12 @@ tasks:
     cmds:
       - wails3 dev -config ./build/config.yml -port {{.VITE_PORT}}
 
+  preview:welcome:
+    summary: Opens WelcomePage with a throwaway profile (the real database is never touched)
+    platforms: [windows]
+    cmds:
+      - cmd /c "{{.ROOT_DIR}}\scripts\preview-welcome.cmd" dev
+
   install:msix:tools:
     summary: Installs tools required for Windows MSIX packaging
     cmds:
