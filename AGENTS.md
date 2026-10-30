@@ -299,7 +299,10 @@ Reglas:
   lives in Settings → General (`AppTransparency.svelte`), shows a live preview
   built from the same tokens, and is saved as `uiOpacity` (0–100, default 100)
   in `appSettings`. New translucent surfaces must use this token pattern instead
-  of a fixed alpha, or the global slider will not reach them.
+  of a fixed alpha, or the global slider will not reach them. The one deliberate
+  exception is the transparency card itself (`SettingsCard` with `solid`), which
+  uses a fixed 94% `--bg-secondary` base so its controls stay readable while the
+  slider lowers every other surface.
 - **Sidebar Settings submenu**: on desktop the Settings accordion always unfolds
   as a side submenu to the right of the sidebar (never under the button), clamped
   vertically to the window; picking any section closes it immediately (no pinned
