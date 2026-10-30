@@ -171,8 +171,9 @@
 
   .mb-cuerpo {
     padding: 1.1rem 1.25rem 1.25rem;
-    max-height: min(70vh, 640px);
+    max-height: min(70dvh, 640px);
     overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   /*
@@ -186,10 +187,9 @@
     contenido es corto.
   */
   .mb-card.mb-alto {
-    /* El overlay deja 1.5rem por lado en escritorio y 0.5rem en móvil (ver la
-       regla en App.css), así que el aire vertical también cambia: se toma el
-       menor de los dos para no cortar la card en pantallas bajas. */
-    max-height: calc(100dvh - 2rem);
+    /* El overlay deja 1.25rem por lado en escritorio y 0.5rem en móvil (ver la
+       regla en components.css), así que el aire vertical también cambia. */
+    max-height: calc(100dvh - 2.5rem);
     display: flex;
     flex-direction: column;
   }
@@ -205,13 +205,16 @@
   /* Con el panel al alto completo el padding lateral estorba más que ayuda:
      en un teléfono angosto se pierde ancho útil para el contenido. */
   @media (max-width: 600px) {
-    .mb-card.mb-alto { max-height: calc(100dvh - 1rem); }
+    .mb-card.mb-alto {
+      max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 1rem);
+    }
     .mb-card.mb-alto .mb-cuerpo { padding: 0.85rem 0.85rem 1rem; }
   }
 
   /* On narrow screens the overlay already provides the padding; the card must
      not add more, otherwise the content column gets too narrow. */
   @media (max-width: 600px) {
-    .mb-cuerpo { padding: 0.9rem 1rem 1.1rem; }
+    .mb-head { padding: 0.9rem 0.85rem 0.75rem; }
+    .mb-cuerpo { padding: 0.9rem 0.85rem 1.1rem; }
   }
 </style>

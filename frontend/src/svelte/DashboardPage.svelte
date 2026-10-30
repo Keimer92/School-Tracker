@@ -1688,12 +1688,16 @@ import FilterSelect from "./FilterSelect.svelte";
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 1rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+      max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
   }
   .modal-content {
     width: 420px;
     max-width: 92vw;
-    max-height: 80vh;
+    max-height: 80dvh;
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
     background: var(--bg-elevated);
@@ -1708,7 +1712,7 @@ import FilterSelect from "./FilterSelect.svelte";
   }
   .student-stats-modal {
     width: min(680px, 92vw);
-    max-height: min(82vh, 900px);
+    max-height: min(82dvh, 900px);
     padding: 0;
     overflow: hidden;
   }
@@ -2068,7 +2072,7 @@ import FilterSelect from "./FilterSelect.svelte";
     .performers-heading { align-items: center; flex-direction: row; }
     .performers-limit { align-self: flex-end; }
     .student-stats-overlay { align-items: flex-end; padding: 0; }
-    .student-stats-modal { width: 100%; max-width: none; max-height: 90vh; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+    .student-stats-modal { width: 100%; max-width: none; max-height: calc(90dvh - env(safe-area-inset-bottom)); border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
     .student-stats-header { padding: 1rem; }
     .student-stats-content { padding: 0.85rem 1rem 1rem; }
     .student-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }

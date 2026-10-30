@@ -405,10 +405,7 @@ input:checked + .slider:before {
 /* ============= Modales ============= */
 .modal-overlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
+  inset: 0;
   background: var(--modal-overlay);
   backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
@@ -416,7 +413,13 @@ input:checked + .slider:before {
   justify-content: center;
   align-items: center;
   overflow-y: auto;
-  padding: 1.5rem;
+  overscroll-behavior: contain;
+  /* `inset: 0` instead of `100vw/100vh`: avoids the extra scrollbar width and
+     keeps the overlay glued to the visual viewport. The padding respects the
+     Android cutouts; `max()` keeps 1.25rem of breathing room on desktop and
+     phones without safe-area insets. */
+  padding: max(1.25rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right))
+    max(1.25rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
   z-index: 1000;
 }
 
@@ -427,13 +430,15 @@ input:checked + .slider:before {
    altura cuando aparece la barra de direcciones del navegador. */
 @media (max-width: 600px) {
   .modal-overlay {
-    padding: 0.5rem !important;
-    height: 100dvh;
+    padding: max(0.5rem, env(safe-area-inset-top)) max(0.5rem, env(safe-area-inset-right))
+      max(0.5rem, env(safe-area-inset-bottom)) max(0.5rem, env(safe-area-inset-left)) !important;
   }
 }
 
 .modal-content {
   margin: auto;
+  min-width: 0;
+  max-width: 100%;
   animation: slideUp 0.3s ease-out;
   border: 1px solid var(--border);
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);

@@ -2129,8 +2129,8 @@ function cambiarModo(id: string) {
 
 {#if estudiantesHtml}
   <div class="modal-overlay" use:portalToBody onpointerdown={(e) => { if (e.target === e.currentTarget) estudiantesHtml = null; }} role="presentation">
-    <div class="modal-content" style="max-width:900px;width:100%;height:90vh;display:flex;flex-direction:column;overflow:hidden">
-      <div style="padding:15px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background-color:var(--bg-tertiary);gap:10px;flex-wrap:wrap">
+    <div class="modal-content" style="max-width:900px;width:100%;height:90dvh;display:flex;flex-direction:column;overflow:hidden">
+      <div class="est-html-head" style="padding:15px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background-color:var(--bg-tertiary);gap:10px;flex-wrap:wrap;flex-shrink:0">
         <span style="font-size:16px;font-weight:600;color:var(--text-primary)">Vista previa - Estudiantes</span>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <button onclick={() => estudiantesZoom = Math.max(0.5, +(estudiantesZoom - 0.1).toFixed(2))} style="padding:6px 10px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">-</button>
@@ -2140,7 +2140,7 @@ function cambiarModo(id: string) {
           <button onclick={() => estudiantesHtml = null} style="padding:8px 16px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">{t('comun.cerrar')}</button>
         </div>
       </div>
-      <div class="scrollbar-compact" style="flex:1;overflow:auto;display:flex;justify-content:center;padding:12px;background:var(--bg-tertiary)">
+      <div class="scrollbar-compact" style="flex:1;min-height:0;overflow:auto;display:flex;justify-content:center;padding:12px;background:var(--bg-tertiary)">
         <iframe srcdoc={estudiantesHtml} style="width:100%;height:100%;border:none;transform:scale({estudiantesZoom});transform-origin:top center" title="Vista previa estudiantes" />
       </div>
     </div>
@@ -3246,5 +3246,11 @@ function cambiarModo(id: string) {
     .promo-actions { width: 100%; }
     .promo-actions .btn-mac,
     .promo-actions .btn-mac-sec { flex: 1; }
+  }
+
+  /* Vista previa HTML en teléfonos: cabecera compacta para dejarle alto a la hoja. */
+  @media (max-width: 600px) {
+    .est-html-head { padding: 0.65rem 0.75rem !important; gap: 0.4rem !important; }
+    .est-html-head button { padding: 0.3rem 0.5rem !important; font-size: 0.72rem; }
   }
 </style>

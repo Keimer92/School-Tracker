@@ -163,12 +163,16 @@
   .info-modal-overlay {
     position: fixed; inset: 0; z-index: 10000;
     display: flex; align-items: center; justify-content: center;
+    overflow-y: auto; overscroll-behavior: contain;
+    padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+      max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
     background: rgba(0,0,0,0.5);
     backdrop-filter: blur(8px);
     animation: info-modal-fade-in 0.2s ease-out;
   }
   .info-modal {
-    width: min(90vw, 380px); padding: 1.5rem; border-radius: 18px;
+    width: min(100%, 380px); max-height: calc(100dvh - 2rem); overflow-y: auto;
+    padding: 1.5rem; border-radius: 18px;
     background: rgba(20,24,31,0.92);
     backdrop-filter: blur(24px);
     border: 1px solid rgba(255,255,255,0.1);

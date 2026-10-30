@@ -120,7 +120,10 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 1rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+      max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
     font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', sans-serif;
   }
 
@@ -146,6 +149,8 @@
     padding: 1.75rem;
     max-width: 420px;
     width: 100%;
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
     transform: scale(0.96) translateY(10px);
     opacity: 0;
     transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease-out;
@@ -190,12 +195,14 @@
 
   .cd-acciones {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.6rem;
     width: 100%;
   }
 
   .cd-btn {
-    flex: 1;
+    flex: 1 1 120px;
+    min-width: 0;
     padding: 0.55rem 0.9rem;
     border-radius: var(--radius-sm);
     font-family: inherit;

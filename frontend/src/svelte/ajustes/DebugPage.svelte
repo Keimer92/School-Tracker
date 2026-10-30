@@ -883,12 +883,16 @@ void checkForUpdate();
      los ancestros con backdrop-filter lo confinan (AGENTS.md). */
   .dbg-pop {
     position: fixed; inset: 0; z-index: 10000;
-    display: flex; align-items: center; justify-content: center; padding: 1rem;
+    display: flex; align-items: center; justify-content: center;
+    padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+      max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+    overflow-y: auto; overscroll-behavior: contain;
     background: var(--modal-overlay); backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
   }
   .dbg-pop-card {
-    width: min(92vw, 340px); padding: 1.1rem; border-radius: var(--radius-lg);
+    width: min(92vw, 340px); max-height: calc(100dvh - 2rem); overflow-y: auto;
+    box-sizing: border-box; padding: 1.1rem; border-radius: var(--radius-lg);
     background: var(--bg-elevated);
     backdrop-filter: var(--blur);
     -webkit-backdrop-filter: var(--blur);

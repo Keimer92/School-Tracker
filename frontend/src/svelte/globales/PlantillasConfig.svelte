@@ -1045,12 +1045,16 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 1rem;
+    padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+      max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+    overflow-y: auto;
+    overscroll-behavior: contain;
     background: var(--modal-overlay);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
   }
   .modal-capa {
+    box-sizing: border-box;
     background: var(--bg-elevated);
     backdrop-filter: saturate(180%) blur(24px);
     -webkit-backdrop-filter: saturate(180%) blur(24px);
@@ -1058,7 +1062,7 @@
     border-radius: var(--radius-lg);
     padding: 1.1rem 1.3rem 1.3rem;
     width: min(1050px, 97vw);
-    max-height: 92vh;
+    max-height: calc(100dvh - 2rem);
     overflow-y: auto;
     box-shadow: var(--shadow-lg);
     color: var(--text-primary);

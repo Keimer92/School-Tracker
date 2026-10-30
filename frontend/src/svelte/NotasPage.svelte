@@ -3390,7 +3390,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     use:portalToBody
     role="menu"
     aria-label={t('rep.copiar.menu')}
-    style="position:fixed; z-index:99995; left:{clipboardPos.x}px; top:{clipboardPos.y}px; bottom:{clipboardPos.abajo}; min-width:240px; background:var(--bg-elevated); backdrop-filter:blur(24px); -webkit-backdrop-filter:blur(24px); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow-lg); padding:0.4rem; box-sizing:border-box; overflow:hidden; animation:fadeIn 0.15s ease-out"
+    style="position:fixed; z-index:99995; left:{clipboardPos.x}px; top:{clipboardPos.y}px; bottom:{clipboardPos.abajo}; min-width:240px; max-height:calc(100dvh - 16px); background:var(--bg-elevated); backdrop-filter:blur(24px); -webkit-backdrop-filter:blur(24px); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow-lg); padding:0.4rem; box-sizing:border-box; overflow-y:auto; overscroll-behavior:contain; animation:fadeIn 0.15s ease-out"
   >
     <button role="menuitem" onclick={copyFullTable}
       style="display:flex;align-items:center;gap:8px;width:100%;padding:0.65rem 0.75rem;font-size:0.8rem;background:transparent;color:var(--text-primary);border:none;border-radius:var(--radius-sm);cursor:pointer;transition:all 0.15s ease;white-space:nowrap;text-align:left"
@@ -4317,7 +4317,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     {#if isMobile && showStudentList}
       <div style="position: fixed; inset: 0; z-index: 200000; display: flex; align-items: flex-end; justify-content: center;">
         <div onclick={() => showStudentList = false} style="position: absolute; inset: 0; background: var(--modal-overlay); backdrop-filter: blur(4px);"></div>
-        <div style="position: relative; background: var(--bg-elevated); border: 1px solid var(--border); border-bottom: none; border-radius:var(--radius-lg) var(--radius-lg) 0 0; width: 100%; max-height: 70vh; display: flex; flex-direction: column; box-shadow:var(--shadow-lg);">
+        <div style="position: relative; background: var(--bg-elevated); border: 1px solid var(--border); border-bottom: none; border-radius:var(--radius-lg) var(--radius-lg) 0 0; width: 100%; max-height: 78dvh; display: flex; flex-direction: column; box-shadow:var(--shadow-lg);">
           <div style="padding: 1rem 1rem 0.5rem; border-bottom: 1px solid var(--border-light); display: flex; justify-content: space-between; align-items: center; flex-shrink: 0;">
             <div>
               <div style="color: var(--text-primary); font-weight: bold; font-size: 1rem;">{t('notas.estudiantes')}</div>
@@ -4325,7 +4325,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
             </div>
             <button class="btn-mac btn-ghost" onclick={() => showStudentList = false} aria-label={t('comun.cerrar')} title={t('comun.cerrar')} style="padding:0.3rem 0.5rem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></button>
           </div>
-          <div style="flex: 1; overflow: auto; padding: 0.3rem 0; -webkit-overflow-scrolling: touch;">
+          <div style="flex: 1; overflow: auto; padding: 0.3rem 0 calc(0.3rem + env(safe-area-inset-bottom)); -webkit-overflow-scrolling: touch;">
             {#each filteredNotas as est, idx}
               {@const isCurrent = idx === currentStudentIdx}
               {@const rawFinal = activeIndicadores.reduce((sum, ind) => sum + ind.criterios.reduce((s, c) => {
@@ -4612,7 +4612,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         bind:this={popAccionesPanelEl}
         use:portalToBody
         role="menu"
-        style="position: fixed; z-index: 99995; left: {popAcciones.x}px; top: {popAcciones.y}px; width: 242px; background: var(--bg-elevated); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow-lg); padding: 0.4rem; box-sizing: border-box; display: flex; flex-direction: column; gap: 3px;">
+        style="position: fixed; z-index: 99995; left: {popAcciones.x}px; top: {popAcciones.y}px; width: 242px; max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; background: var(--bg-elevated); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow-lg); padding: 0.4rem; box-sizing: border-box; display: flex; flex-direction: column; gap: 3px;">
 
         <button
           role="menuitem" disabled={indicadores.length === 0}
@@ -4669,7 +4669,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         bind:this={popoverPanelEl}
         use:portalToBody
         role="dialog" aria-label={t('notas.popover.opciones')}
-        style="position: fixed; z-index: 99995; left: {Math.max(8, Math.min(popover.x, (typeof window !== 'undefined' ? window.innerWidth : 1920) - Math.max(228, popover.ancho + 12)))}px; top: {popover.y}px; min-width: 220px; max-width: 280px; background: var(--bg-elevated); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow-lg); padding: 0.45rem; box-sizing: border-box;">
+        style="position: fixed; z-index: 99995; left: {Math.max(8, Math.min(popover.x, (typeof window !== 'undefined' ? window.innerWidth : 1920) - Math.max(228, popover.ancho + 12)))}px; top: {popover.y}px; min-width: 220px; max-width: 280px; max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; background: var(--bg-elevated); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow-lg); padding: 0.45rem; box-sizing: border-box;">
         {#if popover.tipo === 'indicador' && indPop && popover.modo === 'elegir'}
           <div style="padding: 0.35rem 0.5rem 0.45rem; border-bottom: 1px solid var(--border); margin-bottom: 0.3rem;">
             <div style="font-size: 0.78rem; font-weight: 700; color: var(--text-primary);">{t('notas.elegir.lleno', { n: MAX_INDICADORES_ACTIVOS })}</div>
@@ -4778,9 +4778,9 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 
     <!-- Distribuir Modal -->
     {#if showDistribuirModal}
-      <div class="distribuir-wrap" use:portalToBody style="position: fixed; inset: 0; z-index: 200000; display: flex; align-items: center; justify-content: center; padding: calc(env(safe-area-inset-top, 0px) + 60px) 1rem 1rem;">
+      <div class="distribuir-wrap" use:portalToBody style="position: fixed; inset: 0; z-index: 200000; display: flex; align-items: center; justify-content: center; overflow-y: auto; overscroll-behavior: contain; padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));">
         <div onclick={() => showDistribuirModal = false} style="position: absolute; inset: 0; background: var(--modal-overlay); backdrop-filter: blur(4px);"></div>
-        <div class="distribuir-modal" style="position: relative; background: var(--bg-elevated); border: 1px solid color-mix(in srgb, var(--primary-color) 25%, transparent); border-radius:var(--radius-lg); padding: 0.75rem; width: min(1240px, 98vw); max-height: 94vh; display: flex; flex-direction: column; box-shadow: 0 25px 60px -12px var(--modal-overlay);">
+        <div class="distribuir-modal" style="position: relative; background: var(--bg-elevated); border: 1px solid color-mix(in srgb, var(--primary-color) 25%, transparent); border-radius:var(--radius-lg); padding: 0.75rem; width: min(1240px, 100%); max-height: calc(100dvh - 2rem); display: flex; flex-direction: column; box-shadow: 0 25px 60px -12px var(--modal-overlay);">
           <div style="display: flex; align-items: flex-start; gap: 0.75rem; margin-bottom: 0.5rem;">
             <div style="width: 44px; height: 44px; border-radius:var(--radius); background: color-mix(in srgb, var(--primary-color) 12%, transparent); border: 1px solid color-mix(in srgb, var(--primary-color) 20%, transparent); display: flex; align-items: center; justify-content: center; flex-shrink: 0;color:var(--primary-color);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="22" height="22" aria-hidden="true"><path d="M11 3.5 12.6 8 17 9.5 12.6 11 11 15.5 9.4 11 5 9.5 9.4 8z"/><path d="M18 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg></div>
             <div style="min-width: 0;">
@@ -4954,7 +4954,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
               </tbody>
             </table>
           </div>
-          <div style="display: flex; gap: 0.75rem; justify-content: flex-end; margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--border-light);">
+          <div class="distribuir-actions" style="display: flex; gap: 0.75rem; justify-content: flex-end; flex-wrap: wrap; margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--border-light);">
             <button onclick={() => showDistribuirModal = false}
               style="padding: 0.5rem 1rem; border-radius:var(--radius-sm); background: transparent; border: 1px solid var(--border); color: var(--text-secondary); font-weight: 600; font-size: 0.82rem; cursor: pointer;">{t('comun.cancelar')}</button>
             <button onclick={distribuirNotas}
@@ -4968,10 +4968,10 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 
     <!-- Instrumentos de evaluación -->
     {#if showInstrumentosModal}
-      <div use:portalToBody style="position: fixed; inset: 0; z-index: 200000; display: flex; align-items: center; justify-content: center; padding: calc(env(safe-area-inset-top, 0px) + 60px) 1rem 1rem;">
+      <div class="inst-wrap" use:portalToBody style="position: fixed; inset: 0; z-index: 200000; display: flex; align-items: center; justify-content: center; overflow-y: auto; overscroll-behavior: contain; padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));">
         <div onclick={() => showInstrumentosModal = false} style="position: absolute; inset: 0; background: var(--modal-overlay); backdrop-filter: blur(4px);"></div>
-        <div style="position: relative; background: var(--bg-elevated); border: 1px solid color-mix(in srgb, var(--info) 25%, transparent); border-radius:var(--radius-lg); width: min(1240px, 98vw); max-height: 88vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 60px -12px var(--modal-overlay);">
-          <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; padding: 1.1rem 1.75rem; border-bottom: 1px solid var(--border); flex-shrink: 0;">
+        <div class="inst-modal" style="position: relative; background: var(--bg-elevated); border: 1px solid color-mix(in srgb, var(--info) 25%, transparent); border-radius:var(--radius-lg); width: min(1240px, 100%); max-height: calc(100dvh - 2rem); display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 60px -12px var(--modal-overlay);">
+          <div class="inst-head" style="display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; padding: 1.1rem 1.75rem; border-bottom: 1px solid var(--border); flex-shrink: 0;">
             <div style="min-width: 0;">
               <h3 style="margin: 0; color: var(--text-primary); font-size: 1.15rem; font-weight: 700;">{t('notas.inst.titulo')}</h3>
               {#if contextoChips.some(c => c.label)}
@@ -4989,7 +4989,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
             <button class="btn-mac btn-ghost" onclick={() => showInstrumentosModal = false} aria-label={t('comun.cerrar')} title={t('comun.cerrar')} style="padding:0.2rem 0.4rem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></button>
           </div>
 
-          <div style="display: flex; gap: 0.5rem; padding: 1rem 1.75rem 0; flex-shrink: 0;">
+          <div class="inst-actions" style="display: flex; gap: 0.5rem; padding: 1rem 1.75rem 0; flex-shrink: 0;">
             <button onclick={generarTodosInstrumentos} disabled={generatingPdf}
               style="flex: 1; padding: 0.55rem; border-radius:var(--radius-sm); border: none; background:var(--info); color: #fff; font-weight: 700; font-size: 0.8rem; cursor: pointer; opacity: {generatingPdf ? 0.6 : 1};">
               {generatingPdf ? t('notas.inst.generando') : t('notas.inst.generarTodos')}
@@ -5000,7 +5000,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
             </button>
           </div>
 
-          <div style="flex: 1; overflow-y: auto; padding: 0 1.75rem 1.75rem; min-height: 0;">
+          <div class="inst-body" style="flex: 1; overflow-y: auto; padding: 0 1.75rem 1.75rem; min-height: 0;">
           <!-- Plantillas del CONSTRUCTOR (BD): la elección es POR INDICADOR y
                se guarda en la BD (set_indicador_plantilla) para que viaje con
                el sync. Cada fila de abajo tiene su propio selector. Las
@@ -5019,7 +5019,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                 <div style="color: {ind.activo ? 'var(--text-primary)' : 'var(--text-secondary)'}; font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{ind.descripcion || t('notas.sinDescripcionPar')}{#if !ind.activo}<span style="font-size: 0.62rem; color: var(--text-muted);">{' '}{t('notas.noSumaTotal')}</span>{/if}</div>
                 <div style="color: var(--text-muted); font-size: 0.65rem;">{t('notas.criteriosCount', { n: ind.criterios.length })}</div>
               </div>
-              <div style="max-width:170px; min-width:0;">
+              <div class="inst-select" style="max-width:170px; min-width:0;">
                 <SelectMac
                   label=""
                   value={String(ind.plantillaId ?? '')}
@@ -5050,9 +5050,9 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 
     <!-- Delete Modal -->
     {#if showDeleteModal}
-      <div use:portalToBody style="position: fixed; inset: 0; z-index: 200000; display: flex; align-items: center; justify-content: center; padding: calc(env(safe-area-inset-top, 0px) + 60px) 1rem 1rem;">
+      <div class="del-wrap" use:portalToBody style="position: fixed; inset: 0; z-index: 200000; display: flex; align-items: center; justify-content: center; overflow-y: auto; overscroll-behavior: contain; padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));">
         <div onclick={() => showDeleteModal = false} style="position: absolute; inset: 0; background: var(--modal-overlay); backdrop-filter: blur(4px);"></div>
-        <div style="position: relative; background: var(--bg-elevated); border: 1px solid color-mix(in srgb, var(--danger) 25%, transparent); border-radius:var(--radius-lg); padding: 2rem; max-width: 520px; width: 100%; box-shadow:var(--shadow-lg);">
+        <div class="del-modal" style="position: relative; background: var(--bg-elevated); border: 1px solid color-mix(in srgb, var(--danger) 25%, transparent); border-radius:var(--radius-lg); padding: 2rem; max-width: 520px; width: 100%; max-height: calc(100dvh - 2rem); overflow-y: auto; box-shadow:var(--shadow-lg);">
           <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.5rem;">
             <div style="width: 48px; height: 48px; border-radius:var(--radius); background: color-mix(in srgb, var(--danger) 12%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 20%, transparent); display: flex; align-items: center; justify-content: center; flex-shrink: 0;color:var(--danger);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="24" height="24" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6.5 7l1 13h9l1-13"/><path d="M10.5 11v6M13.5 11v6"/></svg></div>
             <div>
@@ -5451,5 +5451,39 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     }
     .notas-rail-acciones .rail-btn.icono{
       flex:0 0 34px;
+    }
+
+    /* ── Modales grandes en pantallas pequeñas ─────────────────────────
+       Distribuir, instrumentos y eliminar se portalizan a <body>: en un
+       teléfono el padding se reduce, la tarjeta nunca supera el viewport
+       (dvh + safe areas) y las filas de acciones se envuelven en vez de
+       comprimir el contenido. */
+    @media (max-width: 700px) {
+      .distribuir-wrap,
+      .inst-wrap,
+      .del-wrap {
+        padding: max(0.5rem, env(safe-area-inset-top)) 0.5rem
+          max(0.5rem, env(safe-area-inset-bottom)) !important;
+        align-items: flex-start !important;
+      }
+      .distribuir-modal,
+      .inst-modal,
+      .del-modal {
+        max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 1rem) !important;
+        margin-block: auto;
+      }
+      .distribuir-modal { padding: 0.6rem !important; }
+      .inst-head { padding: 0.85rem 0.85rem 0.75rem !important; }
+      .inst-actions { padding: 0.8rem 0.85rem 0 !important; flex-wrap: wrap !important; }
+      .inst-actions > button { flex: 1 1 140px !important; }
+      .inst-body { padding: 0 0.85rem 1rem !important; }
+      .del-modal { padding: 1.1rem !important; }
+    }
+
+    @media (max-width: 460px) {
+      .distribuir-modal { padding: 0.5rem !important; }
+      .distribuir-actions > button { flex: 1 1 120px; }
+      .tabla-distribuir .col-idx { display: none; }
+      .inst-select { max-width: 100% !important; flex: 1 1 100%; }
     }
   </style>

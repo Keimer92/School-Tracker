@@ -815,9 +815,21 @@
 
   .adm-confirm-acciones {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
     gap: 0.5rem;
     margin-top: 0.25rem;
+  }
+
+  .adm-confirm-acciones > button {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  @media (max-width: 420px) {
+    .adm-confirm-acciones > button {
+      flex: 1 1 120px;
+    }
   }
 
   /* ── Sin autorización (deep-link a la sección sin rol admin) ── */

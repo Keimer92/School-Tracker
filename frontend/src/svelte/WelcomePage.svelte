@@ -2216,7 +2216,7 @@
     border: 1px solid var(--border); border-radius: var(--radius-lg);
     box-shadow: var(--shadow-lg);
     overflow: hidden;
-    max-height: 90vh;
+    max-height: 90dvh;
   }
   .loading-modal > * { max-width: 100%; box-sizing: border-box; }
   .welcome-loading-bar { width: 100%; max-width: 320px; height: 4px; background: var(--bg-tertiary); border-radius: 2px; overflow: hidden; }

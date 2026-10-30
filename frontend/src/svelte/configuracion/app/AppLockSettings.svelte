@@ -230,7 +230,7 @@
   .lock-dialog {
     display: flex;
     width: min(360px, 92vw);
-    max-height: 85vh;
+    max-height: 85dvh;
     flex-direction: column;
     gap: 0.75rem;
     overflow-y: auto;
