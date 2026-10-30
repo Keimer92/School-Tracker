@@ -81,12 +81,12 @@
   .settings-card-body { min-width: 0; margin-top: 0.9rem; }
 
   /*
-   * Solid variant: a constant alpha (not derived from --ui-alpha) so the
+   * Solid variant: a fully opaque surface (not derived from --ui-solid) so the
    * controls that lower every other surface never wash themselves out. The
    * slightly stronger border keeps the card visually distinct while opaque.
    */
   .settings-card.settings-card-solid {
-    background: color-mix(in srgb, var(--bg-secondary) 94%, transparent);
+    background: var(--bg-secondary);
     border-color: var(--border-hover);
   }
 

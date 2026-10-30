@@ -1125,7 +1125,7 @@ to print. It is saved in Documents/SchoolTrackerPro/Instruments.`,
   'transparency.transparent': 'Transparent',
   'transparency.solid': 'Solid',
   'transparency.hint':
-    'At 100% the interface looks as it always did. Lower the value to reveal more of what sits behind each surface.',
+    'At 100% every panel is fully solid. Lower the value to let more of the background show through.',
   'transparency.preview': 'Live preview',
   'ajustes.config.titulo': 'Settings',
   'ajustes.config.personalizacion': 'Grade table customization',

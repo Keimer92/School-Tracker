@@ -1122,7 +1122,7 @@ imprimir. Se guarda en Documentos/SchoolTrackerPro/Instrumentos.`,
   'transparency.transparent': 'Transparente',
   'transparency.solid': 'Sólido',
   'transparency.hint':
-    'Al 100 % la interfaz se ve como siempre. Baja el valor para dejar ver más el fondo detrás de cada superficie.',
+    'Al 100 % cada panel es completamente sólido. Baja el valor para dejar ver más el fondo a través de las superficies.',
   'transparency.preview': 'Vista previa en vivo',
   'ajustes.config.titulo': 'Configuración',
   'ajustes.config.personalizacion': 'Personalización de Tabla de Notas',

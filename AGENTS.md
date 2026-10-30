@@ -292,17 +292,22 @@ Reglas:
   queries: every toolbar component reads these tokens with a fallback. Never
   add fixed-width spacers inside toolbar action groups (they overflow the
   hidden row at small widths).
-- **Global surface opacity**: every see-through surface token in
-  `styles/variables.css` derives its alpha from `--ui-alpha`
-  (`rgba(r, g, b, calc(<design alpha> * var(--ui-alpha)))`), which
-  `applyUiOpacity()` (from `lib/theme.ts`) sets from 0.35 to 1.00. The slider
-  lives in Settings → General (`AppTransparency.svelte`), shows a live preview
-  built from the same tokens, and is saved as `uiOpacity` (0–100, default 100)
-  in `appSettings`. New translucent surfaces must use this token pattern instead
-  of a fixed alpha, or the global slider will not reach them. The one deliberate
-  exception is the transparency card itself (`SettingsCard` with `solid`), which
-  uses a fixed 94% `--bg-secondary` base so its controls stay readable while the
-  slider lowers every other surface.
+- **Global surface solidity**: the slider in Settings → General
+  (`AppTransparency.svelte`) sets `--ui-solid` (0–1, via `applyUiOpacity()` in
+  `lib/theme.ts`) and is saved as `uiOpacity` (0–100, default 100) in
+  `appSettings`. Panel tokens in `styles/variables.css` (sidebar, cards,
+  modals/elevated, drawer, mobile header, toast) ramp their alpha from the
+  most transparent end (design alpha × 0.35) to a **fully opaque tone of the
+  same color** (`rgba(r, g, b, calc(<min> + (1 - <min>) * var(--ui-solid)))`,
+  where the RGB is the design tint composited over the page background). At
+  100 the interface is completely solid; lowering it lets the background show
+  through. Tint-only layers (hover, active, `bg-tertiary`, `input-bg`) keep
+  multiplying their design alpha by `--ui-alpha`, derived in CSS as
+  `0.35 + 0.65 * var(--ui-solid)`, so they never hide their parent surface.
+  New translucent surfaces must use these tokens instead of a fixed alpha, or
+  the global slider will not reach them. The one deliberate exception is the
+  transparency card itself (`SettingsCard` with `solid`), which uses an
+  opaque `--bg-secondary` so its controls stay readable at any slider value.
 - **Sidebar Settings submenu**: on desktop the Settings accordion always unfolds
   as a side submenu to the right of the sidebar (never under the button), clamped
   vertically to the window; picking any section closes it immediately (no pinned

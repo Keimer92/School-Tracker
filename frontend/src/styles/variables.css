@@ -2,12 +2,15 @@
    VARIABLES — Tokens de diseño (dark y light theme)
    ========================================================================== */
 
-/* Global surface opacity multiplier (0.35–1.00), set from Settings → General.
-   Every see-through surface multiplies its design alpha by this value, so one
-   slider controls the sidebar, cards, buttons, inputs, toasts and modals.
-   1 = the original design; lower values make the surfaces more transparent. */
+/* Global surface solidity (0–1), set from Settings → General.
+   Panels that show what sits behind them (sidebar, cards, modals, toasts…)
+   ramp their alpha from the most transparent end (design alpha × 0.35) to an
+   opaque tone of the same color: 1 = completely solid, 0 = fully see-through.
+   Tint-only layers (hover, active, buttons, inputs) keep multiplying their
+   design alpha by --ui-alpha, which follows the same slider. */
 :root {
-  --ui-alpha: 1;
+  --ui-solid: 1;
+  --ui-alpha: calc(0.35 + 0.65 * var(--ui-solid));
 }
 
 /* ============= Tema Oscuro (default) ============= */
@@ -23,7 +26,7 @@
   --bg-primary: #1c1c1e;
   --bg-secondary: #2c2c2e;
   --bg-tertiary: rgba(255, 255, 255, calc(0.08 * var(--ui-alpha)));
-  --bg-elevated: rgba(38, 38, 40, calc(0.95 * var(--ui-alpha)));
+  --bg-elevated: rgba(38, 38, 40, calc(0.3325 + 0.6675 * var(--ui-solid)));
   --bg-hover: rgba(255, 255, 255, calc(0.06 * var(--ui-alpha)));
   --bg-active: rgba(255, 255, 255, calc(0.1 * var(--ui-alpha)));
 
@@ -37,13 +40,13 @@
   --border-hover: rgba(255, 255, 255, 0.22);
 
   /* Barra lateral translúcida (vibrancy) */
-  --sidebar-bg: rgba(44, 44, 46, calc(0.60 * var(--ui-alpha)));
+  --sidebar-bg: rgba(38, 38, 40, calc(0.21 + 0.79 * var(--ui-solid)));
   --body-bg: #1c1c1e;
-  --mobile-header-bg: rgba(38, 38, 40, calc(0.78 * var(--ui-alpha)));
-  --drawer-bg: rgba(38, 38, 40, calc(0.92 * var(--ui-alpha)));
+  --mobile-header-bg: rgba(36, 36, 38, calc(0.273 + 0.727 * var(--ui-solid)));
+  --drawer-bg: rgba(37, 37, 39, calc(0.322 + 0.678 * var(--ui-solid)));
 
   /* Tarjetas de cristal */
-  --card-bg: rgba(255, 255, 255, calc(0.06 * var(--ui-alpha)));
+  --card-bg: rgba(42, 42, 44, calc(0.021 + 0.979 * var(--ui-solid)));
   --card-border: rgba(255, 255, 255, 0.09);
   --card-hover-border: rgba(10, 132, 255, 0.55);
 
@@ -52,7 +55,7 @@
   --input-border: rgba(255, 255, 255, 0.12);
   --input-focus-border: #0a84ff;
 
-  --toast-bg: rgba(58, 58, 60, calc(0.94 * var(--ui-alpha)));
+  --toast-bg: rgba(56, 56, 58, calc(0.329 + 0.671 * var(--ui-solid)));
   --modal-overlay: rgba(0, 0, 0, calc(0.55 * var(--ui-alpha)));
   --scrollbar-thumb: rgba(255, 255, 255, 0.22);
 
@@ -89,7 +92,7 @@
   --bg-primary: #f2f2f5;
   --bg-secondary: #ffffff;
   --bg-tertiary: rgba(0, 0, 0, calc(0.05 * var(--ui-alpha)));
-  --bg-elevated: rgba(252, 252, 253, calc(0.97 * var(--ui-alpha)));
+  --bg-elevated: rgba(252, 252, 253, calc(0.3395 + 0.6605 * var(--ui-solid)));
   --bg-hover: rgba(0, 0, 0, calc(0.04 * var(--ui-alpha)));
   --bg-active: rgba(0, 0, 0, calc(0.08 * var(--ui-alpha)));
 
@@ -102,12 +105,12 @@
   --border-light: rgba(0, 0, 0, 0.06);
   --border-hover: rgba(0, 0, 0, 0.2);
 
-  --sidebar-bg: rgba(255, 255, 255, calc(0.72 * var(--ui-alpha)));
+  --sidebar-bg: rgba(251, 251, 252, calc(0.252 + 0.748 * var(--ui-solid)));
   --body-bg: #f2f2f5;
-  --mobile-header-bg: rgba(250, 250, 252, calc(0.82 * var(--ui-alpha)));
-  --drawer-bg: rgba(250, 250, 252, calc(0.94 * var(--ui-alpha)));
+  --mobile-header-bg: rgba(249, 249, 251, calc(0.287 + 0.713 * var(--ui-solid)));
+  --drawer-bg: rgba(250, 250, 252, calc(0.329 + 0.671 * var(--ui-solid)));
 
-  --card-bg: rgba(255, 255, 255, calc(0.76 * var(--ui-alpha)));
+  --card-bg: rgba(252, 252, 253, calc(0.266 + 0.734 * var(--ui-solid)));
   --card-border: rgba(0, 0, 0, 0.08);
   --card-hover-border: rgba(0, 122, 255, 0.5);
 
@@ -115,7 +118,7 @@
   --input-border: rgba(0, 0, 0, 0.12);
   --input-focus-border: #007aff;
 
-  --toast-bg: rgba(255, 255, 255, calc(0.94 * var(--ui-alpha)));
+  --toast-bg: rgba(254, 254, 254, calc(0.329 + 0.671 * var(--ui-solid)));
   --modal-overlay: rgba(0, 0, 0, calc(0.38 * var(--ui-alpha)));
   --scrollbar-thumb: rgba(0, 0, 0, 0.22);
 

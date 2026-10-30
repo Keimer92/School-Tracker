@@ -251,7 +251,13 @@
     overflow: hidden;
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
-    background: color-mix(in srgb, var(--bg-primary) 40%, transparent);
+    /* The simulated window itself follows the slider: at 100% it hides the
+       wallpaper completely, exactly like the real panels. */
+    background: color-mix(
+      in srgb,
+      var(--bg-primary) calc(40% + 60% * var(--ui-solid)),
+      transparent
+    );
     box-shadow: var(--shadow);
   }
 
