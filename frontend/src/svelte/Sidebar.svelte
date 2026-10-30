@@ -55,6 +55,64 @@
   let ajustesAbierto = $state(false);
   let ajustesFijado = $state(false);
 
+  // The settings list is an absolute popover under the button, so a fixed
+  // 60vh cap can push its last entries below the window on short desktop
+  // screens. These refs let us measure the real room around the button:
+  // open below, flip above when that side is roomier, and, when neither side
+  // fits the whole list on desktop, open as a side submenu clamped vertically
+  // to the window so every section stays visible.
+  let botonAjustesEl: HTMLButtonElement | null = $state(null);
+  let listaAjustesEl: HTMLDivElement | null = $state(null);
+  let listaModo = $state<"abajo" | "arriba" | "lateral">("abajo");
+  let listaTop = $state<number | null>(null);
+  let listaMaxAlto = $state<number | null>(null);
+
+  function ajustarListaAjustes() {
+    if (!botonAjustesEl || !listaAjustesEl) return;
+    const wrap = botonAjustesEl.parentElement;
+    if (!wrap) return;
+    const rect = botonAjustesEl.getBoundingClientRect();
+    const wrapRect = wrap.getBoundingClientRect();
+    const margen = 10;
+    const alto = listaAjustesEl.scrollHeight + 2;
+    const espacioAbajo = window.innerHeight - rect.bottom - margen;
+    const espacioArriba = rect.top - margen;
+    const cabeEnPantalla = alto <= window.innerHeight - margen * 2;
+
+    if (alto <= espacioAbajo || alto <= espacioArriba) {
+      listaModo = alto <= espacioAbajo ? "abajo" : "arriba";
+      listaMaxAlto = alto;
+      listaTop = null;
+      return;
+    }
+
+    if (!isMobile && cabeEnPantalla) {
+      listaModo = "lateral";
+      listaMaxAlto = alto;
+      const topViewport = Math.min(Math.max(margen, rect.top), window.innerHeight - alto - margen);
+      listaTop = Math.round(topViewport - wrapRect.top);
+      return;
+    }
+
+    // Very short windows: keep the popover on screen and let it scroll.
+    const arriba = espacioArriba > espacioAbajo;
+    listaModo = arriba ? "arriba" : "abajo";
+    listaMaxAlto = Math.max(150, Math.floor(arriba ? espacioArriba : espacioAbajo));
+    listaTop = null;
+  }
+
+  $effect(() => {
+    if (ajustesAbierto || ajustesFijado) tick().then(ajustarListaAjustes);
+  });
+
+  onMount(() => {
+    const alRedimensionar = () => {
+      if (ajustesAbierto || ajustesFijado) ajustarListaAjustes();
+    };
+    window.addEventListener("resize", alRedimensionar);
+    return () => window.removeEventListener("resize", alRedimensionar);
+  });
+
   // Retardo de cierre del popover de Configuración (hover-out delay): permite
   // atravesar el gap entre el botón y la lista sin que se cierre.
   let cierreAjustesTimer: ReturnType<typeof setTimeout> | null = null;
@@ -241,6 +299,7 @@
       onmouseleave={() => { if (PUEDE_HOVER) programarCierreAjustes(); }}
     >
       <button
+        bind:this={botonAjustesEl}
         class="sidebar-button {activeTab === 'ajustes' ? 'active' : ''}"
         class:acc-abierto={ajustesAbierto || ajustesFijado}
         class:acc-sel={!!ultimaSeccionSeleccionada}
@@ -268,7 +327,16 @@
       </button>
 
       {#if ajustesAbierto || ajustesFijado}
-        <div class="acc-lista" onmouseenter={cancelarCierreAjustes} onmouseleave={programarCierreAjustes}>
+        <div
+          bind:this={listaAjustesEl}
+          class="acc-lista"
+          class:acc-lista-arriba={listaModo === "arriba"}
+          class:acc-lista-lateral={listaModo === "lateral"}
+          style:max-height={listaMaxAlto ? `${listaMaxAlto}px` : null}
+          style:top={listaModo === "lateral" && listaTop !== null ? `${listaTop}px` : null}
+          onmouseenter={cancelarCierreAjustes}
+          onmouseleave={programarCierreAjustes}
+        >
           {#each SECCIONES_AJUSTES as grupo (grupo.grupo)}
             <div class="acc-grupo">{grupo.grupo}</div>
             {#each grupo.items as s (s.id)}
@@ -493,6 +561,7 @@
     min-width: 210px;
     max-height: 60vh;
     overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 6px;
     background: var(--bg-elevated);
     backdrop-filter: var(--blur);
@@ -508,6 +577,30 @@
   @keyframes acc-aparece {
     from { opacity: 0; transform: translateY(-4px); }
     to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Opens upward when the button sits low in a short window. */
+  .acc-lista.acc-lista-arriba {
+    top: auto;
+    bottom: calc(100% + 4px);
+    animation-name: acc-aparece-arriba;
+  }
+  @keyframes acc-aparece-arriba {
+    from { opacity: 0; transform: translateY(4px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Side submenu for short windows where neither side fits the whole list. */
+  .acc-lista.acc-lista-lateral {
+    left: calc(100% + 6px);
+    width: max-content;
+    min-width: 230px;
+    max-width: 280px;
+    animation-name: acc-aparece-lateral;
+  }
+  @keyframes acc-aparece-lateral {
+    from { opacity: 0; transform: translateX(-4px); }
+    to   { opacity: 1; transform: translateX(0); }
   }
 
   .acc-grupo {
