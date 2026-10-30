@@ -151,6 +151,47 @@ export const es = {
   'welcome.wizard.phColegio': 'Ej: Colegio Central',
   'welcome.wizard.phAsignatura': 'Ej: Historia (si no está en la lista)',
 
+  // ── Welcome intro (carousel) ─────────────────────────────────────────────
+  'intro.aria': 'Introducción a School Tracker',
+  'intro.skip': 'Saltar introducción',
+  'intro.prev': 'Anterior',
+  'intro.next': 'Siguiente',
+  'intro.start': 'Empezar',
+  'intro.step': 'Paso {n} de {total}',
+  'intro.dot': 'Ir al paso {n}',
+  'intro.dots': 'Pasos de la introducción',
+  'intro.replay': 'Ver la introducción',
+  'intro.slide1.title': 'Toda tu gestión escolar, en un solo lugar',
+  'intro.slide1.desc':
+    'Organiza años lectivos, colegios, grados, secciones, asignaturas y estudiantes desde un panel claro. Cada cuenta de Google conserva su propia base de datos.',
+  'intro.slide1.chip1': 'Años lectivos',
+  'intro.slide1.chip2': 'Colegios y grados',
+  'intro.slide1.chip3': 'Estudiantes',
+  'intro.slide2.title': 'Asistencia en segundos',
+  'intro.slide2.desc':
+    'Marca presentes, ausentes y justificados con un toque. Cambia entre vista diaria, semanal o mensual, y registra los días sin clases con su motivo.',
+  'intro.slide2.chip1': 'Vista diaria, semanal y mensual',
+  'intro.slide2.chip2': 'Días sin clases',
+  'intro.slide2.chip3': 'Reportes por estudiante',
+  'intro.slide3.title': 'Notas y evaluaciones a tu manera',
+  'intro.slide3.desc':
+    'Configura indicadores, criterios y cortes evaluativos. Trabaja con escalas cuantitativas o cualitativas (AA, AS, AF, AI) y deja que la app calcule los promedios.',
+  'intro.slide3.chip1': 'Indicadores y criterios',
+  'intro.slide3.chip2': 'Escala cualitativa',
+  'intro.slide3.chip3': 'Cortes evaluativos',
+  'intro.slide4.title': 'Informes listos para entregar',
+  'intro.slide4.desc':
+    'Genera boletines y reportes de asistencia en PDF o Excel, con observaciones y estadísticas por grado, sección o estudiante.',
+  'intro.slide4.chip1': 'PDF y Excel',
+  'intro.slide4.chip2': 'Informes por sección',
+  'intro.slide4.chip3': 'Estadísticas',
+  'intro.slide5.title': 'Tus datos, siempre contigo',
+  'intro.slide5.desc':
+    'Sincroniza en tiempo real entre dispositivos con Cloudflare D1 y guarda respaldos en Google Drive. Todo queda disponible cuando vuelvas a entrar.',
+  'intro.slide5.chip1': 'Cloudflare D1',
+  'intro.slide5.chip2': 'Google Drive',
+  'intro.slide5.chip3': 'Multi-dispositivo',
+
   // ── AsistenciaPage ──────────────────────────────────────────────────────
   'asis.estado.presente': 'Presente',
   'asis.estado.ausente': 'Ausente',

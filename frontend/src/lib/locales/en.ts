@@ -144,6 +144,47 @@ export const en: Record<Clave, string> = {
   'welcome.wizard.phColegio': 'E.g. Central School',
   'welcome.wizard.phAsignatura': 'E.g. History (if not in the list)',
 
+  // ── Welcome intro (carousel) ─────────────────────────────────────────────
+  'intro.aria': 'Introduction to School Tracker',
+  'intro.skip': 'Skip introduction',
+  'intro.prev': 'Back',
+  'intro.next': 'Next',
+  'intro.start': 'Get started',
+  'intro.step': 'Step {n} of {total}',
+  'intro.dot': 'Go to step {n}',
+  'intro.dots': 'Introduction steps',
+  'intro.replay': 'Watch the introduction',
+  'intro.slide1.title': 'All your school management, in one place',
+  'intro.slide1.desc':
+    'Organize school years, schools, grades, sections, subjects and students from one clear panel. Each Google account keeps its own database.',
+  'intro.slide1.chip1': 'School years',
+  'intro.slide1.chip2': 'Schools and grades',
+  'intro.slide1.chip3': 'Students',
+  'intro.slide2.title': 'Attendance in seconds',
+  'intro.slide2.desc':
+    'Mark present, absent and excused with a tap. Switch between daily, weekly or monthly views, and record no-class days with their reason.',
+  'intro.slide2.chip1': 'Daily, weekly and monthly views',
+  'intro.slide2.chip2': 'No-class days',
+  'intro.slide2.chip3': 'Per-student reports',
+  'intro.slide3.title': 'Grades and assessments your way',
+  'intro.slide3.desc':
+    'Set up indicators, criteria and evaluation terms. Work with quantitative or qualitative scales (AA, AS, AF, AI) and let the app compute the averages.',
+  'intro.slide3.chip1': 'Indicators and criteria',
+  'intro.slide3.chip2': 'Qualitative scale',
+  'intro.slide3.chip3': 'Evaluation terms',
+  'intro.slide4.title': 'Reports ready to hand in',
+  'intro.slide4.desc':
+    'Generate report cards and attendance reports in PDF or Excel, with observations and statistics by grade, section or student.',
+  'intro.slide4.chip1': 'PDF and Excel',
+  'intro.slide4.chip2': 'Reports by section',
+  'intro.slide4.chip3': 'Statistics',
+  'intro.slide5.title': 'Your data, always with you',
+  'intro.slide5.desc':
+    'Sync in real time across devices with Cloudflare D1 and keep backups in Google Drive. Everything is there when you come back.',
+  'intro.slide5.chip1': 'Cloudflare D1',
+  'intro.slide5.chip2': 'Google Drive',
+  'intro.slide5.chip3': 'Multi-device',
+
   // ── AttendancePage ───────────────────────────────────────────────────────
   'asis.estado.presente': 'Present',
   'asis.estado.ausente': 'Absent',

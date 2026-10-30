@@ -20,6 +20,7 @@
   import appIcon from "../assets/app-icon.png";
   import BrowserPicker from "./BrowserPicker.svelte";
   import LanguagePicker from "./LanguagePicker.svelte";
+  import WelcomeIntro from "./welcome/WelcomeIntro.svelte";
   import { t, getLocale } from "../lib/i18n.svelte";
   import { fmtFechaHoraNica } from "../lib/fecha";
 
@@ -29,6 +30,36 @@
 
   let view: 'landing' | 'cloud' | 'wizard' = $state('landing');
   let step = $state(1);
+
+  /*
+   * First-run product tour. The flag lives in localStorage (not in
+   * app_settings) because the database does not exist yet when this screen is
+   * shown. If storage is unavailable the tour is considered seen, so a broken
+   * storage never shows it on every boot.
+   */
+  const INTRO_SEEN_KEY = 'stp_welcome_intro_seen';
+  let introSeen = $state(readIntroSeen());
+
+  function readIntroSeen(): boolean {
+    try {
+      return localStorage.getItem(INTRO_SEEN_KEY) === '1';
+    } catch {
+      return true;
+    }
+  }
+
+  function finishIntro() {
+    introSeen = true;
+    try {
+      localStorage.setItem(INTRO_SEEN_KEY, '1');
+    } catch {
+      // Storage blocked: the tour will simply show again next boot.
+    }
+  }
+
+  function replayIntro() {
+    introSeen = false;
+  }
   let loading = $state(false);
   let loadingMessage = $state('');
   let errorMsg = $state('');
