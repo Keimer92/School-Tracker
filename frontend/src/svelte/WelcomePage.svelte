@@ -21,6 +21,9 @@
   import BrowserPicker from "./BrowserPicker.svelte";
   import LanguagePicker from "./LanguagePicker.svelte";
   import WelcomeIntro from "./welcome/WelcomeIntro.svelte";
+  import WelcomeWizard from "./welcome/WelcomeWizard.svelte";
+  import { ICONS } from "./welcome/icons";
+  import type { WizardSelections } from "./welcome/wizardCatalog";
   import { t, getLocale } from "../lib/i18n.svelte";
   import { fmtFechaHoraNica } from "../lib/fecha";
 
@@ -29,7 +32,6 @@
     || 'https://schooltracker-d1-sync.pedroluisnfc.workers.dev';
 
   let view: 'landing' | 'cloud' | 'wizard' = $state('landing');
-  let step = $state(1);
 
   /*
    * First-run product tour. The flag lives in localStorage (not in
@@ -430,165 +432,6 @@
     return n + ' B';
   }
 
-  interface GradItem { nombre: string; cualitativo: boolean; }
-  interface DiasClase { lunes: boolean; martes: boolean; miercoles: boolean; jueves: boolean; viernes: boolean; sabado: boolean; domingo: boolean; }
-  interface ColegioItem { nombre: string; tipo: 'Primaria' | 'Secundaria'; dias: DiasClase; asignaturas: string[]; }
-
-  const gradosPrimaria = ['1er grado', '2do grado', '3er grado', '4to grado', '5to grado', '6to grado'];
-  const gradosSecundaria = ['7mo grado', '8vo grado', '9no grado', '10mo grado', '11mo grado'];
-  /** Catálogo completo de grados para los toggles del wizard. */
-  const GRADOS_CATALOGO: { nombre: string; n: number; nivel: 'Primaria' | 'Secundaria' }[] = [
-    ...gradosPrimaria.map((nombre, i) => ({ nombre, n: i + 1, nivel: 'Primaria' as const })),
-    ...gradosSecundaria.map((nombre, i) => ({ nombre, n: i + 7, nivel: 'Secundaria' as const })),
-  ];
-  /** Secciones precargadas para marcar (decisión 2026-09: solo A-D). */
-  const SECCIONES_CATALOGO = ['A', 'B', 'C', 'D'];
-
-  /**
-   * Asignaturas precargadas, en los mismos dos grupos que usa el backend
-   * (`seed_default_data`): las cuantitativas con nota numérica y las
-   * cualitativas con etiqueta. Se muestran como toggles, pero el campo de texto
-   * sigue disponible para agregar materias propias del colegio.
-   */
-  const ASIGNATURAS_CATALOGO: { nombre: string; cualitativo: boolean }[] = [
-    { nombre: 'Ingles', cualitativo: false },
-    { nombre: 'Matematicas', cualitativo: false },
-    { nombre: 'Fisica', cualitativo: false },
-    { nombre: 'Biologia', cualitativo: false },
-    { nombre: 'Ciencias Naturales', cualitativo: false },
-    { nombre: 'Ciencias Sociales', cualitativo: false },
-    { nombre: 'TAC', cualitativo: true },
-    { nombre: 'AEP', cualitativo: true },
-    { nombre: 'Convivencia & Civismo', cualitativo: true },
-    { nombre: 'Creciendo en Valores', cualitativo: true },
-    { nombre: 'Derecho & Dignidad de la Mujer', cualitativo: true },
-    { nombre: 'Educación Física', cualitativo: true },
-  ];
-
-  let inputAnos = $state<string[]>([]);
-  let inputColegios = $state<ColegioItem[]>([]);
-  let inputGrados = $state<GradItem[]>([]);
-  let inputSecciones = $state<string[]>([]);
-  let inputAsignaturas = $state<GradItem[]>([]);
-  let currentInput = $state('');
-
-  /**
-   * Toggles de grados y secciones. El estado vive en arrays (NO en atributos
-   * del DOM) para que Svelte 5 lo rastree al re-renderizar.
-   */
-  let gradosMarcados = $state<string[]>([]);
-  let seccionesMarcadas = $state<string[]>([]);
-  /** Asignatura del catálogo precargado elegida como activa. */
-  let asignaturasCatalogo = $state<string[]>([]);
-  /** Materias escritas a mano que se agregan al final de la lista. */
-  let asignaturasPropias = $state<GradItem[]>([]);
-
-  function toggleGrado(nombre: string) {
-    gradosMarcados = gradosMarcados.includes(nombre)
-      ? gradosMarcados.filter(g => g !== nombre)
-      : [...gradosMarcados, nombre];
-  }
-  function toggleSeccion(nombre: string) {
-    seccionesMarcadas = seccionesMarcadas.includes(nombre)
-      ? seccionesMarcadas.filter(s => s !== nombre)
-      : [...seccionesMarcadas, nombre];
-  }
-  function toggleTodosGrados(nivel: 'Primaria' | 'Secundaria') {
-    const delNivel = GRADOS_CATALOGO.filter(g => g.nivel === nivel).map(g => g.nombre);
-    const todosPuestos = delNivel.every(g => gradosMarcados.includes(g));
-    gradosMarcados = todosPuestos
-      ? gradosMarcados.filter(g => !delNivel.includes(g))
-      : Array.from(new Set([...gradosMarcados, ...delNivel]));
-  }
-  function toggleTodasSecciones() {
-    seccionesMarcadas = seccionesMarcadas.length === SECCIONES_CATALOGO.length
-      ? []
-      : [...SECCIONES_CATALOGO];
-  }
-  function toggleAsignaturaCatalogo(nombre: string) {
-    asignaturasCatalogo = asignaturasCatalogo.includes(nombre)
-      ? asignaturasCatalogo.filter(a => a !== nombre)
-      : [...asignaturasCatalogo, nombre];
-  }
-  function toggleTodasAsignaturas(cualitativo: boolean) {
-    const delGrupo = ASIGNATURAS_CATALOGO.filter(a => a.cualitativo === cualitativo).map(a => a.nombre);
-    const todasPuestas = delGrupo.every(a => asignaturasCatalogo.includes(a));
-    asignaturasCatalogo = todasPuestas
-      ? asignaturasCatalogo.filter(a => !delGrupo.includes(a))
-      : Array.from(new Set([...asignaturasCatalogo, ...delGrupo]));
-  }
-  /** Todas las asignaturas finales: catálogo marcado + las escritas a mano. */
-  function asignaturasElegidas(): GradItem[] {
-    const delCatalogo = ASIGNATURAS_CATALOGO
-      .filter(a => asignaturasCatalogo.includes(a.nombre))
-      .map(a => ({ nombre: a.nombre, cualitativo: a.cualitativo }));
-    return [...delCatalogo, ...asignaturasPropias];
-  }
-
-  /**
-   * Tipo del colegio deducido de los grados marcados: si hay algún grado de
-   * Secundaria (7mo-11mo) el colegio es Secundaria, aunque también ofrezca
-   * primaria. Es la misma convención que usa `seed_colegio_grados` en Rust
-   * (Primaria 1-6, Secundaria 7-11).
-   */
-  const tipoDesdeGrados = $derived<'Primaria' | 'Secundaria'>(
-    gradosMarcados.some(g => gradosSecundaria.includes(g)) ? 'Secundaria' : 'Primaria'
-  );
-  const cantidadPrimaria = $derived(gradosMarcados.filter(g => gradosPrimaria.includes(g)).length);
-  const cantidadSecundaria = $derived(gradosMarcados.filter(g => gradosSecundaria.includes(g)).length);
-
-  /** Aplica los toggles a los arrays que consume el backend. */
-  function sincronizarToggles() {
-    inputGrados = gradosMarcados.map(n => ({
-      nombre: n,
-      // 1er y 2do grado son cualitativos por defecto en el modelo.
-      cualitativo: n === '1er grado' || n === '2do grado',
-    }));
-    inputSecciones = [...seccionesMarcadas];
-    inputAsignaturas = asignaturasElegidas();
-  }
-
-  // `steps` y `resumen` usan `t()`, así que van en `$derived`: con un `const`
-  // se calcularían al importar el módulo y no cambiarían con el idioma.
-  const steps = $derived([
-    { title: t('welcome.wizard.stepAnios'), icon: 'calendar', key: 'anos' },
-    { title: t('welcome.wizard.stepAsignaturas'), icon: 'book', key: 'asignaturas' },
-    { title: t('welcome.wizard.stepGrados'), icon: 'chart', key: 'grados' },
-    { title: t('welcome.wizard.stepSecciones'), icon: 'users', key: 'secciones' },
-    { title: t('welcome.wizard.stepColegios'), icon: 'school', key: 'colegios' },
-    { title: t('welcome.wizard.stepResumen'), icon: 'check', key: 'resumen' },
-  ] as const);
-
-  /**
-   * Iconos SVG inline (nada de emoji).
-   *
-   * Cada entrada es el CONTENIDO interno de un `<svg viewBox="0 0 24 24">` de
-   * trazo: `fill="none"`, `stroke="currentColor"` y `stroke-width="1.7"`, como
-   * manda el design system. Se guardan como strings para poder inyectarlos con
-   * `{@html}` desde cualquier `{@each}` sin duplicar markup.
-   */
-  const ICONS: Record<string, string> = {
-    cloud: '<path d="M6.8 18.5a4.4 4.4 0 0 1-.4-8.8 5.9 5.9 0 0 1 11.4 1.2A3.8 3.8 0 0 1 17.4 18.5Z"/>',
-    download: '<path d="M12 3.5v11.5"/><path d="M7.5 10.5 12 15l4.5-4.5"/><path d="M4 16.5v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
-    sparkle: '<path d="M11 4.2 12.6 8 16.4 9.6 12.6 11.2 11 15l-1.6-3.8L5.6 9.6 9.4 8Z"/><path d="M17.6 14.4l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8Z"/>',
-    key: '<circle cx="8" cy="12" r="3.6"/><path d="M11.6 12H21"/><path d="M18 12v3"/><path d="M15 12v2.2"/>',
-    chevronRight: '<path d="m9.5 5 7 7-7 7"/>',
-    chevronLeft: '<path d="m14.5 5-7 7 7 7"/>',
-    calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M3.5 10.5h17"/>',
-    book: '<path d="M12 6.6S10.2 4.6 4 4.6v13.8c6.2 0 8 2 8 2s1.8-2 8-2V4.6c-6.2 0-8 2-8 2Z"/><path d="M12 6.6v13.8"/>',
-    chart: '<path d="M4 20h16"/><path d="M7.5 20v-6"/><path d="M12 20V7"/><path d="M16.5 20v-9"/>',
-    users: '<path d="M15.5 19.5V18a4 4 0 0 0-4-4h-3a4 4 0 0 0-4 4v1.5"/><circle cx="10" cy="7" r="3.4"/><path d="M16.5 5.2a3.4 3.4 0 0 1 0 6.6"/><path d="M20.5 19.5V18a4 4 0 0 0-2.6-3.7"/>',
-    school: '<path d="M3 20.5h18"/><path d="M5.5 20.5V9.5L12 4.5l6.5 5v11"/><path d="M10 20.5v-5.5h4v5.5"/>',
-    check: '<path d="m5 12.6 4.6 4.6L19 7.5"/>',
-    warning: '<path d="M12 4.2 2.9 19.5h18.2Z"/><path d="M12 10v4.4"/><path d="M12 17.2h.01"/>',
-    refresh: '<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 3.5v4.2h-4.2"/>',
-    settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.6"/><path d="M12 18.6v2.6"/><path d="M2.8 12h2.6"/><path d="M18.6 12h2.6"/><path d="m5.5 5.5 1.9 1.9"/><path d="m16.6 16.6 1.9 1.9"/><path d="m18.5 5.5-1.9 1.9"/><path d="M7.4 16.6l-1.9 1.9"/>',
-    broom: '<path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="m6.5 7 1 12.5h9L17.5 7"/><path d="M10 11v5"/><path d="M14 11v5"/>',
-    pencil: '<path d="M4 20h4L19.2 8.8a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="m14.5 6.5 3 3"/>',
-    globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.4 2.4 3.7 5.3 3.7 8.5s-1.3 6.1-3.7 8.5c-2.4-2.4-3.7-5.3-3.7-8.5S9.6 5.9 12 3.5Z"/>',
-    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3 1.8"/>',
-  };
-
   function cancelAuth() {
     setBackAuthInProgress(false);
     bridge.invoke("gd_cancel_oauth").catch(() => {});
@@ -676,10 +519,8 @@
 
   function goToWizard() {
     view = 'wizard';
-    step = 1;
     errorMsg = '';
     errorMsgTecnico = '';
-    currentInput = '';
   }
 
   /**
@@ -1356,196 +1197,40 @@
     console.log('[Wizard] cuenta desvinculada: base limpia, sin nube');
   }
 
-  async function handleWizardComplete() {
-    sincronizarToggles();
-    if (inputAnos.length === 0 || inputColegios.length === 0 || inputGrados.length === 0 ||
-        inputSecciones.length === 0 || inputAsignaturas.length === 0) {
-      errorMsg = t('welcome.wizard.minimoElementos');
+  /**
+   * Persists the wizard selections and enters the app.
+   *
+   * The wizard validates every step on its own; the checks below are repeated
+   * because a school with no grades or subjects would be created without its
+   * `colegio_grado` / `colegio_asignatura` rows.
+   */
+  async function handleWizardComplete(selections: WizardSelections) {
+    const missing =
+      selections.anos.length === 0 ? t('welcome.wizard.validAnos')
+      : selections.asignaturas.length === 0 ? t('welcome.wizard.validAsignaturasCatalogo')
+      : selections.secciones.length === 0 ? t('welcome.wizard.validSecciones')
+      : selections.colegios.length === 0 ? t('welcome.wizard.validColegios')
+      : selections.colegios.some((c) => c.grados.length === 0) ? t('welcome.wizard.validGrados')
+      : selections.colegios.some((c) => c.asignaturas.length === 0) ? t('welcome.wizard.validAsignaturas')
+      : '';
+    if (missing) {
+      errorMsg = missing;
       return;
     }
     loading = true;
     errorMsg = '';
+    errorMsgTecnico = '';
     try {
       if (!preserveCloudSetup) await desvincularSiHaceFalta();
-      // El sistema anexa " grado" a lo que el usuario escriba en Grados
-      // (p. ej. "1er" -> "1er grado"), salvo que ya lo incluya.
-      const grados = inputGrados.map((g) => {
-        const t = g.nombre.trim();
-        return { nombre: /grado\s*$/i.test(t) ? t : t + ' grado', cualitativo: g.cualitativo };
-      });
-      const asignaturas = inputAsignaturas.map((a) => ({ nombre: a.nombre.trim(), cualitativo: a.cualitativo }));
-      await bridge.invoke('seed_selected_data', {
-        selections: {
-          anos: inputAnos.map((a) => a.trim()),
-          // El tipo del colegio lo decide la lógica de los toggles: si hay
-          // algún grado de Secundaria marcado, el colegio es Secundaria.
-          colegios: inputColegios.map((c) => ({ ...c, tipo: tipoDesdeGrados })),
-          grados,
-          secciones: inputSecciones.map((s) => s.trim()),
-          asignaturas,
-        }
-      });
+      await bridge.invoke('seed_selected_data', { selections });
       await entrarALaApp();
       preserveCloudSetup = false;
       setTimeout(() => { solicitarPermisoNotificaciones(); }, 1800);
     } catch (e: any) {
       errorMsg = t('welcome.wizard.errorGuardando', { msg: e?.message || String(e) });
+    } finally {
+      loading = false;
     }
-    loading = false;
-  }
-
-  function nextStep() { if (step < steps.length) step++; }
-  function prevStep() { if (step > 1) step--; }
-
-  /** Valida el paso actual. `currentItems()` ya refleja los toggles de grados
-   *  y secciones, así que no hace falta un caso especial por paso. */
-  function puedeAvanzar(): boolean {
-    return currentItems().length > 0;
-  }
-
-  type StepKey = 'anos' | 'colegios' | 'grados' | 'secciones' | 'asignaturas';
-  function stepKey(): StepKey {
-    return steps[step - 1].key as StepKey;
-  }
-  function stepLabel(): string {
-    const map: Record<StepKey, string> = {
-      anos: 'años lectivos', colegios: 'colegios', grados: 'grados',
-      secciones: 'secciones', asignaturas: 'asignaturas',
-    };
-    return map[stepKey()];
-  }
-  function inputPlaceholder(): string {
-    const map: Record<StepKey, string> = {
-      anos: 'Ej: 2026', colegios: 'Ej: Colegio Central',
-      grados: 'Ej: 1er (se agrega "grado")', secciones: 'Ej: A',
-      asignaturas: 'Ej: Matemáticas',
-    };
-    return map[stepKey()];
-  }
-  /**
-   * Días que se ofrecen en el asistente: LUNES a VIERNES.
-   * Sábado y domingo se quitaron del catálogo (decisión del usuario: el colegio
-   * es de entre semana). El tipo `DiasClase` los mantiene porque así está la
-   * tabla en la base, pero quedan siempre en false.
-   */
-  const diasKeys: (keyof DiasClase)[] = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes'];
-  function defaultDias(): DiasClase {
-    return { lunes: true, martes: true, miercoles: true, jueves: true, viernes: true, sabado: false, domingo: false };
-  }
-  function diaShort(k: keyof DiasClase): string {
-    // El asistente solo ofrece L-V, pero `DiasClase` conserva sábado y domingo
-    // porque así vienen en la BD; el mapa los cubre para no dejar el índice sin tipo.
-    const CORTO: Partial<Record<keyof DiasClase, string>> = {
-      lunes: 'L', martes: 'M', miercoles: 'X', jueves: 'J', viernes: 'V', sabado: 'S', domingo: 'D',
-    };
-    return CORTO[k] || '';
-  }
-  /** Forzar finde en false: el asistente ya no los ofrece. */
-  function soloEntreSemana(d: DiasClase): DiasClase {
-    return { ...d, sabado: false, domingo: false };
-  }
-  function currentItems(): (string | GradItem | ColegioItem)[] {
-    const k = stepKey();
-    if (k === 'anos') return inputAnos;
-    if (k === 'colegios') return inputColegios;
-    if (k === 'asignaturas') return asignaturasElegidas();
-    // Grados y secciones salen de los toggles. Se derivan SIN mutar estado:
-    // `sincronizarToggles()` solo se invoca al finalizar, para no tener efectos
-    // secundarios dentro de una función que el markup llama en cada render.
-    if (k === 'grados') return gradosMarcados.map(nombre => ({
-      nombre, cualitativo: nombre === '1er grado' || nombre === '2do grado',
-    }));
-    return [...seccionesMarcadas];
-  }
-  function setItems(arr: string[]) {
-    const k = stepKey();
-    if (k === 'anos') inputAnos = arr;
-    else if (k === 'secciones') inputSecciones = arr;
-  }
-  function chipLabel(item: string | GradItem | ColegioItem): string {
-    return typeof item === 'string' ? item : item.nombre;
-  }
-  function addCurrentItem() {
-    const v = currentInput.trim();
-    if (!v) return;
-    const k = stepKey();
-    // Grados y secciones son catálogos con toggles: no se escriben a mano.
-    if (k === 'asignaturas') {
-      // Si el texto coincide con una del catálogo, se marca ese toggle en
-      // lugar de crear una materia nueva duplicada.
-      const delCatalogo = ASIGNATURAS_CATALOGO.find(
-        a => a.nombre.toLowerCase() === v.toLowerCase()
-      );
-      if (delCatalogo) {
-        if (!asignaturasCatalogo.includes(delCatalogo.nombre)) {
-          asignaturasCatalogo = [...asignaturasCatalogo, delCatalogo.nombre];
-        }
-      } else if (!asignaturasPropias.some((a) => a.nombre.toLowerCase() === v.toLowerCase())) {
-        asignaturasPropias = [...asignaturasPropias, { nombre: v, cualitativo: false }];
-      }
-    } else if (k === 'colegios') {
-      if (!inputColegios.some((c) => c.nombre.toLowerCase() === v.toLowerCase())) {
-        // El tipo lo deducen los toggles de grados (ver `tipoDesdeGrados`), así
-        // que aquí no se fuerza nada. Tampoco se auto-agrean grados: si se
-        // hicieran aquí pisarían lo que el usuario marcó a mano.
-        inputColegios = [...inputColegios, { nombre: v, tipo: 'Primaria', dias: soloEntreSemana(defaultDias()), asignaturas: [] }];
-      }
-    } else {
-      const items = [...(currentItems() as string[])];
-      if (!items.some((x) => x.toLowerCase() === v.toLowerCase())) items.push(v);
-      setItems(items);
-    }
-    currentInput = '';
-  }
-  function removeItem(i: number) {
-    const k = stepKey();
-    // Asignaturas: el índice corresponde al catálogo marcado + las propias.
-    if (k === 'asignaturas') {
-      const delCatalogo = ASIGNATURAS_CATALOGO
-        .filter(a => asignaturasCatalogo.includes(a.nombre))
-        .map(a => a.nombre);
-      if (i < delCatalogo.length) {
-        asignaturasCatalogo = asignaturasCatalogo.filter(a => a !== delCatalogo[i]);
-      } else {
-        asignaturasPropias = asignaturasPropias.filter((_, idx) => idx !== i - delCatalogo.length);
-      }
-      return;
-    }
-    if (k === 'colegios') { inputColegios = inputColegios.filter((_, idx) => idx !== i); return; }
-    if (k === 'grados' || k === 'secciones') return;  // solo toggles
-    setItems((currentItems() as string[]).filter((_, idx) => idx !== i));
-  }
-  function toggleDia(ci: number, dk: keyof DiasClase) {
-    if (dk === 'sabado' || dk === 'domingo') return;  // fuera del catálogo
-    inputColegios = inputColegios.map((c, idx) => {
-      if (idx !== ci) return c;
-      const dias = { ...c.dias, [dk]: !c.dias[dk] };
-      return { ...c, dias };
-    });
-  }
-  function toggleAsignaturaColegio(ci: number, nombre: string) {
-    inputColegios = inputColegios.map((c, idx) => {
-      if (idx !== ci) return c;
-      const has = c.asignaturas.includes(nombre);
-      const asignaturas = has ? c.asignaturas.filter((n) => n !== nombre) : [...c.asignaturas, nombre];
-      return { ...c, asignaturas };
-    });
-  }
-
-  function getResumenItems() {
-    // Grados y secciones salen de los TOGGLES, no del array de entrada: ese
-    // array solo se llena en `sincronizarToggles()` al finalizar.
-    const gradosResumen = gradosMarcados.map((g) => {
-      const t = g.trim();
-      return /grado\s*$/i.test(t) ? t : t + ' grado';
-    });
-    return [
-      { label: t('welcome.wizard.stepAnios'), items: inputAnos.join(', '), icon: 'calendar' },
-      { label: t('welcome.wizard.stepGrados'), items: gradosResumen.join(', '), icon: 'chart' },
-      { label: t('welcome.wizard.stepSecciones'), items: seccionesMarcadas.join(', '), icon: 'users' },
-      { label: t('welcome.wizard.stepColegios'), items: inputColegios.map((c) => c.nombre).join(', '), icon: 'school' },
-      { label: t('welcome.wizard.stepAsignaturas'), items: asignaturasElegidas().map((a) => a.nombre).join(', '), icon: 'book' },
-    ];
   }
 
   // Suscripción al progreso de descarga (todas las plataformas)
@@ -2085,244 +1770,15 @@
     </div>
 
   {:else if view === 'wizard'}
-    <div class="welcome-container wizard-container">
-      <button class="welcome-back" onclick={() => { view = 'landing'; errorMsg = ''; step = 1; }}>{t("welcome.wizard.volverBoton")}</button>
-      <div class="wizard-progress">
-        {#each steps as s, i}
-          <div class="wizard-step-dot" class:active={i + 1 === step} class:done={i + 1 < step}>
-            {@render icon(s.icon, 18)}
-          </div>
-          {#if i < steps.length - 1}
-            <div class="wizard-step-line" class:done={i + 1 < step}></div>
-          {/if}
-        {/each}
-      </div>
-      <div class="wizard-step-label">{@render icon(steps[step - 1].icon, 16)} <span>{steps[step - 1].title}</span></div>
-
-      {#if step === steps.length}
-        <div class="wizard-resumen">
-          {#each getResumenItems() as item}
-            <div class="resumen-row">
-              <span class="resumen-icon">{@render icon(item.icon, 18)}</span>
-              <div class="resumen-body">
-                <span class="resumen-label">{item.label}</span>
-                <span class="resumen-value">{item.items || 'Ninguno'}</span>
-              </div>
-            </div>
-          {/each}
-          <div class="resumen-row resumen-row-final">
-            <span class="resumen-icon">{@render icon('school', 18)}</span>
-            <div class="resumen-body">
-              <span class="resumen-label">{t("welcome.wizard.tipo")}</span>
-              <span class="resumen-value">{tipoDesdeGrados} · {cantidadPrimaria} primaria / {cantidadSecundaria} secundaria</span>
-            </div>
-          </div>
-          <p class="resumen-nota">
-            Los cortes evaluativos y la configuración de calificaciones se incluirán automáticamente.
-          </p>
-        </div>
-      {:else}
-        <div class="wizard-items">
-          {#if stepKey() === 'grados'}
-            <!-- GRADOS: catálogo precargado con toggles (sin checkboxes) -->
-            <div class="wizard-tipo-row">
-              <span class="wizard-tipo-label">Tipo:</span>
-              <div class="wizard-tipo-segmented">
-                <button class="wizard-tipo-btn" class:active={tipoDesdeGrados === 'Primaria'} onclick={() => { gradosMarcados = gradosPrimaria; }}>{@render icon('school', 15)} {t("welcome.wizard.primaria")}</button>
-                <button class="wizard-tipo-btn" class:active={tipoDesdeGrados === 'Secundaria'} onclick={() => { gradosMarcados = gradosSecundaria; }}>{@render icon('school', 15)} {t("welcome.wizard.secundaria")}</button>
-              </div>
-            </div>
-            <p class="wizard-hint">
-              {t("welcome.wizard.hintGrados")}
-            </p>
-
-            {#each ['Primaria', 'Secundaria'] as nivel}
-              {@const lista = GRADOS_CATALOGO.filter(g => g.nivel === nivel)}
-              {@const marcadosDelNivel = lista.filter(g => gradosMarcados.includes(g.nombre)).length}
-              <div class="wizard-grupo-head">
-                <span class="wizard-grupo-titulo" class:secundaria={nivel === 'Secundaria'}>
-                  {@render icon('school', 15)} <span>{nivel === 'Primaria' ? t('welcome.wizard.primaria') : t('welcome.wizard.secundaria')}</span>
-                </span>
-                <span class="wizard-grupo-cont">{marcadosDelNivel}/{lista.length}</span>
-                <button class="wizard-grupo-all" class:active={marcadosDelNivel === lista.length} onclick={() => toggleTodosGrados(nivel as 'Primaria' | 'Secundaria')}>
-                  {marcadosDelNivel === lista.length ? 'Quitar todos' : 'Todos'}
-                </button>
-              </div>
-              <div class="wizard-toggle-grid">
-                {#each lista as g (g.nombre)}
-                  <button class="wizard-toggle-card" class:active={gradosMarcados.includes(g.nombre)} onclick={() => toggleGrado(g.nombre)}>
-                    <span class="wizard-toggle-check">{#if gradosMarcados.includes(g.nombre)}{@render icon('check', 12)}{/if}</span>
-                    <span class="wizard-toggle-name">{g.nombre}</span>
-                  </button>
-                {/each}
-              </div>
-            {/each}
-          {:else if stepKey() === 'secciones'}
-            <!-- SECCIONES: catálogo precargado con toggles -->
-            <div class="wizard-grupo-head">
-              <span class="wizard-grupo-titulo">{@render icon('users', 15)} <span>Secciones</span></span>
-              <span class="wizard-grupo-cont">{seccionesMarcadas.length}/{SECCIONES_CATALOGO.length}</span>
-              <button class="wizard-grupo-all" class:active={seccionesMarcadas.length === SECCIONES_CATALOGO.length} onclick={toggleTodasSecciones}>
-                {seccionesMarcadas.length === SECCIONES_CATALOGO.length ? 'Quitar todas' : 'Todas'}
-              </button>
-            </div>
-            <p class="wizard-hint">{t("welcome.wizard.hintSecciones")}</p>
-            <div class="wizard-toggle-grid secciones">
-            {#each SECCIONES_CATALOGO as s (s)}
-              <button class="wizard-toggle-card seccion" class:active={seccionesMarcadas.includes(s)} onclick={() => toggleSeccion(s)} title={t("welcome.wizard.seccionTitle", { s })}>
-                <span class="wizard-toggle-check">{#if seccionesMarcadas.includes(s)}{@render icon('check', 12)}{/if}</span>
-                <span class="wizard-toggle-name">{s}</span>
-              </button>
-            {/each}
-            </div>
-
-          {:else if stepKey() === 'colegios'}
-            <div class="wizard-hint">
-              {#if tipoDesdeGrados === 'Secundaria'}
-                {t("welcome.wizard.tipoAplicara1")} <strong>{t("welcome.wizard.secundaria")}</strong> {t("welcome.wizard.tipoAplicara2")}
-              {:else}
-                {t("welcome.wizard.tipoAplicara1")} <strong>{t("welcome.wizard.primaria")}</strong> {t("welcome.wizard.tipoAplicara2")}
-              {/if}
-            </div>
-            <div class="wizard-input-row">
-              <input class="wizard-input" type="text" placeholder={t("welcome.wizard.phColegio")}
-                bind:value={currentInput}
-                onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCurrentItem(); } }} />
-              <button class="wizard-add-btn" onclick={addCurrentItem}>{t("welcome.wizard.agregar")}</button>
-            </div>
-            {#if inputColegios.length === 0}
-              <p class="wizard-empty">{t("welcome.wizard.sinColegios")}</p>
-            {:else}
-              <div class="wizard-colegios">
-                {#each inputColegios as col, ci}
-                  <div class="wizard-colegio-card">
-                    <div class="wizard-colegio-head">
-                      <span class="wizard-colegio-name">{col.nombre}</span>
-                      <span class="wizard-colegio-tipo-badge" class:secundaria={tipoDesdeGrados === 'Secundaria'}>
-                        {tipoDesdeGrados === 'Primaria' ? 'Primaria' : 'Secundaria'}
-                      </span>
-                      <button class="wizard-chip-x" onclick={() => removeItem(ci)} aria-label="Eliminar">×</button>
-                    </div>
-                    <div class="wizard-colegio-label">{t("welcome.wizard.diasClases")}</div>
-                    <div class="wizard-dias">
-                      {#each diasKeys as dk}
-                        <button class="wizard-dia" class:active={col.dias[dk]} onclick={() => toggleDia(ci, dk)}>{diaShort(dk)}</button>
-                      {/each}
-                    </div>
-                    <div class="wizard-colegio-label">{t("welcome.wizard.asignaturasImparte")}</div>
-                    <div class="wizard-asig">
-                      {#each asignaturasElegidas() as a}
-                        <button class="wizard-asig-chip" class:active={col.asignaturas.includes(a.nombre)} onclick={() => toggleAsignaturaColegio(ci, a.nombre)}>{a.nombre}</button>
-                      {/each}
-                    </div>
-                  </div>
-                {/each}
-              </div>
-            {/if}
-          {:else if stepKey() === 'asignaturas'}
-            <!-- ASIGNATURAS: catálogo precargado con toggles (sin checkboxes) -->
-            <p class="wizard-hint">
-              {t("welcome.wizard.hintAsignaturas")}
-            </p>
-
-            {#each [{ clave: false, titulo: t("welcome.wizard.grupoCuantitativas") }, { clave: true, titulo: t("welcome.wizard.grupoCualitativas") }] as grupo (grupo.titulo)}
-              {@const lista = ASIGNATURAS_CATALOGO.filter(a => a.cualitativo === grupo.clave)}
-              {@const marcadas = lista.filter(a => asignaturasCatalogo.includes(a.nombre)).length}
-              <div class="wizard-grupo-head">
-                <span class="wizard-grupo-titulo">{grupo.titulo}</span>
-                <span class="wizard-grupo-cont">{marcadas}/{lista.length}</span>
-                <button class="wizard-grupo-all" class:active={marcadas === lista.length} onclick={() => toggleTodasAsignaturas(grupo.clave)}>
-                  {marcadas === lista.length ? 'Quitar todas' : 'Todas'}
-                </button>
-              </div>
-              <div class="wizard-toggle-grid asignaturas">
-                {#each lista as a (a.nombre)}
-                  <button class="wizard-toggle-card" class:cual={a.cualitativo} class:active={asignaturasCatalogo.includes(a.nombre)}
-                    onclick={() => toggleAsignaturaCatalogo(a.nombre)} title={a.nombre}>
-                    <span class="wizard-toggle-check">{#if asignaturasCatalogo.includes(a.nombre)}{@render icon('check', 12)}{/if}</span>
-                    <span class="wizard-toggle-name">{a.nombre}</span>
-                  </button>
-                {/each}
-              </div>
-            {/each}
-
-            {#if asignaturasPropias.length > 0}
-              <div class="wizard-grupo-head">
-                <span class="wizard-grupo-titulo">{@render icon('pencil', 15)} <span>Agregadas por vos</span></span>
-                <span class="wizard-grupo-cont">{asignaturasPropias.length}</span>
-              </div>
-              <div class="wizard-toggle-grid asignaturas">
-                {#each asignaturasPropias as a, i (a.nombre)}
-                  <button class="wizard-toggle-card activeown" onclick={() => asignaturasPropias = asignaturasPropias.filter((_, j) => j !== i)}>
-                    <span class="wizard-toggle-check">{@render icon('check', 12)}</span>
-                    <span class="wizard-toggle-name">{a.nombre}</span>
-                    {#if a.cualitativo}<span class="wizard-asig-flag">C</span>{/if}
-                  </button>
-                {/each}
-              </div>
-            {/if}
-
-            <div class="wizard-input-row" style="margin-top:0.9rem;">
-              <input class="wizard-input" type="text" placeholder={t("welcome.wizard.phAsignatura")}
-                bind:value={currentInput}
-                onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCurrentItem(); } }} />
-              <button class="wizard-add-btn" onclick={addCurrentItem}>{t("welcome.wizard.agregar")}</button>
-            </div>
-          {:else}
-            <div class="wizard-input-row">
-              <input class="wizard-input" type="text" placeholder={inputPlaceholder()}
-                bind:value={currentInput}
-                onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCurrentItem(); } }} />
-              <button class="wizard-add-btn" onclick={addCurrentItem}>{t("welcome.wizard.agregar")}</button>
-            </div>
-            {#if currentItems().length === 0}
-              <p class="wizard-empty">{t("welcome.wizard.sinItems", { item: stepLabel() })}</p>
-            {:else}
-              <div class="wizard-chips">
-              {#each currentItems() as item, i}
-                <div class="wizard-chip">
-                  <span>{chipLabel(item)}</span>
-                  <button class="wizard-chip-x" onclick={() => removeItem(i)} aria-label="Eliminar">×</button>
-                </div>
-              {/each}
-              </div>
-            {/if}
-          {/if}
-        </div>
-      {/if}
-
-      {#if errorMsg}
-        <div class="welcome-error">{errorMsg}</div>
-        {#if errorMsgTecnico}
-          <details class="welcome-error-detalle">
-            <summary>Detalle técnico</summary>
-            <pre>{errorMsgTecnico}</pre>
-          </details>
-        {/if}
-        <p class="welcome-diag">
-          Diagnóstico: cuenta <code>{driveAccount || '—'}</code> ·
-          respaldos en Drive: <code>{driveFilesCount === null ? '?' : driveFilesCount}</code>
-          {#if driveBackupInfo}
-            <br />restaurado: <code>{driveBackupInfo.name}</code> ·
-            tamaño: <code>{(driveBackupInfo.size / 1024).toFixed(1)} KB</code>
-          {/if}
-          {#if driveDescartados.length > 0}
-            <br />descartados: {#each driveDescartados as d, i}<code>{d}</code>{i < driveDescartados.length - 1 ? ' · ' : ''}{/each}
-          {/if}
-        </p>
-      {/if}
-
-      <div class="wizard-nav">
-        <button class="wizard-btn" onclick={prevStep} disabled={step === 1}>{@render icon('chevronLeft', 15)} Anterior</button>
-        <div class="wizard-step-counter">{step} / {steps.length}</div>
-        {#if step < steps.length}
-          <button class="wizard-btn primary" onclick={nextStep} disabled={!puedeAvanzar()}>{t("welcome.wizard.siguiente")}</button>
-        {:else}
-          <button class="wizard-btn primary" onclick={handleWizardComplete} disabled={loading}>
-            {loading ? 'Guardando...' : 'Comenzar'}
-          </button>
-        {/if}
-      </div>
+    <!-- The wizard owns its own card: no `.welcome-container` here, because
+         that one centers a narrow column and the wizard needs the full
+         max-width for the school cards. -->
+    <div class="wizard-host">
+      <WelcomeWizard
+        saving={loading}
+        errorMsg={errorMsg}
+        onBack={() => { view = 'landing'; errorMsg = ''; errorMsgTecnico = ''; }}
+        onComplete={handleWizardComplete} />
     </div>
   {/if}
 
@@ -2432,7 +1888,7 @@
     -webkit-touch-callout: none;
     font-family: inherit;
   }
-  .welcome-card:focus, .welcome-back:focus, .wizard-btn:focus { outline: none; }
+  .welcome-card:focus, .welcome-back:focus { outline: none; }
 
   /* ── Contenedor ── */
   .welcome-container {
@@ -2740,15 +2196,6 @@
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   }
 
-  .welcome-diag {
-    font-size: 0.68rem; color: var(--text-muted); text-align: center;
-    margin: 0.4rem 0 0; line-height: 1.5;
-  }
-  .welcome-diag code {
-    font-family: ui-monospace, monospace;
-    background: var(--bg-tertiary); padding: 0.05rem 0.3rem;
-    border-radius: 4px; color: var(--text-secondary);
-  }
 
   /* ── Modal de progreso ── */
   .loading-overlay {
@@ -2809,93 +2256,9 @@
   .modal-footnote { margin: 0; color: var(--text-muted); font-size: 0.7rem; text-align: center; line-height: 1.35; }
 
   /* ── Asistente ── */
-  .wizard-progress { display: flex; align-items: center; gap: 0; width: 100%; max-width: 340px; }
-  .wizard-step-dot {
-    width: 34px; height: 34px; border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    background: var(--bg-tertiary); border: 1px solid var(--border);
-    color: var(--text-muted); flex-shrink: 0;
-    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-  }
-  .wizard-step-dot.active { border-color: var(--primary-color); color: var(--primary-color); box-shadow: 0 0 0 3px var(--primary-light); }
-  .wizard-step-dot.done { background: var(--primary-light); border-color: var(--primary-color); color: var(--primary-color); }
-  .wizard-step-line { flex: 1; height: 2px; background: var(--border); }
-  .wizard-step-line.done { background: var(--primary-color); }
-  .wizard-step-label {
-    display: flex; align-items: center; justify-content: center; gap: 0.4rem;
-    font-size: 0.9rem; color: var(--text-secondary); font-weight: 600; text-align: center;
-  }
-
-  .wizard-items { width: 100%; }
-  .wizard-hint {
-    color: var(--text-secondary); font-size: 0.78rem; line-height: 1.5;
-    margin: 0 0 0.9rem; text-align: center;
-  }
-
-  .wizard-grupo-head { display: flex; align-items: center; gap: 0.6rem; margin: 1rem 0 0.6rem; }
-  .wizard-grupo-titulo {
-    font-size: 0.8rem; font-weight: 700; color: var(--text-primary);
-    display: flex; align-items: center; gap: 0.35rem;
-  }
-  .wizard-grupo-titulo .ic { color: var(--text-secondary); }
-  .wizard-grupo-cont {
-    font-size: 0.68rem; font-weight: 700; color: var(--text-secondary);
-    background: var(--bg-tertiary); padding: 0.1rem 0.45rem; border-radius: 999px;
-    border: 1px solid var(--border);
-  }
-  .wizard-grupo-all {
-    margin-left: auto; padding: 0.28rem 0.7rem; font-size: 0.7rem; font-weight: 700;
-    border-radius: var(--radius-sm); border: 1px solid var(--border);
-    background: var(--bg-tertiary); color: var(--text-secondary);
-    cursor: pointer; transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-  }
-  .wizard-grupo-all:hover { background: var(--bg-hover); color: var(--text-primary); }
-  .wizard-grupo-all.active {
-    background: var(--primary-light); border-color: var(--primary-color); color: var(--primary-color);
-  }
-
-  /* ── Toggles de catálogo (grados / secciones / asignaturas) ── */
-  .wizard-toggle-card {
-    display: flex; align-items: center; gap: 0.45rem; padding: 0.6rem 0.55rem;
-    border-radius: var(--radius); border: 1px solid var(--border);
-    background: var(--card-bg); color: var(--text-secondary);
-    cursor: pointer; font-size: 0.76rem; font-weight: 600; text-align: left;
-    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-  }
-  .wizard-toggle-card:hover { background: var(--bg-hover); border-color: var(--border-hover); }
-  .wizard-toggle-card.active {
-    background: var(--primary-light); border-color: var(--primary-color); color: var(--text-primary);
-  }
-  .wizard-toggle-check {
-    width: 18px; height: 18px; flex-shrink: 0; border-radius: 6px;
-    border: 1.5px solid var(--border);
-    display: flex; align-items: center; justify-content: center;
-    font-size: 0.65rem; color: transparent; transition: all 0.15s ease;
-  }
-  .wizard-toggle-card.active .wizard-toggle-check {
-    background: var(--primary-color); border-color: var(--primary-color); color: #fff;
-  }
-  .wizard-toggle-name { min-width: 0; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .wizard-toggle-grid { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
-  .wizard-toggle-grid.secciones { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
-  .wizard-toggle-grid.asignaturas { grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); }
-  .wizard-toggle-card.seccion { justify-content: center; gap: 0.5rem; padding: 0.7rem 0.6rem; }
-  .wizard-toggle-card.seccion .wizard-toggle-name {
-    font-size: 1.05rem; font-weight: 800; letter-spacing: 0.5px; color: inherit;
-  }
-  .wizard-toggle-card.cual.active { border-color: var(--primary-color); }
-  .wizard-toggle-card.activeown {
-    background: var(--primary-light); border-color: var(--primary-color); color: var(--text-primary);
-  }
-  .wizard-toggle-card.activeown .wizard-toggle-check { background: var(--primary-color); border-color: var(--primary-color); color: #fff; }
-  .wizard-asig-flag {
-    margin-left: auto; font-size: 0.55rem; font-weight: 800;
-    padding: 0.05rem 0.25rem; border-radius: 4px;
-    background: var(--primary-light); color: var(--primary-color);
-  }
-
-  /* ── Inputs libres del asistente ── */
-  .wizard-input-row { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
+  /* The wizard renders its own card; this only centers it in the viewport. */
+  .wizard-host { width: 100%; display: flex; justify-content: center; margin: auto; }
+  /* The Cloudflare key/code panels still use this field style. */
   .wizard-input {
     flex: 1; min-width: 0; padding: 0.55rem 0.75rem; border-radius: var(--radius);
     background: var(--input-bg); border: 1px solid var(--input-border);
@@ -2903,128 +2266,6 @@
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
   .wizard-input:focus { border-color: var(--input-focus-border); box-shadow: 0 0 0 3px var(--primary-light); }
-  .wizard-add-btn {
-    padding: 0.55rem 0.95rem; border-radius: var(--radius-sm); cursor: pointer;
-    font-size: 0.8rem; font-weight: 600; font-family: inherit;
-    background: var(--primary-color); color: #fff; border: 1px solid transparent;
-    box-shadow: 0 1px 2px rgba(0,0,0,.1);
-    transition: background 0.15s ease;
-  }
-  .wizard-add-btn:hover { background: var(--primary-hover); }
-  .wizard-empty {
-    color: var(--text-muted); font-size: 0.8rem; text-align: center; padding: 1rem;
-    background: var(--bg-tertiary); border: 1px dashed var(--border); border-radius: var(--radius);
-  }
-
-  .wizard-colegios { display: flex; flex-direction: column; gap: 0.7rem; max-height: 320px; overflow-y: auto; padding: 0.15rem; }
-  .wizard-colegio-card {
-    background: var(--card-bg);
-    border: 1px solid var(--card-border); border-radius: var(--radius-lg); padding: 0.9rem 1rem;
-    box-shadow: var(--shadow-sm);
-    transition: border-color 0.15s ease;
-  }
-  .wizard-colegio-card:hover { border-color: var(--border-hover); }
-  .wizard-colegio-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.6rem; }
-  .wizard-colegio-name { font-size: 0.95rem; font-weight: 700; color: var(--text-primary); }
-  .wizard-colegio-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); margin: 0.5rem 0 0.35rem; }
-  .wizard-dias { display: flex; gap: 0.35rem; flex-wrap: wrap; }
-  .wizard-dia {
-    width: 36px; height: 36px; border-radius: var(--radius-sm); cursor: pointer;
-    font-size: 0.85rem; font-weight: 700; font-family: inherit;
-    background: var(--bg-tertiary); border: 1px solid var(--border);
-    color: var(--text-secondary); transition: all 0.15s ease;
-  }
-  .wizard-dia:hover { border-color: var(--border-hover); color: var(--text-primary); }
-  .wizard-dia.active {
-    background: var(--primary-color); color: #fff;
-    border-color: transparent; box-shadow: 0 1px 2px rgba(0,0,0,.1);
-  }
-  .wizard-asig { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-  .wizard-asig-chip {
-    padding: 0.35rem 0.7rem; border-radius: 999px; cursor: pointer; font-size: 0.78rem; font-family: inherit;
-    background: var(--bg-tertiary); border: 1px solid var(--border); color: var(--text-secondary);
-    transition: all 0.15s ease;
-  }
-  .wizard-asig-chip:hover { border-color: var(--border-hover); color: var(--text-primary); }
-  .wizard-asig-chip.active {
-    background: var(--primary-light); border-color: var(--primary-color); color: var(--text-primary);
-  }
-
-  .wizard-tipo-row { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
-  .wizard-tipo-label { font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
-  .wizard-tipo-segmented { display: flex; gap: 0.35rem; }
-  .wizard-tipo-btn {
-    display: inline-flex; align-items: center; gap: 0.35rem;
-    padding: 0.35rem 0.7rem; border-radius: var(--radius-sm); cursor: pointer;
-    font-size: 0.75rem; font-family: inherit; font-weight: 600;
-    background: var(--bg-tertiary); border: 1px solid var(--border); color: var(--text-secondary);
-    transition: all 0.15s ease;
-  }
-  .wizard-tipo-btn:hover { border-color: var(--border-hover); color: var(--text-primary); }
-  .wizard-tipo-btn.active {
-    background: var(--primary-color); color: #fff; border-color: transparent;
-    box-shadow: 0 1px 2px rgba(0,0,0,.1);
-  }
-  .wizard-colegio-tipo-badge {
-    font-size: 0.65rem; padding: 0.15rem 0.5rem; border-radius: 999px; font-weight: 600;
-    background: var(--primary-light); color: var(--primary-color);
-  }
-  .wizard-colegio-tipo-badge.secundaria { background: var(--bg-tertiary); color: var(--text-secondary); }
-
-  .wizard-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; max-height: 280px; overflow-y: auto; padding: 0.2rem; }
-  .wizard-chip {
-    display: inline-flex; align-items: center; gap: 0.5rem;
-    padding: 0.4rem 0.5rem 0.4rem 0.75rem;
-    background: var(--card-bg);
-    border: 1px solid var(--card-border);
-    border-radius: 999px;
-    color: var(--text-primary); font-size: 0.82rem; font-weight: 600;
-    transition: border-color 0.15s ease, background 0.15s ease;
-  }
-  .wizard-chip:hover { border-color: var(--card-hover-border); }
-  .wizard-chip-x {
-    width: 19px; height: 19px; border-radius: 50%; border: none; cursor: pointer;
-    background: var(--bg-tertiary); color: var(--text-secondary); font-size: 0.9rem; line-height: 1;
-    display: flex; align-items: center; justify-content: center;
-    transition: background 0.15s ease, color 0.15s ease; flex-shrink: 0;
-  }
-  .wizard-chip-x:hover { background: var(--bg-active); color: var(--text-primary); }
-
-  .wizard-nav { display: flex; align-items: center; gap: 0.75rem; width: 100%; justify-content: space-between; }
-  .wizard-btn {
-    display: inline-flex; align-items: center; gap: 0.35rem;
-    padding: 0.5rem 0.95rem; border-radius: var(--radius-sm);
-    border: 1px solid var(--border); background: var(--bg-tertiary); color: var(--text-primary);
-    cursor: pointer; font-size: 0.8rem; font-weight: 600; font-family: inherit;
-    transition: background 0.15s ease, border-color 0.15s ease;
-  }
-  .wizard-btn:hover:not(:disabled) { background: var(--bg-hover); border-color: var(--border-hover); }
-  .wizard-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-  .wizard-btn.primary {
-    background: var(--primary-color); color: #fff; border-color: transparent;
-    box-shadow: 0 1px 2px rgba(0,0,0,.1);
-  }
-  .wizard-btn.primary:hover:not(:disabled) { background: var(--primary-hover); }
-  .wizard-step-counter { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; }
-
-  /* ── Resumen del asistente ── */
-  .wizard-resumen { width: 100%; display: flex; flex-direction: column; gap: 0.5rem; }
-  .resumen-row {
-    display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0.8rem;
-    background: var(--card-bg); border-radius: var(--radius); border: 1px solid var(--border);
-  }
-  .resumen-row-final { border-top: 1px solid var(--border); margin-top: 0.5rem; }
-  .resumen-icon {
-    width: 32px; height: 32px; flex-shrink: 0;
-    display: flex; align-items: center; justify-content: center;
-    border-radius: var(--radius-sm);
-    background: var(--bg-tertiary); border: 1px solid var(--border);
-    color: var(--text-secondary);
-  }
-  .resumen-body { flex: 1; min-width: 0; }
-  .resumen-label { display: block; font-size: 0.68rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
-  .resumen-value { display: block; font-size: 0.85rem; color: var(--text-primary); margin-top: 0.15rem; word-break: break-word; }
-  .resumen-nota { color: var(--text-muted); font-size: 0.78rem; text-align: center; margin: 1rem 0 0; line-height: 1.5; }
   /* ── Cloudflare Email/Password Auth Styles (macOS Tokens) ── */
   .auth-panel {
     display: flex;
