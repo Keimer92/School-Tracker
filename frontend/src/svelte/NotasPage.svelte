@@ -1737,6 +1737,35 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     } finally { if (!silent) loading = false; }
   }
 
+  /**
+   * Re-reads only the student list for the current filters, keeping the grades
+   * the user has typed but not saved (`notasCualitativas`).
+   *
+   * Why it exists: a full `fetchEstudiantes` rebuilds the grid from the server,
+   * so it cannot run while there are unsaved cells. Without this merge, a
+   * `student-updated` that arrives while the page is dirty was simply deferred
+   * and the new student stayed invisible until the app was restarted.
+   */
+  async function refreshStudentListKeepingDrafts() {
+    const { grado, seccion } = filtersRef;
+    if (!(grado > 0 && seccion > 0 && selectedAno > 0)) return;
+    const currentLoadId = loadId;
+    try {
+      const dataRaw = await bridge.invoke<Estudiante[]>("get_estudiantes_by_filters", { gradoId: grado, seccionId: seccion, anoLectivoId: selectedAno });
+      if (currentLoadId !== loadId) return;
+      const data = selectedSexo ? dataRaw.filter(est => est.sexo === selectedSexo) : dataRaw;
+      const prevById = new Map(notas.map(n => [n.estudianteId, n]));
+      estudiantes = data;
+      notas = data.map(est => {
+        const prev = prevById.get(est.id);
+        return { estudianteId: est.id, estudianteNombre: est.nombre, sexo: est.sexo, notas: prev ? prev.notas : {} };
+      });
+      if (data.length === 0) currentStudentIdx = 0;
+    } catch (error) {
+      console.error("Error refreshing student list:", error);
+    }
+  }
+
   // Save
   async function handleGuardarNotas() {
     if (notas.length === 0) { await bridge.emit("show-toast", { message: "No hay estudiantes para guardar notas", type: 'info' }); return; }
@@ -2312,10 +2341,10 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     const prev = wasVisible;
     wasVisible = nowVisible;
     if (!nowVisible || prev) return;
-    if (!hasUnsavedRef && selectedAno > 0 && selectedCorte > 0 && selectedColegio > 0 && selectedAsignatura > 0 && selectedGrado > 0 && selectedSeccion > 0) {
-      nextRefreshSilent = true;
-      refreshTrigger++;
-    }
+    if (!(selectedAno > 0 && selectedCorte > 0 && selectedColegio > 0 && selectedAsignatura > 0 && selectedGrado > 0 && selectedSeccion > 0)) return;
+    if (hasUnsavedRef) { void refreshStudentListKeepingDrafts(); return; }
+    nextRefreshSilent = true;
+    refreshTrigger++;
   });
 
   onMount(() => {
@@ -2368,9 +2397,18 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     let catalogTimeout: ReturnType<typeof setTimeout>;
 
     const u1 = bridge.on("student-updated", () => {
-      if (hasUnsavedRef) { pendingRefreshOnSave = true; return; }
       clearTimeout(studentTimeout);
-      studentTimeout = setTimeout(() => { nextRefreshSilent = true; refreshTrigger++; }, 500);
+      studentTimeout = setTimeout(() => {
+        if (hasUnsavedRef) {
+          // A full reload would discard the typed grades, but the new student has
+          // to appear anyway: merge the server list and keep `notasCualitativas`.
+          pendingRefreshOnSave = true;
+          void refreshStudentListKeepingDrafts();
+          return;
+        }
+        nextRefreshSilent = true;
+        refreshTrigger++;
+      }, 500);
     });
 
     const u2 = bridge.on("notas-updated", () => {
@@ -2403,6 +2441,18 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     };
     window.addEventListener('schooltracker-sync', onSync);
 
+    // Resume after the app was in the background: the OS pauses the WebView, so
+    // a `student-updated` emitted while suspended is gone. The tab transition
+    // effect does not fire here (the tab never changed), only this one does.
+    const onVisibilityChange = () => {
+      if (document.hidden) return;
+      if (!(selectedAno > 0 && selectedCorte > 0 && selectedColegio > 0 && selectedAsignatura > 0 && selectedGrado > 0 && selectedSeccion > 0)) return;
+      if (hasUnsavedRef) { void refreshStudentListKeepingDrafts(); return; }
+      nextRefreshSilent = true;
+      refreshTrigger++;
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
     return () => {
       unsubSettings();
       clearTimeout(forceLoadTimer);
@@ -2411,6 +2461,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       window.visualViewport?.removeEventListener('resize', onResizeScrollArea);
       window.removeEventListener('keydown', handleKeyDownGlobal);
       window.removeEventListener('schooltracker-sync', onSync);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       try {
         if (screen.orientation && ('unlock' in screen.orientation)) {
           // @ts-ignore

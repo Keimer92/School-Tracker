@@ -1582,7 +1582,17 @@ $effect(() => {
     loadAppSettings().then(s => { showAnoDropdown = s.showAnoDropdown; });
     const unsubSettings = onAppSettingsChange(s => { showAnoDropdown = s.showAnoDropdown; });
 
-    const onVisibilityChange = () => { pageVisible = !document.hidden; };
+    const onVisibilityChange = () => {
+      const wasHidden = !pageVisible;
+      pageVisible = !document.hidden;
+      if (!pageVisible || !wasHidden) return;
+      // Back from the background: whatever changed meanwhile (a student added on
+      // the phone itself or on another device) has to land without a restart.
+      // Drafts survive because both fetchers merge them over the server rows.
+      refreshingSilent = true;
+      if (selectedColegio && selectedAno) fetchGrados();
+      triggerRefresh();
+    };
     document.addEventListener('visibilitychange', onVisibilityChange);
     pageVisible = !document.hidden;
 
@@ -1600,7 +1610,10 @@ $effect(() => {
 
     let at: ReturnType<typeof setTimeout>;
     const u1 = bridge.on("asistencia-updated", () => { if (!pageVisible || hasUnsavedChanges) return; if (skipNextRefresh) { skipNextRefresh = false; return; } clearTimeout(at); at = setTimeout(() => { refreshingSilent = true; triggerRefresh(); }, 500); });
-    const u2 = bridge.on("student-updated", () => { if (!pageVisible) return; if (hasUnsavedChanges) { pendingRefreshOnSave = true; return; } clearTimeout(at); at = setTimeout(() => { refreshingSilent = true; if (selectedColegio && selectedAno) fetchGrados(); triggerRefresh(); }, 500); });
+    // Unsaved marks never block this one: `fetchEstudiantes`/`fetchEstudiantesMulti`
+    // merge the drafts over the server rows, so the new student shows up right away
+    // and the marks the user already made stay intact.
+    const u2 = bridge.on("student-updated", () => { if (!pageVisible) return; clearTimeout(at); at = setTimeout(() => { refreshingSilent = true; if (selectedColegio && selectedAno) fetchGrados(); triggerRefresh(); }, 500); });
     const u3 = bridge.on("catalog-updated", () => { if (!pageVisible || hasUnsavedChanges) return; clearTimeout(at); at = setTimeout(() => { fetchCatalogs(); fetchColegioConfig(); if (selectedColegio && selectedAno) fetchGrados(); refreshingSilent = true; triggerRefresh(); }, 500); });
     const u4 = bridge.on("subjects-updated", () => { if (hasUnsavedChanges) return; fetchColegioConfig(); });
     fetchCatalogs();
