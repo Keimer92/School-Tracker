@@ -2491,6 +2491,26 @@
   .welcome-cards { display: flex; flex-direction: column; gap: 0.8rem; width: 100%; }
   .welcome-cards.android { gap: 0.55rem; }
 
+  /*
+    Staggered entrance when the landing mounts. `backwards` (not `both`) is
+    deliberate: with `both` the final keyframe would keep owning `transform`
+    and the `:active` sink below would never apply.
+  */
+  .welcome-cards > .welcome-card {
+    animation: welcome-card-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .welcome-cards > .welcome-card:nth-child(2) { animation-delay: 0.06s; }
+  .welcome-cards > .welcome-card:nth-child(3) { animation-delay: 0.12s; }
+
+  @keyframes welcome-card-in {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .welcome-cards > .welcome-card { animation: none; }
+  }
+
   .welcome-card {
     position: relative; overflow: hidden;
     display: flex; align-items: center; gap: 0.9rem; padding: 1rem 1.1rem;
@@ -2510,12 +2530,22 @@
   .welcome-card.android .welcome-card-body p { font-size: 0.72rem; line-height: 1.3; -webkit-line-clamp: 1; line-clamp: 1; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
   .welcome-card.android .welcome-card-arrow { width: 26px; height: 26px; }
 
+  /*
+    Hover only changes color, border and shadow (the macOS rule: nothing moves
+    or scales on hover). The tint comes from the card's own accent, so each
+    entry keeps its identity (cloud / Drive / wizard).
+  */
   .welcome-card:hover:not(:disabled) {
-    border-color: var(--card-hover-border);
+    border-color: color-mix(in srgb, var(--card-accent, var(--primary-color)) 42%, var(--card-border));
+    background: color-mix(in srgb, var(--card-accent, var(--primary-color)) 6%, var(--card-bg));
     box-shadow: var(--shadow-lg);
   }
-  .welcome-card:active:not(:disabled) { transform: translateY(1px); }
-  .welcome-card:focus-visible { border-color: var(--card-hover-border); }
+  /* Press feedback: the control sinks one pixel (allowed on `:active`). */
+  .welcome-card:active:not(:disabled) { transform: translateY(1px); box-shadow: var(--shadow-sm); }
+  .welcome-card:focus-visible {
+    border-color: color-mix(in srgb, var(--card-accent, var(--primary-color)) 55%, var(--card-border));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--card-accent, var(--primary-color)) 20%, transparent), var(--shadow);
+  }
   .welcome-card:disabled { opacity: 0.5; cursor: not-allowed; }
 
   .welcome-card-icon {
@@ -2523,12 +2553,19 @@
     border-radius: var(--radius);
     background: var(--bg-tertiary);
     border: 1px solid var(--border);
-    color: var(--primary-color);
+    color: var(--card-accent, var(--primary-color));
+    transition: background 0.15s ease, border-color 0.15s ease;
   }
-  .card-nube .welcome-card-icon { color: var(--info); }
-  .card-drive .welcome-card-icon { color: var(--success); }
-  .card-wizard .welcome-card-icon { color: var(--primary-color); }
-  .card-key .welcome-card-icon { color: var(--warning); }
+  /* Accent per entry. Inherited by the icon, arrow and hover tints. */
+  .card-nube { --card-accent: var(--info); }
+  .card-drive { --card-accent: var(--success); }
+  .card-wizard { --card-accent: var(--primary-color); }
+  .card-key { --card-accent: var(--warning); }
+
+  .welcome-card:hover:not(:disabled) .welcome-card-icon {
+    background: color-mix(in srgb, var(--card-accent, var(--primary-color)) 12%, var(--bg-tertiary));
+    border-color: color-mix(in srgb, var(--card-accent, var(--primary-color)) 35%, var(--border));
+  }
 
   .welcome-card-body { flex: 1; min-width: 0; }
   .welcome-card-body h3 { margin: 0 0 0.2rem; font-size: 0.98rem; font-weight: 600; letter-spacing: -0.01em; color: var(--text-primary); }
@@ -2542,7 +2579,9 @@
     transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
   }
   .welcome-card:hover:not(:disabled) .welcome-card-arrow {
-    color: var(--text-primary); border-color: var(--border-hover);
+    color: var(--card-accent, var(--primary-color));
+    border-color: color-mix(in srgb, var(--card-accent, var(--primary-color)) 42%, var(--border));
+    background: color-mix(in srgb, var(--card-accent, var(--primary-color)) 10%, var(--bg-tertiary));
   }
 
   /* ── Etiquetas tipo "píldora" ── */
