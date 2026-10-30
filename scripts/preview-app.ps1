@@ -70,11 +70,13 @@ $env:APPDATA = $ProfileDir
 $env:SCHOOLTRACKER_BACKUP_DIR = Join-Path $ProfileDir 'Backups'
 
 Write-Host "Scratch profile: $ProfileDir" -ForegroundColor DarkGray
+Write-Host 'Everything saved in this session is deleted when the app or this window closes.' -ForegroundColor DarkGray
 
 $reaperArgs = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -Cleanup -ConsolePid {1} -ProcessName school-tracker -ProfilePath "{2}"' -f `
   $PSCommandPath, $PID, $ProfileDir
 Start-Process -FilePath 'powershell.exe' -ArgumentList $reaperArgs -WindowStyle Hidden | Out-Null
 
+$code = 0
 try {
   if ($Dev) {
     if (-not (Get-Command wails3 -ErrorAction SilentlyContinue)) {
@@ -82,7 +84,7 @@ try {
       exit 1
     }
     Push-Location $Root
-    try { & wails3 task dev } finally { Pop-Location }
+    try { & wails3 task dev; $code = $LASTEXITCODE } finally { Pop-Location }
   } else {
     $exe = Join-Path $Root 'bin\school-tracker.exe'
     if (-not (Test-Path -LiteralPath $exe)) {
@@ -99,3 +101,4 @@ try {
     Write-Host "Could not remove the scratch profile: $ProfileDir" -ForegroundColor Yellow
   }
 }
+exit $code
