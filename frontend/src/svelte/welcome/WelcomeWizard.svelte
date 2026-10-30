@@ -360,7 +360,7 @@
                 class="row-action"
                 onclick={() => removeYear(year)}
                 aria-label="{t('welcome.wizard.eliminar')} {year}">
-                {@render ic("x", 14)}
+                {@render ic("trash", 13)}
               </button>
             </li>
           {/each}
@@ -427,7 +427,7 @@
                     class="row-action"
                     onclick={() => removeCustomSubject(subject.nombre)}
                     aria-label="{t('welcome.wizard.eliminar')} {subject.nombre}">
-                    {@render ic("x", 14)}
+                    {@render ic("trash", 13)}
                   </button>
                 {/if}
               </li>
@@ -489,7 +489,7 @@
                 class="row-action"
                 onclick={() => toggleSection(section)}
                 aria-label="{t('welcome.wizard.eliminar')} {section}">
-                {@render ic("x", 14)}
+                {@render ic("trash", 13)}
               </button>
             </li>
           {/each}
@@ -549,7 +549,7 @@
                   class="row-action"
                   onclick={() => removeSchool(index)}
                   aria-label="{t('welcome.wizard.eliminar')} {school.nombre}">
-                  {@render ic("x", 14)}
+                  {@render ic("trash", 13)}
                 </button>
               </header>
 
