@@ -880,14 +880,14 @@ import FilterSelect from "./FilterSelect.svelte";
   .ev-empty-icon { display: flex; justify-content: center; color: var(--text-muted); }
   .ev-empty-icon :global(svg) { width: 34px; height: 34px; }
 
-  :global(.sticky-filters) {
+  :global(.ev-sticky-header .sticky-filters) {
     overflow: visible !important;
     padding: 0.35rem !important;
     margin-bottom: 0.6rem !important;
   }
   /* Solo la versión de escritorio (SelectChip) va en una fila sin wrap: en
      móvil usamos FiltroRail (rejilla) y no este contenedor. */
-  :global(.sticky-filters .filters-row) {
+  :global(.ev-sticky-header .sticky-filters .filters-row) {
     display: flex !important;
     flex-wrap: nowrap !important;
     gap: 0.5rem !important;
@@ -932,11 +932,11 @@ import FilterSelect from "./FilterSelect.svelte";
   }
 
   @media (max-width: 768px) {
-    :global(.sticky-filters) {
+    :global(.ev-sticky-header .sticky-filters) {
       padding: 0.3rem !important;
       margin-bottom: 0.1rem !important;
     }
-    :global(.sticky-filters .filters-row) {
+    :global(.ev-sticky-header .sticky-filters .filters-row) {
       flex-wrap: wrap !important;
       gap: 0.3rem !important;
       padding: 0.15rem !important;

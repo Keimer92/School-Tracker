@@ -3365,7 +3365,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 {#snippet botonCopiar(compacto: boolean)}
   <div style="position:relative;flex-shrink:0">
     <button bind:this={clipboardBtn} onclick={(e) => toggleClipboardMenu(e.currentTarget)} disabled={filteredReporte.length === 0 || repLoading}
-      style="height:{compacto || repIsMobile ? '32px' : '42px'};padding:0 {compacto || repIsMobile ? '0.55rem' : '1rem'};font-size:{compacto || repIsMobile ? '0.64rem' : '0.85rem'};background:color-mix(in srgb, var(--primary-color) 12%, transparent);border:1px solid color-mix(in srgb, var(--primary-color) 28%, transparent);color:var(--primary-color);border-radius:var(--radius-sm);display:flex;align-items:center;gap:{compacto ? '0.45rem' : '9px'};font-weight:700;cursor:{filteredReporte.length === 0 || repLoading ? 'default' : 'pointer'};transition:all 0.2s ease;flex-shrink:0;white-space:nowrap;opacity:{filteredReporte.length === 0 || repLoading ? 0.6 : 1}"
+      style="height:{compacto || repIsMobile ? '32px' : 'var(--btn-h, 42px)'};padding:0 {compacto || repIsMobile ? '0.55rem' : 'var(--btn-pad, 1rem)'};font-size:{compacto || repIsMobile ? '0.64rem' : 'var(--btn-fs, 0.85rem)'};background:color-mix(in srgb, var(--primary-color) 12%, transparent);border:1px solid color-mix(in srgb, var(--primary-color) 28%, transparent);color:var(--primary-color);border-radius:var(--radius-sm);display:flex;align-items:center;gap:{compacto ? '0.45rem' : '9px'};font-weight:700;cursor:{filteredReporte.length === 0 || repLoading ? 'default' : 'pointer'};transition:all 0.2s ease;flex-shrink:0;white-space:nowrap;opacity:{filteredReporte.length === 0 || repLoading ? 0.6 : 1}"
       onmouseenter={(e) => { if (filteredReporte.length > 0 && !repLoading) (e.currentTarget as HTMLElement).style.background = 'color-mix(in srgb, var(--primary-color) 20%, transparent)'; }}
       onmouseleave={(e) => { (e.currentTarget as HTMLElement).style.background = 'color-mix(in srgb, var(--primary-color) 12%, transparent)'; }}
       title={t('rep.copiar.title')}>
@@ -3572,7 +3572,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
             {#if !repIsAndroid}
             {/if}
             <button onclick={verReporteHtml} disabled={filteredReporte.length === 0 || repLoading}
-              style="height:{repIsMobile ? '32px' : '42px'};padding:0 0.95rem;display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid var(--border);border-radius:var(--radius-sm);background:color-mix(in srgb, var(--primary-color) 18%, transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--primary-color);font-weight:700;font-size:{repIsMobile ? '0.64rem' : '0.8rem'};cursor:{filteredReporte.length === 0 || repLoading ? 'default' : 'pointer'};box-shadow:0 4px 14px color-mix(in srgb, var(--primary-color) 20%, transparent);white-space:nowrap;opacity:{filteredReporte.length === 0 || repLoading ? 0.65 : 1};transition:transform 0.15s ease,box-shadow 0.2s ease">
+              style="height:{repIsMobile ? '32px' : 'var(--btn-h, 42px)'};padding:0 var(--btn-pad, 0.95rem);display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid var(--border);border-radius:var(--radius-sm);background:color-mix(in srgb, var(--primary-color) 18%, transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--primary-color);font-weight:700;font-size:{repIsMobile ? '0.64rem' : 'var(--btn-fs, 0.8rem)'};cursor:{filteredReporte.length === 0 || repLoading ? 'default' : 'pointer'};box-shadow:0 4px 14px color-mix(in srgb, var(--primary-color) 20%, transparent);white-space:nowrap;opacity:{filteredReporte.length === 0 || repLoading ? 0.65 : 1};transition:transform 0.15s ease,box-shadow 0.2s ease">
               {t('rep.btn.vistaPrevia')}
             </button>
             <button onclick={() => exportarPdfs('colegio')} disabled={exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte}
@@ -3669,16 +3669,16 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
               placeholder={repAsignaturas.length === 0 ? t('rep.sinAsignaturas') : '—'}
               options={repAsignaturas.map(a => ({ value: a.id, label: a.nombre }))} />
           </FilterGroup>
-          <div style="display:flex;gap:0.5rem;align-items:flex-end;margin-left:0.5rem;flex:{isMobile ? '1 1 100%' : '0 0 auto'};{isMobile ? 'flex-wrap:wrap;' : ''}">
+          <div style="display:flex;gap:var(--actions-gap,0.5rem);align-items:flex-end;margin-left:var(--actions-gap,0.5rem);flex:{isMobile ? '1 1 100%' : '0 0 auto'};{isMobile ? 'flex-wrap:wrap;' : ''}">
             {#if !repIsAndroid}
             {/if}
             <button onclick={verReporteHtml} disabled={filteredReporte.length === 0 || repLoading}
-              style="height:{repIsMobile ? '32px' : '42px'};padding:0 0.95rem;display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid var(--border);border-radius:var(--radius-sm);background:color-mix(in srgb, var(--primary-color) 18%, transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--primary-color);font-weight:700;font-size:{repIsMobile ? '0.64rem' : '0.8rem'};cursor:{filteredReporte.length === 0 || repLoading ? 'default' : 'pointer'};box-shadow:0 4px 14px color-mix(in srgb, var(--primary-color) 20%, transparent);white-space:nowrap;opacity:{filteredReporte.length === 0 || repLoading ? 0.65 : 1};transition:transform 0.15s ease,box-shadow 0.2s ease">
+              style="height:{repIsMobile ? '32px' : 'var(--btn-h, 42px)'};padding:0 var(--btn-pad, 0.95rem);display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid var(--border);border-radius:var(--radius-sm);background:color-mix(in srgb, var(--primary-color) 18%, transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--primary-color);font-weight:700;font-size:{repIsMobile ? '0.64rem' : 'var(--btn-fs, 0.8rem)'};cursor:{filteredReporte.length === 0 || repLoading ? 'default' : 'pointer'};box-shadow:0 4px 14px color-mix(in srgb, var(--primary-color) 20%, transparent);white-space:nowrap;opacity:{filteredReporte.length === 0 || repLoading ? 0.65 : 1};transition:transform 0.15s ease,box-shadow 0.2s ease">
               {t('rep.btn.vistaPrevia')}
             </button>
             <button onclick={() => exportarPdfs('colegio')} disabled={exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte}
               title={t('rep.btn.pdfColegioTitle')}
-              style="height:42px;padding:0 {repIsMobile ? '0.55rem' : '0.95rem'};display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid color-mix(in srgb, var(--danger) 50%, transparent);border-radius:var(--radius-sm);background:linear-gradient(135deg,color-mix(in srgb, var(--danger) 26%, transparent),color-mix(in srgb, var(--warning) 20%, transparent));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--danger);font-weight:700;font-size:{repIsMobile ? '0.78rem' : '0.8rem'};cursor:{exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte ? 'default' : 'pointer'};box-shadow:0 6px 18px color-mix(in srgb, var(--danger) 26%, transparent);white-space:nowrap;opacity:{exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte ? 0.65 : 1};transition:transform 0.15s ease,box-shadow 0.2s ease"
+              style="height:var(--btn-h, 42px);padding:0 {repIsMobile ? '0.55rem' : 'var(--btn-pad, 0.95rem)'};display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid color-mix(in srgb, var(--danger) 50%, transparent);border-radius:var(--radius-sm);background:linear-gradient(135deg,color-mix(in srgb, var(--danger) 26%, transparent),color-mix(in srgb, var(--warning) 20%, transparent));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--danger);font-weight:700;font-size:{repIsMobile ? '0.78rem' : 'var(--btn-fs, 0.8rem)'};cursor:{exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte ? 'default' : 'pointer'};box-shadow:0 6px 18px color-mix(in srgb, var(--danger) 26%, transparent);white-space:nowrap;opacity:{exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte ? 0.65 : 1};transition:transform 0.15s ease,box-shadow 0.2s ease"
               onmouseenter={(e) => { if (!exportandoMasivo) e.currentTarget.style.transform = 'translateY(-1px)'; }}
               onmouseleave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
               onmousedown={(e) => e.currentTarget.style.transform = 'translateY(1px)'}
@@ -3694,7 +3694,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
             </button>
             <button onclick={() => exportarPdfs('todos')} disabled={exportandoMasivo || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte}
               title={t('rep.btn.exportarTodoTitle')}
-              style="height:42px;padding:0 {repIsMobile ? '0.55rem' : '0.95rem'};display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid color-mix(in srgb, var(--primary-color) 50%, transparent);border-radius:var(--radius-sm);background:linear-gradient(135deg,color-mix(in srgb, var(--primary-color) 28%, transparent),color-mix(in srgb, var(--info) 22%, transparent));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--info);font-weight:700;font-size:{repIsMobile ? '0.78rem' : '0.8rem'};cursor:{exportandoMasivo || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte ? 'default' : 'pointer'};box-shadow:0 6px 18px color-mix(in srgb, var(--primary-color) 28%, transparent);white-space:nowrap;opacity:{exportandoMasivo || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte ? 0.65 : 1};transition:transform 0.15s ease,box-shadow 0.2s ease"
+              style="height:var(--btn-h, 42px);padding:0 {repIsMobile ? '0.55rem' : 'var(--btn-pad, 0.95rem)'};display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid color-mix(in srgb, var(--primary-color) 50%, transparent);border-radius:var(--radius-sm);background:linear-gradient(135deg,color-mix(in srgb, var(--primary-color) 28%, transparent),color-mix(in srgb, var(--info) 22%, transparent));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--info);font-weight:700;font-size:{repIsMobile ? '0.78rem' : 'var(--btn-fs, 0.8rem)'};cursor:{exportandoMasivo || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte ? 'default' : 'pointer'};box-shadow:0 6px 18px color-mix(in srgb, var(--primary-color) 28%, transparent);white-space:nowrap;opacity:{exportandoMasivo || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte ? 0.65 : 1};transition:transform 0.15s ease,box-shadow 0.2s ease"
               onmouseenter={(e) => { if (!exportandoMasivo) e.currentTarget.style.transform = 'translateY(-1px)'; }}
               onmouseleave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
               onmousedown={(e) => e.currentTarget.style.transform = 'translateY(1px)'}
@@ -3709,8 +3709,6 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                 {/if}
             </button>
             {@render botonCopiar(false)}
-            <div style="flex:1;min-width:100px">
-            </div>
           </div>
         </FilterContainer>
         {/if}
@@ -3993,7 +3991,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
             options={asignaturas.map(a => ({ value: a.id, label: a.nombre }))} />
         </FilterGroup>
 
-          <div style="display:flex;gap:0.3rem;align-items:flex-end;flex:{isMobile ? '1 1 100%' : '0 0 auto'};{isMobile ? 'overflow-x:auto;-webkit-overflow-scrolling:touch;flex-wrap:nowrap;' : ''}">
+          <div style="display:flex;gap:var(--actions-gap,0.3rem);align-items:flex-end;flex:{isMobile ? '1 1 100%' : '0 0 auto'};{isMobile ? 'overflow-x:auto;-webkit-overflow-scrolling:touch;flex-wrap:nowrap;' : ''}">
             <BotonMod bind:ref={popAccionesBtn} opts={{
               onclick: togglePopAcciones,
               icono: popAcciones ? '' : '⋯', etiqueta: t('notas.acciones'), tono: 'violeta',

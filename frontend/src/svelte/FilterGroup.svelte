@@ -33,7 +33,12 @@
   }
 
   .fg-label {
-    font-size: 0.7rem;
+    font-size: var(--fg-label-fs, 0.7rem);
+    line-height: var(--fg-label-lh, normal);
+    white-space: var(--fg-label-ws, normal);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
     font-weight: 600;
     color: var(--text-secondary);
     padding-left: 2px;

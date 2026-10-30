@@ -164,7 +164,7 @@ button.primary:hover {
   justify-content: center;
   gap: var(--btn-gap, 0.5rem);
   height: var(--btn-h, 42px);
-  padding: 0 0.95rem;
+  padding: 0 var(--btn-pad, 0.95rem);
   border-radius: var(--btn-radius, var(--radius-sm));
   border: 1px solid var(--btn-border, var(--border));
   background: var(--btn-bg, var(--bg-tertiary));
@@ -172,7 +172,7 @@ button.primary:hover {
   -webkit-backdrop-filter: var(--blur);
   color: var(--btn-text, var(--text-primary));
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', sans-serif;
-  font-size: 0.8rem;
+  font-size: var(--btn-fs, 0.8rem);
   font-weight: 600;
   line-height: 1.15;
   cursor: pointer;
@@ -288,6 +288,51 @@ button.primary:hover {
 .filter-select option {
   background: var(--bg-secondary);
   color: var(--text-primary);
+}
+
+/* ============= Compact desktop toolbar density =============
+   Between 1025px and FullHD the toolbars keep the same single-row arrangement
+   as 1920x1080, with one denser tier so filters, labels and action buttons fit
+   without wrapping or clipping. The tier stops at 1799px because the widest
+   toolbar (Grades) needs ~1750px of viewport for its base sizes; from 1800px up
+   it keeps the original 42px controls and base filter sizes. Only tokens are
+   overridden here; every component reads them with a fallback, so mobile,
+   modals and the rest of the app are unaffected. */
+@media (min-width: 1025px) and (max-width: 1799px) {
+  .sticky-filters {
+    --filters-gap: 0.2rem;
+    --filters-pad: 0.2rem;
+    --fg-label-fs: 0.6rem;
+    --fg-label-lh: 1.1;
+    --fg-label-ws: nowrap;
+
+    --filter-h: 26px;
+    --filter-fs: 0.66rem;
+    --filter-px: 0.25rem;
+
+    --mt-h: 28px;
+    --mt-fs: 0.68rem;
+    --mt-px: 0.55rem;
+
+    --btn-h: 34px;
+    --btn-fs: 0.7rem;
+    --btn-pad: 0.5rem;
+    --btn-gap: 0.3rem;
+    --btn-mod-sub-fs: 0.55rem;
+    --btn-mod-ico: 14px;
+
+    --actions-gap: 0.25rem;
+  }
+
+  .sticky-filters .filter-select:not(.ev-filter-select) {
+    height: var(--filter-h);
+    padding: 0 var(--filter-px);
+    font-size: var(--filter-fs);
+  }
+
+  .sticky-filters .est-acciones-fila {
+    gap: var(--actions-gap);
+  }
 }
 
 /* ============= Switch estilizado ============= */

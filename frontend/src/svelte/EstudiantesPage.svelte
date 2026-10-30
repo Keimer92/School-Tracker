@@ -1370,7 +1370,7 @@ function cambiarModo(id: string) {
            acciones van JUSTO DESPUES, en la misma fila (no en un encabezado
            aparte arriba). El flex-wrap deja que las acciones bajen
            a la linea siguiente si no entran, sin salirse por la derecha. -->
-      <div style="display:flex;flex-wrap:wrap;gap:0.4rem;width:100%;align-items:flex-end">
+      <div style="display:flex;flex-wrap:wrap;gap:var(--filters-gap,0.4rem);width:100%;align-items:flex-end">
       <!-- Activos / Retirados: mismo toggle segmentado que usa AsistenciaPage.
            Va primero porque decide de dónde sale la lista. -->
       <FilterGroup label={t('comun.modo')} {isMobile}>
@@ -2192,7 +2192,7 @@ function cambiarModo(id: string) {
   .est-acciones-fila {
     display: flex;
     align-items: stretch;
-    gap: 0.35rem;
+    gap: var(--actions-gap, 0.35rem);
     flex: 0 0 auto;
     flex-wrap: nowrap;
   }

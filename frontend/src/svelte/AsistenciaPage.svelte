@@ -2854,7 +2854,7 @@ $effect(() => {
   <PageLayout>
     {#snippet filters()}
       <FilterContainer {isMobile} style="padding:{isAndroidMobile ? '0.5rem' : '0.4rem'}">
-        <div class="filter-rows-three" style="gap:0.4rem;width:100%;align-items:flex-end">
+        <div class="filter-rows-three" style="gap:var(--filters-gap,0.4rem);width:100%;align-items:flex-end">
           <!-- El modo va PRIMERO porque es lo que define todo lo demás (en informe
                no hay borradores ni marcado). En Android no se renderiza: ahí el
                modo lo lleva la píldora flotante del wrapper. -->
@@ -3099,12 +3099,12 @@ $effect(() => {
          flex-wrap:wrap pueda bajar Imprimir/PDF a la siguiente línea en vez de
          salirse por la derecha. Los botones NO encogen (flex-shrink:0 +
          white-space:nowrap en .btn-mod): bajan enteros. -->
-            <div style="display:flex;gap:0.3rem;align-items:stretch;flex:0 0 auto;min-width:0;flex-wrap:nowrap;padding-right:0.3rem">
+            <div style="display:flex;gap:var(--actions-gap,0.3rem);align-items:stretch;flex:0 0 auto;min-width:0;flex-wrap:nowrap;padding-right:var(--actions-gap,0.3rem)">
               {#if !isAndroidMobile}
               <button onclick={handlePrintWithIframe} disabled={filteredEstudiantesMulti.length === 0 || loading}
                 title={t('rep.btn.vistaPrevia')}
                 class="btn-mac btn-primary"
-                style="height:{isMobile ? '36px' : '42px'};padding:0 {isMobile ? '0.45rem' : '0.95rem'};flex-shrink:0;white-space:nowrap;opacity:{filteredEstudiantesMulti.length === 0 || loading ? 0.65 : 1};cursor:{filteredEstudiantesMulti.length === 0 || loading ? 'default' : 'pointer'}">
+                style="height:{isMobile ? '36px' : 'var(--btn-h, 42px)'};padding:0 {isMobile ? '0.45rem' : 'var(--btn-pad, 0.95rem)'};flex-shrink:0;white-space:nowrap;opacity:{filteredEstudiantesMulti.length === 0 || loading ? 0.65 : 1};cursor:{filteredEstudiantesMulti.length === 0 || loading ? 'default' : 'pointer'}">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                 {t('rep.btn.vistaPrevia')}
               </button>
@@ -3113,7 +3113,7 @@ $effect(() => {
               <button onclick={exportarPdfAsistencia} disabled={exportandoMasivo || !selectedAno}
                 title={t('inf.btn.exportarTitle')}
                 class="btn-mac"
-                style="height:{isMobile ? '36px' : '42px'};padding:0 {isMobile ? '0.45rem' : '0.95rem'};flex-shrink:0;white-space:nowrap;opacity:{exportandoMasivo || !selectedAno ? 0.65 : 1};cursor:{exportandoMasivo || !selectedAno ? 'default' : 'pointer'}">
+                style="height:{isMobile ? '36px' : 'var(--btn-h, 42px)'};padding:0 {isMobile ? '0.45rem' : 'var(--btn-pad, 0.95rem)'};flex-shrink:0;white-space:nowrap;opacity:{exportandoMasivo || !selectedAno ? 0.65 : 1};cursor:{exportandoMasivo || !selectedAno ? 'default' : 'pointer'}">
                 <span style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:var(--radius-sm);background:color-mix(in srgb,var(--primary-color) 24%,transparent);color:var(--primary-color);flex-shrink:0">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
                 </span>
@@ -3122,7 +3122,7 @@ $effect(() => {
                 {:else}
                   <span style="display:flex;flex-direction:column;align-items:flex-start;line-height:1.15;gap:1px;min-width:0">
                     <span>{exportandoMasivo ? progresoMasivo : t('inf.btn.exportarTodo')}</span>
-                    <span style="font-size:0.6rem;font-weight:600;color:var(--text-secondary);letter-spacing:0.2px;max-width:150px;overflow:hidden;text-overflow:ellipsis">{exportandoMasivo ? t('inf.btn.generandoPdf') : resumenPeriodo}</span>
+                    <span style="font-size:var(--btn-mod-sub-fs,0.6rem);font-weight:600;color:var(--text-secondary);letter-spacing:0.2px;max-width:150px;overflow:hidden;text-overflow:ellipsis">{exportandoMasivo ? t('inf.btn.generandoPdf') : resumenPeriodo}</span>
                   </span>
                 {/if}
               </button>
@@ -3137,7 +3137,7 @@ $effect(() => {
           <div class="android-actions"
             style="{isAndroidMobile
               ? 'display:flex;gap:0.22rem;align-items:center;width:100%;flex-shrink:0;min-width:0;flex-wrap:nowrap;'
-              : 'display:flex;gap:0.3rem;align-items:stretch;flex:0 0 auto;min-width:0;flex-wrap:nowrap;padding-right:0.3rem;overflow-x:visible'}">
+              : 'display:flex;gap:var(--actions-gap,0.3rem);align-items:stretch;flex:0 0 auto;min-width:0;flex-wrap:nowrap;padding-right:var(--actions-gap,0.3rem);overflow-x:visible'}">
           {#if isAndroidMobile}
             <!--
               Android: Sexo y las CUATRO acciones en una sola fila, con el mismo

@@ -282,6 +282,16 @@ Reglas:
   tamaño (min-height 40px) y NO se fuerzan a 42px. Los botones dentro de
   modales mantienen su estilo de modal. Esta convención es obligatoria para que
   la fila de acciones se vea uniforme.
+- **Compact desktop toolbar density (1025–1799px)**: `styles/components.css`
+  defines one compact tier for desktop toolbars. It only overrides tokens on
+  `.sticky-filters` (`--btn-*`, `--filter-*`, `--mt-*`, `--fg-label-*`,
+  `--filters-gap/pad`, `--actions-gap`), so filters, labels and action buttons
+  stay on a single row without wrapping or clipping from 1366×768 up. From
+  1800px on, the base sizes (42px buttons, 40px mode toggles) are kept, because
+  the widest toolbar needs ~1750px of viewport. Do not add per-page media
+  queries: every toolbar component reads these tokens with a fallback. Never
+  add fixed-width spacers inside toolbar action groups (they overflow the
+  hidden row at small widths).
 
 - **Filtres en filas de 3**: en `NotasPage` los filtros (Año, Corte, Colegio,
   Grado, Sección, Asignatura, Sexo) se organizan en filas de tres columnas para

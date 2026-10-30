@@ -26,7 +26,7 @@
   >
     <div
       class="filters-row"
-      style="padding: {isMobile ? '0.1rem' : '0.4rem'}; display: flex; flex-wrap: {nowrap ? (isMobile ? 'wrap' : 'nowrap') : 'wrap'}; gap: {isMobile ? '0.2rem' : '0.4rem'}; justify-content: flex-start; align-items: flex-end; width: 100%; {nowrap && !isMobile ? 'overflow-x: hidden;' : ''}"
+      style="padding: var(--filters-pad, {isMobile ? '0.1rem' : '0.4rem'}); display: flex; flex-wrap: {nowrap ? (isMobile ? 'wrap' : 'nowrap') : 'wrap'}; gap: var(--filters-gap, {isMobile ? '0.2rem' : '0.4rem'}); justify-content: flex-start; align-items: flex-end; width: 100%; {nowrap && !isMobile ? 'overflow-x: hidden;' : ''}"
     >
     {@render children()}
   </div>

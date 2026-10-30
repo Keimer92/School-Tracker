@@ -125,12 +125,12 @@
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    width: 16px;
-    height: 16px;
+    width: var(--btn-mod-ico, 16px);
+    height: var(--btn-mod-ico, 16px);
   }
   .btn-mod .btn-ico :global(svg) {
-    width: 16px;
-    height: 16px;
+    width: var(--btn-mod-ico, 16px);
+    height: var(--btn-mod-ico, 16px);
   }
   .btn-mod .txt {
     display: flex;
@@ -144,7 +144,7 @@
     color: var(--text-primary);
   }
   .btn-mod .sub {
-    font-size: 0.6rem;
+    font-size: var(--btn-mod-sub-fs, 0.6rem);
     font-weight: 500;
     color: var(--text-secondary);
     line-height: 1.1;

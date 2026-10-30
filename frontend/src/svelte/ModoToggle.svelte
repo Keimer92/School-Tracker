@@ -78,7 +78,7 @@
     background: var(--bg-tertiary);
     border: 1px solid var(--border-light);
     border-radius: var(--radius-sm);
-    height: 40px;
+    height: var(--mt-h, 40px);
     font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', sans-serif;
     transition: background 0.15s ease, border-color 0.15s ease;
   }
@@ -96,14 +96,14 @@
     background: transparent;
     color: var(--text-secondary);
     font-family: inherit;
-    font-size: 0.78rem;
+    font-size: var(--mt-fs, 0.78rem);
     font-weight: 500;
     letter-spacing: 0.1px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     cursor: pointer;
-    padding: 0 0.85rem;
+    padding: 0 var(--mt-px, 0.85rem);
     transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease,
       border-color 0.15s ease;
     -webkit-tap-highlight-color: transparent;
@@ -130,25 +130,10 @@
     box-shadow: 0 0 0 3.5px var(--primary-light);
   }
 
-  /* Mismos escalones de alto que `.filter-select` (App.css): sin esto el control
-     quedaba más alto que los chips vecinos en pantallas cortas. */
-  @media (max-width: 1400px) {
-    .mt { height: 36px; }
-    .mt-opt { font-size: 0.74rem; padding: 0 0.7rem; }
-  }
-  @media (max-height: 800px) {
-    .mt { height: 32px; }
-    .mt-opt { font-size: 0.72rem; padding: 0 0.6rem; }
-  }
-  @media (max-width: 1400px) and (max-height: 800px) {
-    .mt { height: 30px; }
-    .mt-opt { font-size: 0.7rem; padding: 0 0.55rem; }
-  }
-
-  /* Variante grande para móvil. Va DESPUÉS de los `@media` y con doble clase a
-     propósito: en un teléfono suelen caer las dos consultas (ancho < 1400 y
-     alto < 800), que lo dejarían en 22px/0.64rem justo cuando se pidió más
-     legible. */
+  /* The compact desktop toolbar tier in components.css provides smaller
+     `--mt-*` values, so this control matches the filter chips without local
+     media queries. The `grande` variant below is mobile-only and overrides
+     them explicitly. */
   .mt.mt-grande {
     height: 40px;
     width: 100%;
