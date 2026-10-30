@@ -3,6 +3,7 @@
   import AppAppearance from "./AppAppearance.svelte";
   import AppColors from "./AppColors.svelte";
   import AppLanguage from "./AppLanguage.svelte";
+  import AppTransparency from "./AppTransparency.svelte";
   import BrowserPicker from "../../BrowserPicker.svelte";
   import SettingsCard from "../SettingsCard.svelte";
 
@@ -50,6 +51,10 @@
     <div class="cfg-col-bajo">
       <AppLanguage />
     </div>
+
+    <div class="cfg-col-full">
+      <AppTransparency />
+    </div>
   </div>
 </div>
 
@@ -94,8 +99,15 @@
     flex-direction: column;
   }
 
+  .cfg-col-full {
+    grid-column: span 6;
+    display: flex;
+    flex-direction: column;
+  }
+
   .cfg-col-alto > :global(.settings-card),
-  .cfg-col-bajo > :global(.settings-card) {
+  .cfg-col-bajo > :global(.settings-card),
+  .cfg-col-full > :global(.settings-card) {
     height: 100%;
   }
 
@@ -107,6 +119,9 @@
     .cfg-col-bajo {
       grid-column: span 1;
     }
+    .cfg-col-full {
+      grid-column: span 2;
+    }
   }
 
   @media (max-width: 640px) {
@@ -115,6 +130,9 @@
     }
     .cfg-col-alto,
     .cfg-col-bajo {
+      grid-column: span 1;
+    }
+    .cfg-col-full {
       grid-column: span 1;
     }
   }

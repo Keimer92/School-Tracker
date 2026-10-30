@@ -105,6 +105,27 @@ export const ACCENT_PRESETS = [
 
 export type AccentId = (typeof ACCENT_PRESETS)[number]["id"];
 
+/** Default surface opacity: the original design, fully as shipped. */
+export const DEFAULT_UI_OPACITY = 100;
+
+/**
+ * Applies the global surface opacity (0–100).
+ *
+ * Every see-through surface token in `variables.css` multiplies its design
+ * alpha by `--ui-alpha`, so one slider drives the sidebar, cards, buttons,
+ * inputs, toasts and modal surfaces. 100 keeps the original design; lower
+ * values make the surfaces more transparent (clamped at 35% so text over a
+ * surface never loses its backdrop completely).
+ */
+export function applyUiOpacity(opacity: number): void {
+  if (typeof document === "undefined") return;
+  const pct = Number.isFinite(opacity)
+    ? Math.min(100, Math.max(0, opacity))
+    : DEFAULT_UI_OPACITY;
+  const factor = 0.35 + (pct / 100) * 0.65;
+  document.documentElement.style.setProperty("--ui-alpha", factor.toFixed(3));
+}
+
 export function applyAccentColor(accentId: string): void {
   if (typeof document === "undefined") return;
   const preset = ACCENT_PRESETS.find((item) => item.id === accentId) ??

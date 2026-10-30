@@ -2,6 +2,14 @@
    VARIABLES — Tokens de diseño (dark y light theme)
    ========================================================================== */
 
+/* Global surface opacity multiplier (0.35–1.00), set from Settings → General.
+   Every see-through surface multiplies its design alpha by this value, so one
+   slider controls the sidebar, cards, buttons, inputs, toasts and modals.
+   1 = the original design; lower values make the surfaces more transparent. */
+:root {
+  --ui-alpha: 1;
+}
+
 /* ============= Tema Oscuro (default) ============= */
 :root,
 :root[data-theme="dark"] {
@@ -14,10 +22,10 @@
   /* Superficies planas de macOS (sin degradados radiales) */
   --bg-primary: #1c1c1e;
   --bg-secondary: #2c2c2e;
-  --bg-tertiary: rgba(255, 255, 255, 0.08);
-  --bg-elevated: rgba(38, 38, 40, 0.95);
-  --bg-hover: rgba(255, 255, 255, 0.06);
-  --bg-active: rgba(255, 255, 255, 0.1);
+  --bg-tertiary: rgba(255, 255, 255, calc(0.08 * var(--ui-alpha)));
+  --bg-elevated: rgba(38, 38, 40, calc(0.95 * var(--ui-alpha)));
+  --bg-hover: rgba(255, 255, 255, calc(0.06 * var(--ui-alpha)));
+  --bg-active: rgba(255, 255, 255, calc(0.1 * var(--ui-alpha)));
 
   --text-primary: #f5f5f7;
   --text-secondary: rgba(235, 235, 245, 0.62);
@@ -29,23 +37,23 @@
   --border-hover: rgba(255, 255, 255, 0.22);
 
   /* Barra lateral translúcida (vibrancy) */
-  --sidebar-bg: rgba(44, 44, 46, 0.60);
+  --sidebar-bg: rgba(44, 44, 46, calc(0.60 * var(--ui-alpha)));
   --body-bg: #1c1c1e;
-  --mobile-header-bg: rgba(38, 38, 40, 0.78);
-  --drawer-bg: rgba(38, 38, 40, 0.92);
+  --mobile-header-bg: rgba(38, 38, 40, calc(0.78 * var(--ui-alpha)));
+  --drawer-bg: rgba(38, 38, 40, calc(0.92 * var(--ui-alpha)));
 
   /* Tarjetas de cristal */
-  --card-bg: rgba(255, 255, 255, 0.06);
+  --card-bg: rgba(255, 255, 255, calc(0.06 * var(--ui-alpha)));
   --card-border: rgba(255, 255, 255, 0.09);
   --card-hover-border: rgba(10, 132, 255, 0.55);
 
   /* Campos "inset" de macOS */
-  --input-bg: rgba(255, 255, 255, 0.07);
+  --input-bg: rgba(255, 255, 255, calc(0.07 * var(--ui-alpha)));
   --input-border: rgba(255, 255, 255, 0.12);
   --input-focus-border: #0a84ff;
 
-  --toast-bg: rgba(58, 58, 60, 0.94);
-  --modal-overlay: rgba(0, 0, 0, 0.55);
+  --toast-bg: rgba(58, 58, 60, calc(0.94 * var(--ui-alpha)));
+  --modal-overlay: rgba(0, 0, 0, calc(0.55 * var(--ui-alpha)));
   --scrollbar-thumb: rgba(255, 255, 255, 0.22);
 
   --table-row-even: rgba(255, 255, 255, 0.03);
@@ -80,10 +88,10 @@
 
   --bg-primary: #f2f2f5;
   --bg-secondary: #ffffff;
-  --bg-tertiary: rgba(0, 0, 0, 0.05);
-  --bg-elevated: rgba(252, 252, 253, 0.97);
-  --bg-hover: rgba(0, 0, 0, 0.04);
-  --bg-active: rgba(0, 0, 0, 0.08);
+  --bg-tertiary: rgba(0, 0, 0, calc(0.05 * var(--ui-alpha)));
+  --bg-elevated: rgba(252, 252, 253, calc(0.97 * var(--ui-alpha)));
+  --bg-hover: rgba(0, 0, 0, calc(0.04 * var(--ui-alpha)));
+  --bg-active: rgba(0, 0, 0, calc(0.08 * var(--ui-alpha)));
 
   --text-primary: #1d1d1f;
   --text-secondary: rgba(60, 60, 67, 0.68);
@@ -94,21 +102,21 @@
   --border-light: rgba(0, 0, 0, 0.06);
   --border-hover: rgba(0, 0, 0, 0.2);
 
-  --sidebar-bg: rgba(255, 255, 255, 0.72);
+  --sidebar-bg: rgba(255, 255, 255, calc(0.72 * var(--ui-alpha)));
   --body-bg: #f2f2f5;
-  --mobile-header-bg: rgba(250, 250, 252, 0.82);
-  --drawer-bg: rgba(250, 250, 252, 0.94);
+  --mobile-header-bg: rgba(250, 250, 252, calc(0.82 * var(--ui-alpha)));
+  --drawer-bg: rgba(250, 250, 252, calc(0.94 * var(--ui-alpha)));
 
-  --card-bg: rgba(255, 255, 255, 0.76);
+  --card-bg: rgba(255, 255, 255, calc(0.76 * var(--ui-alpha)));
   --card-border: rgba(0, 0, 0, 0.08);
   --card-hover-border: rgba(0, 122, 255, 0.5);
 
-  --input-bg: rgba(0, 0, 0, 0.045);
+  --input-bg: rgba(0, 0, 0, calc(0.045 * var(--ui-alpha)));
   --input-border: rgba(0, 0, 0, 0.12);
   --input-focus-border: #007aff;
 
-  --toast-bg: rgba(255, 255, 255, 0.94);
-  --modal-overlay: rgba(0, 0, 0, 0.38);
+  --toast-bg: rgba(255, 255, 255, calc(0.94 * var(--ui-alpha)));
+  --modal-overlay: rgba(0, 0, 0, calc(0.38 * var(--ui-alpha)));
   --scrollbar-thumb: rgba(0, 0, 0, 0.22);
 
   --table-row-even: rgba(0, 0, 0, 0.02);

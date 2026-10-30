@@ -10,7 +10,7 @@
   import { ensureWsSync, stopWsSync } from "./lib/wsSyncService";
   import { loadAppSettings, saveAppSettings, getAppSettings, onAppSettingsChange } from "./lib/appSettings";
   import { aplicarColoresSexo } from "./lib/coloresSexo.svelte";
-  import { applyAccentColor, DEFAULT_ACCENT } from "./lib/theme";
+  import { applyAccentColor, applyUiOpacity, DEFAULT_ACCENT, DEFAULT_UI_OPACITY } from "./lib/theme";
   import { getLocalDateISOString } from "./lib/dateUtils";
   import { aplicarAlarmaAsistencia, avisarPendientesAlAbrir } from "./lib/attendanceAlarm";
   import type { AppSettings } from "./lib/appSettings";
@@ -128,6 +128,7 @@
     const resolved = resolveTheme(mode);
     document.documentElement.setAttribute("data-theme", resolved);
     applyAccentColor(getAppSettings().accentColor || DEFAULT_ACCENT);
+    applyUiOpacity(getAppSettings().uiOpacity ?? DEFAULT_UI_OPACITY);
     localStorage.setItem("app-theme", mode);
   }
 
@@ -526,6 +527,7 @@
         }
         applyTheme(themeMode);
         applyAccentColor(s.accentColor || DEFAULT_ACCENT);
+        applyUiOpacity(s.uiOpacity ?? DEFAULT_UI_OPACITY);
         aplicarColoresSexo(s);
         // ANDROID: re-armar la alarma de asistencia leyendo la BD. Antes la
         // alarma SOLO se armaba al pulsar "Guardar", así que al reabrir la app
@@ -544,6 +546,7 @@
         }
         applyTheme(themeMode);
         applyAccentColor(s.accentColor || DEFAULT_ACCENT);
+        applyUiOpacity(s.uiOpacity ?? DEFAULT_UI_OPACITY);
         aplicarColoresSexo(s);
       });
       unlisten.push(unsubSettings);

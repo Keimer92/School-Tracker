@@ -34,33 +34,23 @@
   }>();
 
   /**
-   * Acordeón de Configuración (escritorio).
+   * Settings accordion (desktop).
    *
-   * Reemplaza al rail que vivía dentro de ConfiguracionPage. El rail ocupaba
-   * una columna fija de 64/252 px y competía con el contenido; ahora el botón
-   * ⚙️ del sidebar despliega la lista y no ocupa nada cuando está cerrada.
+   * Replaces the rail that used to live inside ConfiguracionPage. The rail took
+   * a fixed 64/252 px column and competed with the content; now the sidebar gear
+   * button unfolds the list and takes no space while closed.
    *
-   * El hover SOLO despliega; elegir una sección es lo que cambia de página
-   * (decisión del usuario, ver el hilo de implementación). Por eso el desplegable
-   * se cierra solo al tocar una página PRINCIPAL: si se cerrara al elegir
-   * cualquier sección, dentro de Configuración no habría forma de pasar de una
-   * sección a otra sin dos clicks.
-   */
-  /** Contenedor del acordeón de configuración.
-   *  Se extiende lo suficiente como para que el hover desde el botón ⚙️
-   *  hasta la lista desplegada no cierre el menú antes de elegir una sección.
-   *  El `onmouseleave` solo se dispara cuando el cursor sale realmente de
-   *  esta área extendida, no al pasar por el hueco entre botón y lista.
+   * On desktop the list always opens as a side submenu to the right, measured
+   * and clamped to the window so every section stays visible on short screens
+   * (1366x768 included). Picking any section navigates and closes the submenu
+   * right away, so it never stays pinned over the content.
    */
   let ajustesAbierto = $state(false);
-  let ajustesFijado = $state(false);
 
-  // The settings list is an absolute popover under the button, so a fixed
-  // 60vh cap can push its last entries below the window on short desktop
-  // screens. These refs let us measure the real room around the button:
-  // open below, flip above when that side is roomier, and, when neither side
-  // fits the whole list on desktop, open as a side submenu clamped vertically
-  // to the window so every section stays visible.
+  // The list is an absolute popover anchored to the settings button. Measuring
+  // the real room around the button lets the desktop variant clamp itself to
+  // the window (and scroll inside when the window is shorter than the list)
+  // instead of pushing the last entries below the viewport.
   let botonAjustesEl: HTMLButtonElement | null = $state(null);
   let listaAjustesEl: HTMLDivElement | null = $state(null);
   let listaModo = $state<"abajo" | "arriba" | "lateral">("abajo");
@@ -77,24 +67,28 @@
     const alto = listaAjustesEl.scrollHeight + 2;
     const espacioAbajo = window.innerHeight - rect.bottom - margen;
     const espacioArriba = rect.top - margen;
-    const cabeEnPantalla = alto <= window.innerHeight - margen * 2;
 
+    // Desktop always unfolds to the right of the sidebar. The clamp keeps the
+    // whole list inside the window even when the button sits near the edge.
+    if (!isMobile) {
+      listaModo = "lateral";
+      listaMaxAlto = Math.max(150, Math.min(alto, window.innerHeight - margen * 2));
+      const topViewport = Math.min(
+        Math.max(margen, rect.top),
+        window.innerHeight - listaMaxAlto - margen
+      );
+      listaTop = Math.round(topViewport - wrapRect.top);
+      return;
+    }
+
+    // Drawer (mobile): open below the button, flip above when that side is
+    // roomier, and let it scroll inside when neither side fits.
     if (alto <= espacioAbajo || alto <= espacioArriba) {
       listaModo = alto <= espacioAbajo ? "abajo" : "arriba";
       listaMaxAlto = alto;
       listaTop = null;
       return;
     }
-
-    if (!isMobile && cabeEnPantalla) {
-      listaModo = "lateral";
-      listaMaxAlto = alto;
-      const topViewport = Math.min(Math.max(margen, rect.top), window.innerHeight - alto - margen);
-      listaTop = Math.round(topViewport - wrapRect.top);
-      return;
-    }
-
-    // Very short windows: keep the popover on screen and let it scroll.
     const arriba = espacioArriba > espacioAbajo;
     listaModo = arriba ? "arriba" : "abajo";
     listaMaxAlto = Math.max(150, Math.floor(arriba ? espacioArriba : espacioAbajo));
@@ -102,12 +96,12 @@
   }
 
   $effect(() => {
-    if (ajustesAbierto || ajustesFijado) tick().then(ajustarListaAjustes);
+    if (ajustesAbierto) tick().then(ajustarListaAjustes);
   });
 
   onMount(() => {
     const alRedimensionar = () => {
-      if (ajustesAbierto || ajustesFijado) ajustarListaAjustes();
+      if (ajustesAbierto) ajustarListaAjustes();
     };
     window.addEventListener("resize", alRedimensionar);
     return () => window.removeEventListener("resize", alRedimensionar);
@@ -199,19 +193,18 @@
     return 'var(--primary-color)'; // fallback color
   }
 
-  /** Elegir una sección: abre Configuración en ella y deja el acordejo fijo. */
+  /** Pick a section: navigate and close the submenu right away. */
   function irASeccion(id: string) {
     ajustesAbierto = false;
-    ajustesFijado = true;
     ultimaSeccionSeleccionada = id;
     bridge.emit('open-ajustes', { section: id });
   }
 
 
   function irAPagina(tab: Tab) {
-    // Cerrar al tocar una página principal es lo que pidió el usuario: fuera de
-    // Configuración, el acordeón sobraría tapando el sidebar.
-    if (tab !== 'ajustes') { ajustesAbierto = false; ajustesFijado = false; }
+    // Leaving Settings closes the submenu: outside Configuración it would just
+    // sit on top of the sidebar content.
+    if (tab !== 'ajustes') ajustesAbierto = false;
     onTabChange(tab);
   }
 
@@ -283,15 +276,18 @@
     <div class="sidebar-section-header">{t('sb.generales')}</div>
 
     <!--
-      ACORDEÓN DE CONFIGURACIÓN (solo escritorio).
+      SETTINGS ACCORDION (desktop).
 
-      El `onmouseenter` abre la lista al pasar el cursor sobre el botón.
-      El `onmouseleave` cierra la lista solo si el cursor sale del wrapper
-      y NO va a la lista (`acc-lista`), evitando el cierre al pasar por el
-      cursor por el gap entre botón y lista.
+      `onmouseenter` unfolds the list when the cursor reaches the button and
+      `onmouseleave` schedules a short close, so the cursor can cross the gap
+      between the button and the side list without collapsing it.
 
-      `PUEDE_HOVER` evita que en táctil un toque abra la lista por accidente
-      (mismo criterio que usaba el rail anterior).
+      On desktop `ajustarListaAjustes` always opens the list as a side submenu
+      on the right, clamped to the window. Picking any section navigates and
+      closes the submenu (`irASeccion`), so it never stays pinned.
+
+      `PUEDE_HOVER` keeps a stray tap on touch devices from unfolding the list
+      (same criterion the previous rail used).
     -->
 <div
       class="acc-wrap"
@@ -301,15 +297,14 @@
       <button
         bind:this={botonAjustesEl}
         class="sidebar-button {activeTab === 'ajustes' ? 'active' : ''}"
-        class:acc-abierto={ajustesAbierto || ajustesFijado}
+        class:acc-abierto={ajustesAbierto}
         class:acc-sel={!!ultimaSeccionSeleccionada}
         style="--acento: {getSectionColor(ultimaSeccionSeleccionada ?? '')}"
         onclick={() => {
-          // Click alterna el acordeón Y entra a Configuración en la sección por
-          // defecto. Un solo gesto para el caso común ("quiero Ajustes"), sin
-          // obligar a desplegar primero.
+          // A click both toggles the accordion and enters Settings on its
+          // default section: one gesture for the common "I want Settings".
           if (activeTab !== 'ajustes') { ajustesAbierto = true; onTabChange('ajustes'); }
-          else { ajustesAbierto = !ajustesAbierto; ajustesFijado = false; }
+          else { ajustesAbierto = !ajustesAbierto; }
         }}
         type="button"
       >
@@ -319,14 +314,14 @@
             <path d="M19.2 14.6a1.5 1.5 0 0 0 .3 1.7l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.5 1.5 0 0 0-1.7-.3 1.5 1.5 0 0 0-.9 1.4v.2a1.9 1.9 0 1 1-3.8 0v-.1a1.5 1.5 0 0 0-1-1.4 1.5 1.5 0 0 0-1.7.3l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.5 1.5 0 0 0 .3-1.7 1.5 1.5 0 0 0-1.4-.9h-.2a1.9 1.9 0 1 1 0-3.8h.1a1.5 1.5 0 0 0 1.4-1 1.5 1.5 0 0 0-.3-1.7l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.5 1.5 0 0 0 1.7.3h.1a1.5 1.5 0 0 0 .9-1.4v-.2a1.9 1.9 0 1 1 3.8 0v.1a1.5 1.5 0 0 0 .9 1.4 1.5 1.5 0 0 0 1.7-.3l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.5 1.5 0 0 0-.3 1.7v.1a1.5 1.5 0 0 0 1.4.9h.2a1.9 1.9 0 1 1 0 3.8h-.1a1.5 1.5 0 0 0-1.4.9z" />
           </svg>
         </span><span class="nav-txt">{t('sb.configuracion')}</span>
-        <span class="acc-flecha" class:acc-flecha-on={ajustesAbierto || ajustesFijado} aria-hidden="true">
+        <span class="acc-flecha" class:acc-flecha-on={ajustesAbierto} aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" width="14" height="14">
             <path d="m9 6 6 6-6 6" />
           </svg>
         </span>
       </button>
 
-      {#if ajustesAbierto || ajustesFijado}
+      {#if ajustesAbierto}
         <div
           bind:this={listaAjustesEl}
           class="acc-lista"
@@ -590,7 +585,9 @@
     to   { opacity: 1; transform: translateY(0); }
   }
 
-  /* Side submenu for short windows where neither side fits the whole list. */
+  /* Desktop default: side submenu to the right of the sidebar. It is clamped
+     vertically to the window (see ajustarListaAjustes) and scrolls inside when
+     the window is shorter than the list. */
   .acc-lista.acc-lista-lateral {
     left: calc(100% + 12px);
     width: max-content;

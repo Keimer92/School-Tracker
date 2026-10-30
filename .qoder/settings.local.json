@@ -1,7 +1,8 @@
 {
   "permissions": {
     "allow": [
-      "Bash(cd frontend && cat package.json && ls src/svelte)"
+      "Bash(cd frontend && cat package.json && ls src/svelte)",
+      "Bash(cd \"D:/Mis Proyectos/Go + Wails v3/school-tracker/frontend/src\" && grep -rn \"localStorage\" App.svelte lib/*.ts lib/*.svelte.ts 2>/dev/null | head -40 && echo ---- && sed -n '1,120p' styles/variables.css)"
     ]
   }
 }
