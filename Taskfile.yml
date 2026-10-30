@@ -39,11 +39,11 @@ tasks:
     cmds:
       - wails3 dev -config ./build/config.yml -port {{.VITE_PORT}}
 
-  preview:welcome:
-    summary: Opens WelcomePage with a throwaway profile (the real database is never touched)
+  preview:app:
+    summary: Runs School Tracker on a throwaway profile that is deleted when the app exits
     platforms: [windows]
     cmds:
-      - cmd /c "{{.ROOT_DIR}}\scripts\preview-welcome.cmd" dev
+      - cmd /c "{{.ROOT_DIR}}\scripts\preview-app.cmd" dev
 
   install:msix:tools:
     summary: Installs tools required for Windows MSIX packaging
