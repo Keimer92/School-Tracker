@@ -7,6 +7,7 @@ import { fmtFechaHoraNica, fmtHoraNica } from './fecha';
 
 const STORAGE_KEY = 'schooltracker-google-drive-settings';
 const SYNC_FILE_PREFIX = 'SchoolTracker_Sync';
+const APP_DATA_FOLDER = 'appDataFolder';
 // Total de archivos de respaldo que se conservan en Drive por cuenta:
 //   1) el archivo estable "_latest" (se ACTUALIZA en cada guardado) y
 //   2) el snapshot con timestamp más reciente.
@@ -14,8 +15,9 @@ const SYNC_FILE_PREFIX = 'SchoolTracker_Sync';
 // se mantiene en 2: crear un archivo por cada guardado llenaría la cuota).
 const MAX_SYNC_FILES = 2;
 const LATEST_SUFFIX = 'latest';
-// Carpeta destino en Drive: Keimer Labs/School Tracker MINED
-const DRIVE_FOLDER_PATH = ['Keimer Labs', 'School Tracker MINED'];
+// Private per-user destination: appDataFolder/School Tracker.
+const DRIVE_FOLDER_PATH = ['School Tracker'];
+const LEGACY_DRIVE_FOLDER_PATH = ['Keimer Labs', 'School Tracker MINED'];
 const AUTO_BACKUP_KEY = 'drive_auto_backup_minutes';
 const AUTO_BACKUP_DEFAULT_MIN = 180; // cada 3 horas (temporizador desactivado)
 /** El temporizador periódico solo corre si esta clave está en 'true'. */
@@ -470,18 +472,30 @@ function recencyOf(f: DriveFile): string {
   return f.modifiedTime || f.createdTime || '';
 }
 
-let cachedFolderId: string | null = localStorage.getItem('drive_backup_folder_id') || null;
+let cachedFolder: { owner: string; id: string } | null = null;
 
-/** Busca una carpeta por nombre dentro de parentId (o la raíz); la crea si no existe. */
-async function findOrCreateFolder(token: string, name: string, parentId: string | null): Promise<string | null> {
+async function findFolder(token: string, name: string, parentId: string, spaces: 'drive' | 'appDataFolder'): Promise<string | null> {
+  const escapedName = name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  const q = `name='${escapedName}' and mimeType='application/vnd.google-apps.folder' and trashed=false and '${parentId}' in parents`;
+  const response = await fetch(
+    `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&spaces=${spaces}&fields=files(id)`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  if (!response.ok) throw new Error(`Google Drive folder lookup failed: HTTP ${response.status}`);
+  const result = await response.json();
+  return result.files?.[0]?.id || null;
+}
+
+/** Find or create a child folder under the given parent. */
+async function findOrCreateFolder(token: string, name: string, parentId: string): Promise<string> {
   const esc = name.replace(/'/g, "\\'");
   let q = `name='${esc}' and mimeType='application/vnd.google-apps.folder' and trashed=false`;
-  if (parentId) q += ` and '${parentId}' in parents`;
+  q += ` and '${parentId}' in parents`;
   const resp = await fetch(
-    `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id)`,
+    `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&spaces=appDataFolder&fields=files(id)`,
     { headers: { Authorization: `Bearer ${token}` } }
   );
-  if (!resp.ok) return null;
+  if (!resp.ok) throw new Error(`Google Drive folder lookup failed: HTTP ${resp.status}`);
   const data = await resp.json();
   if (data.files?.length) return data.files[0].id as string;
   const createResp = await fetch('https://www.googleapis.com/drive/v3/files', {
@@ -490,37 +504,40 @@ async function findOrCreateFolder(token: string, name: string, parentId: string 
     body: JSON.stringify({
       name,
       mimeType: 'application/vnd.google-apps.folder',
-      ...(parentId ? { parents: [parentId] } : {}),
+      parents: [parentId],
     }),
   });
-  if (!createResp.ok) return null;
+  if (!createResp.ok) throw new Error(`Google Drive folder creation failed: HTTP ${createResp.status}`);
   const created = await createResp.json();
-  return created.id || null;
+  if (!created.id) throw new Error('Google Drive folder creation returned no ID');
+  return created.id;
 }
 
-/** Garantiza Keimer Labs/School Tracker MINED y devuelve el id de la carpeta final. */
-async function ensureBackupFolder(token: string): Promise<string | null> {
-  if (cachedFolderId) return cachedFolderId;
-  let parentId: string | null = null;
+/** Ensure appDataFolder/School Tracker exists and return its folder ID. */
+async function ensureBackupFolder(token: string): Promise<string> {
+  const owner = getSettings()?.googleUserEmail?.toLowerCase() || '';
+  if (owner && cachedFolder?.owner === owner) return cachedFolder.id;
+
+  let parentId = APP_DATA_FOLDER;
   for (const name of DRIVE_FOLDER_PATH) {
     parentId = await findOrCreateFolder(token, name, parentId);
-    if (!parentId) return null;
   }
-  cachedFolderId = parentId;
-  if (parentId) localStorage.setItem('drive_backup_folder_id', parentId);
+  if (owner) cachedFolder = { owner, id: parentId };
   return parentId;
 }
 
-async function listSyncFilesRaw(token: string): Promise<DriveFile[]> {
-  // Prefijo simple, sin tag de cuenta. Trae TAMBIÉN los archivos viejos
-  // (`..._<correo>_<plataforma>_latest.db`) a propósito: hay que verlos para
-  // migrarlos/limpiarlos en vez de ignorarlos y dejar dos cadenas sueltas.
-  const q = `name contains '${SYNC_FILE_PREFIX}_' and trashed=false`;
+async function listSyncFilesRaw(
+  token: string,
+  folderId: string,
+  spaces: 'drive' | 'appDataFolder' = 'appDataFolder',
+): Promise<DriveFile[]> {
+  // Include older filenames so existing snapshots in this folder remain discoverable.
+  const q = `name contains '${SYNC_FILE_PREFIX}_' and trashed=false and '${folderId}' in parents`;
   const resp = await fetch(
-    `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&orderBy=createdTime desc&fields=files(id,name,size,createdTime,modifiedTime)`,
+    `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&spaces=${spaces}&pageSize=1000&orderBy=createdTime desc&fields=files(id,name,size,createdTime,modifiedTime)`,
     { headers: { Authorization: `Bearer ${token}` } }
   );
-  if (!resp.ok) return [];
+  if (!resp.ok) throw new Error(`Google Drive backup listing failed: HTTP ${resp.status}`);
   const data = await resp.json();
   return (data.files || []).map((f: any) => ({
     id: f.id, name: f.name, size: f.size || 0,
@@ -529,13 +546,13 @@ async function listSyncFilesRaw(token: string): Promise<DriveFile[]> {
 }
 
 /** Busca un respaldo por nombre exacto (sin podar). */
-  async function findSyncFileByName(token: string, name: string): Promise<DriveFile | null> {
-    const q = `name='${name.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}' and trashed=false`;
+  async function findSyncFileByName(token: string, name: string, folderId: string): Promise<DriveFile | null> {
+    const q = `name='${name.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}' and trashed=false and '${folderId}' in parents`;
     const resp = await fetch(
-      `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name,size,createdTime,modifiedTime)`,
+      `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&spaces=appDataFolder&fields=files(id,name,size,createdTime,modifiedTime)`,
       { headers: { Authorization: `Bearer ${token}` } }
     );
-    if (!resp.ok) return null;
+    if (!resp.ok) throw new Error(`Google Drive backup lookup failed: HTTP ${resp.status}`);
     const data = await resp.json();
     const f = (data.files || [])[0];
     return f ? { id: f.id, name: f.name, size: f.size || 0, createdTime: f.createdTime || '', modifiedTime: f.modifiedTime || '' } : null;
@@ -552,29 +569,27 @@ async function listSyncFilesRaw(token: string): Promise<DriveFile[]> {
    * duplicadas. Reutilizando el respaldo que ya existe, la app converge sola a un
    * unico archivo por cuenta.
    */
-  async function findAnyExistingBackup(token: string, folderId: string | null): Promise<DriveFile | null> {
+  async function findAnyExistingBackup(token: string, folderId: string): Promise<DriveFile | null> {
     // SIN filtrar por plataforma a propósito: si el nombre estable no existe
     // porque la plataforma cambió (Windows -> Linux) o porque el tag cayó a
     // 'default', hay que igual reusar el respaldo que SÍ está en Drive.
     // Filtrar por plataforma hacía que no se encontrara nada y se creara un
     // archivo nuevo en cada guardado.
-    const clauses = [`name contains '${SYNC_FILE_PREFIX}_'`, 'trashed=false'];
-    if (folderId) clauses.push(`'${folderId}' in parents`);
+    const clauses = [`name contains '${SYNC_FILE_PREFIX}_'`, 'trashed=false', `'${folderId}' in parents`];
     const q = `${clauses.join(' and ')} and name ends with '_${LATEST_SUFFIX}.db'`;
     try {
       const resp = await fetch(
-        `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&orderBy=modifiedTime desc&pageSize=10&fields=files(id,name,size,createdTime,modifiedTime)`,
+        `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&spaces=appDataFolder&orderBy=modifiedTime desc&pageSize=10&fields=files(id,name,size,createdTime,modifiedTime)`,
         { headers: { Authorization: `Bearer ${token}` } }
       );
-      if (!resp.ok) return null;
+      if (!resp.ok) throw new Error(`Google Drive backup lookup failed: HTTP ${resp.status}`);
       const data = await resp.json();
       const files = data.files || [];
       if (files.length === 0) return null;
-      // Si hay varias copias, se queda con la mas reciente.
       const f = files[0];
       return { id: f.id, name: f.name, size: f.size || 0, createdTime: f.createdTime || '', modifiedTime: f.modifiedTime || '' };
-    } catch {
-      return null;
+    } catch (error) {
+      throw error;
     }
   }
 
@@ -629,14 +644,31 @@ function priorizarLatest(files: DriveFile[]): DriveFile[] {
   });
 }
 
+async function listLegacySyncFiles(token: string): Promise<DriveFile[]> {
+  let parentId = 'root';
+  for (const name of LEGACY_DRIVE_FOLDER_PATH) {
+    const folderId = await findFolder(token, name, parentId, 'drive');
+    if (!folderId) return [];
+    parentId = folderId;
+  }
+  return listSyncFilesRaw(token, parentId, 'drive');
+}
+
 async function listSyncFiles(token: string): Promise<DriveFile[]> {
-  const files = await listSyncFilesRaw(token);
+  const folderId = await ensureBackupFolder(token);
+  const files = await listSyncFilesRaw(token, folderId);
+  if (files.length === 0) {
+    // Read previous visible backups until the next upload writes to appDataFolder.
+    const legacyFiles = await listLegacySyncFiles(token);
+    if (legacyFiles.length > 0) return priorizarLatest(legacyFiles);
+  }
   if (files.length <= MAX_SYNC_FILES) return priorizarLatest(files);
   return priorizarLatest(await pruneSyncFiles(token, files));
 }
 
 async function deleteOldSyncVersions(token: string): Promise<void> {
-  const files = await listSyncFilesRaw(token);
+  const folderId = await ensureBackupFolder(token);
+  const files = await listSyncFilesRaw(token, folderId);
   if (files.length > MAX_SYNC_FILES) await pruneSyncFiles(token, files);
 }
 
@@ -989,7 +1021,7 @@ async function pushLatestBackup(): Promise<{ ok: boolean; reason?: string; creat
     // La carpeta se resuelve ANTES de buscar el archivo: el fallback la necesita
     // para acotar la busqueda a los respaldos de la app.
     const folderId = await ensureBackupFolder(token);
-    let existente = await findSyncFileByName(token, fileName);
+    let existente = await findSyncFileByName(token, fileName, folderId);
     let reutilizado = false;
     if (!existente) {
       // No hay archivo con ESE nombre (p. ej. porque `accountTag()` cayo a

@@ -167,8 +167,8 @@ async function finalizarSoloDrive(
 /**
  * LOGIN/REGISTRO con Google para el sync Cloudflare + vinculación de Drive
  * con la MISMA cuenta. Reutilizable desde WelcomePage.
- *  - Android: selector nativo (idToken + serverAuthCode con scope drive.file).
- *  - Desktop: OAuth en el NAVEGADOR DEL SISTEMA con openid + drive.file (una
+ *  - Android: selector nativo (idToken + serverAuthCode con Drive scopes).
+ *  - Desktop: OAuth en el NAVEGADOR DEL SISTEMA con openid + Drive scopes (una
  *    sola consentición). A pesar del nombre, `gd_open_auth_webview` abre el
  *    navegador real en Windows y Linux y el código lo captura el servidor TCP
  *    local; solo macOS sigue usando una ventana WebView embebida.
@@ -221,7 +221,7 @@ export async function iniciarSesionGoogleConNube(opts?: {
       // (necesario para Drive), en lugar de devolver el código "de golpe" y cerrar
       // el modal sin confirmación.
       const prompt = opts?.forceSelectAccount ? 'select_account consent' : 'consent';
-      const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${encodeURIComponent('openid email profile https://www.googleapis.com/auth/drive.file')}&access_type=offline&prompt=${encodeURIComponent(prompt)}`;
+      const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${encodeURIComponent('openid email profile https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.appdata')}&access_type=offline&prompt=${encodeURIComponent(prompt)}`;
       opts?.onStatus?.(t('cl.status.navegador'));
       // El flag del "botón atrás" se baja en `finally`: si el usuario cancela o
       // el login expira, `invoke` lanza y el flag quedaba en `true` para

@@ -292,6 +292,18 @@ Reglas:
   queries: every toolbar component reads these tokens with a fallback. Never
   add fixed-width spacers inside toolbar action groups (they overflow the
   hidden row at small widths).
+- **Global surface opacity**: every see-through surface token in
+  `styles/variables.css` derives its alpha from `--ui-alpha`
+  (`rgba(r, g, b, calc(<design alpha> * var(--ui-alpha)))`), which
+  `applyUiOpacity()` (from `lib/theme.ts`) sets from 0.35 to 1.00. The slider
+  lives in Settings → General (`AppTransparency.svelte`), shows a live preview
+  built from the same tokens, and is saved as `uiOpacity` (0–100, default 100)
+  in `appSettings`. New translucent surfaces must use this token pattern instead
+  of a fixed alpha, or the global slider will not reach them.
+- **Sidebar Settings submenu**: on desktop the Settings accordion always unfolds
+  as a side submenu to the right of the sidebar (never under the button), clamped
+  vertically to the window; picking any section closes it immediately (no pinned
+  state). Below 769px (drawer) it still opens under/above the button.
 
 - **Filtres en filas de 3**: en `NotasPage` los filtros (Año, Corte, Colegio,
   Grado, Sección, Asignatura, Sexo) se organizan en filas de tres columnas para

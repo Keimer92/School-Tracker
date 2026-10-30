@@ -42,7 +42,8 @@ public final class GoogleSignInHelper {
      * para pedir un access token de OAuth2. Sin el prefijo el scope viaja como
      * un `service` heredado y la peticion NO es de OAuth2.
      */
-    private static final String DRIVE_SCOPE = "oauth2:https://www.googleapis.com/auth/drive.file";
+    private static final String DRIVE_SCOPE = "oauth2:https://www.googleapis.com/auth/drive.appdata";
+    private static final String DRIVE_APPDATA_SCOPE = "https://www.googleapis.com/auth/drive.appdata";
     private static final String DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
@@ -92,7 +93,7 @@ public final class GoogleSignInHelper {
             GoogleSignInOptions gso = new GoogleSignInOptions.Builder(
                     GoogleSignInOptions.DEFAULT_SIGN_IN)
                     .requestEmail()
-                    .requestScopes(new Scope(DRIVE_FILE_SCOPE))
+                    .requestScopes(new Scope(DRIVE_FILE_SCOPE), new Scope(DRIVE_APPDATA_SCOPE))
                     .requestServerAuthCode(serverClientId)
                     .requestIdToken(serverClientId)
                     .build();

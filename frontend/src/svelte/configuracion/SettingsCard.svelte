@@ -6,17 +6,20 @@
     description = "",
     accent = "var(--primary-color)",
     icon,
+    solid = false,
     children,
   }: {
     title: string;
     description?: string;
     accent?: string;
     icon: string;
+    /** Opts the card out of the global opacity multiplier (fixed solid base). */
+    solid?: boolean;
     children: Snippet;
   } = $props();
 </script>
 
-<section class="settings-card" style="--settings-accent:{accent}">
+<section class="settings-card" class:settings-card-solid={solid} style="--settings-accent:{accent}">
   <header class="settings-card-head">
     <span class="settings-card-icon" aria-hidden="true">{@html icon}</span>
     <div class="settings-card-heading">
@@ -76,6 +79,17 @@
     line-height: 1.4;
   }
   .settings-card-body { min-width: 0; margin-top: 0.9rem; }
+
+  /*
+   * Solid variant: a constant alpha (not derived from --ui-alpha) so the
+   * controls that lower every other surface never wash themselves out. The
+   * slightly stronger border keeps the card visually distinct while opaque.
+   */
+  .settings-card.settings-card-solid {
+    background: color-mix(in srgb, var(--bg-secondary) 94%, transparent);
+    border-color: var(--border-hover);
+  }
+
   @media (max-width: 520px) {
     .settings-card { padding: 0.85rem 0.9rem 0.95rem; }
   }

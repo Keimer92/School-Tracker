@@ -58,6 +58,7 @@
 </script>
 
 <SettingsCard
+  solid
   title={t("transparency.title")}
   description={t("transparency.description")}
   accent="var(--primary-color)"

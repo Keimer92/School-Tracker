@@ -372,8 +372,8 @@ const isConnected = $derived(isDriveSettingsLive(settings));
    * archivo en Drive. Sin eso los respaldos se guardarían como "default" y
    * dejarían de encontrar los anteriores.
    *
-   * ⚠️ Acá NO se llama a `fetchUserInfo`: el scope pedido es `drive.file`, que no
-   * habilita `oauth2/v2/userinfo`, así que esa petición daba 403 y solo se salvaba
+   * ⚠️ Acá NO se llama a `fetchUserInfo`: los scopes de Drive no habilitan
+   * `oauth2/v2/userinfo`, así que esa petición daba 403 y solo se salvaba
    * por el `email` que ya venía del picker (era una llamada muerta). El camino de
    * escritorio sí la usa en `exchangeCode`, porque ahí el OAuth pide además
    * `userinfo.email` y `userinfo.profile`.
@@ -625,8 +625,8 @@ const isConnected = $derived(isDriveSettingsLive(settings));
    * Drive is unlocked by the CLOUD Google sign-in, not by its own button.
    *
    * `iniciarSesionGoogleConNube` already stores the Drive tokens in
-   * `schooltracker-google-drive-settings` (same Google account, `drive.file`
-   * scope), so a second, independent login here would only split the session
+   * `schooltracker-google-drive-settings` (same Google account and Drive scopes),
+   * so a second, independent login here would only split the session
    * in two. While the cloud session is missing this modal shows the lock and
    * sends the user to Cloud → Cloudflare D1.
    */
