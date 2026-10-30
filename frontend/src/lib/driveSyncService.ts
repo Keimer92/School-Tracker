@@ -1351,7 +1351,7 @@ export const driveSyncService = {
     if (!token) return { ok: false, latency: 0, error: t('drive.error.noVinculado') };
     try {
       const start = performance.now();
-      const response = await fetch('https://www.googleapis.com/drive/v3/files?pageSize=1', {
+      const response = await fetch('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&pageSize=1', {
         headers: { Authorization: `Bearer ${token}` },
       });
       const latency = Math.round(performance.now() - start);
