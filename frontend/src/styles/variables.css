@@ -61,6 +61,9 @@
 
   --table-row-even: rgba(255, 255, 255, 0.03);
   --table-row-odd: rgba(255, 255, 255, 0.015);
+  /* Sticky table head band (weeks row). Opaque on purpose: it is never derived
+     from --ui-solid, so scrolling rows cannot show through the header. */
+  --table-head-band: #3b3b3d;
 
   /* Colores semánticos del sistema (macOS) */
   --success: #32d74b;
@@ -124,6 +127,9 @@
 
   --table-row-even: rgba(0, 0, 0, 0.02);
   --table-row-odd: rgba(255, 255, 255, 0.6);
+  /* Sticky table head band (weeks row). Opaque on purpose: it is never derived
+     from --ui-solid, so scrolling rows cannot show through the header. */
+  --table-head-band: #f3f3f5;
 
   /* Botones (macOS) */
   --btn-bg: var(--bg-tertiary);

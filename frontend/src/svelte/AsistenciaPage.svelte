@@ -1282,6 +1282,10 @@ $effect(() => {
     return out;
   });
 
+  /* Measured height of the weeks header row. The dates row uses it as its
+     sticky offset (--week-head-h) so it always sits right below the band. */
+  let weekRowHeight = $state(0);
+
   /**
    * Mismas semanas que `semanasMes` pero SIN filtrar por los días hábiles del
    * colegio. `semanasMes` sale de `fechasVisibles`, que ya viene filtrada, así
@@ -2626,11 +2630,18 @@ $effect(() => {
     /* Fila 1 de la cabecera: una celda propia por semana. Fondo un tono más
        oscuro que la de fechas para que la banda de semanas se lea como una
        tira propia y no como otra fila de números. */
-    .custom-table thead tr.fila-semanas th{position:sticky;top:0;z-index:11;background:var(--bg-tertiary)!important;
+    /* Header row 1: one cell per week. Solid tone (never derived from
+       --ui-solid) so the band stays opaque while the table scrolls and no body
+       row shows through it. */
+    .custom-table thead tr.fila-semanas th{position:sticky;top:0;z-index:11;background:var(--table-head-band)!important;
       border-bottom:1px solid var(--border);text-align:center;padding:.25rem .3rem;vertical-align:middle;color:var(--text-muted)}
-    /* Fila 2 (fechas): arranca debajo de la banda de semanas al hacer scroll
-       vertical. La altura es fija y coincide con el padding de arriba. */
-    .custom-table thead tr.fila-fechas th{position:sticky;top:30px;z-index:10;background:var(--bg-secondary)!important;
+    /* Header row 2 (dates): sticks right below the weeks band. The offset is
+       measured from the rendered weeks row (--week-head-h) because its height
+       depends on the badge/range font; a hardcoded top let the dates row tuck
+       under the band while scrolling. The extra -1px pushes the row slightly
+       under the band (it paints on top, z-index 11) so clientHeight rounding
+       never leaves a see-through hairline between the two rows. */
+    .custom-table thead tr.fila-fechas th{position:sticky;top:calc(var(--week-head-h,45px) - 1px);z-index:10;background:var(--bg-secondary)!important;
       font-size:.7rem;white-space:nowrap;text-align:center;min-width:48px;padding:.35rem .45rem;color:var(--text-muted)}
     /* Las celdas que cruzan las dos filas (#, Estudiante, P/A/J) se quedan arriba. */
     .custom-table thead th.cab-cruce{position:sticky;top:0;z-index:12;background:var(--bg-secondary)!important;font-size:.7rem;text-align:center;color:var(--text-muted)}
@@ -2642,7 +2653,7 @@ $effect(() => {
     .semana-rango{display:block;font-size:.6rem;font-weight:600;color:var(--text-muted);letter-spacing:.02px;
       margin-top:1px;white-space:nowrap}
     /* Semana señalada desde el modal de Sin Clases */
-    .custom-table thead th.semana-hl{background:color-mix(in srgb,var(--primary-color) 22%,transparent)!important}
+    .custom-table thead th.semana-hl{background:color-mix(in srgb,var(--primary-color) 22%,var(--bg-secondary))!important}
     .semana-hl-ini{border-left:2px solid var(--primary-color)!important}
     .semana-hl-fin{border-right:2px solid var(--primary-color)!important}
     .custom-table thead th{position:sticky;top:0;z-index:10;background:var(--bg-secondary)!important;
@@ -2752,7 +2763,7 @@ $effect(() => {
     .dsc-badge{display:inline-block;padding:.22rem .6rem;border-radius:999px;font-size:.62rem;font-weight:700;letter-spacing:.04em;
       text-transform:uppercase;background:color-mix(in srgb,var(--warning) 15%,transparent);
       border:1px solid color-mix(in srgb,var(--warning) 36%,transparent);color:var(--warning);white-space:nowrap}
-    .dsc-th{background:color-mix(in srgb,var(--warning) 16%,transparent)!important;color:var(--warning)!important}
+    .custom-table thead th.dsc-th{color:var(--warning)!important}
     .fch-th{cursor:pointer;transition:filter .14s ease,background .14s ease}
     .fch-th:hover{filter:brightness(1.35)}
     /* Columna de un día marcado como "sin clases".
@@ -3700,7 +3711,8 @@ $effect(() => {
             </tbody>
           </table>
         {:else if periodoEfectivo === "mensual"}
-          <table class="custom-table" style="width:100%;margin:0;overflow:visible;--ancho-dsc:96px">
+          <table class="custom-table"
+            style="width:100%;margin:0;overflow:visible;--ancho-dsc:96px;{weekRowHeight > 0 ? `--week-head-h:${weekRowHeight}px` : ''}">
             <thead>
               <!-- Fila 1: la SEMANA. Cada bloque del mes tiene su propia celda
                    (colspan = nº de columnas del bloque), así la píldora S1..Sn
@@ -3708,7 +3720,7 @@ $effect(() => {
                    una celda de fecha. Antes "S1" no se veía nunca: la fila
                    arrancaba en el día hábil del colegio y el bloque 1 del mes
                    casi nunca contiene ese día. -->
-              <tr class="fila-semanas">
+              <tr class="fila-semanas" bind:clientHeight={weekRowHeight}>
                 <th class="cab-cruce" rowspan="2" style="width:30px">#</th>
                 <th class="cab-cruce" rowspan="2" style="text-align:left;min-width:200px">{t('asis.col.estudiante')}</th>
                 {#each semanasMes as s (s.numero)}
