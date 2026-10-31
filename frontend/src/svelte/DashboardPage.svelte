@@ -771,9 +771,9 @@ import FilterSelect from "./FilterSelect.svelte";
                   <span class="search-result-info">
                     <span class="search-result-name">{student.nombre}</span>
                     <span class="search-result-code">{student.codigo}</span>
-                  </span>
-                  <span class="search-result-meta">
-                    {[student.sexo === 'M' ? 'M' : (student.sexo === 'F' ? 'F' : ''), colegios.find(c => c.id === student.colegioId)?.nombre || '', allGrados.find(g => g.id === student.gradoId)?.nombre || '', allSecciones.find(s => s.id === student.seccionId)?.nombre || ''].filter(Boolean).join(' · ')}
+                    <span class="search-result-meta">
+                      {[student.sexo === 'M' ? 'M' : (student.sexo === 'F' ? 'F' : ''), colegios.find(c => c.id === student.colegioId)?.nombre || '', allGrados.find(g => g.id === student.gradoId)?.nombre || '', allSecciones.find(s => s.id === student.seccionId)?.nombre || ''].filter(Boolean).join(' · ')}
+                    </span>
                   </span>
                   <svg class="search-result-arrow" viewBox="0 0 16 16" aria-hidden="true">
                     <path d="M3 8h9m-3-3 3 3-3 3" />
@@ -2026,9 +2026,14 @@ import FilterSelect from "./FilterSelect.svelte";
   .search-result-info { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 0.1rem; }
   .search-result-name { overflow: hidden; font-size: 0.8rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
   .search-result-code { color: var(--text-muted); font-size: 0.68rem; }
-  .search-result-meta { display: inline-block; font-size: 0.62rem; color: var(--text-secondary); white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; padding-left: 0.4rem; flex: 0 0 auto; }
-  .search-result-arrow { width: 15px; height: 15px; fill: none; stroke: var(--text-muted); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .search-result-meta { font-size: 0.64rem; line-height: 1.35; color: var(--text-secondary); overflow-wrap: anywhere; }
+  .search-result-arrow { flex: 0 0 auto; width: 15px; height: 15px; fill: none; stroke: var(--text-muted); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   .student-search-empty { padding: 0.8rem 0.65rem; color: var(--text-secondary); font-size: 0.78rem; }
+  @media (max-width: 768px) {
+    .student-search-result { align-items: flex-start; gap: 0.5rem; padding: 0.55rem 0.5rem; }
+    .search-result-avatar { flex: 0 0 auto; margin-top: 0.1rem; }
+    .search-result-meta { font-size: 0.66rem; line-height: 1.4; }
+  }
   .pending-card { }
   .pending-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
   .pending-item { display: flex; align-items: center; gap: 0.6rem; font-size: 0.85rem; }
