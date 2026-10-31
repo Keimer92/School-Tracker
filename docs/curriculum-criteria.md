@@ -24,6 +24,16 @@ node scripts/curriculum-criteria.mjs import curriculum-criteria/English/1st-Grad
 node scripts/curriculum-criteria.mjs watch
 ```
 
+On Windows the easiest option is to double-click **`curriculum-criteria.bat`** at
+the repository root. It checks Node/dependencies, generates the workbooks if the
+folder does not exist, applies any workbook saved while the window was closed,
+and then keeps watching until you press Ctrl+C.
+
+`watch` applies pending workbooks on startup before watching (`--no-initial` to
+skip that). A workbook is considered pending when its `.xlsx` is newer than the
+matching `.json`; an older workbook is never re-applied, so it cannot revert
+criteria that are already in the JSON.
+
 Generated/returned workbooks live in `curriculum-criteria/<Subject>/` (ignored by
 git). The script uses `exceljs` from `frontend/node_modules`; run it from the
 repository root with Node 20+.

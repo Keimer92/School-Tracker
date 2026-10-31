@@ -73,13 +73,14 @@ const THIN_BORDER = {
 // CLI parsing
 // ---------------------------------------------------------------------------
 function parseArgs(argv) {
-  const opts = { command: "", file: "", subject: "English", subjectSet: false, grade: 0, all: false, force: false, dryRun: false };
+  const opts = { command: "", file: "", subject: "English", subjectSet: false, grade: 0, all: false, force: false, dryRun: false, initial: true };
   opts.command = (argv[0] || "").toLowerCase();
   for (let i = 1; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--all") opts.all = true;
     else if (a === "--force") opts.force = true;
     else if (a === "--dry-run") opts.dryRun = true;
+    else if (a === "--no-initial") opts.initial = false;
     else if (a === "--subject") {
       opts.subject = argv[++i] || opts.subject;
       opts.subjectSet = true;
@@ -101,7 +102,7 @@ function usage() {
   node scripts/curriculum-criteria.mjs export --all [--subject English] [--force]
   node scripts/curriculum-criteria.mjs export --grade 1 [--subject English] [--force]
   node scripts/curriculum-criteria.mjs import <workbook.xlsx> [--dry-run]
-  node scripts/curriculum-criteria.mjs watch [--dry-run]
+  node scripts/curriculum-criteria.mjs watch [--dry-run] [--no-initial]
 
 Exports a teacher-friendly Excel workbook from the curriculum JSON, imports a
 filled workbook and merges its criteria back into the JSON, or watches the
@@ -154,6 +155,21 @@ function listGradeFiles(subject) {
 function readCurriculum(subject, file) {
   const full = path.join(curriculumDir(subject), file);
   return { full, data: JSON.parse(fs.readFileSync(full, "utf8")) };
+}
+
+/** Curriculum JSON that a workbook maps to, plus the subject inferred from its path. */
+function resolveCurriculumForWorkbook(file, opts) {
+  const grade = gradeFromFile(file);
+  if (!grade) return null;
+  const subject = opts.subjectSet ? opts.subject : (subjectFromWorkbook(file) || opts.subject);
+  let jsonFile = "";
+  try {
+    jsonFile = listGradeFiles(subject).find((f) => gradeFromFile(f) === grade) || "";
+  } catch {
+    jsonFile = "";
+  }
+  if (!jsonFile) return null;
+  return { subject, jsonFile, full: path.join(curriculumDir(subject), jsonFile) };
 }
 
 // ---------------------------------------------------------------------------
@@ -374,7 +390,7 @@ async function importWorkbook(file, opts) {
   }
   if (!jsonFile) throw new Error(`no curriculum JSON for grade ${grade} in ${curriculumFolder}`);
   const { full, data } = readCurriculum(subject, jsonFile);
-
+  const serializedBefore = `${JSON.stringify(data, null, 2)}\n`;
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.readFile(file);
   const sheet = wb.getWorksheet("Criterios") || wb.worksheets.find((s) => s.name !== "Instrucciones");
@@ -439,26 +455,30 @@ async function importWorkbook(file, opts) {
     throw new Error(`import aborted, ${errors.length} problem(s) found; the JSON was not modified.`);
   }
 
+  const serializedAfter = `${JSON.stringify(data, null, 2)}\n`;
   console.log(
     `${opts.dryRun ? "Validated" : "Imported"} ${path.relative(REPO_ROOT, file)} -> ${path.relative(REPO_ROOT, full)}`,
   );
   console.log(`  indicators updated: ${indicatorsUpdated}`);
   console.log(`  criteria written:   ${criteriaWritten}`);
 
-  if (!opts.dryRun) {
-    fs.writeFileSync(full, `${JSON.stringify(data, null, 2)}\n`, "utf8");
-    console.log("Done. Run the frontend build or reload the dev server to pick up the new JSON.");
+  if (opts.dryRun) return true;
+  if (serializedAfter === serializedBefore) {
+    console.log("  no changes to write");
+    return false;
   }
+  fs.writeFileSync(full, serializedAfter, "utf8");
+  console.log("Done. Run the frontend build or reload the dev server to pick up the new JSON.");
+  return true;
 }
 
 // ---------------------------------------------------------------------------
 // Watch mode
 // ---------------------------------------------------------------------------
-async function importWithRetry(file, opts, attempts = 6) {
-  for (let i = 0; i < attempts; i++) {
+async function importWithRetry(file, opts, attempts = 6) {  for (let i = 0; i < attempts; i++) {
     try {
-      await importWorkbook(file, opts);
-      return true;
+      const changed = await importWorkbook(file, opts);
+      return changed;
     } catch (err) {
       const msg = err?.message || String(err);
       // Excel (and antivirus/indexers) keep a short lock on the file right
@@ -475,11 +495,48 @@ async function importWithRetry(file, opts, attempts = 6) {
   return false;
 }
 
+function listWorkbookFiles(dir) {
+  const out = [];
+  if (!fs.existsSync(dir)) return out;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...listWorkbookFiles(full));
+    else if (!entry.name.startsWith("~$") && entry.name.toLowerCase().endsWith(".xlsx")) out.push(full);
+  }
+  return out;
+}
+
+/**
+ * On startup, apply workbooks that were saved while the watcher was closed.
+ * A workbook older than its JSON is skipped: it was already merged (or was
+ * regenerated by `export`), so re-importing it could revert newer criteria.
+ */
+async function syncPendingWorkbooks(opts) {
+  const workbooks = listWorkbookFiles(WORKBOOK_ROOT);
+  let applied = 0;
+  for (const file of workbooks) {
+    const target = resolveCurriculumForWorkbook(file, opts);
+    if (!target) {
+      console.warn(`Skipped ${path.relative(REPO_ROOT, file)}: no matching curriculum JSON.`);
+      continue;
+    }
+    if (fs.existsSync(target.full)) {
+      const jsonMtime = fs.statSync(target.full).mtimeMs;
+      const workbookMtime = fs.statSync(file).mtimeMs;
+      if (workbookMtime <= jsonMtime) continue;
+    }
+    console.log(`\nApplying changes saved earlier: ${path.relative(REPO_ROOT, file)}`);
+    if (await importWithRetry(file, opts)) applied++;
+  }
+  console.log(applied > 0 ? `\n${applied} workbook(s) applied.` : "\nNo pending workbook changes.");
+}
+
 async function watchWorkbooks(opts) {
   if (!fs.existsSync(WORKBOOK_ROOT)) {
     fail(`folder not found: ${path.relative(REPO_ROOT, WORKBOOK_ROOT)}. Run "export --all" first.`);
   }
-  console.log(`Watching ${path.relative(REPO_ROOT, WORKBOOK_ROOT)} for .xlsx saves (Ctrl+C to stop)...`);
+  if (opts.initial) await syncPendingWorkbooks(opts);
+  console.log(`\nWatching ${path.relative(REPO_ROOT, WORKBOOK_ROOT)} for .xlsx saves (Ctrl+C to stop)...`);
   console.log("Every save is imported into the curriculum JSON; the dev server reloads it on its own.");
 
   const timers = new Map();

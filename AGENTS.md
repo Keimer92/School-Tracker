@@ -82,6 +82,9 @@ node scripts/curriculum-criteria.mjs import <xlsx>   # merge criteria into the c
 node scripts/curriculum-criteria.mjs watch           # import every workbook save automatically
 ```
 
+Windows helper: double-click `curriculum-criteria.bat` (same as `watch`, plus
+dependency checks and startup sync of workbooks saved earlier).
+
 ## Architecture
 
 - **Go services, no loose commands.** Everything is registered in
