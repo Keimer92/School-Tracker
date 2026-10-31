@@ -18,10 +18,12 @@
   import { bridge } from '../../lib/bridge';
   import {
     driveSyncService,
+    ensureDriveSession,
     type DriveFile,
     getDriveAccessToken,
     isDriveSettingsLive,
     notifyDriveSessionChanged,
+    setDriveNativeOptOut,
     subscribeDriveSession,
   } from '../../lib/driveSyncService';
   import { isInstantBackupEnabled, setInstantBackupEnabled } from '../../lib/driveInstantBackup';
@@ -397,6 +399,7 @@ const isConnected = $derived(isDriveSettingsLive(settings));
     if (perfil.email) settings.googleUserEmail = perfil.email;
     if (perfil.displayName) settings.googleUserName = perfil.displayName;
     if (perfil.photoUrl) settings.googleUserProfilePic = perfil.photoUrl;
+    setDriveNativeOptOut(false);
     saveSettings();
     await bridge.emit('show-toast', { message: t('cloud.toast.vinculado'), type: 'success' });
     isAuthLoading = false;
@@ -417,6 +420,7 @@ const isConnected = $derived(isDriveSettingsLive(settings));
       settings.accessToken = data.access_token;
       settings.refreshToken = data.refresh_token || settings.refreshToken;
       settings.tokenExpiry = Date.now() + (data.expires_in * 1000);
+      setDriveNativeOptOut(false);
       saveSettings();
       await fetchUserInfo(data.access_token);
       await bridge.emit('show-toast', { message: t('cloud.toast.vinculado'), type: 'success' });
@@ -461,6 +465,9 @@ const isConnected = $derived(isDriveSettingsLive(settings));
     // `cargoAlAbrir` se resetea para que al volver a vincular se recargue la
     // lista; si queda en `true`, el efecto de apertura no vuelve a disparar.
     cargoAlAbrir = false;
+    // Explicit disconnect: the panel renews the session on open, so on Android
+    // the device credential would silently re-link Drive right after this.
+    setDriveNativeOptOut(true);
     saveSettings();
     await bridge.emit('show-toast', { message: t('cloud.toast.desconectado'), type: 'success' });
   }
@@ -541,16 +548,39 @@ const isConnected = $derived(isDriveSettingsLive(settings));
   }
 
   /**
-   * The Drive list is re-read when the modal opens: it can sit on screen for
-   * minutes and the listing goes stale (and the local "last upload" time may not
-   * match the real last backup in the cloud).
+   * Opening the panel renews the session BEFORE painting the lock screen.
+   *
+   * `isConnected` only looks at the access token, so an expired-but-renewable
+   * session showed the "locked" screen even though a login had just happened in
+   * the Cloudflare panel (and the two sessions are the same Google account).
+   * `ensureDriveSession` renews with the refresh token on desktop and asks Play
+   * Services for a device credential on Android; `reloadSettings` then picks up
+   * whatever the cloud login stored. The listing is refreshed on top of that
+   * because the modal can sit on screen for minutes and it goes stale.
    */
   let cargoAlAbrir = false;
+  let abriendoSesion = false;
+  async function abrirSesion() {
+    if (abriendoSesion) return;
+    abriendoSesion = true;
+    try {
+      reloadSettings();
+      await ensureDriveSession();
+      reloadSettings();
+      if (isConnected) await refreshFiles();
+    } finally {
+      abriendoSesion = false;
+      // Renewing the token notifies the session, which clears the flag and would
+      // schedule a second run; this run already reloaded and listed, so leave
+      // it set while the panel is still open (only a real close resets it).
+      if (abierto) cargoAlAbrir = true;
+    }
+  }
   $effect(() => {
     if (!abierto) { cargoAlAbrir = false; return; }
-    if (cargoAlAbrir || !isConnected) return;
+    if (cargoAlAbrir) return;
     cargoAlAbrir = true;
-    void refreshFiles();
+    void abrirSesion();
   });
 
   /**

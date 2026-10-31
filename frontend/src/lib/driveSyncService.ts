@@ -166,6 +166,24 @@ export function notifyDriveSessionChanged() {
   window.dispatchEvent(new Event('drive-session-changed'));
 }
 
+/**
+ * Set when the user disconnects Drive on purpose.
+ *
+ * On Android the device credential is reissued by Play Services at any time, so
+ * without this flag "Desconectar" would be undone the next time the panel opens
+ * (it renews the session on open). A new Google login clears it.
+ */
+const NATIVE_OPTOUT_KEY = 'schooltracker-drive-native-optout';
+
+export function setDriveNativeOptOut(on: boolean) {
+  if (on) localStorage.setItem(NATIVE_OPTOUT_KEY, '1');
+  else localStorage.removeItem(NATIVE_OPTOUT_KEY);
+}
+
+function hasDriveNativeOptOut(): boolean {
+  return localStorage.getItem(NATIVE_OPTOUT_KEY) === '1';
+}
+
 function saveSettings(settings: DriveSettings) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
   // Toda escritura es un cambio de sesión observable: token renovado, sesión
@@ -227,15 +245,23 @@ async function refreshAccessToken(): Promise<string | null> {
  * `accessToken` quedo vacio (o por vencer) pero hay `refreshToken`, renueva.
  * La UI deriva "conectado" de `accessToken` no vacio, asi que sin esto un
  * fallo pasajero se ve como sesion perdida.
+ *
+ * On Android there is usually no refresh token (the native picker cannot ask
+ * for offline access), so the fallback is a Play Services device credential.
  */
 export async function ensureDriveSession(): Promise<boolean> {
   const settings = getSettings();
-  if (!settings?.refreshToken) return false;
+  if (!settings) return false;
   if (settings.accessToken && settings.tokenExpiry && settings.tokenExpiry > Date.now() + 120000) {
     return true;
   }
   const token = await refreshAccessToken();
-  return !!token;
+  if (token) return true;
+  // Android has no refresh token: Play Services reissues a device credential.
+  // Without this fallback the session (and the Drive panel, which gates on it)
+  // died ~55 minutes after a login with nothing the user could do to revive it.
+  if (await tokenNativoAndroid()) return true;
+  return false;
 }
 
 /**
@@ -259,6 +285,11 @@ export async function getDriveAccessToken(): Promise<{ token: string | null; mot
   }
   const token = await refreshAccessToken();
   if (token) return { token, motivo: 'ok' };
+  // Android: same device-credential fallback the internal path already had.
+  // The modal is the main consumer of this function, so without it the panel
+  // reported a dead session every time the ~55 minute credential expired.
+  const native = await tokenNativoAndroid();
+  if (native) return { token: native, motivo: 'ok' };
   const post = getSettings();
   // `refreshAccessToken` solo limpia el token en el rechazo definitivo; si sigue
   // cargado, fue un fallo pasajero y la sesión sigue en pie.
@@ -364,8 +395,11 @@ export async function ensureDriveAccountEmail(): Promise<boolean> {
  * para no cambiar la base ni el esquema. Solo Android; en escritorio la vía sigue
  * siendo el refresh token de OAuth de cliente web.
  */
-async function tokenNativoAndroid(): Promise<string | null> {
+async function tokenNativoAndroid(emailHint?: string | null): Promise<string | null> {
   if (!/Android/i.test(navigator.userAgent)) return null;
+  // Silent renewal respects an explicit disconnect; an explicit login (which
+  // always carries the account email) clears the flag and links again.
+  if (!emailHint && hasDriveNativeOptOut()) return null;
   const { bridge } = await import('./bridge');
   try { await bridge.invoke('gd_request_drive_token'); } catch (e) {
     console.warn('[DriveSync] no se pudo pedir la credencial nativa:', e);
@@ -385,14 +419,35 @@ async function tokenNativoAndroid(): Promise<string | null> {
         console.warn('[DriveSync] la credencial nativa falló:', res?.error);
         return null;
       }
-      const settings = getSettings();
-      if (settings) {
-        settings.accessToken = res.accessToken;
-        settings.tokenExpiry = Date.now() + ((res.expiresInSec || 3300) * 1000);
-        // Sin refresh token: en Android la renovación la hace Play Services.
-        settings.refreshToken = null;
-        saveSettings(settings);
+      let settings = getSettings();
+      if (!settings) {
+        // A device credential can be the FIRST thing that links Drive (cloud
+        // login whose serverAuthCode exchange failed), so there may be no
+        // settings object to update yet.
+        settings = {
+          clientId: import.meta.env.VITE_GOOGLE_CLIENT_ID || '',
+          accessToken: null, refreshToken: null, tokenExpiry: null,
+          googleUserEmail: null, googleUserName: null, googleUserProfilePic: null,
+        };
       }
+      settings.accessToken = res.accessToken;
+      settings.tokenExpiry = Date.now() + ((res.expiresInSec || 3300) * 1000);
+      // Sin refresh token: en Android la renovación la hace Play Services.
+      settings.refreshToken = null;
+      // The credential carries no profile, and without the email `accountTag()`
+      // falls back to "default": every save would look for another file. When
+      // the caller knows it (`emailHint`, from the account the user just picked)
+      // it wins, because it also has to replace the previous account's email.
+      if (emailHint) {
+        settings.googleUserEmail = emailHint;
+      } else if (!settings.googleUserEmail) {
+        try {
+          const mod = await import('./accountProfiles');
+          const email = mod.getCurrentEmail?.() || '';
+          if (email) settings.googleUserEmail = email;
+        } catch { /* the profile module may not be available yet */ }
+      }
+      saveSettings(settings);
       return res.accessToken;
     } catch (e) {
       console.warn('[DriveSync] no se pudo leer la credencial nativa:', e);
@@ -400,6 +455,21 @@ async function tokenNativoAndroid(): Promise<string | null> {
   }
   console.warn('[DriveSync] la credencial nativa no llegó a tiempo');
   return null;
+}
+
+/**
+ * Android only: links Drive with a Play Services device credential and returns
+ * whether it worked.
+ *
+ * Exists for the cloud login: the native picker cannot ask for
+ * `access_type=offline` and the `serverAuthCode` exchange can fail, so without
+ * this the account could sign in to the cloud and still end up with Drive
+ * unlinked. Unlike `ensureDriveSession`, it does not require stored settings.
+ */
+export async function linkDriveWithDeviceCredential(email?: string | null): Promise<boolean> {
+  // The user just authorized Drive again: undo a previous explicit disconnect.
+  setDriveNativeOptOut(false);
+  return (await tokenNativoAndroid(email)) !== null;
 }
 
 async function getValidToken(): Promise<string | null> {
@@ -1397,6 +1467,8 @@ export const driveSyncService = {
   disconnect: () => {
     driveSyncService.stopPeriodicSync();
     localStorage.removeItem(STORAGE_KEY);
+    // Explicit disconnect: do not let the Android device credential re-link it.
+    setDriveNativeOptOut(true);
     syncManager.setState({
       status: 'idle', lastSync: null, lastUpload: null, lastDownload: null, message: null,
     });

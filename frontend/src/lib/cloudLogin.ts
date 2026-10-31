@@ -7,6 +7,12 @@ import {
   type AuthResult,
 } from "./cloudAuth";
 import { d1SyncService } from "./d1SyncService";
+import {
+  isDriveSessionLive,
+  linkDriveWithDeviceCredential,
+  notifyDriveSessionChanged,
+  setDriveNativeOptOut,
+} from "./driveSyncService";
 import { invalidateD1Cache, syncService } from "./syncService";
 import { ensureWsSync, stopWsSync } from "./wsSyncService";
 import { getProfile, saveProfile, setCurrentEmail } from "./accountProfiles";
@@ -35,32 +41,46 @@ function idTokenExpMs(idToken: string): number {
   } catch { return 0; }
 }
 
-/** Guarda la sesión de Google Drive en localStorage (misma cuenta que la nube). */
+/**
+ * Guarda la sesión de Google Drive en localStorage (misma cuenta que la nube).
+ *
+ * MERGE, never overwrite. Writing the whole object used to wipe two things that
+ * Google legitimately omits on a re-login:
+ *  - `refreshToken`: it only arrives on the first consent, so re-signing in
+ *    deleted the one that still renewed the session;
+ *  - the profile (email/name/photo) when `userinfo` fails (typical in the
+ *    Android WebView), which walked `accountTag()` back to "default".
+ *
+ * It also notifies the app: the Drive panel keeps its own copy of the session
+ * and had no way to learn that a login done from the Cloudflare panel revived
+ * it, so it stayed locked until the app restarted.
+ */
 async function guardarSesionDrive(clientId: string, tokenData: any): Promise<void> {
+  let userInfo: any = {};
   try {
     const resp = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
       headers: { Authorization: `Bearer ${tokenData.access_token}` },
     });
-    const userInfo: any = resp.ok ? await resp.json() : {};
-    localStorage.setItem('schooltracker-google-drive-settings', JSON.stringify({
-      clientId,
-      accessToken: tokenData.access_token,
-      refreshToken: tokenData.refresh_token || null,
-      tokenExpiry: Date.now() + ((tokenData.expires_in || 3600) * 1000),
-      googleUserEmail: userInfo.email || null,
-      googleUserName: userInfo.name || null,
-      googleUserProfilePic: userInfo.picture || null,
-    }));
+    if (resp.ok) userInfo = await resp.json();
   } catch (e) {
     console.error('[Drive] userinfo:', e);
-    // Guardar tokens de todos modos aunque falle userinfo
-    localStorage.setItem('schooltracker-google-drive-settings', JSON.stringify({
-      clientId,
-      accessToken: tokenData.access_token,
-      refreshToken: tokenData.refresh_token || null,
-      tokenExpiry: Date.now() + ((tokenData.expires_in || 3600) * 1000),
-    }));
   }
+  let prev: any = {};
+  try { prev = JSON.parse(localStorage.getItem('schooltracker-google-drive-settings') || '{}'); } catch { /* ignore */ }
+  localStorage.setItem('schooltracker-google-drive-settings', JSON.stringify({
+    ...prev,
+    clientId,
+    accessToken: tokenData.access_token || prev.accessToken || null,
+    refreshToken: tokenData.refresh_token || prev.refreshToken || null,
+    tokenExpiry: Date.now() + ((tokenData.expires_in || 3600) * 1000),
+    googleUserEmail: userInfo.email || prev.googleUserEmail || null,
+    googleUserName: userInfo.name || prev.googleUserName || null,
+    googleUserProfilePic: userInfo.picture || prev.googleUserProfilePic || null,
+  }));
+  // A cloud login is an explicit authorization of Drive: it undoes a previous
+  // "Desconectar" so silent renewal (Android device credential) works again.
+  setDriveNativeOptOut(false);
+  notifyDriveSessionChanged();
 }
 
 /** Intercambia un serverAuthCode (Android) por tokens completos (incluye refresh). */
@@ -74,6 +94,34 @@ async function exchangeServerAuthCode(code: string): Promise<any> {
   });
   if (!res.ok) throw new Error(await res.text());
   return await res.json();
+}
+
+/**
+ * Android: links Drive from the native sign-in result.
+ *
+ * The `serverAuthCode` exchange is the only path that yields a refresh token,
+ * but it can fail (no client secret in the build, network, code already used).
+ * The Play Services device credential is the fallback: it needs neither the
+ * code nor a refresh token, because Google reissues it on its own.
+ */
+async function vincularDriveAndroid(
+  clientId: string,
+  driveAuthCode: string,
+  idToken: string,
+  email?: string,
+): Promise<{ accessToken: string | null; refreshToken: string | null }> {
+  if (driveAuthCode) {
+    try {
+      const tokens = await exchangeServerAuthCode(driveAuthCode);
+      await guardarSesionDrive(clientId, tokens);
+      guardarTokenSesion(idToken, tokens.refresh_token);
+      return { accessToken: tokens.access_token || null, refreshToken: tokens.refresh_token || null };
+    } catch (e) {
+      console.error('[Drive] vinculación android falló:', e);
+    }
+  }
+  if (!isDriveSessionLive()) await linkDriveWithDeviceCredential(email);
+  return { accessToken: null, refreshToken: null };
 }
 
 /**
@@ -119,6 +167,11 @@ function leerEmailSesionDrive(idToken: string): string {
     const guardado = (s?.googleUserEmail || '').toLowerCase();
     if (guardado) return guardado;
   } catch { /* ignorable */ }
+  return emailDesdeIdToken(idToken);
+}
+
+/** Email del claim del id_token: la cuenta que Google acaba de autenticar. */
+function emailDesdeIdToken(idToken: string): string {
   try {
     const payload = JSON.parse(atob(idToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
     return (payload?.email || '').toLowerCase();
@@ -273,6 +326,14 @@ export async function iniciarSesionGoogleConNube(opts?: {
       if (!noAutorizado) throw e;
       console.warn('[CloudLogin] sin acceso a la nube; se continúa solo con Drive:', msg);
       guardarTokenSesion(idToken, getRefreshToken());
+      // On Android the Drive tokens are linked at the END of this function, so
+      // this early return used to leave the account with Drive unlinked and
+      // with no way to link it (`sin-nube` users only get the Drive panel).
+      if (/Android/i.test(navigator.userAgent)) {
+        const drive = await vincularDriveAndroid(clientId, driveAuthCode, idToken, emailDesdeIdToken(idToken));
+        accessToken = drive.accessToken;
+        refreshToken = drive.refreshToken;
+      }
       await finalizarSoloDrive(clientId, idToken, accessToken, refreshToken, msg);
       return {
         status: 'sin-nube',
@@ -301,10 +362,13 @@ export async function iniciarSesionGoogleConNube(opts?: {
         const prev = JSON.parse(localStorage.getItem(key) || '{}');
         localStorage.setItem(key, JSON.stringify({
           ...prev,
-          googleUserEmail: prev.googleUserEmail || email,
+          // The email from /auth is authoritative: it is what names the backup
+          // file. `prev` may still hold the previous account's email when the
+          // `userinfo` call failed, so it must be replaced, not kept.
+          googleUserEmail: email,
           // El Worker devuelve `perfil: { nombre, foto, email, rol }`.
-          googleUserName: prev.googleUserName || result.perfil?.nombre || null,
-          googleUserProfilePic: prev.googleUserProfilePic || result.perfil?.foto || null,
+          googleUserName: result.perfil?.nombre || prev.googleUserName || null,
+          googleUserProfilePic: result.perfil?.foto || prev.googleUserProfilePic || null,
         }));
       } catch (e) {
         console.warn('[CloudLogin] no se pudo completar el perfil de Drive:', e);
@@ -380,33 +444,25 @@ export async function iniciarSesionGoogleConNube(opts?: {
     }
 
     if (/Android/i.test(navigator.userAgent)) {
-      if (driveAuthCode) {
-        opts?.onStatus?.(t('cl.status.vinculando'));
-        try {
-          const tokens = await exchangeServerAuthCode(driveAuthCode);
-          await guardarSesionDrive(clientId, tokens);
-          guardarTokenSesion(idToken, tokens.refresh_token);
-          accessToken = tokens.access_token || null;
-          refreshToken = tokens.refresh_token || null;
-          // Re-guardar el perfil con los tokens de Drive actualizados
-          if (email) {
-            saveProfile({
-              email,
-              schoolKey: effectiveKey,
-              workerUrl: effectiveWorker,
-              nombre: result.perfil?.nombre,
-              foto: result.perfil?.foto,
-              googleIdToken: idToken,
-              googleAccessToken: accessToken,
-              googleRefreshToken: refreshToken,
-              googleIdExpiresAt: idTokenExpMs(idToken),
-              googleDriveExpiresAt: Date.now() + (accessToken ? 3600 * 1000 : 0),
-              googleClientId: clientId,
-            });
-          }
-        } catch (e) {
-          console.error('[Drive] vinculación android falló:', e);
-        }
+      if (driveAuthCode) opts?.onStatus?.(t('cl.status.vinculando'));
+      const drive = await vincularDriveAndroid(clientId, driveAuthCode, idToken, email);
+      accessToken = drive.accessToken;
+      refreshToken = drive.refreshToken;
+      // Re-guardar el perfil con los tokens de Drive actualizados
+      if (email && accessToken) {
+        saveProfile({
+          email,
+          schoolKey: effectiveKey,
+          workerUrl: effectiveWorker,
+          nombre: result.perfil?.nombre,
+          foto: result.perfil?.foto,
+          googleIdToken: idToken,
+          googleAccessToken: accessToken,
+          googleRefreshToken: refreshToken,
+          googleIdExpiresAt: idTokenExpMs(idToken),
+          googleDriveExpiresAt: Date.now() + 3600 * 1000,
+          googleClientId: clientId,
+        });
       }
     } else {
       await bridge.emit("show-toast", { message: "☁️ Google Drive vinculado con la misma cuenta", type: "success" });
