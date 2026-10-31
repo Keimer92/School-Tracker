@@ -102,6 +102,40 @@ dependency checks and startup sync of workbooks saved earlier).
   `schooltracker:deeplink` after page load; desktop reads argv
   (`get_pending_deep_link`). Entry point: `src/lib/deepLink.ts`.
 
+## Curriculum criteria workbooks
+
+Units/indicators come from the official curriculum JSON; criteria are captured
+with an Excel workbook filled by teachers (no programming knowledge required).
+
+- **Files**: `scripts/curriculum-criteria.mjs` (tool), `curriculum-criteria.bat`
+  (Windows double-click helper), `docs/curriculum-criteria.md` (full format).
+  Workbooks live in `curriculum-criteria/<Subject>/<Grade>.xlsx` and are
+  **git-ignored**.
+- **Flow**: `export --all` → teachers fill `Criterio 1..3` + `Pts 1..3` → merge
+  with `import <xlsx>`, or leave `watch` (or the `.bat`) running so every save is
+  imported. On startup `watch` applies workbooks whose `.xlsx` is newer than the
+  matching `.json`; older workbooks are never re-applied.
+- **Workbook layout**: one row per indicator, ordered by unit and `orden`. The
+  first five columns (Corte, Unidad, Nombre de la unidad, Indicador, Descriptor)
+  are read-only because they come from the study plan; `Instrumento` is a
+  dropdown; the `Instrucciones` sheet is Spanish and teacher-facing.
+- **Validation before writing**: max 3 criteria, integer points 0–20, sum ≤ 20,
+  empty points default to 7/7/6, all-blank criteria leave the indicator
+  untouched. Any invalid row aborts the whole import with the row number and
+  writes nothing. A changed descriptor is ignored with a warning.
+- **JSON shape**: touched indicators gain
+  `criterios: [{ orden, descripcion, puntajeMaximo }]`; the file keeps its key
+  order and is only rewritten when its content actually changes.
+- **Runtime sync**: `EvaluacionesPage.svelte` matches official
+  `criterios[].orden` against the DB criteria when grade/subject/period load and
+  updates `descripcion`/`puntajeMaximo` only when the official description is
+  non-empty (partial workbooks never wipe app-configured criteria). It marks
+  `onDataChange("criterio")` so D1 sync sees it. `instrumento` is stored in the
+  JSON but not auto-applied to the DB; Notas still chooses the template.
+- **Build caveat**: the JSON is bundled into the binary/APK. `watch` helps while
+  editing with `wails3 task dev`; installed app builds only show new criteria
+  after `wails3 build` and a new release.
+
 ## Design system essentials
 
 - Tokens include `--surface`, `--blur`, `--radius-sm/default/lg`, `--shadow*`,
