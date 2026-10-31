@@ -121,7 +121,7 @@ function encabezadoInstrumento(doc: any, input: InstrumentoInput): number {
   const usable = pageW - 20;
   const rightMargin = pageW - 10;
 
-  const titulo = 'Instrumento de Evaluación';
+  const titulo = (input.plantilla?.titulo || '').trim() || 'Instrumento de Evaluación';
   const subtitulo = `${m.colegio} — ${m.grado}-${m.seccion}`;
   let y = dibujarTitulo(doc as any, titulo, subtitulo, 10, usable) + 1.5;
 
@@ -155,6 +155,17 @@ function encabezadoInstrumento(doc: any, input: InstrumentoInput): number {
     y += descLines.length * 4.6;
   } else {
     // Sin descripción: solo se pinta Indicador N sin colon vacio
+  }
+
+  // ── Texto intro de la plantilla (objetivo/instrucciones del docente) ──
+  const intro = (input.plantilla?.textoIntro || '').trim();
+  if (intro) {
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(8);
+    doc.setTextColor(17, 24, 39);
+    const introLines = doc.splitTextToSize(intro, usable);
+    doc.text(introLines, 10, y + 1.5);
+    y += (introLines.length - 1) * 3.6 + 1.5;
   }
   return y + 2;
 }

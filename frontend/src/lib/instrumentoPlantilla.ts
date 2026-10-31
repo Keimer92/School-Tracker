@@ -302,6 +302,12 @@ export interface PlantillaDefinicion {
   colFinal: "valoracion" | "total" | "ninguno";
   /** Orientación del PDF: auto (rúbrica vertical, resto horizontal) o forzada. */
   orientacion: "auto" | "horizontal" | "vertical";
+  /**
+   * Subject this template is scoped to, stored by NAME (e.g. "Ingles").
+   * '' = general, offered for every subject. It lives inside the definition
+   * JSON, so no SQLite migration or D1 sync change is needed.
+   */
+  subject: string;
   /** Cuadrícula tipo Excel: si existe, el editor y los generadores la usan. */
   grid?: PlantillaGrid;
 }
@@ -315,6 +321,7 @@ export function defaultDefinicion(tipo: InstrumentoTipo = "escala"): PlantillaDe
     mostrarPuntajeCriterios: true,
     colFinal: "valoracion",
     orientacion: "auto",
+    subject: "",
     grid: gridPresetChecklist(),
   };
 }
@@ -331,6 +338,35 @@ export function parseDefinicion(raw: string | null | undefined): PlantillaDefini
   } catch {
     return base;
   }
+}
+
+/** Case/accent-insensitive subject name used for comparisons. */
+export function normalizeSubject(s: string | null | undefined): string {
+  return (s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+}
+
+/** Names that identify the same subject across renames and devices. */
+const SUBJECT_ALIASES: string[][] = [["ingles", "english", "idioma ingles", "idioma english"]];
+
+export function sameSubject(a: string | null | undefined, b: string | null | undefined): boolean {
+  const na = normalizeSubject(a);
+  const nb = normalizeSubject(b);
+  if (!na || !nb) return na === nb;
+  if (na === nb) return true;
+  return SUBJECT_ALIASES.some(g => g.includes(na) && g.includes(nb));
+}
+
+/** A template applies to a subject when it is general ('') or matches it. */
+export function templateFitsSubject(
+  templateSubject: string | null | undefined,
+  currentSubject: string | null | undefined,
+): boolean {
+  return !normalizeSubject(templateSubject) || sameSubject(templateSubject, currentSubject);
+}
+
+/** Subject stored in a saved template ('' for legacy or general rows). */
+export function subjectDePlantilla(p: InstrumentoPlantilla): string {
+  return parseDefinicion(p.definicion).subject || "";
 }
 
 /**

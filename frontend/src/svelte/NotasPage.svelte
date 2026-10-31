@@ -17,7 +17,8 @@ import { primerColegio } from "../lib/catalogo";
   import SelectMac from "./SelectMac.svelte";
   import { generarInstrumentoPDF, generarInstrumentosTodosPDF, INSTRUMENTO_OPS, type InstrumentoInput, type InstrumentoTipo } from "../lib/instrumentosPdf";
   import { generarInstrumentoXlsxDesdeDefinicion, generarInstrumentosTodosXlsx, type ExcelInstrumentoInput } from "../lib/instrumentosExcel";
-  import { listarInstrumentoPlantillas, parseDefinicion, type InstrumentoPlantilla, type PlantillaDefinicion } from "../lib/instrumentoPlantilla";
+  import { listarInstrumentoPlantillas, parseDefinicion, subjectDePlantilla, templateFitsSubject, type InstrumentoPlantilla, type PlantillaDefinicion } from "../lib/instrumentoPlantilla";
+  import { presetsForSubject, presetById, INDICADOR_PLANTILLA_AUTO } from "../lib/instrumentoPresets";
   import { registerBackHandler } from "../lib/androidBack";
   // OJO al importar `t`: en este archivo ya hubo dos `const t = ev.target`
   // (renombrados a `nodo`). Si vuelve a aparecer una variable llamada `t`
@@ -266,23 +267,62 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   // depender de archivos sueltos (en Android no hay carpeta Plantillas editable).
   let plantillasBD = $state<InstrumentoPlantilla[]>([]);
 
+  /** Subject currently filtered on screen (its NAME, as stored in templates). */
+  const asignaturaActual = $derived(asignaturas.find(a => a.id === selectedAsignatura)?.nombre || '');
+
+  interface PlantillaResuelta { id: number; nombre: string; tipo: string; def: PlantillaDefinicion; }
+
+  /** Saved templates that apply to the current subject (general ones included). */
+  const plantillasAsignatura = $derived<PlantillaResuelta[]>(
+    plantillasBD
+      .filter(p => templateFitsSubject(subjectDePlantilla(p), asignaturaActual))
+      .map(p => ({ id: p.id, nombre: p.nombre, tipo: p.tipo, def: parseDefinicion(p.definicion) })),
+  );
+
+  /** Read-only built-in presets for the current subject. */
+  const presetsAsignatura = $derived(presetsForSubject(asignaturaActual));
+
   /**
-   * Resolución de plantilla para UN indicador (regla del botón de Instrumentos):
-   *   1) La planteada por el usuario PARA ese indicador (plantillaId, se
-   *      guarda en la BD vía set_indicador_plantilla y viaja con el sync).
-   *   2) AUTO: si solo hay UNA plantilla, esa sirve para todos los
-   *      indicadores de todos los cortes de forma global.
-   *   3) La primera del tipo del indicador (compatibilidad).
-   *   4) null → los generadores usan su diseño por defecto.
+   * Template resolution for ONE indicator:
+   *   1) The template explicitly assigned to that indicator (positive id = saved
+   *      template, negative id below AUTO = built-in preset). It stays
+   *      authoritative even if it belongs to another subject.
+   *   2) AUTO: the only candidate of the subject, or the first one whose type
+   *      matches the indicator's instrument type.
+   *   3) null → the generators use their default layout.
    */
-  function plantillaDeIndicador(ind: Indicador): InstrumentoPlantilla | null {
-    if (ind.plantillaId) {
-      const p = plantillasBD.find(x => x.id === ind.plantillaId);
-      if (p) return p;
+  function plantillaDeIndicador(ind: Indicador): PlantillaResuelta | null {
+    const id = ind.plantillaId ?? INDICADOR_PLANTILLA_AUTO;
+    if (id > 0) {
+      const p = plantillasBD.find(x => x.id === id);
+      if (p) return { id: p.id, nombre: p.nombre, tipo: p.tipo, def: parseDefinicion(p.definicion) };
+    } else if (id < INDICADOR_PLANTILLA_AUTO) {
+      const p = presetById(id);
+      if (p) return { id: p.id, nombre: p.nombre, tipo: p.tipo, def: p.def };
     }
-    if (plantillasBD.length === 1) return plantillasBD[0];
+    const candidatas: PlantillaResuelta[] = [...plantillasAsignatura, ...presetsAsignatura];
+    if (candidatas.length === 1) return candidatas[0];
     const tipo = normTipo((ind as any).instrumento || 'escala');
-    return plantillasBD.find(p => p.tipo === tipo) ?? null;
+    return candidatas.find(p => p.tipo === tipo) ?? null;
+  }
+
+  /**
+   * Options of the per-indicator picker: AUTO + subject presets + subject
+   * templates. An assignment outside the subject is appended so the control
+   * never renders blank.
+   */
+  function opcionesPlantilla(ind: Indicador): { id: string | number; nombre: string }[] {
+    const lista: { id: string | number; nombre: string }[] = [
+      { id: '', nombre: t('pl.notas.auto') },
+      ...presetsAsignatura.map(p => ({ id: p.id, nombre: p.nombre })),
+      ...plantillasAsignatura.map(p => ({ id: p.id, nombre: p.nombre })),
+    ];
+    const sel = ind.plantillaId ?? INDICADOR_PLANTILLA_AUTO;
+    if (sel !== INDICADOR_PLANTILLA_AUTO && !lista.some(o => String(o.id) === String(sel))) {
+      const pl = plantillaDeIndicador(ind);
+      if (pl) lista.push({ id: pl.id, nombre: pl.nombre });
+    }
+    return lista;
   }
 
   /** El usuario cambia la plantilla de UN indicador: persiste YA en la BD. */
@@ -2039,7 +2079,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       // plantilla del constructor fuerce otra cosa (orientacion).
       const input = buildInstrumentoInput(ind);
       const pl = plantillaDeIndicador(ind);
-      if (pl) input.plantilla = parseDefinicion(pl.definicion);
+      if (pl) input.plantilla = pl.def;
       const ruta = await generarInstrumentoPDF(input);
       await bridge.emit("show-toast", { message: "PDF generado en Documents/School Tracker/Instrumentos", type: "success" });
       console.debug('[Instrumentos] PDF:', ruta);
@@ -2054,14 +2094,14 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     // legado de .xlsx con marcadores en la carpeta Plantillas se eliminó.
     const plBD = plantillaDeIndicador(ind);
     if (!plBD) {
-      await bridge.emit("show-toast", { message: `${t('pl.notas.vacia')}`, type: "warning" });
+      await bridge.emit("show-toast", { message: `${t('notas.inst.vaciaAsignatura', { asignatura: asignaturaActual || t('notas.chip.asignatura') })}`, type: "warning" });
       return;
     }
     excelGenerating = true;
     try {
       const base = `Instrumento_Ind${ind.orden}_${(buildInstrumentoInput(ind).meta.asignatura || 'Asignatura').replace(/[<>:"/\\|?*]/g, '_')}`;
       const ruta = await generarInstrumentoXlsxDesdeDefinicion(
-        parseDefinicion(plBD.definicion),
+        plBD.def,
         buildInstrumentoInputExcel(ind),
         base,
       );
@@ -2080,10 +2120,10 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     for (const ind of indicadoresSeccion) {
       const plBD = plantillaDeIndicador(ind);
       if (!plBD) continue;
-      items.push({ def: parseDefinicion(plBD.definicion), input: buildInstrumentoInputExcel(ind) });
+      items.push({ def: plBD.def, input: buildInstrumentoInputExcel(ind) });
     }
     if (items.length === 0) {
-      await bridge.emit("show-toast", { message: `${t('pl.notas.vacia')}`, type: "warning" });
+      await bridge.emit("show-toast", { message: `${t('notas.inst.vaciaAsignatura', { asignatura: asignaturaActual || t('notas.chip.asignatura') })}`, type: "warning" });
       return;
     }
     excelGenerating = true;
@@ -2105,7 +2145,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       const inputs = indicadores.map(ind => {
         const input = buildInstrumentoInput(ind);
         const pl = plantillaDeIndicador(ind);
-        if (pl) input.plantilla = parseDefinicion(pl.definicion);
+        if (pl) input.plantilla = pl.def;
         return input;
       });
       await generarInstrumentosTodosPDF(inputs);
@@ -5057,9 +5097,9 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                el sync. Cada fila de abajo tiene su propio selector. Las
                plantillas .xlsx de la carpeta Plantillas ya no existen: solo se
                crean con el constructor visual. -->
-          {#if plantillasBD.length === 0}
+          {#if plantillasAsignatura.length === 0 && presetsAsignatura.length === 0}
             <div style="display: flex; align-items: center; gap: 0.5rem; padding: 0.65rem 0.8rem; background: color-mix(in srgb, var(--warning) 8%, transparent); border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent); border-radius: var(--radius); margin-bottom: 1rem;">
-              <span style="color: var(--warning); font-size: 0.72rem; flex: 1; display:flex; align-items:center; gap:0.35rem;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" aria-hidden="true"><path d="M9.8 3.5h3.4v2.2a1.8 1.8 0 1 0 3.6 0v-.2h2.7v3.6h-.2a1.8 1.8 0 1 0 0 3.6h.2v3.6h-3.6v-.2a1.8 1.8 0 1 0-3.6 0v.2H9.4v-3.6h-.2a1.8 1.8 0 1 0 0-3.6h.2V5.5h1.8V3.5z"/></svg>{t('pl.notas.vacia')}</span>
+              <span style="color: var(--warning); font-size: 0.72rem; flex: 1; display:flex; align-items:center; gap:0.35rem;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" aria-hidden="true"><path d="M9.8 3.5h3.4v2.2a1.8 1.8 0 1 0 3.6 0v-.2h2.7v3.6h-.2a1.8 1.8 0 1 0 0 3.6h.2v3.6h-3.6v-.2a1.8 1.8 0 1 0-3.6 0v.2H9.4v-3.6h-.2a1.8 1.8 0 1 0 0-3.6h.2V5.5h1.8V3.5z"/></svg>{t('notas.inst.vaciaAsignatura', { asignatura: asignaturaActual || t('notas.chip.asignatura') })}</span>
             </div>
           {/if}
 
@@ -5073,11 +5113,8 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
               <div class="inst-select" style="max-width:170px; min-width:0;">
                 <SelectMac
                   label=""
-                  value={String(ind.plantillaId ?? '')}
-                  options={[
-                    { id: '', nombre: t('pl.notas.auto') },
-                    ...plantillasBD.map(p => ({ id: String(p.id), nombre: p.nombre })),
-                  ]}
+                  value={String(ind.plantillaId && ind.plantillaId !== INDICADOR_PLANTILLA_AUTO ? ind.plantillaId : '')}
+                  options={opcionesPlantilla(ind)}
                   onchange={(v) => elegirPlantillaInd(ind, String(v))} />
               </div>
               <button onclick={() => generarPDFInstrumento(ind)} disabled={generatingPdf}

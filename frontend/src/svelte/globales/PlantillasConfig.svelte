@@ -38,6 +38,7 @@
     colorDeCelda,
     columnasCualitativo,
     leyendaEscalaConfig,
+    sameSubject,
     type InstrumentoPlantilla,
     type PlantillaDefinicion,
     type PlantillaGrid,
@@ -46,6 +47,7 @@
     type InstrumentoColores,
   } from "../../lib/instrumentoPlantilla";
   import { INSTRUMENTO_OPS, type InstrumentoTipo } from "../../lib/instrumentosPdf";
+  import { INSTRUMENTO_PRESETS } from "../../lib/instrumentoPresets";
 
   interface FilaUI extends InstrumentoPlantilla {
     def: PlantillaDefinicion;
@@ -78,6 +80,15 @@
   bridge.invoke<{ id: string; nombre: string; color: string; minimo: number }[]>("get_grade_configs")
     .then(d => { if (Array.isArray(d) && d.length) calificaciones = d; })
     .catch(e => console.error("[Plantillas] Error cargando calificaciones:", e));
+
+  // Subjects for the template scope (by NAME: templates sync by name, ids do not).
+  let asignaturas = $state<{ id: number; nombre: string }[]>([]);
+  bridge.invoke<{ id: number; nombre: string }[]>("get_asignaturas")
+    .then(d => { if (Array.isArray(d)) asignaturas = d; })
+    .catch(e => console.error("[Plantillas] Error cargando asignaturas:", e));
+
+  // List filter: '@all' | '@general' | subject name.
+  let filtroAsignatura = $state('@all');
 
   // Celda seleccionada de la cuadrícula (para fusionar/borrar/arriba).
   let selR = $state(0);
@@ -114,6 +125,28 @@
     }
   }
   recargar();
+
+  /** Distinct subjects used by saved templates (for the list filter). */
+  const asignaturasPlantillas = $derived(
+    Array.from(new Set(plantillas.map(p => p.def.subject).filter(Boolean))).sort((a, b) => a.localeCompare(b)),
+  );
+
+  const plantillasVisibles = $derived(
+    filtroAsignatura === '@all'
+      ? plantillas
+      : filtroAsignatura === '@general'
+        ? plantillas.filter(p => !p.def.subject)
+        : plantillas.filter(p => sameSubject(p.def.subject, filtroAsignatura)),
+  );
+
+  /** Built-in presets shown for the current filter (read-only). */
+  const presetsVisibles = $derived(
+    filtroAsignatura === '@all'
+      ? INSTRUMENTO_PRESETS
+      : filtroAsignatura === '@general'
+        ? []
+        : INSTRUMENTO_PRESETS.filter(p => sameSubject(p.subject, filtroAsignatura)),
+  );
 
   function abrirCrear() {
     editandoId = 0;
@@ -273,6 +306,12 @@
   async function guardar() {
     if (!editNombre.trim()) {
       await bridge.emit("show-toast", { message: t('pl.err.nombre'), type: "warning" });
+      return;
+    }
+    // Names are the D1 sync key, but the local table has no UNIQUE constraint.
+    const dup = plantillas.find(p => p.id !== editandoId && p.nombre.trim().toLowerCase() === editNombre.trim().toLowerCase());
+    if (dup) {
+      await bridge.emit("show-toast", { message: t('pl.err.nombreDuplicado'), type: "warning" });
       return;
     }
     guardando = true;
@@ -576,6 +615,56 @@
       </button>
     </div>
 
+    <!-- Built-in presets: fixed in the app code, never saved to the DB, so
+         they never enter the D1 sync. Preview only. -->
+    {#if presetsVisibles.length > 0}
+      <div class="pl-presets">
+        <div class="pl-presets-cab">
+          <h4 class="pl-presets-titulo">{t('pl.presets.titulo')}</h4>
+          <p class="pl-presets-desc">{t('pl.presets.desc')}</p>
+        </div>
+        <div class="pl-lista">
+          {#each presetsVisibles as p (p.id)}
+            <div class="pl-card pl-card-preset">
+              <div class="pl-card-cab">
+                <span class="pl-card-ico">{@html ICO.grid}</span>
+                <div class="pl-card-txt">
+                  <span class="pl-card-nombre">{p.nombre}</span>
+                  <div class="pl-card-meta">
+                    <span class="pl-chip pl-chip-preset">{t('pl.presets.badge')}</span>
+                    <span class="pl-chip">{tipoLabel(p.tipo)}</span>
+                    <span class="pl-chip">{p.subject}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="pl-acciones">
+                <button class="pl-btn" onclick={() => vistaPrevia(p.def)} title={t('pl.btn.preview')} type="button">
+                  <span class="pl-ico">{@html ICO.eye}</span>{t('pl.btn.preview')}
+                </button>
+              </div>
+            </div>
+          {/each}
+        </div>
+      </div>
+    {/if}
+
+    {#if plantillas.length > 0}
+      <div class="pl-filtro">
+        <span class="pl-filtro-label">{t('pl.filtro.asignatura')}</span>
+        <div class="pl-filtro-select">
+          <SelectMac
+            label=""
+            value={filtroAsignatura}
+            options={[
+              { id: '@all', nombre: t('pl.filtro.todas') },
+              { id: '@general', nombre: t('pl.opt.general') },
+              ...asignaturasPlantillas.map(s => ({ id: s, nombre: s })),
+            ]}
+            onchange={(v) => { filtroAsignatura = String(v); }} />
+        </div>
+      </div>
+    {/if}
+
     {#if cargando && plantillas.length === 0}
       <div class="pl-cargando">
         <span class="pl-ico">{@html ICO.clock}</span>
@@ -583,15 +672,18 @@
       </div>
     {:else if plantillas.length === 0}
       <div class="pl-vacia">{t('pl.vacia')}</div>
+    {:else if plantillasVisibles.length === 0}
+      <div class="pl-vacia">{t('pl.filtro.sinResultados')}</div>
     {:else}
       <div class="pl-lista">
-        {#each plantillas as p (p.id)}
+        {#each plantillasVisibles as p (p.id)}
           <div class="pl-card">
             <div class="pl-card-cab">
               <span class="pl-card-ico">{@html ICO.grid}</span>
               <div class="pl-card-txt">
                 <span class="pl-card-nombre">{p.nombre}</span>
                 <div class="pl-card-meta">
+                  <span class="pl-chip">{p.def.subject || t('pl.opt.general')}</span>
                   <span class="pl-chip pl-chip-tipo">{tipoLabel(p.tipo)}</span>
                   <span class="pl-chip">{t('pl.hint.colFinal')}: {p.def.colFinal === 'total' ? t('pl.opt.total') : p.def.colFinal === 'ninguno' ? t('pl.opt.ninguno') : t('pl.opt.valoracion')}</span>
                   {#if p.def.orientacion !== 'auto'}
@@ -641,6 +733,20 @@
         <div class="ed-meta-col">
           <label class="pl-label" for="pl-editor-nombre">{t('pl.editor.nombre')}</label>
           <input id="pl-editor-nombre" class="pl-input" bind:value={editNombre} placeholder={t('pl.editor.nombreEj')} />
+        </div>
+        <div class="ed-meta-col">
+          <span class="pl-label">{t('pl.editor.subject')}</span>
+          <SelectMac
+            label=""
+            value={editDef.subject}
+            options={[
+              { id: '', nombre: t('pl.opt.general') },
+              ...asignaturas.map(a => ({ id: a.nombre, nombre: a.nombre })),
+              ...(editDef.subject && !asignaturas.some(a => a.nombre === editDef.subject)
+                ? [{ id: editDef.subject, nombre: editDef.subject }]
+                : []),
+            ]}
+            onchange={(v) => cambiar('subject', String(v))} />
         </div>
         <div class="ed-meta-col">
           <span class="pl-label">{t('pl.editor.orientacion')}</span>
@@ -827,6 +933,49 @@
   }
 
   .pl-crear-wrap { display: flex; justify-content: flex-start; margin-bottom: 1rem; }
+
+  /* Built-in presets (read-only) */
+  .pl-presets {
+    margin: 0 0 1rem;
+    padding: 0.85rem 0.9rem 0.9rem;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-tertiary);
+  }
+  .pl-presets-cab { margin-bottom: 0.7rem; }
+  .pl-presets-titulo {
+    margin: 0 0 0.2rem;
+    color: var(--text-primary);
+    font-size: 0.82rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+  }
+  .pl-presets-desc {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    line-height: 1.45;
+  }
+  .pl-chip-preset {
+    color: var(--purple);
+    border-color: color-mix(in srgb, var(--purple) 35%, transparent);
+    background: color-mix(in srgb, var(--purple) 10%, transparent);
+  }
+  .pl-filtro {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0 0 0.85rem;
+  }
+  .pl-filtro-label {
+    flex: none;
+    color: var(--text-muted);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+  .pl-filtro-select { flex: 1; max-width: 260px; min-width: 0; }
 
   .pl-btn-crear {
     display: inline-flex;

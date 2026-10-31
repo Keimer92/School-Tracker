@@ -190,11 +190,13 @@ function renderGridXlsx(wb: any, grid: PlantillaGrid, def: PlantillaDefinicion, 
   // cuadrícula. La cuadrícula del preset ya no trae tokens de cabecera.
   const mEnc = input.meta as unknown as Record<string, string>;
   const lineasEncabezado: { texto: string; estilo: 'titulo' | 'meta' | 'corte' | 'indicador' }[] = [
-    { texto: 'Instrumento de Evaluación', estilo: 'titulo' },
+    { texto: (def.titulo || '').trim() || 'Instrumento de Evaluación', estilo: 'titulo' },
     { texto: `Colegio: ${mEnc.colegio || ''} · Grado-Sección: ${mEnc.grado || ''}-${mEnc.seccion || ''} · Asignatura: ${mEnc.asignatura || ''} · Año: ${mEnc.ano || ''}`, estilo: 'meta' },
     { texto: `Corte evaluativo: ${mEnc.corte || ''}`, estilo: 'corte' },
     { texto: `Indicador ${input.indicadorOrden}: ${input.indicadorDescripcion || ''}`, estilo: 'indicador' },
   ];
+  const introEnc = (def.textoIntro || '').trim();
+  if (introEnc) lineasEncabezado.push({ texto: introEnc, estilo: 'meta' });
   const mapEstiloARgb: Record<string, string> = {
     titulo: 'FF065F46', meta: 'FF374151', corte: 'FF5B21B6', indicador: 'FF1E3A8A',
   };
