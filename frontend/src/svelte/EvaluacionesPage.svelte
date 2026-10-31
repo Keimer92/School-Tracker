@@ -13,7 +13,8 @@ import FilterSelect from "./FilterSelect.svelte";
   interface Criterio { id: number; orden: number; descripcion: string; puntajeMaximo: number; }
   interface Indicador { id: number; orden: number; descripcion: string; activo: boolean; instrumento?: string; unidadNumero?: number | null; criterios: Criterio[]; }
   interface CategoryItem { id: number; nombre: string; activo?: boolean; cualitativo?: boolean; }
-  interface CurriculumIndicator { orden: number; descripcion: string; instrumento?: string | null; }
+  interface CurriculumCriterio { orden: number; descripcion: string; puntajeMaximo?: number; }
+  interface CurriculumIndicator { orden: number; descripcion: string; instrumento?: string | null; criterios?: CurriculumCriterio[]; }
   interface CurriculumUnit { unidad: number; descripcion: string; corte: number; indicadores: CurriculumIndicator[]; }
   type CurriculumGrade = Record<string, CurriculumUnit>;
   const curriculumLoaders = import.meta.glob("../lib/curriculum/*/*.json", { import: "default" });
@@ -272,31 +273,60 @@ import FilterSelect from "./FilterSelect.svelte";
       const synchronizedIndicators = loadedIndicators.map(indicator => {
         const official = officialEntries[indicator.orden - 1];
         if (!official) return indicator;
+        // Official criteria are matched by `orden` (1..3), never by array index:
+        // the DB may have fewer/more rows while it self-heals.
+        const officialCriteria = official.criterios ?? [];
+        const criterios = indicator.criterios.map(crit => {
+          const officialCrit = officialCriteria.find(c => Number(c.orden) === Number(crit.orden));
+          const descripcion = officialCrit?.descripcion?.trim();
+          if (!descripcion) return crit;
+          const puntaje = Number(officialCrit?.puntajeMaximo);
+          return {
+            ...crit,
+            descripcion,
+            puntajeMaximo: Number.isFinite(puntaje) ? puntaje : crit.puntajeMaximo,
+          };
+        });
         return {
           ...indicator,
           descripcion: official.descripcion.trim() ? official.descripcion : indicator.descripcion,
           unidadNumero: official.unidadNumero > 0 ? official.unidadNumero : indicator.unidadNumero,
+          criterios,
         };
       });
+      let criteriaSynced = false;
       for (let index = 0; index < synchronizedIndicators.length; index++) {
         if (requestVersion !== configLoadVersion) return;
         const current = loadedIndicators[index];
         const synchronized = synchronizedIndicators[index];
-        if (current.descripcion === synchronized.descripcion
-          && current.unidadNumero === synchronized.unidadNumero) continue;
-        await bridge.invoke("update_indicador", {
-          id: current.id,
-          descripcion: synchronized.descripcion,
-          activo: current.activo,
-          unidadNumero: synchronized.unidadNumero,
-        });
+        if (current.descripcion !== synchronized.descripcion
+          || current.unidadNumero !== synchronized.unidadNumero) {
+          await bridge.invoke("update_indicador", {
+            id: current.id,
+            descripcion: synchronized.descripcion,
+            activo: current.activo,
+            unidadNumero: synchronized.unidadNumero,
+          });
+        }
+        for (const crit of synchronized.criterios) {
+          const previous = current.criterios.find(c => c.id === crit.id);
+          if (!previous) continue;
+          if (previous.descripcion === crit.descripcion
+            && Number(previous.puntajeMaximo) === Number(crit.puntajeMaximo)) continue;
+          await bridge.invoke("update_criterio", {
+            id: crit.id,
+            descripcion: crit.descripcion,
+            puntajeMaximo: Number(crit.puntajeMaximo),
+          });
+          criteriaSynced = true;
+        }
       }
-      if (synchronizedIndicators.some((indicator, index) =>
+      const indicatorsSynced = synchronizedIndicators.some((indicator, index) =>
         indicator.descripcion !== loadedIndicators[index].descripcion
         || indicator.unidadNumero !== loadedIndicators[index].unidadNumero
-      )) {
-        onDataChange("indicador");
-      }
+      );
+      if (indicatorsSynced) onDataChange("indicador");
+      if (criteriaSynced) onDataChange("criterio");
       indicadores = synchronizedIndicators;
       configBaseline = snapshotConfig(synchronizedIndicators);
       comboCargado = combo;

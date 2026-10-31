@@ -77,6 +77,9 @@ cd frontend && npm run build
 go build ./... && go vet ./...
 wails3 task android:build|install
 wails3 task android:snapshot-assets|restore-assets|check-assets
+node scripts/curriculum-criteria.mjs export --all    # teacher criteria workbook per grade
+node scripts/curriculum-criteria.mjs import <xlsx>   # merge criteria into the curriculum JSON
+node scripts/curriculum-criteria.mjs watch           # import every workbook save automatically
 ```
 
 ## Architecture

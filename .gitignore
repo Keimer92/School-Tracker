@@ -44,6 +44,9 @@ frontend/.env.*
 *.exe~
 *.exe.bak
 
+# --- Cuadernos de criterios curriculares (los llena el profesorado) ---
+curriculum-criteria/
+
 # --- Sistema ---
 .DS_Store
 Thumbs.db
