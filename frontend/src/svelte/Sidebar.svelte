@@ -389,29 +389,44 @@
   .sidebar::before { content: none; }
 
   /* ---------------------------------------------------------------- logo */
+  /* Centered brand lockup on a macOS glass tile: no outline, just a soft
+     accent wash at the top and elevation. */
   .sidebar .sidebar-header-integrated {
-    background: var(--bg-elevated);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-sm);
-    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
     margin-bottom: 14px;
+    border: 0;
+    border-radius: var(--radius-lg);
+    background-color: var(--bg-elevated);
+    background-image: radial-gradient(120% 140% at 50% -20%, var(--primary-light) 0%, transparent 62%);
+    box-shadow: var(--shadow-sm);
     cursor: default;
-    transition: background 0.12s ease, border-color 0.12s ease;
+    transition: background-color 0.2s ease, box-shadow 0.2s ease;
   }
   .sidebar .sidebar-header-integrated::before { content: none; }
   .sidebar .sidebar-header-integrated:hover {
-    background: var(--bg-elevated);
-    border-color: var(--border);
-
+    background-color: var(--bg-hover);
+    border-color: transparent;
     box-shadow: var(--shadow-sm);
+  }
+
+  .sidebar .mode-badge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
   }
 
   .sidebar .sidebar-app-icon {
     width: 34px;
     height: 34px;
+    flex: 0 0 auto;
+    border: 0;
     border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
     box-shadow: var(--shadow-sm);
   }
 
@@ -520,6 +535,8 @@
   }
 
   /* ------------------------------------------- encabezado de sección */
+  /* macOS sidebars group by whitespace and small caps, not by full-width
+     rules: no border lines here. */
   .sidebar .sidebar-section-header {
     font-size: 0.62rem;
     font-weight: 700;
@@ -529,10 +546,9 @@
     padding: 16px 10px 6px;
     margin-top: 12px;
     opacity: 1;
-    border-top: 1px solid var(--border);
+    border-top: none;
   }
   .sidebar .sidebar-section-header:first-of-type {
-    border-top: none;
     margin-top: 0;
     padding-top: 4px;
   }

@@ -175,8 +175,8 @@ If a default must change, change the original first or document the decision.
 | Scale | Name | Color | Min | Multiplier |
 |---|---|---|---|---|
 | `AA` | Aprendizaje Avanzado | `#22c55e` | 90 | 1.0 |
-| `AS` | Aprendizaje Satisfactorio | `#3b82f6` | 70 | 0.85 |
-| `AF` | Aprendizaje Fundamental | `#eab308` | 50 | 0.65 |
+| `AS` | Aprendizaje Satisfactorio | `#3b82f6` | 76 | 0.85 |
+| `AF` | Aprendizaje Fundamental | `#eab308` | 60 | 0.65 |
 | `AI` | Aprendizaje Inicial | `#ef4444` | 0 | 0.40 |
 
 Other defaults: years 2026/2027/2028 (2026 active) · 4 evaluation terms · grades
