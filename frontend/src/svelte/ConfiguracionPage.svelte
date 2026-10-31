@@ -30,9 +30,11 @@
   import GradoConfig from "./configuracion/catalogos/Grado.svelte";
   import SeccionConfig from "./configuracion/catalogos/Seccion.svelte";
   import type { Component } from "svelte";
-  let { pageActive = true, seccion = $bindable('evaluaciones'), themeMode = 'sistema', setThemeMode = () => {} }: {
+  let { pageActive = true, seccion = $bindable('evaluaciones'), sinSidebar = false, themeMode = 'sistema', setThemeMode = () => {} }: {
     pageActive?: boolean;
     seccion?: string;
+    /** Ver `AppTabContent`: no hay acordeón de secciones en el `Sidebar`. */
+    sinSidebar?: boolean;
     themeMode?: string;
     setThemeMode?: (v: string) => void;
   } = $props();
@@ -41,6 +43,19 @@
   const isWindows = /Windows/i.test(navigator.userAgent);
   const isMobile = $state(window.innerWidth <= 768);
   const isAndroidMobile = $derived(isAndroid || (isMobile && !isWindows));
+
+  /**
+   * Cuándo se muestra la LISTA de secciones en vez de abrir una directo.
+   *
+   * En Android siempre. En escritorio la lista estaba reservada al acordeón ⚙️
+   * del `Sidebar`, pero ese sidebar no se monta cuando la navegación es la barra
+   * superior (móvil y ventana estrecha, ≤1024px): ahí abrir una sección suelta
+   * dejaba al usuario sin ninguna forma de cambiar de página. Por eso manda
+   * `sinSidebar` (viene de `esBarraSuperior` en `App.svelte`, que sí responde al
+   * resize) y no el `isMobile` de arriba, que se calcula una sola vez y queda
+   * viejo al achicar la ventana.
+   */
+  const modoLista = $derived(isAndroidMobile || sinSidebar);
 
   const CATEGORIES: CategoryConfig[] = [
     // Año Lectivo: el toggle solo aparece si hay más de un año, y el activo
@@ -141,7 +156,7 @@
   // el rail es navegación secundaria, no una pantalla de bienvenida.
   // Se guarda SOLO la id y `activa` se deriva de SECCIONES: con el objeto
   // guardado, la etiqueta se quedaría con la traducción vieja al cambiar idioma.
-  let activaId = $state<string | null>(isAndroidMobile ? null : SECCION_POR_DEFECTO);
+  let activaId = $state<string | null>(modoLista ? null : SECCION_POR_DEFECTO);
   const activa = $derived(activaId ? SECCIONES.find(s => s.id === activaId) ?? null : null);
   // Modales de configuracion de catalogo (⚙️ de Colegio y de Grado).
   let colegioConfig = $state<{ id: number; nombre: string; cualitativo?: boolean } | null>(null);
@@ -244,7 +259,7 @@
     const previo = fueVisible;
     fueVisible = ahora;
     if (!ahora || previo) return;
-    if (isAndroidMobile) { activaId = null; }
+    if (modoLista) { activaId = null; }
     else { abrirPorId(seccion); }
     void cargarTodosLosContadores(true);
   });
@@ -338,10 +353,10 @@
   {/if}
 {/snippet}
 
-{#if isAndroidMobile}
+{#if modoLista}
   <div class="page-container">
     {#if !activa}
-      <div style="padding:0.5rem 0.75rem;" bind:this={listaRef}>
+      <div class="cfg-lista" style="padding:0.5rem 0.75rem;" bind:this={listaRef}>
         <h1 class="cfg-titulo">{t('cfg.titulo')}</h1>
         <div style="display:flex;flex-direction:column;gap:0.75rem;">
           {#each GRUPOS as grupo (grupo)}
@@ -362,13 +377,22 @@
       </div>
     {:else}
       <div style="padding:0;width:100%;">
+        <!--
+          El botón Volver es necesario en el escritorio estrecho: ahí no hay
+          back de Android ni acordeón del sidebar, así que sin él la sección
+          abierta era una trampa (de ahí el "no me deja ver las otras páginas").
+        -->
+        <button type="button" class="cfg-volver" onclick={cerrar}>
+          <span class="cfg-volver-ico" aria-hidden="true">{@html ICONO_SECCION.chevron}</span>
+          <span>{t('comun.volver')}</span>
+        </button>
         {@render contenidoSeccion()}
       </div>
     {/if}
   </div>
 {:else}
   <!--
-    ESCRITORIO: ya no hay rail.
+    ESCRITORIO CON SIDEBAR: ya no hay rail.
 
     La navegación por secciones vive ahora en el acordeón del botón ⚙️ del
     sidebar (`Sidebar.svelte`). Este archivo conserva el CONTENIDO de la sección
@@ -403,7 +427,36 @@
   .aj-gen{display:flex;height:100%;min-height:0;width:100%;overflow:hidden}
   .contenido{flex:1;min-width:0;height:100%;overflow-y:auto;padding:1.5rem 1.75rem 3rem}
 
-  /* ---------------------------------------------------- lista Android */
+  /* ------------------------------------------------- volver a la lista */
+  /* Fantasma, sin fondo ni borde: es navegación secundaria, no la acción de la
+     página (que es la que merece `.btn-mac`). */
+  .cfg-volver {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin: 0 0 0.6rem;
+    padding: 0.4rem 0.75rem 0.4rem 0.55rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--primary-color);
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.15s ease;
+  }
+  .cfg-volver:hover { background: var(--bg-hover); }
+  /* El chevron del mapa de iconos apunta a la derecha; acá se lee "para atrás".
+     Transform estático: lo prohibido es el transform en `:hover`. */
+  .cfg-volver-ico { display: inline-flex; transform: rotate(180deg); }
+
+  /* --------------------------------- lista de secciones (móvil y escritorio estrecho) */
+  /* En la ventana estrecha de escritorio (769–1024px) la lista es la misma del
+     teléfono, pero 900px de ancho para unas pocas filas se lee dispersa: se
+     topea y se centra. En el teléfono el tope nunca aplica. */
+  .cfg-lista { width: 100%; max-width: 560px; margin-inline: auto; }
   .cfg-titulo {
     font-size: 1.5rem;
     font-weight: 700;

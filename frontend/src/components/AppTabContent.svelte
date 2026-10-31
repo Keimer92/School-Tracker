@@ -12,6 +12,13 @@
   export let asistenciaSubTabRequest: string | null;
   export let notasSubTabRequest: string | null;
   export let ajustesSeccion: string;
+  /**
+   * `true` cuando la navegación principal es la barra superior (móvil y
+   * escritorio estrecho) y por lo tanto NO existe el acordeón de secciones del
+   * `Sidebar`. Configuración tiene que mostrar su lista de secciones: sin ese
+   * acordeón no habría forma de cambiar de una.
+   */
+  export let esBarraSuperior: boolean = false;
   export let themeMode: string;
   export let setThemeMode: (mode: string) => void;
 </script>
@@ -58,6 +65,7 @@
       <ConfiguracionPage
         pageActive={activeTab === "ajustes"}
         bind:seccion={ajustesSeccion}
+        sinSidebar={esBarraSuperior}
         {themeMode}
         {setThemeMode}
       />

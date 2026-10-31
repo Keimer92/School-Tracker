@@ -740,6 +740,7 @@
     {asistenciaSubTabRequest}
     {notasSubTabRequest}
     {ajustesSeccion}
+    {esBarraSuperior}
     {themeMode}
     {setThemeMode}
   />
