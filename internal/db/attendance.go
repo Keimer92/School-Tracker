@@ -532,8 +532,9 @@ func DeleteAsistenciaBatch(conn *sql.DB, estudianteIDs []int64, fecha string) er
 		}
 
 		if _, err := tx.Exec(
-			"INSERT INTO sync_pending_deletions_asistencia (estudiante_id, fecha) VALUES (?, ?)",
-			id, fecha,
+			"INSERT INTO sync_pending_deletions_asistencia (estudiante_id, codigo, fecha) "+
+				"SELECT ?, COALESCE((SELECT codigo FROM estudiante WHERE id = ?), ''), ?",
+			id, id, fecha,
 		); err != nil {
 			return fmt.Errorf("registrando el borrado pendiente del estudiante %d: %w", id, err)
 		}
@@ -588,8 +589,9 @@ func DeleteAsistenciaRango(conn *sql.DB, estudianteIDs []int64, fechaInicio, fec
 
 		for _, f := range fechas {
 			if _, err := tx.Exec(
-				"INSERT INTO sync_pending_deletions_asistencia (estudiante_id, fecha) VALUES (?, ?)",
-				id, f,
+				"INSERT INTO sync_pending_deletions_asistencia (estudiante_id, codigo, fecha) "+
+					"SELECT ?, COALESCE((SELECT codigo FROM estudiante WHERE id = ?), ''), ?",
+				id, id, f,
 			); err != nil {
 				return fmt.Errorf("registrando el borrado pendiente del estudiante %d: %w", id, err)
 			}

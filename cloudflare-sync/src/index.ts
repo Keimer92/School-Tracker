@@ -154,7 +154,11 @@ const TABLES: Record<string, { pk: string[]; cols: string[] }> = {
     cols: ['id', 'nombre', 'tipo', 'definicion', 'updated_at'],
   },
   asistencia: {
-    // Clave de negocio: (estudiante_id, fecha). El id local es solo un autoinc cómodo.
+    // Clave de negocio: (estudiante_id, fecha), pero el `estudiante_id` que se
+    // guarda es el id CANÓNICO de la nube: el push lo re-escribe a partir del
+    // `estudiante_codigo` que manda el cliente (ver `buildUpsert`). Los ids
+    // locales divergen entre dispositivos y una asistencia escrita con el id de
+    // un equipo apuntaba a otro alumno (o a ninguno) en los demás.
     pk: ['estudiante_id', 'fecha'],
     cols: ['id', 'estudiante_id', 'fecha', 'estado', 'observacion', 'updated_at'],
   },
@@ -497,18 +501,48 @@ function buildUpsert(table: string, rows: any[], deviceId: string, serverNow: st
   const params: any[] = [];
   let n = 0;
   for (const row of rows) {
-    const vals = insertCols.map((c) => {
-      if (c === 'device_id') return deviceId;
-      if (c === 'updated_at') return serverNow;
-      if (c === 'sk') return sk;
+    const cells: string[] = [];
+    for (const c of insertCols) {
+      if (table === 'asistencia' && c === 'estudiante_id') {
+        // La FK canónica: el `estudiante_id` que manda el cliente es un id LOCAL
+        // (diverge entre dispositivos), así que se re-escribe al id del alumno
+        // de ESTE namespace identificado por su `codigo`. Si el código no está
+        // (cliente antiguo o alumno aún no sincronizado) se conserva el id que
+        // llegó, que es el comportamiento previo.
+        cells.push(
+          `COALESCE((SELECT e.id FROM estudiante e WHERE e.sk = ?${n + 1} AND e.codigo = ?${n + 2}), ?${n + 3})`,
+        );
+        let id: any = row.estudiante_id ?? null;
+        if (typeof id === 'boolean') id = id ? 1 : 0;
+        params.push(sk, row.estudiante_codigo ?? null, id);
+        n += 3;
+        continue;
+      }
+      if (c === 'device_id') {
+        cells.push(`?${n + 1}`);
+        params.push(deviceId);
+        n += 1;
+        continue;
+      }
+      if (c === 'updated_at') {
+        cells.push(`?${n + 1}`);
+        params.push(serverNow);
+        n += 1;
+        continue;
+      }
+      if (c === 'sk') {
+        cells.push(`?${n + 1}`);
+        params.push(sk);
+        n += 1;
+        continue;
+      }
       let v: any = row[c] ?? null;
       if (typeof v === 'boolean') v = v ? 1 : 0;
-      return v;
-    });
-    const oneBased = vals.map((_, i) => `?${n + i + 1}`);
-    valueTuples.push(`(${oneBased.join(', ')})`);
-    params.push(...vals);
-    n += vals.length;
+      cells.push(`?${n + 1}`);
+      params.push(v);
+      n += 1;
+    }
+    valueTuples.push(`(${cells.join(', ')})`);
   }
 
   const setClause = setCols.map((c) => `${c} = excluded.${c}`).join(', ');
@@ -1624,7 +1658,10 @@ async function route(req: Request, env: Env): Promise<Response> {
         for (const [table, rows] of Object.entries(data)) {
           if (!VALID_TABLES.has(table) || !Array.isArray(rows) || rows.length === 0) continue;
           const def = TABLES[table];
-          const chunkSize = Math.max(1, Math.floor(90 / (def.cols.length + 3)));
+          // `asistencia` gasta 2 params extra por fila: el subquery que
+          // re- escribe el id local del emisor al id canónico de la nube.
+          const extraParams = table === 'asistencia' ? 2 : 0;
+          const chunkSize = Math.max(1, Math.floor(90 / (def.cols.length + 3 + extraParams)));
           for (let i = 0; i < rows.length; i += chunkSize) {
             const chunk = rows.slice(i, i + chunkSize);
             statements.push(buildUpsert(table, chunk, deviceId, serverNow, sk));
@@ -1642,6 +1679,20 @@ async function route(req: Request, env: Env): Promise<Response> {
 VALUES (?1, ?2, ?3, ?4, ?5)
 ON CONFLICT(tabla, pk, sk) DO UPDATE SET updated_at = excluded.updated_at, device_id = excluded.device_id`;
           statements.push({ sql: tsSql, params: [del.tabla, JSON.stringify(del.pk), serverNow, deviceId, sk] });
+          if (del.tabla === 'asistencia') {
+            // pk = [codigo, fecha] en los clientes nuevos; [id, fecha] en los
+            // tombstones escritos por versiones anteriores. El `codigo` identifica
+            // al alumno en TODOS los dispositivos; el id solo en el que escribió
+            // la fila (borrar por id ajeno mata la asistencia de otro alumno).
+            const [primero, fecha] = del.pk;
+            const deleteSql = typeof primero === 'number'
+              ? `DELETE FROM asistencia WHERE estudiante_id = ?1 AND fecha = ?2 AND sk = ?3`
+              : `DELETE FROM asistencia WHERE sk = ?3 AND fecha = ?2
+   AND estudiante_id IN (SELECT id FROM estudiante WHERE sk = ?3 AND codigo = ?1)`;
+            statements.push({ sql: deleteSql, params: [primero, fecha, sk] });
+            delCount++;
+            continue;
+          }
           // Delete acotado al namespace del usuario
           statements.push({ sql: `DELETE FROM ${del.tabla} WHERE ${w} AND sk = ?${delCols.length + 1}`, params: [...del.pk, sk] });
           delCount++;
@@ -1686,8 +1737,15 @@ ON CONFLICT(tabla, pk, sk) DO UPDATE SET updated_at = excluded.updated_at, devic
 
         // Solo filas DEL PROPIO namespace (aislamiento por usuario),
         // excluyendo las escritas por este mismo dispositivo.
+        //
+        // `asistencia` sale además con el `codigo` de su alumno: es la única
+        // forma de que el dispositivo destino la reconcilie con SU id local.
         const statements = Object.keys(TABLES).map((table) => ({
-          sql: `SELECT * FROM ${table} WHERE sk = ?1 AND updated_at > ?2 AND IFNULL(device_id, '') != ?3`,
+          sql: table === 'asistencia'
+            ? `SELECT a.*, e.codigo AS estudiante_codigo FROM asistencia a
+LEFT JOIN estudiante e ON e.sk = a.sk AND e.id = a.estudiante_id
+WHERE a.sk = ?1 AND a.updated_at > ?2 AND IFNULL(a.device_id, '') != ?3`
+            : `SELECT * FROM ${table} WHERE sk = ?1 AND updated_at > ?2 AND IFNULL(device_id, '') != ?3`,
           params: [sk, since, deviceId],
         }));
         statements.push({
@@ -1709,9 +1767,12 @@ ON CONFLICT(tabla, pk, sk) DO UPDATE SET updated_at = excluded.updated_at, devic
         const rows: Record<string, any[]> = {};
         Object.keys(TABLES).forEach((table, i) => {
           const def = TABLES[table];
+          // Columnas del protocolo que no se guardan, sino que se calculan en
+          // el SELECT (p. ej. el `codigo` del alumno de una asistencia).
+          const extra = table === 'asistencia' ? ['estudiante_codigo'] : [];
           rows[table] = (results[i].results || []).map((r: any) => {
             const o: Record<string, any> = {};
-            for (const c of def.cols) o[c] = r[c];
+            for (const c of [...def.cols, ...extra]) o[c] = r[c];
             return o;
           });
         });

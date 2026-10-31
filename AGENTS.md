@@ -236,10 +236,19 @@ table is empty. `seed_test.go` verifies no row counts change.
 - Business keys (reconciliation is by key, not id): `ano_lectivo`,
   `corte_evaluativo`, `colegio`, `asignatura`, `grado`, `seccion` → `nombre`;
   `estudiante` → `codigo`; `instrumento_plantilla` → `nombre`; `asistencia` →
-  `(estudiante_id, fecha)`; `criterio` → `(indicador_id, orden)`.
+  `(estudiante_codigo, fecha)`; `criterio` → `(indicador_id, orden)`.
+  `asistencia.estudiante_codigo` is a **protocol-only column**
+  (`d1.ColumnasCalculadas`): the client sends it on push, the worker resolves it
+  (`LEFT JOIN estudiante`) on pull and uses it to rewrite `estudiante_id` with
+  the cloud's canonical id. Local ids diverge between devices, so an id taken
+  offline on the phone was another child (or none) on the PC.
 - Anti-echo: `sync_recent_pulls` (TTL 86 400 s) excludes rows just pulled.
 - Tombstones live in the right table and in the same transaction as the DELETE;
-  `estudiante` deletions are recorded separately by `codigo`.
+  `estudiante` deletions are recorded separately by `codigo`, and `asistencia`
+  deletions travel as `[codigo, fecha]` (`sync_pending_deletions_asistencia`
+  keeps the `codigo`; the numeric first element is the legacy branch).
+- The orphan purge (`asistencia` rows whose student is gone) is **local only and
+  logged** — never tombstone a row this device did not delete.
 - Pending deletions are cleared **only** after a real push.
 - `last_push_sync` is never nulled outside the recovery paths above.
 - The worker assigns nothing: it inserts the client id, so ids must be kept

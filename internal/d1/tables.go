@@ -65,7 +65,12 @@ func PKCols(table string) []string {
 	case "indicador_colegio_seccion_activo":
 		return []string{"colegio_id", "seccion_id", "indicador_id"}
 	case "asistencia":
-		return []string{"estudiante_id", "fecha"}
+		// Viaja por el `codigo` del alumno, no por el `estudiante_id` local: los
+		// ids divergen entre dispositivos, así que una asistencia tomada en el
+		// teléfono llegaba al PC con un id que allí era OTRO alumno (o ninguno).
+		// Con el id sin estudiante, la purga de huérfanos la borraba y su
+		// tombstone mataba la fila buena en todos los equipos.
+		return []string{"estudiante_codigo", "fecha"}
 	case "app_settings":
 		return []string{"key"}
 	default:
@@ -104,6 +109,18 @@ var ColumnasPorTabla = map[string][]string{
 	"asistencia":                       {"id", "estudiante_id", "fecha", "estado", "observacion", "updated_at"},
 	"nota":                             {"estudiante_id", "criterio_id", "valor", "corte_evaluativo_id", "asignatura_id", "updated_at"},
 	"app_settings":                     {"key", "value", "updated_at"},
+}
+
+// ColumnasCalculadas son campos del protocolo que el worker NO guarda, sino que
+// calcula al vuelo.
+//
+// `asistencia.estudiante_codigo` es el `codigo` del alumno al que apunta la fila:
+// el worker lo resuelve en el pull (uniendo con `estudiante`) y lo usa en el push
+// para re-escribir `estudiante_id` con el id canónico de la nube. Sin ese campo
+// cada dispositivo estaría adivinando la identidad de una asistencia con el id
+// local del dispositivo que la escribió.
+var ColumnasCalculadas = map[string][]string{
+	"asistencia": {"estudiante_codigo"},
 }
 
 // BusinessKeyTables: tablas catálogo/entidades reconciliadas por su clave de

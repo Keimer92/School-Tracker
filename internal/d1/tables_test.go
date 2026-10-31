@@ -47,7 +47,7 @@ func TestPKCanonicas(t *testing.T) {
 		"nota":                             {"estudiante_id", "criterio_id", "corte_evaluativo_id", "asignatura_id"},
 		"estudiante_retirado":              {"estudiante_id"},
 		"indicador_colegio_seccion_activo": {"colegio_id", "seccion_id", "indicador_id"},
-		"asistencia":                       {"estudiante_id", "fecha"},
+		"asistencia":                       {"estudiante_codigo", "fecha"},
 		"app_settings":                     {"key"},
 		"estudiante":                       {"codigo"},
 		"colegio":                          {"id"},
@@ -77,10 +77,17 @@ func TestColumnasPorTablaCubrenTodasLasTablas(t *testing.T) {
 		if len(cols) == 0 {
 			t.Errorf("la tabla %q no tiene columnas", tabla)
 		}
-		// Toda columna de la PK canónica tiene que existir en la tabla.
+		// Toda columna de la PK canónica tiene que existir en la tabla, salvo
+		// las calculadas por el worker (`estudiante_codigo`).
 		for _, c := range d1.PKCols(tabla) {
 			encontrada := false
 			for _, col := range cols {
+				if col == c {
+					encontrada = true
+					break
+				}
+			}
+			for _, col := range d1.ColumnasCalculadas[tabla] {
 				if col == c {
 					encontrada = true
 					break

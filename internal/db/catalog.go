@@ -925,8 +925,9 @@ func deleteAsistenciasDeEstudiantes(tx *sql.Tx, col string, id int64) error {
 	}
 	for _, a := range asistencias {
 		if _, err := tx.Exec(
-			"INSERT INTO sync_pending_deletions_asistencia (estudiante_id, fecha) VALUES (?, ?)",
-			a.estudianteID, a.fecha,
+			"INSERT INTO sync_pending_deletions_asistencia (estudiante_id, codigo, fecha) "+
+				"SELECT ?, COALESCE((SELECT codigo FROM estudiante WHERE id = ?), ''), ?",
+			a.estudianteID, a.estudianteID, a.fecha,
 		); err != nil {
 			return err
 		}

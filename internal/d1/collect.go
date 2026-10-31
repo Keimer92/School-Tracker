@@ -53,7 +53,24 @@ func CollectLocalDataSince(conn *sql.DB, since string, recent map[string]bool) (
 		// re-sella updated_at con su reloj y los cursores (pull=servidor,
 		// push=local) garantizan que una fila aplicada por pull quede fuera del
 		// siguiente push.
-		rows, err := conn.Query("SELECT * FROM "+table+" WHERE updated_at > ?", since)
+		//
+		// `table` viene de `Tablas` (lista fija), nunca de entrada del usuario.
+		var (
+			rows *sql.Rows
+			err  error
+		)
+		if table == "asistencia" {
+			// `estudiante_codigo` no es una columna de la tabla: es la identidad
+			// de la fila EN LA NUBE (ver `PKCols`). El worker la usa para
+			// re-escribir `estudiante_id` con su id canónico, y el anti-rebote la
+			// usa para que una fila bajada no se re-envíe desde otro dispositivo.
+			rows, err = conn.Query(
+				"SELECT a.*, e.codigo AS estudiante_codigo FROM asistencia a "+
+					"LEFT JOIN estudiante e ON e.id = a.estudiante_id "+
+					"WHERE a.updated_at > ?", since)
+		} else {
+			rows, err = conn.Query("SELECT * FROM "+table+" WHERE updated_at > ?", since)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("Error query %s: %w", table, err)
 		}
@@ -153,8 +170,13 @@ func CollectPendingDeletions(conn *sql.DB) ([]Deletion, error) {
 		deletions = append(deletions, Deletion{Tabla: "estudiante", PK: []any{codigo}})
 	}
 
-	// Asistencia: (estudiante_id, fecha).
-	rows, err = conn.Query("SELECT estudiante_id, fecha FROM sync_pending_deletions_asistencia")
+	// Asistencia: (codigo del estudiante, fecha). El `estudiante_id` local solo
+	// vale en este dispositivo; en la nube y en los demás equipos el alumno se
+	// identifica por su `codigo` (igual que `estudiante`). Las filas registradas
+	// por versiones anteriores no traen codigo: se manda el id, que es exacto
+	// para borrar lo que ESTE equipo escribió.
+	rows, err = conn.Query(
+		"SELECT estudiante_id, fecha, codigo FROM sync_pending_deletions_asistencia")
 	if err != nil {
 		return nil, err
 	}
@@ -163,10 +185,11 @@ func CollectPendingDeletions(conn *sql.DB) ([]Deletion, error) {
 		return nil, err
 	}
 	for _, r := range asis {
-		deletions = append(deletions, Deletion{
-			Tabla: "asistencia",
-			PK:    []any{r["estudiante_id"], r["fecha"]},
-		})
+		pk := []any{r["estudiante_id"], r["fecha"]}
+		if codigo, _ := r["codigo"].(string); codigo != "" {
+			pk = []any{codigo, r["fecha"]}
+		}
+		deletions = append(deletions, Deletion{Tabla: "asistencia", PK: pk})
 	}
 
 	// Nota: (estudiante_id, criterio_id, corte_evaluativo_id, asignatura_id).

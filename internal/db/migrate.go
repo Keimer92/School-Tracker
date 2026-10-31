@@ -32,6 +32,18 @@ func migrate(conn *sql.DB) error {
 		return fmt.Errorf("migrate: no se pudo crear sync_pending_deletions_estudiante: %w", err)
 	}
 
+	// ── Tombstones de asistencia: llevan el `codigo` del estudiante ──────
+	//
+	// La identidad de una asistencia en la nube es (codigo, fecha). El id local
+	// solo sirve en el equipo que la escribió, así que los borrados que viajan
+	// por id no borraban la fila remota y mataban la fila de OTRO alumno.
+	if err := addColumnIfMissing(conn, "sync_pending_deletions_asistencia", "codigo", "TEXT"); err != nil {
+		return err
+	}
+	if err := backfill(conn, "sync_pending_deletions_asistencia", "codigo", "''"); err != nil {
+		return err
+	}
+
 	// ── d1_config: cursor de push + freno de reintentos ──────────────────
 	if err := addColumnIfMissing(conn, "d1_config", "last_push_sync", "TEXT"); err != nil {
 		return err

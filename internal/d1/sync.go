@@ -254,22 +254,12 @@ func SyncAll(conn *sql.DB, client *Client, opts Options, emit Emitter) (*Result,
 	}
 
 	// ── 0. Purga de huérfanos: asistencias cuyo estudiante ya no existe ────
-	// Idempotente: registra los tombstones y borra localmente; el push de esta
-	// misma pasada propaga la eliminación a la nube.
-	res, err := conn.Exec(
-		"INSERT INTO sync_pending_deletions_asistencia (estudiante_id, fecha) " +
-			"SELECT a.estudiante_id, a.fecha FROM asistencia a " +
-			"LEFT JOIN estudiante e ON e.id = a.estudiante_id WHERE e.id IS NULL",
-	)
+	nHuerfanas, err := purgarAsistenciasHuerfanas(conn)
 	if err != nil {
 		return nil, err
 	}
-	if n, _ := res.RowsAffected(); n > 0 {
-		if _, err := conn.Exec(
-			"DELETE FROM asistencia WHERE estudiante_id NOT IN (SELECT id FROM estudiante)",
-		); err != nil {
-			return nil, err
-		}
+	if nHuerfanas > 0 {
+		log.Printf("[d1] purga de huérfanos: %d asistencias borradas localmente (sin tombstone)", nHuerfanas)
 	}
 
 	// ── 1. PUSH (cursor local) ─────────────────────────────────────────────
@@ -389,6 +379,25 @@ func SyncAll(conn *sql.DB, client *Client, opts Options, emit Emitter) (*Result,
 	}, nil
 }
 
+// purgarAsistenciasHuerfanas elimina LOCALMENTE las asistencias cuyo estudiante
+// ya no existe, y devuelve cuántas borró.
+//
+// NO generan tombstone. Una fila huérfana es una asistencia que llegó de la
+// nube con el id de OTRO dispositivo: este equipo no sabe a qué alumno
+// pertenece, y tombstonearla propagaba un borrado que mataba la asistencia buena
+// en TODOS los equipos (el ciclo se repetía cada vez que alguien la volvía a
+// marcar). Los borrados reales de asistencia se tombstonean al borrarse, con el
+// `codigo` del alumno (`sync_pending_deletions_asistencia`).
+func purgarAsistenciasHuerfanas(exec execer) (int64, error) {
+	res, err := exec.Exec(
+		"DELETE FROM asistencia WHERE estudiante_id NOT IN (SELECT id FROM estudiante)",
+	)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
 // applyPull aplica la respuesta del pull en UNA transacción con
 // `foreign_keys = OFF` (como el Rust).
 func applyPull(
@@ -415,21 +424,35 @@ func applyPull(
 	}()
 
 	pulled := map[string]int{}
+	var omitidasPorAlumno int
+	// Traduce el `codigo` del alumno a su id LOCAL. Es perezoso: la primera
+	// consulta ocurre al llegar a `asistencia`, cuando los `estudiante` de esta
+	// misma pasada ya están aplicados.
+	codigos := nuevoCodigoLocal(tx)
 	if filasObj, ok := pullResp["rows"].(map[string]any); ok {
-		for table, arr := range filasObj {
-			lista, ok := arr.([]any)
+		// El ORDEN de `Tablas` importa: `estudiante` se declara antes que
+		// `asistencia`, y las asistencias se reconcilian por el `codigo` del
+		// alumno. Recorrer el mapa de la respuesta (orden aleatorio) haría que
+		// una asistencia llegara antes que su estudiante y se descartara.
+		for _, table := range Tablas {
+			arr, ok := filasObj[table].([]any)
 			if !ok {
 				continue
 			}
 			n := 0
-			for _, entry := range lista {
+			for _, entry := range arr {
 				obj, ok := entry.(map[string]any)
 				if !ok {
 					continue
 				}
 				row := Row(obj)
-				if err := upsertRow(tx, table, row); err != nil {
+				aplicada, err := upsertRow(tx, table, row, codigos)
+				if err != nil {
 					return nil, 0, "", err
+				}
+				if !aplicada {
+					omitidasPorAlumno++
+					continue
 				}
 				// Registrar en anti re-relevo: esta fila (pk + sello) no debe
 				// volver a pushearse sin modificación local.
@@ -445,6 +468,10 @@ func applyPull(
 			}
 			pulled[table] = n
 		}
+	}
+	if omitidasPorAlumno > 0 {
+		log.Printf("[d1] pull: %d filas se descartaron porque su estudiante no existe en este dispositivo",
+			omitidasPorAlumno)
 	}
 
 	var deletedApplied int64
@@ -544,26 +571,89 @@ func emitProgress(emit Emitter, mensaje string) {
 
 // upsertRow inserta o actualiza una fila traída del pull.
 //
-// - asistencia → por clave de negocio (estudiante_id, fecha);
+// Devuelve `false` cuando la fila se descartó (no se aplicó) porque este
+// dispositivo no tiene al alumno al que apunta: meterla con el id de otro equipo
+// la dejaría huérfana y la purga la convertiría en un borrado para TODOS los
+// dispositivos.
+//
+// - asistencia → por clave de negocio (codigo del estudiante, fecha);
 // - criterio → por clave de negocio (indicador_id, orden);
 // - catálogos → por clave de negocio (nombre/codigo), conservando el id local;
 // - el resto → INSERT OR REPLACE por id.
-func upsertRow(exec execer, table string, row Row) error {
+func upsertRow(exec execer, table string, row Row, codigos *codigoLocal) (bool, error) {
 	if table == "asistencia" {
-		return upsertAsistencia(exec, row)
+		return upsertAsistencia(exec, row, codigos)
 	}
 	if table == "criterio" {
-		return upsertCriterio(exec, row)
+		return true, upsertCriterio(exec, row)
 	}
 	if bk, ok := BusinessKeyTables[table]; ok {
-		return upsertCatalog(exec, table, bk, row)
+		return true, upsertCatalog(exec, table, bk, row)
 	}
-	return insertOrReplace(exec, table, row)
+	return true, insertOrReplace(exec, table, row)
+}
+
+// codigoLocal resuelve el id LOCAL de un alumno a partir de su `codigo`.
+//
+// El `codigo` es la clave de negocio del estudiante: es el mismo en todos los
+// dispositivos, mientras que el id local diverge (cada base tiene los suyos).
+// La tabla se carga una sola vez por pasada, DESPUÉS de aplicar los
+// `estudiante` del mismo pull (por eso `Tablas` declara `estudiante` antes que
+// `asistencia`).
+type codigoLocal struct {
+	tx      *sql.Tx
+	mapa    map[string]int64
+	cargada bool
+}
+
+func nuevoCodigoLocal(tx *sql.Tx) *codigoLocal { return &codigoLocal{tx: tx} }
+
+// ID devuelve el id local del estudiante con ese codigo.
+func (r *codigoLocal) ID(codigo string) (int64, bool, error) {
+	if !r.cargada {
+		r.mapa = map[string]int64{}
+		rows, err := r.tx.Query("SELECT codigo, id FROM estudiante")
+		if err != nil {
+			return 0, false, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var (
+				c  string
+				id int64
+			)
+			if err := rows.Scan(&c, &id); err != nil {
+				return 0, false, err
+			}
+			r.mapa[c] = id
+		}
+		if err := rows.Err(); err != nil {
+			return 0, false, err
+		}
+		r.cargada = true
+	}
+	id, ok := r.mapa[codigo]
+	return id, ok, nil
 }
 
 // insertOrReplace hace un INSERT OR REPLACE con las columnas del JSON.
 func insertOrReplace(exec execer, table string, row Row) error {
 	cols := sortedKeys(row)
+	// Las columnas calculadas (`estudiante_codigo`) son del protocolo: no son
+	// columnas de la tabla local.
+	if extra, ok := ColumnasCalculadas[table]; ok {
+		esCalculada := make(map[string]bool, len(extra))
+		for _, c := range extra {
+			esCalculada[c] = true
+		}
+		filtradas := make([]string, 0, len(cols))
+		for _, c := range cols {
+			if !esCalculada[c] {
+				filtradas = append(filtradas, c)
+			}
+		}
+		cols = filtradas
+	}
 	if len(cols) == 0 {
 		return nil
 	}
@@ -621,20 +711,39 @@ func upsertCatalog(exec execer, table, bk string, row Row) error {
 	return err
 }
 
-// upsertAsistencia upserta por clave de negocio (estudiante_id, fecha).
+// upsertAsistencia upserta por clave de negocio (codigo del estudiante, fecha).
 //
-// Si el registro remoto ya existe localmente con otro id, se actualiza la fila
-// existente en lugar de insertar un id duplicado.
-func upsertAsistencia(exec execer, row Row) error {
+// El `estudiante_id` del payload es el id LOCAL del dispositivo que tomó la
+// asistencia: en este equipo puede no existir (y entonces la purga de huérfanos
+// la borraba y generaba un tombstone que mata la fila buena en todos los
+// equipos) o puede ser OTRO alumno (y la asistencia se asignaba mal). El
+// `codigo` sí es el mismo en todos los dispositivos, así que manda él.
+//
+// Sin `estudiante_codigo` (worker antiguo) se conservaba el comportamiento de
+// antes: insertar el id que llega.
+func upsertAsistencia(exec execer, row Row, codigos *codigoLocal) (bool, error) {
+	estudianteID := row["estudiante_id"]
+	if codigo, _ := row["estudiante_codigo"].(string); codigo != "" {
+		localID, ok, err := codigos.ID(codigo)
+		if err != nil {
+			return false, err
+		}
+		if !ok {
+			// El alumno no existe en este dispositivo: no se inserta una fila
+			// huérfana (ver `upsertRow`).
+			return false, nil
+		}
+		estudianteID = localID
+	}
 	_, err := exec.Exec(
 		"INSERT INTO asistencia (estudiante_id, fecha, estado, observacion, updated_at) "+
 			"VALUES (?1, ?2, ?3, ?4, ?5) "+
 			"ON CONFLICT(estudiante_id, fecha) DO UPDATE SET "+
 			"estado = excluded.estado, observacion = excluded.observacion, updated_at = excluded.updated_at",
-		sqliteValue(row["estudiante_id"]), sqliteValue(row["fecha"]), sqliteValue(row["estado"]),
+		sqliteValue(estudianteID), sqliteValue(row["fecha"]), sqliteValue(row["estado"]),
 		sqliteValue(row["observacion"]), sqliteValue(row["updated_at"]),
 	)
-	return err
+	return true, err
 }
 
 // upsertCriterio upserta por clave de negocio (indicador_id, orden).
@@ -660,7 +769,13 @@ func deleteByPk(exec execer, table string, pk any) error {
 	var sql string
 	switch {
 	case table == "asistencia" && len(arr) >= 2:
-		sql = "DELETE FROM asistencia WHERE estudiante_id = ? AND fecha = ?"
+		if _, esCodigo := arr[0].(string); esCodigo {
+			// El tombstone viaja por el `codigo` del alumno (clave de negocio).
+			sql = "DELETE FROM asistencia WHERE estudiante_id IN (SELECT id FROM estudiante WHERE codigo = ?) AND fecha = ?"
+		} else {
+			// Tombstone de una versión anterior: viaja por el id local del emisor.
+			sql = "DELETE FROM asistencia WHERE estudiante_id = ? AND fecha = ?"
+		}
 	case table == "nota" && len(arr) >= 4:
 		sql = "DELETE FROM nota WHERE estudiante_id = ? AND criterio_id = ? AND corte_evaluativo_id = ? AND asignatura_id = ?"
 	case table == "grado_asignatura" && len(arr) >= 2:
@@ -770,7 +885,15 @@ func WipeRemote(conn *sql.DB, client *Client) (map[string]any, error) {
 				}
 				row := Row(obj)
 				pk := make([]any, 0, 2)
-				for _, c := range PKCols(table) {
+				cols := PKCols(table)
+				if table == "asistencia" {
+					// El vaciado opera sobre filas de LA NUBE: su clave exacta es
+					// la que está guardada, `estudiante_id`. Si además hay
+					// `estudiante_codigo` se manda como respaldo, pero el worker
+					// resuelve primero por el id numérico.
+					cols = []string{"estudiante_id", "fecha"}
+				}
+				for _, c := range cols {
 					pk = append(pk, row[c])
 				}
 				deletions = append(deletions, Deletion{Tabla: table, PK: pk})
@@ -915,21 +1038,30 @@ func RestoreFromCloud(conn *sql.DB, client *Client, emit Emitter) (map[string]an
 	}
 
 	pulled := map[string]int{}
+	var omitidasPorAlumno int
+	codigos := nuevoCodigoLocal(tx)
 	if filasObj, ok := pullResp["rows"].(map[string]any); ok {
-		for table, arr := range filasObj {
-			lista, ok := arr.([]any)
+		// Orden declarado (no el del mapa): `estudiante` tiene que estar aplicado
+		// antes de reconciliar las asistencias por su `codigo`.
+		for _, table := range Tablas {
+			arr, ok := filasObj[table].([]any)
 			if !ok {
 				continue
 			}
 			n := 0
-			for _, entry := range lista {
+			for _, entry := range arr {
 				obj, ok := entry.(map[string]any)
 				if !ok {
 					continue
 				}
 				row := Row(obj)
-				if err := insertRestoreRow(tx, table, row); err != nil {
+				aplicada, err := insertRestoreRow(tx, table, row, codigos)
+				if err != nil {
 					return nil, err
+				}
+				if !aplicada {
+					omitidasPorAlumno++
+					continue
 				}
 				ua, _ := row["updated_at"].(string)
 				if _, err := tx.Exec(
@@ -943,6 +1075,10 @@ func RestoreFromCloud(conn *sql.DB, client *Client, emit Emitter) (map[string]an
 			}
 			pulled[table] = n
 		}
+	}
+	if omitidasPorAlumno > 0 {
+		log.Printf("[d1] restore: %d filas se descartaron porque su estudiante no existe en este dispositivo",
+			omitidasPorAlumno)
 	}
 
 	var deletedApplied int64
@@ -992,13 +1128,32 @@ func RestoreFromCloud(conn *sql.DB, client *Client, emit Emitter) (map[string]an
 	}, nil
 }
 
-// insertRestoreRow inserta filas durante un restore autoritativo conservando
-// los IDs remotos.
+// insertRestoreRow inserta una fila en el restore autoritativo conservando los
+// IDs remotos.
 //
 // La BD local se limpia antes, así que no hace falta reconciliar por nombre y
-// las relaciones con claves compuestas conservan sus referencias originales.
-func insertRestoreRow(exec execer, table string, row Row) error {
-	return insertOrReplace(exec, table, row)
+// las relaciones con claves compuestas conservan sus referencias originales —
+// salvo `asistencia`, cuya FK se reconcilia por el `codigo` del alumno: el id
+// que viaja en la fila es el del dispositivo que la escribió.
+func insertRestoreRow(exec execer, table string, row Row, codigos *codigoLocal) (bool, error) {
+	if table == "asistencia" {
+		if codigo, _ := row["estudiante_codigo"].(string); codigo != "" {
+			localID, ok, err := codigos.ID(codigo)
+			if err != nil {
+				return false, err
+			}
+			if !ok {
+				return false, nil
+			}
+			fila := Row{}
+			for k, v := range row {
+				fila[k] = v
+			}
+			fila["estudiante_id"] = localID
+			return true, insertOrReplace(exec, table, fila)
+		}
+	}
+	return true, insertOrReplace(exec, table, row)
 }
 
 // ReserveIDs reserva bloques de IDs y los guarda en `d1_id_blocks`.

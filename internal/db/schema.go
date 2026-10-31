@@ -294,9 +294,15 @@ CREATE TABLE IF NOT EXISTS sync_pending_deletions_estudiante (
     fecha_intento TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Attendance travels by the student codigo too: its identity in the cloud is
+-- (codigo, fecha), not (estudiante_id, fecha). Local ids diverge between
+-- devices, so a tombstone by id deleted the wrong row (or none), and every new
+-- push of that tombstone re-stamped it and wiped the attendance another device
+-- had just taken. See the note on sync_pending_deletions_estudiante.
 CREATE TABLE IF NOT EXISTS sync_pending_deletions_asistencia (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     estudiante_id INTEGER NOT NULL,
+    codigo TEXT NOT NULL DEFAULT '',
     fecha TEXT NOT NULL,
     fecha_intento TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
