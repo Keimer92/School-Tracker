@@ -99,6 +99,8 @@
   let promptValue = $state("");
   let promptOnConfirm: ((val: string) => void) | null = $state(null);
   let promptPlaceholder = $state("");
+  /** `true` solo en el prompt de ALTA: las sugerencias no aplican al renombrar. */
+  let promptEsAlta = $state(false);
 
   function snap(list: CategoryItem[]) {
     return JSON.stringify(list.map(i => ({ id: i.id, nombre: i.nombre, activo: !!i.activo, cualitativo: !!i.cualitativo })));
@@ -234,8 +236,60 @@
   // del clic, así que tiene que responder al idioma activo.
   const AVISO_ANIO = $derived(t('cat.avisoAnio'));
 
+  // ---- Sugerencias: catálogo por defecto, como primeras opciones del alta ----
+  /**
+   * El alta de Sección/Asignatura/Grado/Año ofrece primero los nombres que el
+   * propio sistema siembra (A–D, las 12 asignaturas, 1er…11mo grado, 2026–2028).
+   * La fuente es `get_seed_options` (Go), NO una lista copiada aquí: es la única
+   * forma de que lo que se sugiere sea idéntico a lo que el asistente siembra y
+   * a lo que espera `seed_selected_data`, que reconcilía catálogos por nombre.
+   */
+  interface SeedOptionsResponse {
+    anos: { nombre: string }[];
+    grados: { nombre: string }[];
+    secciones: { nombre: string }[];
+    asignaturas: { nombre: string }[];
+  }
+  /** `config.table` → clave de `SeedOptionsResponse`. Los que no están, no sugieren. */
+  const SUGERENCIA_CLAVE: Record<string, keyof SeedOptionsResponse> = {
+    ano_lectivo: 'anos', grado: 'grados', seccion: 'secciones', asignatura: 'asignaturas',
+  };
+
+  let sugerencias: string[] = $state([]);
+  let seedCache: SeedOptionsResponse | null = null;
+
+  /** Nombres del catálogo por defecto que aún no existen en la lista local. */
+  async function cargarSugerencias() {
+    const clave = SUGERENCIA_CLAVE[config.table];
+    if (!clave) { sugerencias = []; return; }
+    if (!seedCache) {
+      try {
+        seedCache = await bridge.invoke<SeedOptionsResponse>('get_seed_options');
+      } catch (error) {
+        // Sin opciones no hay sugerencias: el alta sigue siendo texto libre.
+        console.warn(`Error loading seed options for ${config.table}:`, error);
+        sugerencias = [];
+        return;
+      }
+    }
+    const existentes = new Set([...items, ...nuevos].map(i => i.nombre.trim().toLowerCase()));
+    sugerencias = (seedCache[clave] ?? [])
+      .map(o => o.nombre)
+      .filter(n => n && !existentes.has(n.trim().toLowerCase()));
+  }
+
+  /** El clic solo rellena el campo: Aceptar/Enter hace el alta, como siempre. */
+  function elegirSugerencia(nombre: string) {
+    promptValue = nombre;
+    promptInput?.focus();
+  }
+
   function handleAdd() {
     const placeholder = config.table === 'ano_lectivo' ? t('cat.ejAnio') : '';
+    promptEsAlta = true;
+    // Se lanza sin esperar: el modal abre al instante y los chips aparecen
+    // cuando responde el comando (es local, llega en milisegundos).
+    void cargarSugerencias();
     openPrompt(t('cat.nuevoTitulo', { x: titulo }), t('cat.nombre'), "", (nombre) => {
       if (!nombre || !nombre.trim()) return;
       const name = nombre.trim();
@@ -252,6 +306,8 @@
   }
 
   function handleEdit(item: CategoryItem & { esNuevo?: boolean }) {
+    promptEsAlta = false;
+    sugerencias = [];
     openPrompt(t('cat.editarTitulo', { x: titulo }), t('cat.nombre'), item.nombre, (nuevoNombre) => {
       if (!nuevoNombre || !nuevoNombre.trim() || nuevoNombre.trim() === item.nombre) return;
       const name = nuevoNombre.trim();
@@ -688,6 +744,20 @@
       placeholder={promptPlaceholder}
       onkeydown={(e) => { if (e.key === "Enter" && promptOnConfirm) { promptOnConfirm(promptValue); showPrompt = false; } }}
     />
+    {#if promptEsAlta && sugerencias.length > 0}
+      <div class="cat-prompt-sug">
+        <span class="cat-prompt-sug-titulo">{t('cat.sugerencias')}</span>
+        <div class="cat-prompt-chips">
+          {#each sugerencias as s (s)}
+            <button
+              type="button"
+              class="cat-sug-chip"
+              class:sel={promptValue.trim().toLowerCase() === s.trim().toLowerCase()}
+              onclick={() => elegirSugerencia(s)}>{s}</button>
+          {/each}
+        </div>
+      </div>
+    {/if}
     {#if config.table === 'ano_lectivo'}
       <div class="cat-prompt-note">{t('cat.ano.p1')}<strong>{t('cfg.anio.p2')}</strong>{t('cat.ano.p3')}</div>
     {/if}
@@ -1027,6 +1097,52 @@
   .cat-prompt-input:focus {
     border-color: var(--input-focus-border);
     box-shadow: 0 0 0 3.5px var(--primary-light);
+  }
+  /* ══ Sugerencias del catálogo por defecto ══ */
+  /* Chips, nunca `<select>` nativo: en Android el select cierra el modal por el
+     clic fantasma (GOTCHA 3 de AGENTS.md). */
+  .cat-prompt-sug { margin-top: 0.75rem; }
+  .cat-prompt-sug-titulo {
+    display: block;
+    margin-bottom: 0.4rem;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  /* Con 12 asignaturas la fila se vuelve varias; se limita el alto para que el
+     pie (Cancelar/Aceptar) nunca se salga del modal. */
+  .cat-prompt-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    max-height: 8.5rem;
+    overflow-y: auto;
+  }
+  .cat-sug-chip {
+    padding: 0.28rem 0.62rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 0.76rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 0.13s ease, border-color 0.13s ease, background 0.13s ease;
+  }
+  .cat-sug-chip:hover {
+    color: var(--text-primary);
+    border-color: var(--border-hover);
+    background: var(--bg-hover);
+  }
+  .cat-sug-chip.sel {
+    color: var(--primary-color);
+    border-color: var(--primary-color);
+    background: var(--primary-light);
   }
   .cat-prompt-note {
     margin-top: 0.6rem;

@@ -1,6 +1,7 @@
 <script lang="ts">
   /**
-   * Barra superior de Android (reemplaza el header + drawer, 2026-10).
+   * Barra superior de navegación (Android y escritorio estrecho, 769–1024px).
+   * Reemplaza el header + drawer.
    *
    * Antes eran DOS piezas: un `AndroidDrawer` que pintaba el header (hamburguesa,
    * título y dos pills de nube) y el `Sidebar` en modo `drawer`, que aparecía
@@ -11,6 +12,12 @@
    * Ahora es UNA sola fila: los iconos de las páginas quedan siempre a la vista
    * y las cards de nube van al final, después de Configuración (que es donde se
    * termina de leer la barra).
+   *
+   * Se monta también cuando la ventana de escritorio se achica a media pantalla:
+   * `styles/sidebar.css` cambia `.app-layout` a columna y le reserva
+   * `padding-top: var(--topbar-h)` en TODO el rango ≤1024px, así que si la barra
+   * solo existiera en el teléfono ese hueco quedaría vacío (una franja superior
+   * sin destinos). Ver `esBarraSuperior` en `App.svelte`.
    *
    * ⚠️ La barra NO lleva el título de la app: cada botón es una página, y el
    * espacio horizontal en un teléfono es el recurso escaso. La identidad de la app
@@ -363,5 +370,17 @@
   @media (max-width: 400px) {
     .tb-txt { display: none; }
     .tb-btn { min-width: 40px; }
+  }
+
+  /*
+    Escritorio estrecho (769–1024px, ventana a media pantalla): la barra es la
+    misma que en el teléfono, pero aquí hay ~900px para cinco botones con
+    `flex: 1 1 0`, y cada uno quedaba de ~170px, suelto y desproporcionado. Se
+    topea el ancho y se centra el grupo; los chips de nube siguen al final porque
+    `.tb-paginas` conserva el espacio restante.
+  */
+  @media (min-width: 769px) {
+    .tb-paginas { justify-content: center; }
+    .tb-btn { flex: 0 1 auto; max-width: 132px; padding: 4px 12px; }
   }
 </style>

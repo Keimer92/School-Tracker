@@ -19,7 +19,6 @@
   import { conectarConKeyManual } from "./lib/d1KeyImport";
   import appIcon from "./assets/app-icon.png";
   import AppTabContent from "./components/AppTabContent.svelte";
-  import AppDrawer from "./components/AppDrawer.svelte";
   import Sidebar from "./svelte/Sidebar.svelte";
   import WelcomePage from "./svelte/WelcomePage.svelte";
   import MobileTopBar from "./svelte/MobileTopBar.svelte";
@@ -169,6 +168,17 @@
     // desplazado hacia la derecha por el espacio reservado al sidebar.
     isNarrow = !isAndroid && window.innerWidth > 768 && window.innerWidth <= 1024;
   }
+
+  /**
+   * El ancho manda, no el sistema: en el rango 769–1024px (ventana de escritorio
+   * a media pantalla) `styles/sidebar.css` ya cambia `.app-layout` a columna y le
+   * reserva `padding-top: var(--topbar-h)`, que es el hueco de `MobileTopBar`.
+   * Mientras la barra se montaba solo con `isMobile`, ese hueco quedaba vacío: se
+   * veía una franja superior sin ningún destino. Así que la barra se monta en
+   * TODO el rango estrecha, igual que en el teléfono, y el `Sidebar` en modo
+   * drawer (con su hamburguesa sin estilos) desaparece de ahí.
+   */
+  let esBarraSuperior = $derived(isMobile || isNarrow);
 
   // El aviso de apertura vive en `lib/attendanceAlarm.ts` (formato VIEJO: leía
   // un localStorage donde `colegios` era un array de objetos y el `invoke`
@@ -688,15 +698,18 @@
   class="app-layout"
   style="grid-template-columns: {isMobile || isNarrow ? '0px 0px 1fr' : sidebarWidth + 'px 4px 1fr'}; padding-bottom: {isMobile ? 'env(safe-area-inset-bottom, 0px)' : '0'};"
 >
-  {#if isMobile}
+  {#if esBarraSuperior}
     <!--
-      Barra superior de navegación en móvil. Reemplaza al `AndroidDrawer` + el
-      `Sidebar` en modo drawer (2026-10): ahora las páginas son un toque directo
-      desde arriba y las cards de nube quedan al final de la misma fila.
+      Barra superior de navegación. Reemplaza al `AndroidDrawer` + el `Sidebar`
+      en modo drawer (2026-10): las páginas son un toque directo desde arriba y
+      las cards de nube quedan al final de la misma fila.
 
-      El `Sidebar` NO se renderiza en móvil por eso: sin hamburguesa ya no hay
-      forma de abrirlo, y dejarlo montado solo agregaría un panel fuera de
-      pantalla con los mismos destinos duplicados.
+      Se monta también en el escritorio estrecho (769–1024px), no solo en el
+      teléfono: el CSS ya reservó el hueco de la barra (ver `esBarraSuperior`).
+
+      El `Sidebar` NO se renderiza aquí por eso: sin hamburguesa ya no hay forma
+      de abrirlo, y dejarlo montado solo agregaría un panel fuera de pantalla con
+      los mismos destinos duplicados.
     -->
     <MobileTopBar
       {activeTab}
@@ -719,8 +732,6 @@
       style="display: {isNarrow ? 'none' : ''}"
       onmousedown={startResize}
     ></div>
-
-  <AppDrawer {isNarrow} {drawerOpen} {toggleDrawer} {closeDrawer} />
 
   <AppTabContent
     {activeTab}

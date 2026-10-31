@@ -1903,21 +1903,28 @@
   .welcome-brand-row { display: flex; align-items: center; gap: 0.9rem; align-self: stretch; }
   .welcome-brand-text { display: flex; flex-direction: column; align-items: flex-start; gap: 0.15rem; text-align: left; flex: 1; min-width: 0; }
 
-  /* El logo vive sobre una superficie redondeada (radio grande + sombra suave). */
+  /*
+   * Mismo tratamiento que el banner del sidebar: mosaico de vidrio macOS, SIN
+   * bordes. El `border: 1px` + `--shadow-lg` anteriores dibujaban dos líneas
+   * anchas alrededor del logo; el acento ahora es un lavado radial que nace en
+   * el borde superior del recuadro, así que la superficie se lee "iluminada" y
+   * no "encuadrada". `background-color`/`background-image` separados para que
+   * el degradado no tape el color base en ningún tema.
+   */
   .welcome-logo-wrap {
     display: flex; align-items: center; justify-content: center;
-    padding: 10px; border-radius: var(--radius-lg);
-    background: var(--bg-elevated);
-    border: 1px solid var(--border);
-    box-shadow: var(--shadow-lg);
-    backdrop-filter: var(--blur);
-    -webkit-backdrop-filter: var(--blur);
+    padding: 14px; border-radius: var(--radius-lg);
+    border: 0;
+    background-color: var(--bg-elevated);
+    background-image: radial-gradient(120% 140% at 50% -20%, var(--primary-light) 0%, transparent 62%);
+    box-shadow: var(--shadow);
   }
-  .welcome-logo-wrap-sm { padding: 6px; }
+  .welcome-logo-wrap-sm { padding: 7px; }
   .welcome-logo {
     width: 88px; height: 88px; display: block;
     border-radius: var(--radius);
     user-select: none; -webkit-user-drag: none; flex-shrink: 0;
+    box-shadow: var(--shadow-sm);
   }
   .welcome-logo-sm { width: 44px; height: 44px; border-radius: var(--radius-sm); }
   /* El logo del cartelito de "cargando" se dimensiona con el CONTENEDOR: sin esto
