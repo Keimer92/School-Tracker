@@ -376,6 +376,13 @@
     border-right: 1px solid var(--border);
     padding: 12px 10px;
     gap: 2px;
+    /* The backdrop-filter above turns the sidebar into its own stacking context,
+       so the lateral Settings submenu used to be painted with the sidebar and the
+       page (`.main-content`, z-index 10) covered it. The sidebar must sit above
+       the content for the submenu to overlap it. The drawer variants in
+       styles/sidebar.css override this with their own !important values. */
+    position: relative;
+    z-index: 20;
   }
 
   /* Quita el degradado radial-superior global: la superficie es plana. */
