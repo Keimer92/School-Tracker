@@ -98,6 +98,9 @@
       <div class="info-modal-header">
         <span class="info-modal-icon">{selectedFeature.icon}</span>
         <h3 class="info-modal-title">{selectedFeature.title}</h3>
+        <button class="modal-x" type="button" onclick={() => selectedFeature = null} aria-label={t('comun.cerrar')} title={t('comun.cerrar')}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
+        </button>
       </div>
       <p class="info-modal-desc">{selectedFeature.desc}</p>
       <button class="info-modal-close" onclick={() => selectedFeature = null}>{t('info.modal.cerrar')}</button>
@@ -180,6 +183,10 @@
     animation: info-modal-slide-in 0.25s ease-out;
   }
   .info-modal-header { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
+  /* Este panel es SIEMPRE oscuro (no sigue el tema), así que la X no puede
+     usar los tokens de texto del tema claro. */
+  .info-modal-header .modal-x { margin-left: auto; color: #94a3b8; }
+  .info-modal-header .modal-x:hover { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.12); color: #f1f5f9; }
   .info-modal-icon {
     font-size: 1.8rem; width: 48px; height: 48px;
     display: flex; align-items: center; justify-content: center;

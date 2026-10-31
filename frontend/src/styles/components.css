@@ -443,3 +443,43 @@ input:checked + .slider:before {
   border: 1px solid var(--border);
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
 }
+
+/* Cerrar (X) de los modales — un único estilo para toda la app.
+   El icono se dibuja SIEMPRE con el SVG inline del botón (nunca un glifo de
+   texto): un carácter sin fuente disponible deja el botón vacío, que es lo
+   que se veía como "relleno". Las reglas de `svg` viven aquí porque el icono
+   puede venir de `{@html}` y en ese caso NO recibe la clase de scoping. */
+.modal-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.modal-x:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-light);
+  color: var(--text-primary);
+}
+.modal-x:focus-visible {
+  outline: none;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px var(--primary-light);
+}
+.modal-x svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

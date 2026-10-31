@@ -40,7 +40,6 @@ import { iconoDrive } from "../../lib/iconosMarca";
     actualizar: SVG('<path d="M20 11.5a8 8 0 1 0-.6 4.5"/><path d="M20.5 5.5v5h-5"/>'),
     sistema: SVG('<path d="M4 3.5v16.5h16"/><path d="M8.5 16.5v-5M12.5 16.5V7.5M16.5 16.5v-8"/>'),
     llave: SVG('<circle cx="8.2" cy="15.8" r="3.7"/><path d="m10.9 13.1 7.6-7.6"/><path d="m16 8 2 2"/><path d="m14 10 2 2"/>'),
-    cerrar: SVG('<path d="M6 6l12 12M18 6 6 18"/>', 14),
     chevron: SVG('<path d="m9 6 6 6-6 6"/>', 16),
   };
 
@@ -598,7 +597,7 @@ void checkForUpdate();
             <div class="dbg-pop-card">
               <div class="dbg-pop-head">
                 <span>{t('dbg.pop.titulo')}</span>
-                <button class="dbg-pop-x" onclick={() => showBackupPopover = false} aria-label={t('comun.cerrar')}>{@html ICONO.cerrar}</button>
+                <button class="modal-x" type="button" onclick={() => showBackupPopover = false} aria-label={t('comun.cerrar')} title={t('comun.cerrar')}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg></button>
               </div>
               <p class="dbg-pop-desc">
                 {@html t('dbg.pop.desc')}
@@ -904,13 +903,6 @@ void checkForUpdate();
     display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
     font-size: 0.95rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.5rem;
   }
-  .dbg-pop-x {
-    background: transparent; border: none; color: var(--text-muted); cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
-    padding: 0.25rem 0.35rem; border-radius: var(--radius-sm);
-    transition: background 0.15s ease, color 0.15s ease;
-  }
-  .dbg-pop-x:hover { color: var(--text-primary); background: var(--bg-hover); }
   .dbg-pop-desc { margin: 0 0 0.8rem; color: var(--text-secondary); font-size: 0.76rem; line-height: 1.5; }
   .dbg-pop-opts { display: flex; flex-direction: column; gap: 0.35rem; }
   .dbg-pop-opt {

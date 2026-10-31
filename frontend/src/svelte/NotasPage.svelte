@@ -4414,7 +4414,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
               <div style="color: var(--text-primary); font-weight: bold; font-size: 1rem;">{t('notas.estudiantes')}</div>
               <div style="color: var(--text-muted); font-size: 0.75rem;">{t('notas.estudiantesConteo', { n: filteredNotas.length })}</div>
             </div>
-            <button class="btn-mac btn-ghost" onclick={() => showStudentList = false} aria-label={t('comun.cerrar')} title={t('comun.cerrar')} style="padding:0.3rem 0.5rem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></button>
+            <button class="modal-x" onclick={() => showStudentList = false} aria-label={t('comun.cerrar')} title={t('comun.cerrar')}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg></button>
           </div>
           <div style="flex: 1; overflow: auto; padding: 0.3rem 0 calc(0.3rem + env(safe-area-inset-bottom)); -webkit-overflow-scrolling: touch;">
             {#each filteredNotas as est, idx}
@@ -4874,7 +4874,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         <div class="distribuir-modal" style="position: relative; background: var(--bg-elevated); border: 1px solid color-mix(in srgb, var(--primary-color) 25%, transparent); border-radius:var(--radius-lg); padding: 0.75rem; width: min(1240px, 100%); max-height: calc(100dvh - 2rem); display: flex; flex-direction: column; box-shadow: 0 25px 60px -12px var(--modal-overlay);">
           <div style="display: flex; align-items: flex-start; gap: 0.75rem; margin-bottom: 0.5rem;">
             <div style="width: 44px; height: 44px; border-radius:var(--radius); background: color-mix(in srgb, var(--primary-color) 12%, transparent); border: 1px solid color-mix(in srgb, var(--primary-color) 20%, transparent); display: flex; align-items: center; justify-content: center; flex-shrink: 0;color:var(--primary-color);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="22" height="22" aria-hidden="true"><path d="M11 3.5 12.6 8 17 9.5 12.6 11 11 15.5 9.4 11 5 9.5 9.4 8z"/><path d="M18 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg></div>
-            <div style="min-width: 0;">
+            <div style="min-width: 0; flex: 1;">
               <h3 style="margin: 0; color: var(--text-primary); font-size: 1.15rem; font-weight: 700;">{t('notas.dist.titulo')}</h3>
                <p style="margin: 0.2rem 0 0; color: var(--text-secondary); font-size: 0.75rem;">{isQualitative ? t('notas.dist.subCual', { c3: distribuirC3 ? t('notas.dist.subCualC3') : '', sinC3: distribuirC3 ? '' : t('notas.dist.subCualSinC3') }) : t('notas.dist.subNum', { c3: distribuirC3 ? t('notas.dist.subCualC3') : '' })}</p>
               {#if !isQualitative}
@@ -4894,6 +4894,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                 </div>
               {/if}
             </div>
+            <button class="modal-x" onclick={() => showDistribuirModal = false} aria-label={t('comun.cerrar')} title={t('comun.cerrar')}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg></button>
           </div>
           <!-- Opciones: toggles (switch global de App.css) con su texto de estado -->
           <div style="display: flex; align-items: stretch; gap: 0.75rem; margin: 0.6rem 0 0.8rem; flex-wrap: wrap;">
@@ -5077,7 +5078,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                 </div>
               {/if}
             </div>
-            <button class="btn-mac btn-ghost" onclick={() => showInstrumentosModal = false} aria-label={t('comun.cerrar')} title={t('comun.cerrar')} style="padding:0.2rem 0.4rem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></button>
+            <button class="modal-x" onclick={() => showInstrumentosModal = false} aria-label={t('comun.cerrar')} title={t('comun.cerrar')}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg></button>
           </div>
 
           <div class="inst-actions" style="display: flex; gap: 0.5rem; padding: 1rem 1.75rem 0; flex-shrink: 0;">

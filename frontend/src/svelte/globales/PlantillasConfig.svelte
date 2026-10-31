@@ -372,7 +372,6 @@
     arrowR: SVG('<path d="M4.5 12h14"/><path d="m12.5 6 6 6-6 6"/>'),
     arrowD: SVG('<path d="M12 4.5v15"/><path d="m6 13.5 6 6 6-6"/>'),
     split: SVG('<path d="M12 3.5v5.2a3 3 0 0 1-3 3H4.5"/><path d="m7.5 8.5-3 3 3 3"/><path d="M12 20.5v-5.2a3 3 0 0 1 3-3h4.5"/><path d="m16.5 9.3 3 3-3 3"/>'),
-    close: SVG('<path d="M6 6l12 12M18 6 6 18"/>'),
     clock: SVG('<circle cx="12" cy="12" r="8.4"/><path d="M12 7.2V12l3.1 1.9"/>'),
     check: SVG('<path d="M4.6 12.4 9.4 17.2 19.4 6.6"/>'),
     grid: SVG('<rect x="3.5" y="3.5" width="17" height="17" rx="2.6"/><path d="M3.5 9.4h17M3.5 14.9h17M9.4 3.5v17M14.9 3.5v17"/>'),
@@ -722,8 +721,8 @@
           <button class="pl-btn-preview" onclick={() => vistaPrevia(editDef)} type="button">
             <span class="pl-ico">{@html ICO.eye}</span>{t('pl.editor.preview')}
           </button>
-          <button class="ed-cerrar" onclick={cerrarEditor} aria-label="Cerrar" title="Cerrar" type="button">
-            {@html ICO.close}
+          <button class="modal-x" onclick={cerrarEditor} aria-label={t('comun.cerrar')} title={t('comun.cerrar')} type="button">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
           </button>
         </div>
       </div>
@@ -870,8 +869,8 @@
           <button class:activo={!previewCualitativo} onclick={() => { previewCualitativo = false; }} type="button">{t('pl.preview.cuantitativo')}</button>
           <button class:activo={previewCualitativo} onclick={() => { previewCualitativo = true; }} type="button">{t('pl.preview.cualitativo')}</button>
         </div>
-        <button class="pv-cerrar" onclick={cerrarPrevia} aria-label="Cerrar" title="Cerrar" type="button">
-          {@html ICO.close}
+        <button class="modal-x" onclick={cerrarPrevia} aria-label={t('comun.cerrar')} title={t('comun.cerrar')} type="button">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
         </button>
       </div>
       <div class="pv-scroll">
@@ -1236,22 +1235,6 @@
     letter-spacing: -0.01em;
   }
   .ed-head-acciones { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
-  .ed-cerrar {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 26px;
-    height: 26px;
-    padding: 0;
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    color: var(--text-secondary);
-    cursor: pointer;
-    transition: background 0.13s ease, color 0.13s ease;
-  }
-  .ed-cerrar:hover { background: var(--bg-hover); color: var(--text-primary); }
-  .ed-cerrar :global(svg) { width: 13px; height: 13px; }
 
   .ed-meta {
     display: flex;
@@ -1347,22 +1330,6 @@
     transition: background 0.13s ease, color 0.13s ease;
   }
   .pv-toggle button.activo { background: var(--primary-light); color: var(--primary-color); }
-  .pv-cerrar {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 26px;
-    height: 26px;
-    padding: 0;
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    color: var(--text-secondary);
-    cursor: pointer;
-    transition: background 0.13s ease, color 0.13s ease;
-  }
-  .pv-cerrar:hover { background: var(--bg-hover); color: var(--text-primary); }
-  .pv-cerrar :global(svg) { width: 13px; height: 13px; }
 
   .pv-scroll { overflow: auto; border-radius: var(--radius); }
   .pv-hoja {

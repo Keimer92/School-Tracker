@@ -68,8 +68,6 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     reloj: SVG('<circle cx="12" cy="12" r="8.4"/><path d="M12 7.4V12l3 1.8"/>', 16),
     /** Limpiar (escoba). */
     limpiar: SVG('<path d="M19.4 4.6 11 13"/><path d="M10 12.5 5 18l6 2 3.5-5z"/>', 16),
-    /** Cerrar. */
-    cerrar: SVG('<path d="M6.5 6.5l11 11"/><path d="M17.5 6.5l-11 11"/>', 16),
     /** Casilla marcada (popover de días). */
     check: SVG('<path d="m4.8 12.6 4.6 4.6L19.2 6.6"/>', 14),
     /** Casilla vacía (popover de días). */
@@ -3217,7 +3215,7 @@ $effect(() => {
               style="z-index:2000;{isAndroidMobile ? '' : 'background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;align-items:center;justify-content:center;padding-top:14vh;'}">
               <div bind:this={popModalSinClasesEl} class="pop-panel scrollbar-compact-y" tabindex="-1"
                 style="position:relative;top:auto;left:auto;right:auto;bottom:auto;width:{modalCardWidth};max-width:{modalCardWidth};max-height:85dvh;overflow-y:auto;{isAndroidMobile ? '' : 'box-shadow:var(--shadow-lg);'}">
-                <button type="button" onclick={cerrarPopSinClases} title={t('comun.cerrar')} style="position:absolute;top:.6rem;right:.6rem;width:28px;height:28px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--bg-tertiary);color:var(--text-secondary);font-size:.9rem;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:1">{@html ICONO.cerrar}</button>
+                <button type="button" class="modal-x" onclick={cerrarPopSinClases} aria-label={t('comun.cerrar')} title={t('comun.cerrar')} style="position:absolute;top:.5rem;right:.5rem;z-index:1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg></button>
                 <div class="pop-mes"><span class="pop-mes-txt">{colFechaObjetivo ? t('asis.sinClases.marcarFecha', { fecha: fmtDM(colFechaObjetivo) }) : periodoEfectivo === 'mensual' ? t('asis.sinClases.tituloSemana') : t('asis.sinClases.motivo')}</span></div>
                 {#if colFechaObjetivo}
                   <div style="font-size:.65rem;color:var(--text-secondary);margin:-.3rem 0 .5rem">{t('asis.ausencia.soloEstaFecha')}</div>
@@ -4004,10 +4002,8 @@ $effect(() => {
   {#if obsModalStudent}
     <div class="modal-overlay" onclick={() => obsModalStudent = null}>
       <div class="modal-content category-card" onclick={(e) => e.stopPropagation()} style="width:350px;max-width:90%;padding:1.2rem;text-align:left;position:relative">
-        <button onclick={() => obsModalStudent = null}
-          onmouseenter={(e) => { (e.target as HTMLElement).style.color = 'var(--danger)'; (e.target as HTMLElement).style.background = 'color-mix(in srgb,var(--danger) 12%,transparent)'; }}
-          onmouseleave={(e) => { (e.target as HTMLElement).style.color = 'var(--text-secondary)'; (e.target as HTMLElement).style.background = 'transparent'; }}
-          style="position:absolute;top:10px;right:10px;background:transparent;border:none;color:var(--text-secondary);font-size:1rem;cursor:pointer;padding:6px 10px;border-radius:var(--radius-sm);transition:all .14s;display:flex;align-items:center">{@html ICONO.cerrar}</button>
+        <button type="button" class="modal-x" onclick={() => obsModalStudent = null} aria-label={t('comun.cerrar')} title={t('comun.cerrar')}
+          style="position:absolute;top:.5rem;right:.5rem"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg></button>
         <h3 style="margin-top:0;margin-bottom:1rem;font-size:1rem;color:var(--text-secondary);padding-right:20px">{@html ICONO.nota} Observación - {obsModalStudent.nombre.split(' ')[0]}</h3>
         <textarea style="width:100%;min-height:100px;padding:0.75rem;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--input-bg);color:var(--text-primary);font-size:0.9rem;resize:vertical;box-sizing:border-box"
           value={obsModalStudent.observacion || ''} placeholder="Escribe una observación..."

@@ -83,10 +83,9 @@
           <h3 class="mb-titulo">{titulo}</h3>
           {#if subtitulo}<span class="mb-sub">{subtitulo}</span>{/if}
         </div>
-        <button class="mb-x" onclick={onCerrar} aria-label={t('comun.cerrar')} type="button" title={t('comun.cerrar')}>
-          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-            <line x1="3" y1="3" x2="9" y2="9" />
-            <line x1="9" y1="3" x2="3" y2="9" />
+        <button class="modal-x" onclick={onCerrar} aria-label={t('comun.cerrar')} type="button" title={t('comun.cerrar')}>
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="m4 4 8 8m0-8-8 8" />
           </svg>
         </button>
       </div>
@@ -146,27 +145,6 @@
   .mb-sub {
     font-size: 0.65rem;
     color: var(--text-muted);
-  }
-
-  .mb-x {
-    flex-shrink: 0;
-    width: 26px;
-    height: 26px;
-    padding: 0;
-    border-radius: var(--radius-sm);
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--text-secondary);
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: background 0.15s ease, color 0.15s ease;
-  }
-
-  .mb-x:hover {
-    background: var(--bg-hover);
-    color: var(--text-primary);
   }
 
   .mb-cuerpo {

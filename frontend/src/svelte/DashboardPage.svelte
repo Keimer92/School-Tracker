@@ -64,7 +64,6 @@ import FilterSelect from "./FilterSelect.svelte";
   let attendanceReportError = $state("");
   let loading = $state(true);
   let error = $state("");
-  let isMobile = $state(false);
 
   const quickActions: { tab: Tab; label: string; icon: string }[] = [
     { tab: 'estudiantes', label: 'dash.qa.estudiantes', icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M17 11a3 3 0 0 1 0 6"/></svg>' },
@@ -72,6 +71,16 @@ import FilterSelect from "./FilterSelect.svelte";
     { tab: 'notas', label: 'dash.qa.notas', icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v16H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>' },
     { tab: 'ajustes', label: 'dash.qa.ajustes', icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>' },
   ];
+
+  interface KpiCard { label: string; value: number; icon: string; accent: string; }
+  let kpis = $derived.by<KpiCard[]>(() => stats ? [
+    { label: 'dash.card.estudiantes', value: stats.totalEstudiantes, icon: 'estudiantes', accent: 'var(--primary-color)' },
+    { label: 'dash.card.notas', value: stats.totalNotas, icon: 'notas', accent: 'var(--danger)' },
+    { label: 'dash.card.asistencias', value: stats.totalAsistencias, icon: 'asistencias', accent: 'var(--success)' },
+    { label: 'dash.card.grados', value: stats.totalGrados, icon: 'grados', accent: 'var(--info)' },
+    { label: 'dash.card.secciones', value: stats.totalSecciones, icon: 'secciones', accent: 'var(--warning)' },
+    { label: 'dash.card.colegios', value: stats.totalColegios, icon: 'colegios', accent: 'var(--purple)' },
+  ] : []);
 
   let pendingWork = $derived.by(() => {
     const out: { texto: string; color: string; tab?: Tab }[] = [];
@@ -578,10 +587,6 @@ import FilterSelect from "./FilterSelect.svelte";
     if (onNavigate) onNavigate(tab);
   }
 
-  function checkMobile() {
-    isMobile = window.innerWidth <= 768;
-  }
-
   $effect(() => {
     const c = searchColegio;
     if (!c) { grados = []; secciones = []; searchGrado = 0; searchSeccion = 0; return; }
@@ -607,8 +612,6 @@ import FilterSelect from "./FilterSelect.svelte";
   });
 
   onMount(() => {
-    checkMobile();
-    window.addEventListener("resize", checkMobile);
     const dismissStudentSearch = (event: PointerEvent) => {
       const target = event.target;
       if (target instanceof Element && !target.closest('.search-shortcut')) {
@@ -639,7 +642,6 @@ import FilterSelect from "./FilterSelect.svelte";
     });
 
     return () => {
-      window.removeEventListener("resize", checkMobile);
       window.removeEventListener('pointerdown', dismissStudentSearch);
       window.removeEventListener("schooltracker-sync", handleEvent);
       unsubs.forEach((unsub) => unsub());
@@ -702,73 +704,88 @@ import FilterSelect from "./FilterSelect.svelte";
       </div>
     {/if}
 
-    <!-- Quick actions -->
-    <div class="quick-actions">
-      {#each quickActions as qa}
-        <button class="qa-btn" onclick={() => onNavigate?.(qa.tab)} type="button">
-          <span class="qa-ico" aria-hidden="true">{@html qa.icon}</span>
-          <span class="qa-label">{t(qa.label as any)}</span>
-        </button>
+    <!-- Summary KPIs: parallel cards on desktop, 2 per row on phones -->
+    <div class="dash-kpis">
+      {#each kpis as kpi (kpi.label)}
+        <div class="kpi-card" style="--card-accent: {kpi.accent};">
+          <span class="kpi-icon" aria-hidden="true">{@html ICONO_CARD[kpi.icon]}</span>
+          <div class="kpi-body">
+            <span class="kpi-value">{kpi.value.toLocaleString()}</span>
+            <span class="kpi-label">{t(kpi.label as Parameters<typeof t>[0])}</span>
+          </div>
+        </div>
       {/each}
     </div>
 
-    <!-- Search shortcut -->
-    <div class="search-shortcut">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input
-        type="search"
-        bind:value={studentSearchQuery}
-        placeholder={t('dash.search.placeholder')}
-        onfocus={() => studentSearchFocused = true}
-        onkeydown={handleStudentSearchKeydown}
-        autocomplete="off"
-        role="combobox"
-        aria-autocomplete="list"
-        aria-controls="student-search-options"
-        aria-expanded={studentSearchFocused && studentSearchQuery.trim().length > 0}
-      />
-      {#if studentSearchQuery}
-        <button
-          class="search-clear"
-          type="button"
-          aria-label={t('dash.search.clear')}
-          onclick={() => { studentSearchQuery = ''; studentSearchFocused = true; }}
-        >
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
-        </button>
-      {/if}
-      {#if studentSearchFocused && studentSearchQuery.trim()}
-        <div id="student-search-options" class="student-search-results" role="listbox" aria-label={t('dash.search.results')}>
-          {#if studentSearchError}
-            <div class="student-search-empty">{t('dash.search.error', { e: studentSearchError })}</div>
-          {:else if studentSearchResults.length > 0}
-            {#each studentSearchResults as student (student.id)}
-              <button
-                class="student-search-result"
-                type="button"
-                role="option"
-                aria-selected="false"
-                onpointerdown={(event) => event.preventDefault()}
-                onclick={() => void openStudentStats(student)}
-              >
-                <span class="search-result-avatar">{student.nombre.slice(0, 1).toLocaleUpperCase()}</span>
-                <span class="search-result-info">
-                  <span class="search-result-name">{student.nombre}</span>
-                  <span class="search-result-code">{student.codigo}</span>
-                </span>
-                <span class="search-result-meta">
-                  {[student.sexo === 'M' ? 'M' : (student.sexo === 'F' ? 'F' : ''), colegios.find(c => c.id === student.colegioId)?.nombre || '', allGrados.find(g => g.id === student.gradoId)?.nombre || '', allSecciones.find(s => s.id === student.seccionId)?.nombre || ''].filter(Boolean).join(' · ')}
-                </span>
-                <svg class="search-result-arrow" viewBox="0 0 16 16" aria-hidden="true">
-                  <path d="M3 8h9m-3-3 3 3-3 3" />
-                </svg>
-              </button>
-            {/each}
-          {:else}
-            <div class="student-search-empty">{t('dash.search.sinResultados')}</div>
-          {/if}
-        </div>
-      {/if}
+    <!-- Quick actions + student search -->
+    <div class="dash-toolbar">
+      <div class="quick-actions">
+        {#each quickActions as qa}
+          <button class="qa-btn" onclick={() => onNavigate?.(qa.tab)} type="button">
+            <span class="qa-ico" aria-hidden="true">{@html qa.icon}</span>
+            <span class="qa-label">{t(qa.label as any)}</span>
+          </button>
+        {/each}
+      </div>
+
+      <!-- Search shortcut -->
+      <div class="search-shortcut">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input
+          type="search"
+          bind:value={studentSearchQuery}
+          placeholder={t('dash.search.placeholder')}
+          onfocus={() => studentSearchFocused = true}
+          onkeydown={handleStudentSearchKeydown}
+          autocomplete="off"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-controls="student-search-options"
+          aria-expanded={studentSearchFocused && studentSearchQuery.trim().length > 0}
+        />
+        {#if studentSearchQuery}
+          <button
+            class="search-clear"
+            type="button"
+            aria-label={t('dash.search.clear')}
+            onclick={() => { studentSearchQuery = ''; studentSearchFocused = true; }}
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
+          </button>
+        {/if}
+        {#if studentSearchFocused && studentSearchQuery.trim()}
+          <div id="student-search-options" class="student-search-results" role="listbox" aria-label={t('dash.search.results')}>
+            {#if studentSearchError}
+              <div class="student-search-empty">{t('dash.search.error', { e: studentSearchError })}</div>
+            {:else if studentSearchResults.length > 0}
+              {#each studentSearchResults as student (student.id)}
+                <button
+                  class="student-search-result"
+                  type="button"
+                  role="option"
+                  aria-selected="false"
+                  onpointerdown={(event) => event.preventDefault()}
+                  onclick={() => void openStudentStats(student)}
+                >
+                  <span class="search-result-avatar">{student.nombre.slice(0, 1).toLocaleUpperCase()}</span>
+                  <span class="search-result-info">
+                    <span class="search-result-name">{student.nombre}</span>
+                    <span class="search-result-code">{student.codigo}</span>
+                  </span>
+                  <span class="search-result-meta">
+                    {[student.sexo === 'M' ? 'M' : (student.sexo === 'F' ? 'F' : ''), colegios.find(c => c.id === student.colegioId)?.nombre || '', allGrados.find(g => g.id === student.gradoId)?.nombre || '', allSecciones.find(s => s.id === student.seccionId)?.nombre || ''].filter(Boolean).join(' · ')}
+                  </span>
+                  <svg class="search-result-arrow" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M3 8h9m-3-3 3 3-3 3" />
+                  </svg>
+                </button>
+              {/each}
+            {:else}
+              <div class="student-search-empty">{t('dash.search.sinResultados')}</div>
+            {/if}
+          </div>
+        {/if}
+      </div>
     </div>
 
     <!-- Pending work -->
@@ -789,184 +806,191 @@ import FilterSelect from "./FilterSelect.svelte";
       </div>
     {/if}
 
-    <!-- Trend mini charts -->
-    <div class="glass-card trend-card">
-      <div class="dashboard-card-heading">
-        <span class="dashboard-card-icon attendance-icon" aria-hidden="true">{@html ICONO_CARD.asistencias}</span>
-        <h2 class="card-title">{t('dash.trend.titulo')}</h2>
-      </div>
-      {#if trends.length === 0}
-        <p class="placeholder-text">{t('dash.trend.proximamente')}</p>
-      {:else}
-        {@const totalP = attendanceSummary.presentes}
-        {@const totalA = attendanceSummary.ausentes}
-        {@const totalJ = attendanceSummary.justificados}
-        {@const total = attendanceSummary.total}
-        <div class="donut-wrap">
-          <svg viewBox="0 0 120 120" class="donut" aria-hidden="true">
-            <circle cx="60" cy="60" r="48" fill="none" stroke="var(--bg-tertiary)" stroke-width="14" />
-            {#each [{v: totalP, c: 'var(--success)'}, {v: totalA, c: 'var(--danger)'}, {v: totalJ, c: 'var(--warning)'}] as seg, i}
-              {@const prev = (i === 0 ? 0 : (i === 1 ? totalP : totalP + totalA))}
-              {@const pct = total > 0 ? seg.v / total : 0}
-              {@const r = 48}
-              {@const circ = 2 * Math.PI * r}
-              {@const dash = pct * circ}
-              {@const gap = circ - dash}
-              {@const offset = total > 0 ? (prev / total) * circ : 0}
-              <circle cx="60" cy="60" r={r} fill="none" stroke={seg.c} stroke-width="14"
-                stroke-dasharray="{dash} {gap}" stroke-dashoffset={-offset} transform="rotate(-90 60 60)" />
-            {/each}
-            <text x="60" y="62" text-anchor="middle" font-size="14" font-weight="600" fill="var(--text-primary)">{attendanceSummary.rate}%</text>
-          </svg>
-          <div class="donut-legend">
-            <span><span class="dot present-dot"></span>{t('dash.act.estado.presente')} <strong>{totalP}</strong></span>
-            <span><span class="dot absent-dot"></span>{t('dash.act.estado.ausente')} <strong>{totalA}</strong></span>
-            <span><span class="dot excused-dot"></span>{t('dash.act.estado.justificado')} <strong>{totalJ}</strong></span>
+    <div class="dash-columns">
+      <div class="dash-main">
+        <!-- Trend mini charts -->
+        <div class="glass-card trend-card">
+          <div class="dashboard-card-heading">
+            <span class="dashboard-card-icon attendance-icon" aria-hidden="true">{@html ICONO_CARD.asistencias}</span>
+            <h2 class="card-title">{t('dash.trend.titulo')}</h2>
           </div>
-        </div>
-        <div class="trend-list">
-        {#each trends as d}
-          {@const day = attendanceOf(d)}
-          {@const maxDay = attendanceSummary.maxDayTotal}
-            <div class="trend-row">
-              <span class="trend-fecha">{d.fecha}</span>
-              <div class="trend-bar-track" aria-hidden="true">
-                <div class="trend-bar-fill p" style="width: {maxDay > 0 ? (day.presentes / maxDay) * 100 : 0}%"></div>
-                <div class="trend-bar-fill a" style="width: {maxDay > 0 ? (day.ausentes / maxDay) * 100 : 0}%"></div>
-                <div class="trend-bar-fill j" style="width: {maxDay > 0 ? (day.justificados / maxDay) * 100 : 0}%"></div>
+          {#if trends.length === 0}
+            <p class="placeholder-text">{t('dash.trend.proximamente')}</p>
+          {:else}
+            {@const totalP = attendanceSummary.presentes}
+            {@const totalA = attendanceSummary.ausentes}
+            {@const totalJ = attendanceSummary.justificados}
+            {@const total = attendanceSummary.total}
+            <div class="donut-wrap">
+              <svg viewBox="0 0 120 120" class="donut" aria-hidden="true">
+                <circle cx="60" cy="60" r="48" fill="none" stroke="var(--bg-tertiary)" stroke-width="14" />
+                {#each [{v: totalP, c: 'var(--success)'}, {v: totalA, c: 'var(--danger)'}, {v: totalJ, c: 'var(--warning)'}] as seg, i}
+                  {@const prev = (i === 0 ? 0 : (i === 1 ? totalP : totalP + totalA))}
+                  {@const pct = total > 0 ? seg.v / total : 0}
+                  {@const r = 48}
+                  {@const circ = 2 * Math.PI * r}
+                  {@const dash = pct * circ}
+                  {@const gap = circ - dash}
+                  {@const offset = total > 0 ? (prev / total) * circ : 0}
+                  <circle cx="60" cy="60" r={r} fill="none" stroke={seg.c} stroke-width="14"
+                    stroke-dasharray="{dash} {gap}" stroke-dashoffset={-offset} transform="rotate(-90 60 60)" />
+                {/each}
+                <text x="60" y="62" text-anchor="middle" font-size="14" font-weight="600" fill="var(--text-primary)">{attendanceSummary.rate}%</text>
+              </svg>
+              <div class="donut-legend">
+                <span><span class="dot present-dot"></span>{t('dash.act.estado.presente')} <strong>{totalP}</strong></span>
+                <span><span class="dot absent-dot"></span>{t('dash.act.estado.ausente')} <strong>{totalA}</strong></span>
+                <span><span class="dot excused-dot"></span>{t('dash.act.estado.justificado')} <strong>{totalJ}</strong></span>
               </div>
-              <span class="trend-breakdown">
-                <span>{t('dash.act.estado.presente')} <strong>{day.presentes}</strong></span>
-                <span>{t('dash.act.estado.ausente')} <strong>{day.ausentes}</strong></span>
-                <span>{t('dash.act.estado.justificado')} <strong>{day.justificados}</strong></span>
-                <span>{t('dash.qa.notas')} <strong>{d.notas}</strong></span>
+            </div>
+            <div class="trend-list">
+            {#each trends as d}
+              {@const day = attendanceOf(d)}
+              {@const maxDay = attendanceSummary.maxDayTotal}
+                <div class="trend-row">
+                  <span class="trend-fecha">{d.fecha}</span>
+                  <div class="trend-bar-track" aria-hidden="true">
+                    <div class="trend-bar-fill p" style="width: {maxDay > 0 ? (day.presentes / maxDay) * 100 : 0}%"></div>
+                    <div class="trend-bar-fill a" style="width: {maxDay > 0 ? (day.ausentes / maxDay) * 100 : 0}%"></div>
+                    <div class="trend-bar-fill j" style="width: {maxDay > 0 ? (day.justificados / maxDay) * 100 : 0}%"></div>
+                  </div>
+                  <span class="trend-breakdown">
+                    <span>{t('dash.act.estado.presente')} <strong>{day.presentes}</strong></span>
+                    <span>{t('dash.act.estado.ausente')} <strong>{day.ausentes}</strong></span>
+                    <span>{t('dash.act.estado.justificado')} <strong>{day.justificados}</strong></span>
+                    <span>{t('dash.qa.notas')} <strong>{d.notas}</strong></span>
+                  </span>
+                </div>
+              {/each}
+            </div>
+          {/if}
+        </div>
+
+        <!-- Top / low performers by grade -->
+        <div class="glass-card performers-card">
+          <div class="performers-heading">
+            <button
+              class="performers-toggle"
+              type="button"
+              aria-expanded={performersExpanded}
+              aria-controls="dashboard-performers-content"
+              onclick={togglePerformers}
+            >
+              <span class="dashboard-card-icon performance-icon" aria-hidden="true">{@html ICONO_CARD.grados}</span>
+              <span class="performers-toggle-copy">
+                <span class="card-title">{t('dash.performers.titulo')}</span>
+                <span class="performers-toggle-hint">{t(performersExpanded ? 'dash.performers.collapse' : 'dash.performers.expand')}</span>
               </span>
-            </div>
-          {/each}
-        </div>
-      {/if}
-    </div>
-
-    <!-- Top / low performers by grade -->
-    <div class="glass-card performers-card">
-      <div class="performers-heading">
-        <button
-          class="performers-toggle"
-          type="button"
-          aria-expanded={performersExpanded}
-          aria-controls="dashboard-performers-content"
-          onclick={togglePerformers}
-        >
-          <span class="dashboard-card-icon performance-icon" aria-hidden="true">{@html ICONO_CARD.grados}</span>
-          <span class="performers-toggle-copy">
-            <span class="card-title">{t('dash.performers.titulo')}</span>
-            <span class="performers-toggle-hint">{t(performersExpanded ? 'dash.performers.collapse' : 'dash.performers.expand')}</span>
-          </span>
-          <svg class="performers-chevron" class:expanded={performersExpanded} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="m7 10 5 5 5-5" />
-          </svg>
-        </button>
-      </div>
-      {#if performersExpanded}
-        <div class="performers-content" id="dashboard-performers-content">
-        <div class="performers-limit">
-          <span class="performers-limit-label">{t('dash.performers.limit')}</span>
-          <SelectChip
-            clase="performers-limit-select"
-            label={t('dash.performers.limit')}
-            value={performerLimit}
-            onchange={(value) => {
-              const limit = Number(value);
-              if ([5, 8, 10].includes(limit)) {
-                performerLimit = limit;
-                void loadPerformers();
-              }
-            }}
-            options={[5, 8, 10].map((count) => ({ value: count, label: String(count) }))}
-          />
-        </div>
-      {#if performers.gradeSections.length === 0 && performers.top.length === 0 && performers.bottom.length === 0}
-        <p class="placeholder-text">{t('dash.performers.proximamente')}</p>
-      {:else}
-        {#if performers.gradeSections.length > 0}
-          <div class="perf-sections">
-            {#each performers.gradeSections as p}
-              <div class="perf-section-card">
-                <div class="psc-head">
-                  <span class="psc-name">{p.colegio} · {p.grado} · {p.seccion}</span>
-                  <span class="psc-avg">{p.promedio.toFixed(2)}</span>
-                </div>
-                <div class="psc-bar" aria-hidden="true"><div class="psc-fill" style="width: {sectionAverageWidth(p.promedio)}%"></div></div>
-                <div class="psc-meta">{p.totalEstudiantes} est · {p.totalNotas} notas</div>
-              </div>
-            {/each}
+              <svg class="performers-chevron" class:expanded={performersExpanded} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m7 10 5 5 5-5" />
+              </svg>
+            </button>
           </div>
-        {/if}
-        <div class="perf-rank">
-          {#if performerGroups.top.length > 0}
-            <div class="perf-col perf-col-top">
-              <h3 class="perf-sub"><span class="medal gold" aria-hidden="true">↑</span> {t('dash.performers.top')}</h3>
-              {#each performerGroups.top as section (section.key)}
-                <div class="rank-section">
-                  <h4 class="rank-section-title">{section.label}</h4>
-                  {#each section.students as p, i}
-                    <div class="rank-row">
-                      <span class="rank-pos">{i+1}</span>
-                      <div class="rank-info">
-                        <span class="rank-name">{p.nombre}</span>
-                      </div>
-                      <span class="rank-avg">{p.promedio.toFixed(2)}</span>
+          {#if performersExpanded}
+            <div class="performers-content" id="dashboard-performers-content">
+            <div class="performers-limit">
+              <span class="performers-limit-label">{t('dash.performers.limit')}</span>
+              <SelectChip
+                clase="performers-limit-select"
+                label={t('dash.performers.limit')}
+                value={performerLimit}
+                onchange={(value) => {
+                  const limit = Number(value);
+                  if ([5, 8, 10].includes(limit)) {
+                    performerLimit = limit;
+                    void loadPerformers();
+                  }
+                }}
+                options={[5, 8, 10].map((count) => ({ value: count, label: String(count) }))}
+              />
+            </div>
+          {#if performers.gradeSections.length === 0 && performers.top.length === 0 && performers.bottom.length === 0}
+            <p class="placeholder-text">{t('dash.performers.proximamente')}</p>
+          {:else}
+            {#if performers.gradeSections.length > 0}
+              <div class="perf-sections">
+                {#each performers.gradeSections as p}
+                  <div class="perf-section-card">
+                    <div class="psc-head">
+                      <span class="psc-name">{p.colegio} · {p.grado} · {p.seccion}</span>
+                      <span class="psc-avg">{p.promedio.toFixed(2)}</span>
+                    </div>
+                    <div class="psc-bar" aria-hidden="true"><div class="psc-fill" style="width: {sectionAverageWidth(p.promedio)}%"></div></div>
+                    <div class="psc-meta">{p.totalEstudiantes} est · {p.totalNotas} notas</div>
+                  </div>
+                {/each}
+              </div>
+            {/if}
+            <div class="perf-rank">
+              {#if performerGroups.top.length > 0}
+                <div class="perf-col perf-col-top">
+                  <h3 class="perf-sub"><span class="medal gold" aria-hidden="true">↑</span> {t('dash.performers.top')}</h3>
+                  {#each performerGroups.top as section (section.key)}
+                    <div class="rank-section">
+                      <h4 class="rank-section-title">{section.label}</h4>
+                      {#each section.students as p, i}
+                        <div class="rank-row">
+                          <span class="rank-pos">{i+1}</span>
+                          <div class="rank-info">
+                            <span class="rank-name">{p.nombre}</span>
+                          </div>
+                          <span class="rank-avg">{p.promedio.toFixed(2)}</span>
+                        </div>
+                      {/each}
                     </div>
                   {/each}
                 </div>
-              {/each}
-            </div>
-          {/if}
-          {#if performerGroups.bottom.length > 0}
-            <div class="perf-col perf-col-low">
-              <h3 class="perf-sub"><span class="medal red" aria-hidden="true">↓</span> {t('dash.performers.bottom')}</h3>
-              {#each performerGroups.bottom as section (section.key)}
-                <div class="rank-section">
-                  <h4 class="rank-section-title">{section.label}</h4>
-                  {#each section.students as p, i}
-                    <div class="rank-row">
-                      <span class="rank-pos low">{i+1}</span>
-                      <div class="rank-info">
-                        <span class="rank-name">{p.nombre}</span>
-                      </div>
-                      <span class="rank-avg low">{p.promedio.toFixed(2)}</span>
+              {/if}
+              {#if performerGroups.bottom.length > 0}
+                <div class="perf-col perf-col-low">
+                  <h3 class="perf-sub"><span class="medal red" aria-hidden="true">↓</span> {t('dash.performers.bottom')}</h3>
+                  {#each performerGroups.bottom as section (section.key)}
+                    <div class="rank-section">
+                      <h4 class="rank-section-title">{section.label}</h4>
+                      {#each section.students as p, i}
+                        <div class="rank-row">
+                          <span class="rank-pos low">{i+1}</span>
+                          <div class="rank-info">
+                            <span class="rank-name">{p.nombre}</span>
+                          </div>
+                          <span class="rank-avg low">{p.promedio.toFixed(2)}</span>
+                        </div>
+                      {/each}
                     </div>
                   {/each}
                 </div>
-              {/each}
-            </div>
-          {/if}
+              {/if}
+                </div>
+              {/if}
             </div>
           {/if}
         </div>
-      {/if}
-    </div>
 
-    <!-- Recent notifications -->
-    <div class="glass-card notif-card">
-      <h2 class="card-title">{t('dash.notif.titulo')}</h2>
-      {#if notificationsError}
-        <p class="placeholder-text">{t('dash.notif.error', { e: notificationsError })}</p>
-      {:else if notifications.length === 0}
-        <p class="placeholder-text">{t('dash.notif.empty')}</p>
-      {:else}
-        <ul class="notif-list">
-          {#each notifications as n}
-            <li>
-              <button class="notif-item" type="button" onclick={() => goTo('asistencia')}>
-                <span class="notif-tipo">{t('dash.notif.attendance')}</span>
-                <span class="notif-title">{n.titulo}</span>
-                <span class="notif-fecha">{fmtFecha(n.fecha) || n.fecha}</span>
-              </button>
-            </li>
-          {/each}
-        </ul>
-      {/if}
+      </div>
+
+      <aside class="dash-side">
+        <!-- Recent notifications -->
+        <div class="glass-card notif-card">
+          <h2 class="card-title">{t('dash.notif.titulo')}</h2>
+          {#if notificationsError}
+            <p class="placeholder-text">{t('dash.notif.error', { e: notificationsError })}</p>
+          {:else if notifications.length === 0}
+            <p class="placeholder-text">{t('dash.notif.empty')}</p>
+          {:else}
+            <ul class="notif-list">
+              {#each notifications as n}
+                <li>
+                  <button class="notif-item" type="button" onclick={() => goTo('asistencia')}>
+                    <span class="notif-tipo">{t('dash.notif.attendance')}</span>
+                    <span class="notif-title">{n.titulo}</span>
+                    <span class="notif-fecha">{fmtFecha(n.fecha) || n.fecha}</span>
+                  </button>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </div>
+      </aside>
     </div>
 
     <!-- Recent activity: what changed in the last 30 days. Each card opens
@@ -1042,7 +1066,12 @@ import FilterSelect from "./FilterSelect.svelte";
 {#if detalle}
   <div class="modal-overlay" use:portalToBody onclick={() => (detalle = null)}>
     <div class="modal-content" onclick={(e) => e.stopPropagation()}>
-      <h3 class="detalle-titulo">{detalleTitulo}</h3>
+      <div class="detalle-head">
+        <h3 class="detalle-titulo">{detalleTitulo}</h3>
+        <button class="modal-x" type="button" aria-label={t('comun.cerrar')} title={t('comun.cerrar')} onclick={() => (detalle = null)}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
+        </button>
+      </div>
       <div class="detalle-list">
         {#if detalle.items.length === 0}
           <div class="empty-state-sm"><span class="empty-state-ico" aria-hidden="true">{@html ICONO_CARD.correo}</span><span>{t('dash.sinRegistros')}</span></div>
@@ -1066,7 +1095,12 @@ import FilterSelect from "./FilterSelect.svelte";
 {#if actividadTipo}
   <div class="modal-overlay" use:portalToBody onclick={() => (actividadTipo = null)}>
     <div class="modal-content" onclick={(e) => e.stopPropagation()}>
-      <h3 class="detalle-titulo">{actividadTitulo}</h3>
+      <div class="detalle-head">
+        <h3 class="detalle-titulo">{actividadTitulo}</h3>
+        <button class="modal-x" type="button" aria-label={t('comun.cerrar')} title={t('comun.cerrar')} onclick={() => (actividadTipo = null)}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
+        </button>
+      </div>
       <div class="detalle-list">
         {#if actividadItems.length === 0}
           <div class="empty-state-sm"><span class="empty-state-ico" aria-hidden="true">{@html ICONO_CARD.correo}</span><span>{t('dash.act.sinCambios')}</span></div>
@@ -1127,9 +1161,10 @@ import FilterSelect from "./FilterSelect.svelte";
             <span>{studentStats.anoLectivo}</span>
           </div>
           <button
-            class="student-stats-close"
+            class="modal-x"
             type="button"
             aria-label={t('comun.cerrar')}
+            title={t('comun.cerrar')}
             onclick={closeStudentStats}
           >
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
@@ -1361,25 +1396,46 @@ import FilterSelect from "./FilterSelect.svelte";
   }
 
   /* ------------------------------------------------- tarjetas resumen */
-  .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.75rem; }
-  .summary-card {
+  /* KPIs en paralelo: 6 columnas en escritorio ancho, 3 en tablet y 2 en
+     teléfono. Se mantiene la tarjeta translúcida con barra de acento. */
+  .dash-kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.75rem; }
+
+  /* Barra de herramientas: acciones rápidas + buscador de estudiantes. */
+  .dash-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 380px);
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  /* Distribución de dos columnas en escritorio: analítica a la izquierda,
+     avisos a la derecha. En pantallas angostas pasa a una sola columna. */
+  .dash-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 400px);
+    gap: 1.25rem;
+    align-items: start;
+  }
+  .dash-main, .dash-side { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
+  /* Tarjeta KPI: icono a la izquierda, cifra y etiqueta al lado, y una barra
+     de acento fina arriba (el color va en la barra y el icono, nunca en el
+     fondo ni en un borde grueso). */
+  .kpi-card {
     background: var(--card-bg);
     backdrop-filter: var(--blur);
     -webkit-backdrop-filter: var(--blur);
     border: 1px solid var(--card-border);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow);
-    padding: 0.9rem 1rem;
+    padding: 0.8rem 0.9rem;
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
     position: relative;
     overflow: hidden;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
-  /* Barra de acento fina arriba: el color de la categoría va acá, no en el
-     fondo ni en un borde grueso. */
-  .summary-card::before {
+  .kpi-card::before {
     content: '';
     position: absolute;
     left: 14px;
@@ -1389,12 +1445,11 @@ import FilterSelect from "./FilterSelect.svelte";
     border-radius: 0 0 3px 3px;
     background: var(--card-accent, var(--primary-color));
   }
-  .summary-card:hover {
+  .kpi-card:hover {
     border-color: var(--card-hover-border);
     box-shadow: var(--shadow-lg);
   }
-  .summary-card.clickable { cursor: pointer; }
-    .card-icon {
+  .kpi-icon {
     width: 38px;
     height: 38px;
     flex-shrink: 0;
@@ -1405,22 +1460,35 @@ import FilterSelect from "./FilterSelect.svelte";
     align-items: center;
     justify-content: center;
   }
-  .card-content { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
-  .card-value {
-    font-size: 1.6rem;
+  .kpi-body { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
+  .kpi-value {
+    font-size: 1.35rem;
     font-weight: 700;
     letter-spacing: -0.02em;
     color: var(--text-primary);
     line-height: 1.1;
   }
-  .card-label {
+  .kpi-label {
     font-size: 11px;
     color: var(--text-muted);
     text-transform: uppercase;
     letter-spacing: 0.03em;
     font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .middle-row { display: none; }
+  .card-icon {
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+    border-radius: var(--radius-sm);
+    background: var(--bg-tertiary);
+    color: var(--card-accent, var(--primary-color));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
 
   /* ------------------------------------------------- actividad reciente */
   .activity-section { display: flex; flex-direction: column; gap: 0.75rem; }
@@ -1745,7 +1813,7 @@ import FilterSelect from "./FilterSelect.svelte";
     white-space: nowrap;
   }
   .student-profile-info > span { color: var(--text-muted); font-size: 0.7rem; }
-  .student-stats-close, .search-clear {
+  .search-clear {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1759,8 +1827,8 @@ import FilterSelect from "./FilterSelect.svelte";
     color: var(--text-secondary);
     cursor: pointer;
   }
-  .student-stats-close svg, .search-clear svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
-  .student-stats-close:hover, .search-clear:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .search-clear svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+  .search-clear:hover { background: var(--bg-hover); color: var(--text-primary); }
   .student-stats-content { display: flex; flex-direction: column; gap: 1rem; min-height: 0; overflow-y: auto; padding: 1rem 1.4rem 1.4rem; }
   .student-metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.55rem; }
   .student-metric {
@@ -1840,8 +1908,9 @@ import FilterSelect from "./FilterSelect.svelte";
   .student-stats-loading, .student-stats-error { display: flex; flex-direction: column; align-items: center; gap: 0.8rem; padding: 2rem; color: var(--text-secondary); }
   .student-stats-error h3, .student-stats-error p { margin: 0; text-align: center; }
   @keyframes modal-in { from { opacity: 0; transform: translateY(-8px) scale(0.98); } to { opacity: 1; transform: none; } }
+  .detalle-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem; }
   .detalle-titulo {
-    margin: 0 0 1rem;
+    margin: 0;
     font-size: 13px;
     font-weight: 600;
     color: var(--text-primary);
@@ -1863,9 +1932,17 @@ import FilterSelect from "./FilterSelect.svelte";
   }
   .detalle-cerrar:hover { background: var(--primary-hover); }
 
+  @media (max-width: 1280px) {
+    .dash-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width: 1180px) {
+    .dash-columns { grid-template-columns: 1fr; }
+  }
   @media (max-width: 768px) {
     .dashboard { padding: 0.75rem 0.5rem; gap: 0.85rem; }
-    .cards-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0.5rem; }
+    .dash-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+    .dash-toolbar { grid-template-columns: 1fr; }
+    .dash-columns, .dash-main, .dash-side { gap: 0.85rem; }
     .glass-card { padding: 0.9rem 0.7rem; }
     .grade-card { padding: 0.75rem; }
     .grade-list { gap: 0.5rem; }
