@@ -3531,13 +3531,20 @@ $effect(() => {
         </div>
       {/if}
 
+      <!--
+        El aviso de días sin clases va FUERA del área con scroll para que siga
+        visible mientras se desplaza la tabla en vertical, tanto en escritorio
+        como en Android y en los dos modos (registrar asistencia e informe). Si
+        viviera dentro de `ScrollableTable` desaparecería al bajar por la lista
+        de estudiantes.
+      -->
+      {#if !loading && periodoTieneMarcas}
+        <div class="asist-sinclases-dock">{@render panelSinClases(true)}</div>
+      {/if}
       <ScrollableTable>
         {#if loading}
           <div class="loading-state">{t('asis.cargando')}</div>
         {:else}
-          {#if periodoTieneMarcas}
-            {@render panelSinClases(true)}
-          {/if}
           {#if filteredEstudiantesMulti.length === 0}
             <div style="text-align:center;padding:5rem 2rem;border:1px dashed var(--border);border-radius:var(--radius-lg);margin:0 1rem">
               <div style="display:flex;align-items:center;justify-content:center;margin-bottom:1rem;color:var(--text-muted)">{@html (searchTerm ? ICONO.buscar : ICONO.estudiantes)}</div>
@@ -4035,6 +4042,16 @@ $effect(() => {
     min-width: 0;
     display: flex;
     align-items: center;
+  }
+  /* Aviso de días sin clases: vive fuera del `ScrollableTable` (ver markup)
+     para no desaparecer al desplazarse en vertical, en cualquiera de los dos
+     modos. No debe encogerse ni dejar que el scroll de la tabla lo empuje
+     fuera de vista. */
+  .asist-sinclases-dock {
+    flex: 0 0 auto;
+    min-width: 0;
+    position: relative;
+    z-index: 2;
   }
   /* Los `.rail-btn` (chips de acción) viven en `App.css`: los comparten
      Estudiantes, Asistencia y Notas para que midan y se vean igual. */
