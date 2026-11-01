@@ -1,4 +1,12 @@
 /**
+ * LEGACY — NOT DEPLOYED SINCE 2026-11-01. The live worker is assembled from
+ * the sync-kit's manifest-driven template
+ * (`Core Station/Cloudflare D1/worker/template/src` →
+ * `worker/instances/school-tracker/src`). This file is kept only as the
+ * rollback implementation; changing it does not change production. Protocol,
+ * engine and table-contract fixes belong in the kit (see AGENTS.md, "Where the
+ * sync code lives"). See `../README.md`.
+ *
  * School Tracker Pro — Cloudflare D1 Sync Worker
  *
  * API multi-usuario (un namespace `sk` por usuario dentro de una sola D1):

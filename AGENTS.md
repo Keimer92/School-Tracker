@@ -250,6 +250,14 @@ The Cloudflare D1 sync is a **shared kit**, not app code:
   (`Core Station\Cloudflare D1\worker\template\src`), assembled into
   `worker/instances/school-tracker` by `scripts/build-instance.mjs`. The
   instance's generated `src/**` is a copy — never hand-edit it.
+- `cloudflare-sync/` is **legacy since 2026-11-01**: its `src/index.ts` and
+  `wrangler.toml` are the previously deployed implementation, kept only as the
+  rollback path (same worker name — deploying from there overwrites the live
+  kit worker). Still live and referenced from that folder:
+  `fixtures/wire-session.json` (golden replayed by `internal/wiretest`),
+  `schema-base-nueva.sql`, and `scripts/` (`publicar-release.mjs`,
+  `generate-key.mjs`, `d1-provision.mjs`). Never fix sync behavior in the
+  legacy source.
 
 So: a fix to the protocol, an engine strategy, or the table contract is made
 **in the kit** and then flows here via `replace` + to the worker via

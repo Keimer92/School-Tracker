@@ -1,5 +1,26 @@
 # School Tracker — Infraestructura de nube (Cloudflare Worker + D1)
 
+> **LEGACY WORKER — NOT DEPLOYED SINCE 2026-11-01.**
+> The live worker is built from the sync-kit's manifest-driven template at
+> `D:\Mis Proyectos\Core Station\Cloudflare D1\worker\template\src`, assembled
+> into `worker\instances\school-tracker` and deployed under this same worker
+> name. Editing `src/index.ts` or `wrangler.toml` here has **no effect** on
+> production.
+>
+> This folder is kept for two reasons only:
+> 1. **Rollback** — `npx wrangler deploy` from here re-deploys the previous
+>    implementation (the alternative to reverting through Cloudflare versioning;
+>    see `PLAN_SYNC_KIT.md`, swap of 2026-11-01).
+> 2. **Files still in active use** — `fixtures/wire-session.json` (the golden
+>    recording replayed by `internal/wiretest`), `schema-base-nueva.sql` (D1 DDL
+>    reference), and `scripts/publicar-release.mjs` /
+>    `scripts/generate-key.mjs` / `scripts/d1-provision.mjs` (release and
+>    provisioning ops). Those must be migrated elsewhere before this folder can
+>    be deleted.
+>
+> Sync engine / protocol / table-contract fixes go to the kit
+> (`AGENTS.md` → "Where the sync code lives").
+
 Worker de Cloudflare que hace de **backend de sincronización** para School
 Tracker. Define el contrato HTTP que consume el cliente Go (`internal/d1/`).
 
@@ -12,12 +33,13 @@ Tracker. Define el contrato HTTP que consume el cliente Go (`internal/d1/`).
 
 | Archivo                     | Qué es                                                        |
 | --------------------------- | ------------------------------------------------------------- |
-| `src/index.ts`              | El Worker (ruteo, sync, auth, WebSockets). Contrato HTTP.      |
+| `src/index.ts`              | **Legacy** worker (ruteo, sync, auth, WebSockets). Contrato HTTP. |
 | `schema.sql`                | Esquema D1 (16 tablas + `sync_metadata` + `sync_tombstone`).    |
 | `scripts/migrate-asistencia.sql` | Migración idempotente de la clave de negocio de asistencia. |
 | `scripts/d1-provision.mjs`  | Aprovisiona base + esquema + KV + school key (idempotente).    |
 | `scripts/generate-key.mjs`  | Genera el archivo `.key` que importa la app.                   |
-| `wrangler.toml`             | Configuración del Worker (bindings, vars, migraciones).        |
+| `wrangler.toml`             | **Legacy** config (bindings, vars, migraciones): the live worker's config is the kit instance's. |
+| `fixtures/wire-session.json`| **In use**: golden wire recording replayed by `internal/wiretest`. |
 | `schools.json`              | Colegios a aprovisionar (solo `nube`).                          |
 | `school-keys.json`          | **SECRETO** (no se versiona): school keys ↔ base D1.            |
 | `package.json` / `tsconfig.json` | Typecheck del worker (`npm run typecheck`).               |

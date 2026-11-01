@@ -1,3 +1,15 @@
+# ===========================================================================
+#  LEGACY — NOT DEPLOYED SINCE 2026-11-01.
+#  This is the OLD single-file worker's config, kept as the rollback path.
+#  It uses the SAME worker name (`schooltracker-go-wails-v3`), so
+#    npx wrangler deploy        ← from THIS folder
+#  re-deploys the previous implementation over the live one. The live worker is
+#  deployed from the sync-kit instance:
+#    Core Station/Cloudflare D1/worker/instances/school-tracker
+#  (its `wrangler.toml` is the current, authoritative copy of these bindings).
+#  Do not "fix" configuration here; it will not reach production.
+# ===========================================================================
+
 name = "schooltracker-go-wails-v3"
 main = "src/index.ts"
 compatibility_date = "2026-07-01"
