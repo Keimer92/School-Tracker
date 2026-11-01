@@ -19,8 +19,9 @@ import (
 	"path/filepath"
 	"unsafe"
 
-	"schooltracker/internal/d1"
+	d1 "synckit/syncengine"
 	"schooltracker/internal/db"
+	"schooltracker/internal/syncschema"
 )
 
 // Java_com_wails_app_SchoolTracker_nativeInit es el punto de entrada que
@@ -69,7 +70,7 @@ func Java_com_wails_app_SyncOnConnectWorker_nativeSyncD1(env *C.JNIEnv, clazz C.
 		return 3
 	}
 
-	result, err := d1.SyncAll(conn, d1.NewClient(cfg.WorkerURL, cfg.SchoolKey),
+	result, err := d1.SyncAll(syncschema.Must(), conn, d1.NewClient(cfg.WorkerURL, cfg.SchoolKey),
 		d1.Options{Source: "android-workmanager"}, nil)
 	if err != nil {
 		log.Printf("[D1 background] sync failed: %v", err)

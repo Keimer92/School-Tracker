@@ -29,7 +29,7 @@
 
   /** Misma fuente que usa cloudLogin.ts para no divergir. */
   const DEFAULT_WORKER = import.meta.env.VITE_D1_WORKER_URL
-    || 'https://schooltracker-d1-sync.pedroluisnfc.workers.dev';
+    || 'https://schooltracker-go-wails-v3.pedroluisnfc.workers.dev';
 
   let view: 'landing' | 'cloud' | 'wizard' = $state('landing');
 
@@ -554,7 +554,7 @@
 
   /** Health check rápido al Worker: ¿está vivo y responde? */
   async function pingWorker(): Promise<{ ok: boolean; ms: number; error?: string }> {
-    const url = (import.meta.env.VITE_D1_WORKER_URL || 'https://schooltracker-d1-sync.pedroluisnfc.workers.dev') + '/ping';
+    const url = (DEFAULT_WORKER) + '/ping';
     const t0 = Date.now();
     try {
       const ctrl = new AbortController();

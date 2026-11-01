@@ -129,6 +129,8 @@ const TABLES: Record<string, { pk: string[]; cols: string[] }> = {
   // Baja lógica. La PK es `estudiante_id` (y no el `id` autoincrement local)
   // porque el retiro es UNO por estudiante: si se usara `id`, cada equipo
   // tendría su propio id y un retiro no ocultaría al estudiante en el otro.
+  // El `estudiante_id` que se guarda es el canónico de la nube: el push lo
+  // re-escribe a partir del `estudiante_codigo` (ver `CANONIZA_ESTUDIANTE`).
   estudiante_retirado: {
     pk: ['estudiante_id'],
     cols: ['estudiante_id', 'fecha_retiro', 'motivo', 'updated_at'],
@@ -171,6 +173,24 @@ const TABLES: Record<string, { pk: string[]; cols: string[] }> = {
     cols: ['key', 'value', 'updated_at'],
   },
 };
+
+// Tablas cuya fila lleva además el `codigo` del alumno (campo de protocolo: lo
+// calcula el SELECT del pull y lo manda el cliente en el push; NUNCA se guarda).
+//
+// Es la alias SQL de cada tabla en el `LEFT JOIN estudiante` del pull. El
+// `estudiante_id` local diverge entre dispositivos, así que:
+// - `asistencia` y `estudiante_retirado` se re-escriben al id canónico de la
+//   nube en el push (`CANONIZA_ESTUDIANTE`);
+// - `nota` no se re-escribe (su clave son 4 ids): el `codigo` le alcanza al
+//   destino para descartar la nota que sería de otra alumna.
+const CODIGO_JOIN: Record<string, string> = {
+  asistencia: 'a',
+  estudiante_retirado: 'r',
+  nota: 'n',
+};
+
+// Tablas cuya FK al alumno se canoniza con el `codigo` al insertar.
+const CANONIZA_ESTUDIANTE = new Set(['asistencia', 'estudiante_retirado']);
 
 const VALID_TABLES = new Set(Object.keys(TABLES));
 
@@ -477,6 +497,17 @@ async function routeToDb(env: Env, req: Request): Promise<string> {
   return dbId;
 }
 
+/** SELECT del `/pull`: las columnas guardadas (+ el `codigo` del alumno). */
+function pullSelect(table: string): string {
+  const alias = CODIGO_JOIN[table];
+  if (!alias) {
+    return `SELECT * FROM ${table} WHERE sk = ?1 AND updated_at > ?2 AND IFNULL(device_id, '') != ?3`;
+  }
+  return `SELECT ${alias}.*, e.codigo AS estudiante_codigo FROM ${table} ${alias}
+LEFT JOIN estudiante e ON e.sk = ${alias}.sk AND e.id = ${alias}.estudiante_id
+WHERE ${alias}.sk = ?1 AND ${alias}.updated_at > ?2 AND IFNULL(${alias}.device_id, '') != ?3`;
+}
+
 /** Upsert LWW con namespace de usuario (`sk`). El updated_at lo sella el SERVIDOR. */
 function buildUpsert(table: string, rows: any[], deviceId: string, serverNow: string, sk: string): { sql: string; params: any[] } {
   const def = TABLES[table];
@@ -503,7 +534,7 @@ function buildUpsert(table: string, rows: any[], deviceId: string, serverNow: st
   for (const row of rows) {
     const cells: string[] = [];
     for (const c of insertCols) {
-      if (table === 'asistencia' && c === 'estudiante_id') {
+      if (CANONIZA_ESTUDIANTE.has(table) && c === 'estudiante_id') {
         // La FK canónica: el `estudiante_id` que manda el cliente es un id LOCAL
         // (diverge entre dispositivos), así que se re-escribe al id del alumno
         // de ESTE namespace identificado por su `codigo`. Si el código no está
@@ -1658,9 +1689,10 @@ async function route(req: Request, env: Env): Promise<Response> {
         for (const [table, rows] of Object.entries(data)) {
           if (!VALID_TABLES.has(table) || !Array.isArray(rows) || rows.length === 0) continue;
           const def = TABLES[table];
-          // `asistencia` gasta 2 params extra por fila: el subquery que
-          // re- escribe el id local del emisor al id canónico de la nube.
-          const extraParams = table === 'asistencia' ? 2 : 0;
+          // Las tablas que canonizan la FK gastan 2 params extra por fila: el
+          // subquery que re-escribe el id local del emisor al id canónico de la
+          // nube.
+          const extraParams = CANONIZA_ESTUDIANTE.has(table) ? 2 : 0;
           const chunkSize = Math.max(1, Math.floor(90 / (def.cols.length + 3 + extraParams)));
           for (let i = 0; i < rows.length; i += chunkSize) {
             const chunk = rows.slice(i, i + chunkSize);
@@ -1738,14 +1770,11 @@ ON CONFLICT(tabla, pk, sk) DO UPDATE SET updated_at = excluded.updated_at, devic
         // Solo filas DEL PROPIO namespace (aislamiento por usuario),
         // excluyendo las escritas por este mismo dispositivo.
         //
-        // `asistencia` sale además con el `codigo` de su alumno: es la única
-        // forma de que el dispositivo destino la reconcilie con SU id local.
+        // Las tablas de `CODIGO_JOIN` salen además con el `codigo` de su alumno:
+        // es la única forma de que el dispositivo destino la reconcilie con SU id
+        // local (o de que descarte la fila si el id apunta a otra alumna).
         const statements = Object.keys(TABLES).map((table) => ({
-          sql: table === 'asistencia'
-            ? `SELECT a.*, e.codigo AS estudiante_codigo FROM asistencia a
-LEFT JOIN estudiante e ON e.sk = a.sk AND e.id = a.estudiante_id
-WHERE a.sk = ?1 AND a.updated_at > ?2 AND IFNULL(a.device_id, '') != ?3`
-            : `SELECT * FROM ${table} WHERE sk = ?1 AND updated_at > ?2 AND IFNULL(device_id, '') != ?3`,
+          sql: pullSelect(table),
           params: [sk, since, deviceId],
         }));
         statements.push({
@@ -1769,7 +1798,7 @@ WHERE a.sk = ?1 AND a.updated_at > ?2 AND IFNULL(a.device_id, '') != ?3`
           const def = TABLES[table];
           // Columnas del protocolo que no se guardan, sino que se calculan en
           // el SELECT (p. ej. el `codigo` del alumno de una asistencia).
-          const extra = table === 'asistencia' ? ['estudiante_codigo'] : [];
+          const extra = CODIGO_JOIN[table] ? ['estudiante_codigo'] : [];
           rows[table] = (results[i].results || []).map((r: any) => {
             const o: Record<string, any> = {};
             for (const c of [...def.cols, ...extra]) o[c] = r[c];

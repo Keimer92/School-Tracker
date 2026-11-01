@@ -214,6 +214,32 @@ func TestAppRespaldoLocal(t *testing.T) {
 		t.Fatalf("la rotación no respetó keep=2: hay %d respaldos", n)
 	}
 
+	// --- Laterales huérfanos ------------------------------------------------
+	// Un `-wal`/`-shm` puede quedar junto al respaldo (o junto a uno ya
+	// rotado, cuyo `.db` ya no existe) si algo lo abrió con SQLite. Cada
+	// respaldo barre la carpeta y deja solo los `.db`.
+	huerfanos := []string{
+		ruta + "-wal",
+		ruta + "-shm",
+		filepath.Join(backups, "Backup_2020-01-01_00-00-00.db-wal"),
+		filepath.Join(backups, "Backup_2020-01-01_00-00-00.db-shm"),
+	}
+	for _, h := range huerfanos {
+		if err := os.WriteFile(h, []byte("x"), 0o600); err != nil {
+			t.Fatalf("no se pudo crear el lateral de prueba: %v", err)
+		}
+	}
+	time.Sleep(1100 * time.Millisecond)
+	ruta = appCall(t, svc, "run_local_backup", map[string]any{"keep": 2}).(string)
+	for _, h := range huerfanos {
+		if _, err := os.Stat(h); err == nil {
+			t.Fatalf("el respaldo no barrió el lateral %s", filepath.Base(h))
+		}
+	}
+	if n := countBackups(t, backups); n != 2 {
+		t.Fatalf("el barrido alteró los respaldos: hay %d", n)
+	}
+
 	// El respaldo es una copia CONSISTENTE: tiene datos.
 	var total int64
 	backupConn, err := db.Open(ruta)
@@ -304,6 +330,20 @@ func TestAppHuellaBase(t *testing.T) {
 	via := appCall(t, svc, "leer_huella_archivo", map[string]any{"path": rutaBackup}).(db.HuellaBase)
 	if via.SinSello {
 		t.Fatalf("leer_huella_archivo por comando devolvió sin sello: %+v", via)
+	}
+
+	// Leer la huella NO debe dejar laterales al lado del respaldo: el archivo
+	// copiado es un `.db` autocontenido y el respaldo debe quedar limpio.
+	assertSinLaterales(t, rutaBackup)
+}
+
+// assertSinLaterales falla si aparecieron `-wal`/`-shm` junto a `path`.
+func assertSinLaterales(t *testing.T, path string) {
+	t.Helper()
+	for _, sufijo := range []string{"-wal", "-shm"} {
+		if _, err := os.Stat(path + sufijo); err == nil {
+			t.Fatalf("se creó %s junto al respaldo %s", sufijo, filepath.Base(path))
+		}
 	}
 }
 

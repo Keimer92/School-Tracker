@@ -16,7 +16,7 @@
  */
 export const DEFAULT_WORKER_URL =
   (import.meta.env.VITE_D1_WORKER_URL as string | undefined)?.trim() ||
-  "https://schooltracker-d1-sync.pedroluisnfc.workers.dev";
+  "https://schooltracker-go-wails-v3.pedroluisnfc.workers.dev";
 
 export interface CloudPerfil {
   nombre: string;

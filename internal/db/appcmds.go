@@ -40,6 +40,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -297,15 +298,58 @@ func RunLocalBackup(conn *sql.DB, keep int) (string, error) {
 		if i < keep-1 {
 			continue
 		}
-		_ = os.Remove(p.path)
+		// Un fallo silencioso acá deja la carpeta creciendo por encima de
+		// `keep` (pasaba cuando un visor externo tenía el `.db` abierto):
+		// al menos queda en el log para poder diagnosticarlo.
+		if err := os.Remove(p.path); err != nil && !os.IsNotExist(err) {
+			log.Printf("[Backup] no se pudo rotar %s: %v", filepath.Base(p.path), err)
+		}
+		removeSidecars(p.path)
 	}
 
 	nombre := nombreBackupActual()
 	destino := platform.JoinPath(dir, nombre)
+	removeSidecars(destino)
 	if err := copiarArchivo(dbPath, destino); err != nil {
 		return "", fmt.Errorf("No se pudo copiar la base: %w", err)
 	}
+	// El respaldo guardado es un `.db` autocontenido. Los laterales solo
+	// aparecen si alguien abre el archivo con SQLite (lo hacía la lectura de
+	// huellas en modo WAL), así que se barren en cada respaldo para que la
+	// carpeta no acumule `-wal`/`-shm` ni de archivos ya rotados.
+	limpiarLaterales(dir)
 	return destino, nil
+}
+
+// removeSidecars borra los `-wal`/`-shm` que acompañan a `path`.
+func removeSidecars(path string) {
+	for _, sufijo := range []string{"-wal", "-shm"} {
+		if err := os.Remove(path + sufijo); err != nil && !os.IsNotExist(err) {
+			log.Printf("[Backup] no se pudo borrar %s: %v", filepath.Base(path+sufijo), err)
+		}
+	}
+}
+
+// limpiarLaterales borra los `-wal`/`-shm` de todos los `Backup_*.db` de la
+// carpeta. No toca ningún `.db`: solo los laterales que no deberían existir.
+func limpiarLaterales(dir string) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		name := e.Name()
+		if !strings.HasPrefix(name, "Backup_") ||
+			(!strings.HasSuffix(name, ".db-wal") && !strings.HasSuffix(name, ".db-shm")) {
+			continue
+		}
+		if err := os.Remove(platform.JoinPath(dir, name)); err != nil && !os.IsNotExist(err) {
+			log.Printf("[Backup] no se pudo borrar el lateral %s: %v", name, err)
+		}
+	}
 }
 
 type backupFile struct {
@@ -466,21 +510,28 @@ func LeerHuellaArchivo(path string) (HuellaBase, error) {
 	return leerHuellaCon(conn)
 }
 
-// abrirSoloLectura abre un archivo SQLite en modo solo lectura.
+// abrirSoloLectura abre un archivo SQLite en modo solo lectura SIN efectos.
 //
-// modernc.org/sqlite acepta el URI `file:...?mode=ro`; si el driver no lo
-// soporta se cae a una apertura normal (el archivo ya fue validado por el
-// frontend).
+// `mode=ro` NO alcanza: si el archivo está en modo WAL, SQLite crea igual los
+// laterales `-wal` y `-shm` junto al `.db` (necesita el índice para leer, y
+// como el directorio sí es escribible, los crea). Esos laterales quedaban al
+// lado de cada respaldo en `School Tracker/Backups` con solo leer su huella.
+// `immutable=1` le dice a SQLite que el archivo no cambia y que no use WAL,
+// que es la verdad para un respaldo ya cerrado.
+//
+// Si el archivo no se puede abrir así se devuelve el error: NUNCA se cae a una
+// apertura de lectura/escritura, porque esa sí puede modificar el respaldo.
 func abrirSoloLectura(path string) (*sql.DB, error) {
-	uri := "file:" + filepath.ToSlash(path) + "?mode=ro"
+	uri := "file:" + filepath.ToSlash(path) + "?mode=ro&immutable=1"
 	conn, err := sql.Open("sqlite", uri)
-	if err == nil {
-		if err := conn.Ping(); err == nil {
-			return conn, nil
-		}
-		conn.Close()
+	if err != nil {
+		return nil, fmt.Errorf("no se pudo abrir %q en solo lectura: %w", path, err)
 	}
-	return sql.Open("sqlite", path)
+	if err := conn.Ping(); err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("no se pudo abrir %q en solo lectura: %w", path, err)
+	}
+	return conn, nil
 }
 
 // EscribirHuellaBase escribe el sello en la base activa.

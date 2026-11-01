@@ -5,8 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"schooltracker/internal/d1"
+	d1 "synckit/syncengine"
 	"schooltracker/internal/db"
+	"schooltracker/internal/syncschema"
 )
 
 // TestElBorradoDeEstudianteViajaPorCodigo: el tombstone de un estudiante lleva
@@ -60,7 +61,7 @@ func TestElBorradoDeEstudianteViajaPorCodigo(t *testing.T) {
 	}
 
 	// Y lo que se manda al worker lleva el codigo en el pk.
-	dels, err := d1.CollectPendingDeletions(conn)
+	dels, err := d1.CollectPendingDeletions(syncschema.Must(), conn)
 	if err != nil {
 		t.Fatalf("CollectPendingDeletions: %v", err)
 	}

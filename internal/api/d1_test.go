@@ -20,8 +20,9 @@ import (
 	"testing"
 
 	"schooltracker/internal/api"
-	"schooltracker/internal/d1"
+	d1 "synckit/syncengine"
 	"schooltracker/internal/db"
+	"schooltracker/internal/syncschema"
 )
 
 // ---------------------------------------------------------------------------
@@ -737,8 +738,9 @@ func TestD1ContarFilasSincronizables(t *testing.T) {
 	worker := newFakeWorker(t)
 	conn, svc := nuevoEntorno(t, worker)
 
-	if len(d1.Tablas) != 22 {
-		t.Fatalf("la lista de tablas tiene %d entradas (esperadas 22)", len(d1.Tablas))
+	tablas := syncschema.Must().Tables()
+	if len(tablas) != 22 {
+		t.Fatalf("la lista de tablas tiene %d entradas (esperadas 22)", len(tablas))
 	}
 
 	base := llamar(t, svc, "contar_filas_sincronizables", nil)
@@ -775,8 +777,8 @@ func TestD1ContarFilasSincronizables(t *testing.T) {
 		"INSERT INTO estudiante_retirado (estudiante_id, fecha_retiro) VALUES (1, '2026-01-05')",
 		"INSERT INTO app_settings (key) VALUES ('k1')",
 	}
-	if len(inserts) != len(d1.Tablas) {
-		t.Fatalf("el fixture tiene %d inserts y hay %d tablas", len(inserts), len(d1.Tablas))
+	if len(inserts) != len(tablas) {
+		t.Fatalf("el fixture tiene %d inserts y hay %d tablas", len(inserts), len(tablas))
 	}
 	for _, q := range inserts {
 		if _, err := conn.Exec(q); err != nil {

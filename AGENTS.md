@@ -55,7 +55,8 @@ Operational guide for agents. Migration history and phase notes live in
 ```
 main.go                      window/services/plugins
 internal/db                  schema, migrations, CRUD, backup, seed
-internal/d1                  sync engine + HTTP client
+internal/d1                  sync tests only (engine moved to sync-kit); glue stays in api
+internal/syncschema          the app's TableSpec registry (kit's example/school mirrors it)
 internal/drive               OAuth, refresh, list/upload/restore
 internal/platform            paths, browser, insets, deep link
 internal/backup              local/snapshot/scheduled backup
@@ -236,25 +237,38 @@ table is empty. `seed_test.go` verifies no row counts change.
 - Business keys (reconciliation is by key, not id): `ano_lectivo`,
   `corte_evaluativo`, `colegio`, `asignatura`, `grado`, `seccion` → `nombre`;
   `estudiante` → `codigo`; `instrumento_plantilla` → `nombre`; `asistencia` →
-  `(estudiante_codigo, fecha)`; `criterio` → `(indicador_id, orden)`.
-  `asistencia.estudiante_codigo` is a **protocol-only column**
+  `(estudiante_codigo, fecha)`; `estudiante_retirado` → `estudiante_codigo`;
+  `criterio` → `(indicador_id, orden)`.
+  `estudiante_codigo` on those tables is a **protocol-only column**
   (`d1.ColumnasCalculadas`): the client sends it on push, the worker resolves it
   (`LEFT JOIN estudiante`) on pull and uses it to rewrite `estudiante_id` with
   the cloud's canonical id. Local ids diverge between devices, so an id taken
   offline on the phone was another child (or none) on the PC.
+- `nota` cannot be canonicalized: its cloud PK is four ids
+  (`estudiante_id`, `criterio_id`, `corte_evaluativo_id`, `asignatura_id`) and
+  only the student has a business key, so rewriting one column could create a
+  duplicate row. It travels **validate-only**: the client attaches `codigo` and
+  the receiver drops the row when that `codigo` resolves to a different local
+  student (or when there is no `codigo` and the id exists nowhere locally).
+  Known limitation — full nota reconciliation needs a protocol redesign.
 - Anti-echo: `sync_recent_pulls` (TTL 86 400 s) excludes rows just pulled.
 - Tombstones live in the right table and in the same transaction as the DELETE;
   `estudiante` deletions are recorded separately by `codigo`, and `asistencia`
   deletions travel as `[codigo, fecha]` (`sync_pending_deletions_asistencia`
   keeps the `codigo`; the numeric first element is the legacy branch).
+  Known gap (matches the Rust original): reactivating a student deletes
+  `estudiante_retirado` with **no tombstone**, so the change never propagates.
 - The orphan purge (`asistencia` rows whose student is gone) is **local only and
   logged** — never tombstone a row this device did not delete.
 - Pending deletions are cleared **only** after a real push.
 - `last_push_sync` is never nulled outside the recovery paths above.
 - The worker assigns nothing: it inserts the client id, so ids must be kept
   consistent; known limitation documented in the migration plan.
-- New syncable table = add it to `internal/d1/tables.go` **and** the worker's
-  `TABLES` (client and worker must match).
+- New syncable table = add the spec to `internal/syncschema/schema.go`
+  **and** mirror it in the kit's `example/school` (the guard
+  `TestManifestMatchesKitWorker` fails if the two diverge), regenerate
+  `sync.schema.json` with `cmd/gen-manifest`, rebuild the instance and
+  re-run the parity check before deploying.
 - **Instrument preset rule**: presets are not rows, so nothing to sync.
 
 ## Android notes (compact)

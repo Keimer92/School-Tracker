@@ -13,9 +13,13 @@ import (
 	"context"
 	"errors"
 
-	"schooltracker/internal/d1"
+	d1 "synckit/syncengine"
 	"schooltracker/internal/db"
+	"schooltracker/internal/syncschema"
 )
+
+// d1Reg is School Tracker's syncable schema, injected into the generic engine.
+var d1Reg = syncschema.Must()
 
 // registerD1 registra los comandos de la nube D1.
 func registerD1(s *Service) {
@@ -163,7 +167,7 @@ func registerD1(s *Service) {
 		if err != nil {
 			return nil, err
 		}
-		return d1.SyncAll(conn, client, d1.Options{
+		return d1.SyncAll(d1Reg, conn, client, d1.Options{
 			Source: a.Source,
 			Full:   a.Full,
 			Force:  a.Force,
@@ -180,7 +184,7 @@ func registerD1(s *Service) {
 		if err != nil {
 			return nil, err
 		}
-		return d1.WipeRemote(conn, client)
+		return d1.WipeRemote(d1Reg, conn, client)
 	})
 
 	// d1_reset_remote: borra TODAS las filas y TODOS los tombstones (`/reset`).
@@ -206,7 +210,7 @@ func registerD1(s *Service) {
 		if err != nil {
 			return nil, err
 		}
-		return d1.RestoreFromCloud(conn, client, d1Emitir)
+		return d1.RestoreFromCloud(d1Reg, conn, client, d1Emitir)
 	})
 
 	// d1_reserve_ids: reserva de bloques de ids.
@@ -238,7 +242,7 @@ func registerD1(s *Service) {
 		if err != nil {
 			return nil, err
 		}
-		return d1.ContarFilasSincronizables(conn)
+		return d1Reg.CountSyncableRows(conn)
 	})
 }
 
