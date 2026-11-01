@@ -263,7 +263,9 @@ So: a fix to the protocol, an engine strategy, or the table contract is made
 **in the kit** and then flows here via `replace` + to the worker via
 `gen-manifest` → `build-instance` → parity → deploy. Only the Wails/UI glue
 (`internal/api/d1.go`, `d1_config`, events) is edited in this repo. The kit is
-its own git repo (commits there are separate from this app).
+its own git repo (`origin` = private
+`https://github.com/Keimer92/Kit-Cloudflare-D1`; commits and pushes there are
+separate from this app).
 
 ### Protocol invariants
 
