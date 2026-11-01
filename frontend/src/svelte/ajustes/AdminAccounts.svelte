@@ -3,7 +3,8 @@
    * AdminAccounts — in-app panel to manage the cloud accounts stored in the
    * Cloudflare D1 (list, suspend/restore, purge data, delete account).
    *
-   * Replaces the token-copying ritual of `cloudflare-sync/scripts/admin.mjs`:
+   * Replaces the token-copying ritual of the kit's `scripts/admin.mjs`
+   * (`Core Station/Cloudflare D1`):
    * the app already holds a Google ID token for the signed-in administrator
    * (`cloudAuth.getValidAuthToken()` refreshes it silently), and the worker
    * accepts it on `/admin/*` with CORS open for the WebView.

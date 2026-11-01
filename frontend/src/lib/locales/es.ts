@@ -1880,7 +1880,7 @@ imprimir. Se guarda en Documentos/SchoolTrackerPro/Instrumentos.`,
   'd1m.recovery.descargarError': 'No se pudo guardar el archivo. Probá con Copy.',
   'd1m.recovery.error': 'No se pudieron generar los códigos.',
   'd1m.vacio': 'La nube no está configurada. Importa el archivo de conexión (.key) generado para este equipo.',
-  'd1m.vacioHint': 'El archivo .key lo genera cloudflare-sync/scripts/generate-key.mjs. Si perdiste la clave, recuperala con un código de recuperación desde la pantalla de inicio.',
+  'd1m.vacioHint': 'El archivo .key lo genera el kit de sincronía (Core Station/Cloudflare D1 → scripts/generate-key.mjs). Si perdiste la clave, recuperala con un código de recuperación desde la pantalla de inicio.',
   'd1m.qrVer': 'Compartir con QR',
   'd1m.qrOcultar': 'Ocultar el QR',
   'd1m.qrDesc':

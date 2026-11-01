@@ -240,7 +240,8 @@
   }
 
   /**
-   * Imports a `.key` produced by `cloudflare-sync/scripts/generate-key.mjs`.
+   * Imports a `.key` produced by the sync kit's `scripts/generate-key.mjs`
+   * (`Core Station/Cloudflare D1`).
    *
    * The file is `{ workerUrl, schoolKey }`. It is read through the Rust command
    * `gd_read_file_base64` instead of the fs plugin's `readTextFile` because the

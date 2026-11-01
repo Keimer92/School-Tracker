@@ -61,6 +61,8 @@ internal/drive               OAuth, refresh, list/upload/restore
 internal/platform            paths, browser, insets, deep link
 internal/backup              local/snapshot/scheduled backup
 internal/api                 command dispatcher (one registry)
+scripts/                     curriculum-criteria, publicar-release, parity, android helpers
+cloudflare-sync/             LEGACY worker + ops scripts (rollback only); live source is sync-kit
 build/                       Windows/macOS/Linux/Android/iOS assets
 frontend/public/style.css    design tokens
 frontend/src/lib/            services, stores (.svelte.ts), i18n, exports
@@ -81,6 +83,15 @@ wails3 task android:snapshot-assets|restore-assets|check-assets
 node scripts/curriculum-criteria.mjs export --all    # teacher criteria workbook per grade
 node scripts/curriculum-criteria.mjs import <xlsx>   # merge criteria into the curriculum JSON
 node scripts/curriculum-criteria.mjs watch           # import every workbook save automatically
+node scripts/publicar-release.mjs --version x.y.z --exe bin/school-tracker.exe [--dry-run]
+
+# Cloud side (sync-kit; D:\Mis Proyectos\Core Station\Cloudflare D1)
+cd <kit>/worker/instances/school-tracker
+node <kit>/scripts/build-instance.mjs school-tracker     # template -> src/**
+node <kit>/scripts/provision.mjs --dir . --dry-run       # plan D1/KV/key
+node <kit>/scripts/generate-key.mjs --dir .              # issue a .key file
+node <kit>/scripts/admin.mjs --dir . list                # admin CLI (needs SYNC_ADMIN_ID_TOKEN)
+npx wrangler deploy                                      # the LIVE worker
 ```
 
 Windows helper: double-click `curriculum-criteria.bat` (same as `watch`, plus
@@ -253,11 +264,25 @@ The Cloudflare D1 sync is a **shared kit**, not app code:
 - `cloudflare-sync/` is **legacy since 2026-11-01**: its `src/index.ts` and
   `wrangler.toml` are the previously deployed implementation, kept only as the
   rollback path (same worker name — deploying from there overwrites the live
-  kit worker). Still live and referenced from that folder:
-  `fixtures/wire-session.json` (golden replayed by `internal/wiretest`),
-  `schema-base-nueva.sql`, and `scripts/` (`publicar-release.mjs`,
-  `generate-key.mjs`, `d1-provision.mjs`). Never fix sync behavior in the
-  legacy source.
+  kit worker). Never fix sync behavior in the legacy source. Everything the
+  app or the tooling actually uses has been migrated out of it:
+  - wire fixture → kit `protocol/fixtures/wire-session.json` (read by
+    `internal/wiretest`; the copy under `cloudflare-sync/fixtures` is the
+    frozen recording of the pre-kit worker).
+  - D1 DDL, tenants, historical migration and the key store → kit
+    `worker/instances/school-tracker/` (`schema.sql`, `tenants.json`,
+    `migrations/migrate-asistencia.sql`, `sync-keys.json` — gitignored, so it
+    is a credential, not a doc).
+  - provisioning and key issuance → kit `scripts/provision.mjs` and
+    `scripts/generate-key.mjs` (both driven by the instance's
+    `sync-project.json`).
+  - admin CLI → kit `scripts/admin.mjs` (the in-app panel
+    `AdminAccounts.svelte` is the normal path).
+  - release publishing → this repo's `scripts/publicar-release.mjs` (it reads
+    the `RELEASES` KV id and `workerUrl` from the kit instance).
+  `d1-provision.mjs`, `generate-key.mjs`, `admin.mjs` and `patch-auth.mjs` in
+  the legacy folder are superseded (`patch-auth.mjs` patched a file the kit
+  template already provides).
 
 So: a fix to the protocol, an engine strategy, or the table contract is made
 **in the kit** and then flows here via `replace` + to the worker via
@@ -331,8 +356,10 @@ separate from this app).
 1. Bump the version in the four places (gotcha 15).
 2. `wails3 build`.
 3. Publish with
-   `node cloudflare-sync/scripts/publicar-release.mjs --version x.y.z --exe bin/school-tracker.exe`
-   (the worker serves `release.json` + the binary from KV `RELEASES`).
+   `node scripts/publicar-release.mjs --version x.y.z --exe bin/school-tracker.exe`
+   (`--dry-run` first: it resolves the `RELEASES` KV id and worker URL from the
+   kit instance). The worker serves `release.json` + the binary from KV
+   `RELEASES`.
 4. Live test:
    `SCHOOLTRACKER_TEST_UPDATER_LIVE=1 go test -run TestProviderCheckLive ./internal/updater/`.
 

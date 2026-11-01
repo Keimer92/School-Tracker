@@ -24,7 +24,7 @@ var assets embed.FS
 // actualización.
 //
 // Es también la versión que se publica en el manifiesto del auto-actualizador
-// (ver `cloudflare-sync/scripts/publicar-release.mjs`).
+// (ver `scripts/publicar-release.mjs`).
 const version = "0.1.1"
 
 func main() {

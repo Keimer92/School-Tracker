@@ -1854,7 +1854,7 @@ to print. It is saved in Documents/SchoolTrackerPro/Instruments.`,
   'd1m.recovery.descargarError': 'Could not save the file. Try Copy.',
   'd1m.recovery.error': 'Could not generate the codes.',
   'd1m.vacio': 'The cloud is not configured. Import the connection file (.key) generated for this device.',
-  'd1m.vacioHint': 'The .key file is produced by cloudflare-sync/scripts/generate-key.mjs. If you lost the key, recover it with a recovery code from the home screen.',
+  'd1m.vacioHint': 'The .key file is produced by the sync kit (Core Station/Cloudflare D1 → scripts/generate-key.mjs). If you lost the key, recover it with a recovery code from the home screen.',
   'd1m.qrVer': 'Share with QR',
   'd1m.qrOcultar': 'Hide the QR',
   'd1m.qrDesc':

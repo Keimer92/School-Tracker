@@ -56,11 +56,11 @@ import (
 //
 // La URL es la del WORKER: el manifiesto y los binarios se publican en el KV
 // `RELEASES` del mismo worker que ya sirve el sync (ver
-// `cloudflare-sync/scripts/publicar-release.mjs` y las rutas `/release.json` y
+// `scripts/publicar-release.mjs` y las rutas `/release.json` y
 // `/release/<archivo>` del worker).
 //
 // Publicar una release es: `wails3 build` y después
-// `node cloudflare-sync/scripts/publicar-release.mjs --version <x.y.z> --exe bin/school-tracker.exe`.
+// `node scripts/publicar-release.mjs --version <x.y.z> --exe bin/school-tracker.exe`.
 //
 // También se puede sobreescribir SIN recompilar con la variable de entorno
 // `SCHOOL_TRACKER_UPDATE_URL` (útil para probar contra un servidor local).

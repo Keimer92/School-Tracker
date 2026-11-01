@@ -145,7 +145,7 @@ function connect(url: string) {
     wsLog(`cerrado code=${ev.code} reason="${ev.reason || '-'}" (abrio antes: ${everOpened})`);
     if (!everOpened && (ev.code === 1006 || ev.code === 1015)) {
       console.warn('[WsSync-Debug] AVISO: Nunca pudo abrirse el WebSocket. Causas tipicas: ' +
-        '1) El worker NO tiene desplegada la version con /ws -> ejecuta `npx wrangler deploy` en cloudflare-sync. ' +
+        '1) El worker NO tiene desplegada la version con /ws -> ejecuta `npx wrangler deploy` en la instancia del kit (Core Station/Cloudflare D1/worker/instances/school-tracker). Nunca desde cloudflare-sync: es el worker legado y pisaria al vivo. ' +
         '2) URL/key incorrecta.');
     }
     ws = null;

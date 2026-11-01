@@ -2,9 +2,10 @@ package wiretest
 
 // Captura del contrato wire contra un worker REAL en local.
 //
-// No toca producción. Requiere el worker de `cloudflare-sync` corriendo con
-// estado local:
+// No toca producción. Requires the kit's school-tracker worker instance running
+// with local state:
 //
+//	cd "D:/Mis Proyectos/Core Station/Cloudflare D1/worker/instances/school-tracker"
 //	npx wrangler d1 execute school-tracker-mined-go-wails-v3 --local --file=./schema.sql
 //	npx wrangler kv key put --binding SCHOOL_ROUTING --local stp_fixture primary
 //	npx wrangler dev --local --ip 127.0.0.1 --port 8791
@@ -12,8 +13,9 @@ package wiretest
 //	y luego:
 //	FIXTURE_WORKER_URL=http://127.0.0.1:8791 go test ./internal/wiretest -run Capturar -v
 //
-// La sesión empieza con `/reset` para que repetir la captura sobre la misma
-// D1 local dé siempre el mismo resultado.
+// The captured session is written to the kit's protocol fixture, next to the
+// engine that produced it. La sesión empieza con `/reset` para que repetir la
+// captura sobre la misma D1 local dé siempre el mismo resultado.
 
 import (
 	"os"

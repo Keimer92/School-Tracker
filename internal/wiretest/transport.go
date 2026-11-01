@@ -40,12 +40,18 @@ type Session struct {
 	Exchanges []Exchange `json:"exchanges"`
 }
 
-// fixturePath resuelve cloudflare-sync/fixtures/wire-session.json relativo a
-// este paquete (single source of truth para el Go y para el harness del
-// worker de la Fase 2).
+// fixturePath resolves the kit's protocol fixture (Core Station/Cloudflare D1/
+// protocol/fixtures/wire-session.json) relative to this package. It is the
+// single source of truth for the Go replay and for the worker's parity harness
+// (Phase 2); the copy under cloudflare-sync/fixtures is the frozen legacy
+// recording of the pre-kit worker.
 func fixturePath() string {
 	_, here, _, _ := runtime.Caller(0)
-	return filepath.Join(filepath.Dir(here), "..", "..", "cloudflare-sync", "fixtures", "wire-session.json")
+	return filepath.Join(
+		filepath.Dir(here),
+		"..", "..", "..", "..",
+		"Core Station", "Cloudflare D1", "protocol", "fixtures", "wire-session.json",
+	)
 }
 
 func escribirSession(t *testing.T, s *Session) {
