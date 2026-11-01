@@ -596,6 +596,23 @@ async function ensureBackupFolder(token: string): Promise<string> {
   return parentId;
 }
 
+/**
+ * Drive reports the real reason in the response body (`Invalid query`, the
+ * offending term, quota, ...). Status alone made a 400 undebuggable, so every
+ * failed metadata request now carries it.
+ */
+async function driveErrorDetail(resp: Response): Promise<string> {
+  try {
+    const body = await resp.json();
+    const err = body?.error;
+    if (!err) return `HTTP ${resp.status}`;
+    const reason = err.errors?.[0]?.reason;
+    return `HTTP ${resp.status}: ${err.message || err.status}${reason ? ` (${reason})` : ''}`;
+  } catch {
+    return `HTTP ${resp.status}`;
+  }
+}
+
 async function listSyncFilesRaw(
   token: string,
   folderId: string,
@@ -607,7 +624,7 @@ async function listSyncFilesRaw(
     `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&spaces=${spaces}&pageSize=1000&orderBy=createdTime desc&fields=files(id,name,size,createdTime,modifiedTime)`,
     { headers: { Authorization: `Bearer ${token}` } }
   );
-  if (!resp.ok) throw new Error(`Google Drive backup listing failed: HTTP ${resp.status}`);
+  if (!resp.ok) throw new Error(`Google Drive backup listing failed: ${await driveErrorDetail(resp)}`);
   const data = await resp.json();
   return (data.files || []).map((f: any) => ({
     id: f.id, name: f.name, size: f.size || 0,
@@ -622,46 +639,39 @@ async function listSyncFilesRaw(
       `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&spaces=appDataFolder&fields=files(id,name,size,createdTime,modifiedTime)`,
       { headers: { Authorization: `Bearer ${token}` } }
     );
-    if (!resp.ok) throw new Error(`Google Drive backup lookup failed: HTTP ${resp.status}`);
+    if (!resp.ok) throw new Error(`Google Drive backup lookup by name failed: ${await driveErrorDetail(resp)}`);
     const data = await resp.json();
     const f = (data.files || [])[0];
     return f ? { id: f.id, name: f.name, size: f.size || 0, createdTime: f.createdTime || '', modifiedTime: f.modifiedTime || '' } : null;
   }
 
-  /**
-   * Busca CUALQUIER respaldo de la cuenta dentro de la carpeta destino. Es el
-   * fallback cuando el nombre exacto no aparece.
-   *
-   * Por que hace falta: `accountTag()` deriva del email, y si `googleUserEmail`
-   * se perdió (falla `userinfo` en el login) el tag cae a `default`, con lo que
-   * el nombre buscado ya no existe en Drive. Sin este fallback la app no
-   * encuentra nada y CREA un archivo nuevo en cada guardado, dejando copias
-   * duplicadas. Reutilizando el respaldo que ya existe, la app converge sola a un
-   * unico archivo por cuenta.
-   */
-  async function findAnyExistingBackup(token: string, folderId: string): Promise<DriveFile | null> {
-    // SIN filtrar por plataforma a propósito: si el nombre estable no existe
-    // porque la plataforma cambió (Windows -> Linux) o porque el tag cayó a
-    // 'default', hay que igual reusar el respaldo que SÍ está en Drive.
-    // Filtrar por plataforma hacía que no se encontrara nada y se creara un
-    // archivo nuevo en cada guardado.
-    const clauses = [`name contains '${SYNC_FILE_PREFIX}_'`, 'trashed=false', `'${folderId}' in parents`];
-    const q = `${clauses.join(' and ')} and name ends with '_${LATEST_SUFFIX}.db'`;
-    try {
-      const resp = await fetch(
-        `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&spaces=appDataFolder&orderBy=modifiedTime desc&pageSize=10&fields=files(id,name,size,createdTime,modifiedTime)`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      if (!resp.ok) throw new Error(`Google Drive backup lookup failed: HTTP ${resp.status}`);
-      const data = await resp.json();
-      const files = data.files || [];
-      if (files.length === 0) return null;
-      const f = files[0];
-      return { id: f.id, name: f.name, size: f.size || 0, createdTime: f.createdTime || '', modifiedTime: f.modifiedTime || '' };
-    } catch (error) {
-      throw error;
-    }
-  }
+/**
+ * Busca CUALQUIER respaldo de la cuenta dentro de la carpeta destino. Es el
+ * fallback cuando el nombre exacto no aparece.
+ *
+ * Por que hace falta: `accountTag()` deriva del email, y si `googleUserEmail`
+ * se perdió (falla `userinfo` en el login) el tag cae a `default`, con lo que
+ * el nombre buscado ya no existe en Drive. Sin este fallback la app no
+ * encuentra nada y CREA un archivo nuevo en cada guardado, dejando copias
+ * duplicadas. Reutilizando el respaldo que ya existe, la app converge sola a un
+ * unico archivo por cuenta.
+ *
+ * The suffix match is done in JS, not in the query: Drive v3 accepts only
+ * `contains`, `=` and `!=` on `name`, and `name ends with '_latest.db'` was
+ * rejected with HTTP 400 — which aborted every backup taken before the first
+ * `_latest` existed in the folder.
+ */
+async function findAnyExistingBackup(token: string, folderId: string): Promise<DriveFile | null> {
+  // SIN filtrar por plataforma a propósito: si el nombre estable no existe
+  // porque la plataforma cambió (Windows -> Linux) o porque el tag cayó a
+  // 'default', hay que igual reusar el respaldo que SÍ está en Drive.
+  // Filtrar por plataforma hacía que no se encontrara nada y se creara un
+  // archivo nuevo en cada guardado.
+  const candidates = (await listSyncFilesRaw(token, folderId))
+    .filter(isLatestFile)
+    .sort((a, b) => recencyOf(b).localeCompare(recencyOf(a)));
+  return candidates[0] ?? null;
+}
 
 
 /**
