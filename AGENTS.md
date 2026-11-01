@@ -56,7 +56,7 @@ Operational guide for agents. Migration history and phase notes live in
 main.go                      window/services/plugins
 internal/db                  schema, migrations, CRUD, backup, seed
 internal/d1                  sync tests only (engine moved to sync-kit); glue stays in api
-internal/syncschema          the app's TableSpec registry (kit's example/school mirrors it)
+internal/syncschema          facade over the kit registry (specs live in sync-kit)
 internal/drive               OAuth, refresh, list/upload/restore
 internal/platform            paths, browser, insets, deep link
 internal/backup              local/snapshot/scheduled backup
@@ -234,6 +234,31 @@ table is empty. `seed_test.go` verifies no row counts change.
 
 ## D1 sync invariants
 
+### Where the sync code lives (fix it in the kit, not here)
+
+The Cloudflare D1 sync is a **shared kit**, not app code:
+
+- **Engine** (`client/registry/collect/sync`) + **School Tracker manifest**
+  (the 22 `TableSpec` + DDL) live in the kit at
+  `D:\Mis Proyectos\Core Station\Cloudflare D1\go\syncengine` (module
+  `synckit/syncengine`). The app pulls it in through `go.mod`:
+  `replace synckit/syncengine => "../../Core Station/Cloudflare D1/go/syncengine"`.
+- `internal/syncschema` is a **pure facade** (`New`/`Must` → `schoolschema.Must()`);
+  it holds no specs. Editing sync behavior there does nothing — the real
+  source is the kit's `go/syncengine/example/school`.
+- **Worker** is the kit's manifest-driven template
+  (`Core Station\Cloudflare D1\worker\template\src`), assembled into
+  `worker/instances/school-tracker` by `scripts/build-instance.mjs`. The
+  instance's generated `src/**` is a copy — never hand-edit it.
+
+So: a fix to the protocol, an engine strategy, or the table contract is made
+**in the kit** and then flows here via `replace` + to the worker via
+`gen-manifest` → `build-instance` → parity → deploy. Only the Wails/UI glue
+(`internal/api/d1.go`, `d1_config`, events) is edited in this repo. The kit is
+its own git repo (commits there are separate from this app).
+
+### Protocol invariants
+
 - Business keys (reconciliation is by key, not id): `ano_lectivo`,
   `corte_evaluativo`, `colegio`, `asignatura`, `grado`, `seccion` → `nombre`;
   `estudiante` → `codigo`; `instrumento_plantilla` → `nombre`; `asistencia` →
@@ -263,12 +288,17 @@ table is empty. `seed_test.go` verifies no row counts change.
 - Pending deletions are cleared **only** after a real push.
 - `last_push_sync` is never nulled outside the recovery paths above.
 - The worker assigns nothing: it inserts the client id, so ids must be kept
-  consistent; known limitation documented in the migration plan.
-- New syncable table = add the spec to `internal/syncschema/schema.go`
-  **and** mirror it in the kit's `example/school` (the guard
-  `TestManifestMatchesKitWorker` fails if the two diverge), regenerate
-  `sync.schema.json` with `cmd/gen-manifest`, rebuild the instance and
-  re-run the parity check before deploying.
+  consistent; known limitation documented in the migration plan. The one
+  exception is `instrumento_plantilla` (`server_assigns_id`): its id is excluded
+  from the INSERT and reconciliation is by `nombre`, which is why the manifest
+  forces `set_exclude_id` there.
+- New syncable table = add the spec in the **kit's**
+  `go/syncengine/example/school/schema.go` (the app reads it through the
+  `internal/syncschema` facade, so there is nothing to mirror here), then
+  regenerate `sync.schema.json` with `cmd/gen-manifest`, rebuild the instance
+  (`scripts/build-instance.mjs`) and re-run the parity check before deploying.
+  The guard `TestManifestMatchesKitWorker` fails if the app's compiled
+  registry drifts from the worker's committed `sync.schema.json`.
 - **Instrument preset rule**: presets are not rows, so nothing to sync.
 
 ## Android notes (compact)
