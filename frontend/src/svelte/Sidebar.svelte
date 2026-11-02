@@ -229,7 +229,7 @@
       </div>
     </div>
     {#if isMobile}
-      <button class="drawer-close-btn" onclick={toggleDrawer} aria-label="Cerrar">
+      <button class="drawer-close-btn" onclick={toggleDrawer} aria-label={t('comun.cerrar')}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" width="16" height="16" aria-hidden="true">
           <path d="M6 6l12 12M18 6 6 18" />
         </svg>

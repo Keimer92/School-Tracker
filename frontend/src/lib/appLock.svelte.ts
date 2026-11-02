@@ -1,3 +1,5 @@
+import { t } from './i18n.svelte';
+
 const STORAGE_KEY = 'stp_app_lock';
 
 export type LockType = 'pin' | 'pattern';
@@ -79,7 +81,9 @@ function onVisibilityChange() {
   hiddenAt = 0;
 }
 
-async function setCredential(t: LockType, secret: string, recovery: string): Promise<{ ok: boolean; error?: string }> {
+// `tipo` (never `t`): the i18n helper `t()` is module-scoped and a parameter
+// named `t` would shadow it inside this function.
+async function setCredential(tipo: LockType, secret: string, recovery: string): Promise<{ ok: boolean; error?: string }> {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const hash = await sha256(salt, secret);
   let recoverySalt = '';
@@ -89,9 +93,9 @@ async function setCredential(t: LockType, secret: string, recovery: string): Pro
     recoverySalt = b64(rs.buffer);
     recoveryHash = await sha256(rs, recovery.trim().toLowerCase());
   }
-  const s: StoredLock = { enabled: true, type: t, salt: b64(salt.buffer), hash, recoverySalt, recoveryHash, attempts: 0, lockoutUntil: 0 };
+  const s: StoredLock = { enabled: true, type: tipo, salt: b64(salt.buffer), hash, recoverySalt, recoveryHash, attempts: 0, lockoutUntil: 0 };
   save(s);
-  enabled = true; type = t; attemptsLeft = 5; lockoutSeconds = 0; locked = false;
+  enabled = true; type = tipo; attemptsLeft = 5; lockoutSeconds = 0; locked = false;
   return { ok: true };
 }
 
@@ -119,18 +123,18 @@ async function disable(secret: string): Promise<{ ok: boolean; error?: string }>
   const s = load();
   if (!s || !s.enabled) { enabled = false; type = null; locked = false; localStorage.removeItem(STORAGE_KEY); return { ok: true }; }
   const ok = s.hash === await sha256(unb64(s.salt), secret);
-  if (!ok) return { ok: false, error: 'Código incorrecto' };
+  if (!ok) return { ok: false, error: t('applock.errorClave') };
   localStorage.removeItem(STORAGE_KEY);
   enabled = false; type = null; locked = false;
   return { ok: true };
 }
 
-async function resetWithRecovery(recovery: string, t: LockType, secret: string): Promise<{ ok: boolean; error?: string }> {
+async function resetWithRecovery(recovery: string, tipo: LockType, secret: string): Promise<{ ok: boolean; error?: string }> {
   const s = load();
-  if (!s || !s.recoveryHash) return { ok: false, error: 'No hay palabra de recuperación configurada' };
+  if (!s || !s.recoveryHash) return { ok: false, error: t('applock.sinRecovery') };
   const ok = s.recoveryHash === await sha256(unb64(s.recoverySalt), recovery.trim().toLowerCase());
-  if (!ok) return { ok: false, error: 'Palabra de recuperación incorrecta' };
-  return setCredential(t, secret, '');
+  if (!ok) return { ok: false, error: t('applock.errorRecovery') };
+  return setCredential(tipo, secret, '');
 }
 
 function lock() { if (enabled) locked = true; }

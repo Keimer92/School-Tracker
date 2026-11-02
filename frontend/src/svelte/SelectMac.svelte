@@ -18,6 +18,7 @@
 <script lang="ts">
   import { registerBackHandler } from '../lib/androidBack';
   import { portalToBody } from '../lib/portalToBody';
+  import { t } from '../lib/i18n.svelte';
 
   let {
     label,
@@ -253,7 +254,7 @@
       </button>
     {/each}
     {#if options.length === 0}
-      <div class="sm-vacio">Sin opciones disponibles</div>
+      <div class="sm-vacio">{t('comun.sinOpciones')}</div>
     {/if}
   </div>
 {/if}

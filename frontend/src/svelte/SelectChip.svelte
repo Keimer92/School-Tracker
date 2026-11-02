@@ -22,6 +22,7 @@
   import { onMount } from "svelte";
   import { registerBackHandler } from "../lib/androidBack";
   import { portalToBody } from "../lib/portalToBody";
+  import { t } from "../lib/i18n.svelte";
 
   export interface ChipOpcion {
     value: string | number | null;
@@ -199,7 +200,7 @@
       </button>
     {/each}
     {#if options.length === 0}
-      <div class="sc-vacio">Sin opciones</div>
+      <div class="sc-vacio">{t('comun.sinOpcionesCorto')}</div>
     {/if}
   </div>
 {/if}

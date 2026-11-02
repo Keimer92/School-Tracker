@@ -33,7 +33,7 @@
 
 {#if open}
   <div class="cp-overlay" use:portalToBody onpointerdown={onClose} role="presentation">
-    <div class="cp-panel" onpointerdown={(e) => e.stopPropagation()} role="dialog" aria-label="Búsqueda global">
+    <div class="cp-panel" onpointerdown={(e) => e.stopPropagation()} role="dialog" aria-label={t('comun.busquedaGlobal')}>
       <input class="cp-input" type="search" placeholder={t('dash.search.placeholder')} bind:value={query} onkeydown={handleKey} autofocus />
       <ul class="cp-list">
         {#each filtradas as a}

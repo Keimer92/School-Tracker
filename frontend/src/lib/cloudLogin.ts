@@ -465,7 +465,7 @@ export async function iniciarSesionGoogleConNube(opts?: {
         });
       }
     } else {
-      await bridge.emit("show-toast", { message: "☁️ Google Drive vinculado con la misma cuenta", type: "success" });
+      await bridge.emit("show-toast", { message: t('cl.toast.driveMismaCuenta'), type: "success" });
     }
     return { status: 'ok', result, schoolKey: result.schoolKey, tokens: { idToken, accessToken, refreshToken } };
   } catch (e: any) {

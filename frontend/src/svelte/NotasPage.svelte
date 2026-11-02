@@ -333,12 +333,12 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       ind.plantillaId = id ?? undefined;
       onDataChange('indicador', {} as any);
       await bridge.emit('show-toast', {
-        message: id ? 'Instrumento asignado al indicador' : 'Indicador en AUTO',
+        message: id ? t('notas.inst.asignado') : t('notas.inst.autoOk'),
         type: 'success',
       });
     } catch (e) {
       console.error('[Instrumentos] set_indicador_plantilla:', e);
-      await bridge.emit('show-toast', { message: 'No se pudo guardar: ' + e, type: 'error' });
+      await bridge.emit('show-toast', { message: t('notas.inst.noGuardado', { msg: String(e) }), type: 'error' });
     }
   }
 
@@ -696,7 +696,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       const pts = puntosDeIndicador(ind);
       if (!isQualitative && pts > MAX_PTS_POR_INDICADOR) {
         await bridge.emit("show-toast", {
-          message: `El Indicador ${ind.orden} suma ${pts} pts y el máximo por indicador es ${MAX_PTS_POR_INDICADOR}.\nCorrige los puntos en Evaluaciones (pestaña Global → Evaluaciones) antes de activarlo.`,
+          message: t('notas.activo.excesoPts', { n: ind.orden, pts, max: MAX_PTS_POR_INDICADOR }),
           type: 'error'
         });
         return;
@@ -891,7 +891,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     cerrarPopover();
     const destino = notas.filter(n => soloVacias ? !notasCualitativas[`${n.estudianteId}-${crit.id}`] : true);
     if (destino.length === 0) {
-      await bridge.emit("show-toast", { message: `No hay celdas vacías en C${crit.orden}`, type: 'info' });
+      await bridge.emit("show-toast", { message: t('notas.masiva.vacias', { n: crit.orden }), type: 'info' });
       return;
     }
     const ok = await bridge.dialog.ask(
@@ -1338,7 +1338,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     }
     if (updatedCount > 0) {
       hasUnsavedRef = true;
-      bridge.emit("show-toast", { message: `Notas distribuidas para ${updatedCount} estudiante(s)`, type: 'success' });
+      bridge.emit("show-toast", { message: t('notas.dist.exito', { n: updatedCount }), type: 'success' });
     }
     showDistribuirModal = false;
     distribuirTargets = {};
@@ -1689,7 +1689,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       if (sortedAsignaturas.length > 0) selectedAsignatura = sortedAsignaturas[0].id;
       else {
         selectedAsignatura = 0;
-        await bridge.emit("show-toast", { message: `El colegio ${colegios.find(c => c.id === selectedColegio)?.nombre} no tiene asignaturas asignadas.`, type: 'warning' });
+        await bridge.emit("show-toast", { message: t('notas.colegio.sinAsignaturas', { colegio: colegios.find(c => c.id === selectedColegio)?.nombre ?? '' }), type: 'warning' });
       }
     } catch (error) { console.error("Error fetching grados y asignaturas:", error); }
   }
@@ -1739,7 +1739,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       return data;
     } catch (error) {
       console.error("Error fetching evaluation config:", error);
-      if (!silent) await bridge.emit("show-toast", { message: "Error al cargar configuración de evaluación: " + error, type: 'error' });
+      if (!silent) await bridge.emit("show-toast", { message: t('notas.error.cargaConfig', { msg: String(error) }), type: 'error' });
       return [];
     } finally { if (!silent) loading = false; }
   }
@@ -1822,7 +1822,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       }
     } catch (error) {
       console.error("Error fetching estudiantes:", error);
-      if (!silent) await bridge.emit("show-toast", { message: "Error al cargar estudiantes: " + error, type: 'error' });
+      if (!silent) await bridge.emit("show-toast", { message: t('notas.error.cargaEstudiantes', { msg: String(error) }), type: 'error' });
     } finally { if (!silent) loading = false; }
   }
 
@@ -1857,7 +1857,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 
   // Save
   async function handleGuardarNotas() {
-    if (notas.length === 0) { await bridge.emit("show-toast", { message: "No hay estudiantes para guardar notas", type: 'info' }); return; }
+    if (notas.length === 0) { await bridge.emit("show-toast", { message: t('notas.sinEstudiantesGuardar'), type: 'info' }); return; }
     const saveCorteId = selectedCorte;
     const saveAsignaturaId = selectedAsignatura;
     const notasActualizadas = notas.map(notaEst => {
@@ -2130,11 +2130,11 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       const pl = plantillaDeIndicador(ind);
       if (pl) input.plantilla = pl.def;
       const ruta = await generarInstrumentoPDF(input);
-      await bridge.emit("show-toast", { message: "PDF generado en Documents/School Tracker/Instrumentos", type: "success" });
+      await bridge.emit("show-toast", { message: t('notas.inst.pdfOk', { ruta: 'Documents/School Tracker/Instrumentos' }), type: "success" });
       console.debug('[Instrumentos] PDF:', ruta);
     } catch (e) {
       console.error('[Instrumentos] Error:', e);
-      await bridge.emit("show-toast", { message: "Error generando PDF: " + e, type: "error" });
+      await bridge.emit("show-toast", { message: t('notas.inst.errorPdf', { msg: String(e) }), type: "error" });
     } finally { generatingPdf = false; }
   }
 
@@ -2143,7 +2143,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     // legado de .xlsx con marcadores en la carpeta Plantillas se eliminó.
     const plBD = plantillaDeIndicador(ind);
     if (!plBD) {
-      await bridge.emit("show-toast", { message: `${t('notas.inst.vaciaAsignatura', { asignatura: asignaturaActual || t('notas.chip.asignatura') })}`, type: "warning" });
+      await bridge.emit("show-toast", { message: t('notas.inst.vaciaAsignatura', { asignatura: asignaturaActual || t('notas.chip.asignatura') }), type: "warning" });
       return;
     }
     excelGenerating = true;
@@ -2154,11 +2154,11 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         buildInstrumentoInputExcel(ind),
         base,
       );
-      await bridge.emit("show-toast", { message: `XLSX generado con plantilla "${plBD.nombre}" → Documents/School Tracker/Instrumentos`, type: "success" });
+      await bridge.emit("show-toast", { message: t('notas.inst.xlsxOk', { plantilla: plBD.nombre, ruta: 'Documents/School Tracker/Instrumentos' }), type: "success" });
       console.debug('[Instrumentos-Excel] ruta:', ruta);
     } catch (e) {
       console.error('[Instrumentos-Excel] Error (plantilla BD):', e);
-      await bridge.emit("show-toast", { message: "Error generando XLSX: " + e, type: "error" });
+      await bridge.emit("show-toast", { message: t('notas.inst.errorXlsx', { msg: String(e) }), type: "error" });
     } finally { excelGenerating = false; }
   }
 
@@ -2172,7 +2172,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       items.push({ def: plBD.def, input: buildInstrumentoInputExcel(ind) });
     }
     if (items.length === 0) {
-      await bridge.emit("show-toast", { message: `${t('notas.inst.vaciaAsignatura', { asignatura: asignaturaActual || t('notas.chip.asignatura') })}`, type: "warning" });
+      await bridge.emit("show-toast", { message: t('notas.inst.vaciaAsignatura', { asignatura: asignaturaActual || t('notas.chip.asignatura') }), type: "warning" });
       return;
     }
     excelGenerating = true;
@@ -2180,10 +2180,10 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       const meta = buildInstrumentoInput(indicadoresSeccion[0]).meta;
       const base = `Instrumentos_${(meta.asignatura || 'Asignatura').replace(/[<>:"/\\|?*]/g, '_')}`;
       const { hojas } = await generarInstrumentosTodosXlsx(items, base);
-      await bridge.emit("show-toast", { message: `${t('notas.inst.excelTodosHecho', { n: hojas })} → Documents/School Tracker/Instrumentos`, type: "success" });
+      await bridge.emit("show-toast", { message: t('notas.inst.xlsxTodosOk', { n: hojas, ruta: 'Documents/School Tracker/Instrumentos' }), type: "success" });
     } catch (e) {
       console.error('[Instrumentos-Excel] Error (todos):', e);
-      await bridge.emit("show-toast", { message: "Error generando XLSX: " + e, type: "error" });
+      await bridge.emit("show-toast", { message: t('notas.inst.errorXlsx', { msg: String(e) }), type: "error" });
     } finally { excelGenerating = false; }
   }
 
@@ -2198,10 +2198,10 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         return input;
       });
       await generarInstrumentosTodosPDF(inputs);
-      await bridge.emit("show-toast", { message: `${inputs.length} instrumentos generados`, type: "success" });
+      await bridge.emit("show-toast", { message: t('notas.inst.todosOk', { n: inputs.length }), type: "success" });
     } catch (e) {
       console.error('[Instrumentos] Error generación masiva:', e);
-      await bridge.emit("show-toast", { message: "Error generando instrumentos: " + e, type: "error" });
+      await bridge.emit("show-toast", { message: t('notas.inst.errorTodos', { msg: String(e) }), type: "error" });
     } finally { generatingPdf = false; }
   }
 
@@ -2389,7 +2389,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       redoStack = [];
     } catch (error) {
       console.error("Error loading data:", error);
-      if (currentLoadId === loadId) await bridge.emit("show-toast", { message: "Error al cargar datos: " + error, type: 'error' });
+      if (currentLoadId === loadId) await bridge.emit("show-toast", { message: t('notas.error.cargaDatos', { msg: String(error) }), type: 'error' });
     } finally { if (currentLoadId === loadId) loading = false; }
   }
 
@@ -3599,7 +3599,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     {#if !kpi && !repIsAndroidMobile}
       {#each configIndicadores.filter(i => i.activo) as ind}
         <div class="summary-card" style="border-left:3px solid var(--primary-color)">
-          <span class="summary-label">Ind. {ind.orden}</span>
+          <span class="summary-label">{t('notas.col.ind', { n: ind.orden })}</span>
           <span class="summary-value rep-desc" style="font-size:0.7rem;color:var(--text-secondary);font-weight:400;line-height:1.2;word-break:break-word;margin-top:2px">{ind.descripcion || t('rep.sinDescripcion')}</span>
         </div>
       {/each}
@@ -3948,7 +3948,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                         {@const isMissing = label === "-" || label === ""}
                         {@const noteColor = isMissing ? 'var(--text-muted)' : getNoteColor(repIsQualitative ? 0 : nota, label, getIndicatorMaxScore(ind.id))}
                         <span class="boleta-chip" title={ind.descripcion}>
-                          <em>Ind. {ind.orden}</em>
+                          <em>{t('notas.col.ind', { n: ind.orden })}</em>
                           {#if repIsQualitative}
                             <b style="color:{noteColor}">{isMissing ? '—' : label}</b>
                           {:else}
@@ -4004,7 +4004,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                       {#if !specialCorte}
                         {#each configIndicadores as ind}
                           <th title={ind.descripcion} style="padding:1rem;text-align:center;background-color:var(--border-light);border-bottom:2px solid var(--border);color:var(--text-secondary);font-size:0.85rem;cursor:help">
-                            Ind. {ind.orden}
+                            {t('notas.col.ind', { n: ind.orden })}
                             {#if ind.unidadNumero && ind.unidadNumero > 0}
                               <span style="display: inline-block; margin-left: 0.25rem; padding: 0.075rem 0.45rem; border-radius: 999px; background: color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 16%, transparent); border: 1px solid color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 40%, transparent); color: {colorUnidadNotas(ind.unidadNumero)}; font-size: 0.75rem; font-weight: 700; white-space: nowrap;">U{ind.unidadNumero}</span>
                             {/if}
@@ -4449,8 +4449,8 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                           role="button" tabindex="0"
                           onclick={(e) => abrirPopover('criterio', ind.id, crit.id, e)}
                           onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirPopover('criterio', ind.id, crit.id, e as unknown as MouseEvent); } }}
-                          style="cursor: pointer; text-align: left;">Criterio {crit.orden}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="11" height="11" aria-hidden="true" style="vertical-align:-1px;opacity:.7"><circle cx="12" cy="12" r="3.1"/><path d="M19.2 14.4a1.5 1.5 0 0 0 .3 1.7l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.5 1.5 0 0 0-2.6 1.1v.2a1.9 1.9 0 1 1-3.8 0v-.1a1.5 1.5 0 0 0-2.6-1.2l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.5 1.5 0 0 0-1.1-2.6h-.2a1.9 1.9 0 1 1 0-3.8h.1a1.5 1.5 0 0 0 1.2-2.6l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.5 1.5 0 0 0 2.6-1.1v-.2a1.9 1.9 0 1 1 3.8 0v.1a1.5 1.5 0 0 0 2.6 1.2l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.5 1.5 0 0 0 1.1 2.6h.2a1.9 1.9 0 1 1 0 3.8h-.1a1.5 1.5 0 0 0-1.4 1z"/></svg>{crit.descripcion ? ': ' + crit.descripcion : ''}</span>
-                        {#if !isQualitative}<span style="color: var(--success);">máx {crit.puntajeMaximo}</span>{/if}
+                          style="cursor: pointer; text-align: left;">{t('notas.col.criterio', { n: crit.orden })}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="11" height="11" aria-hidden="true" style="vertical-align:-1px;opacity:.7"><circle cx="12" cy="12" r="3.1"/><path d="M19.2 14.4a1.5 1.5 0 0 0 .3 1.7l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.5 1.5 0 0 0-2.6 1.1v.2a1.9 1.9 0 1 1-3.8 0v-.1a1.5 1.5 0 0 0-2.6-1.2l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.5 1.5 0 0 0-1.1-2.6h-.2a1.9 1.9 0 1 1 0-3.8h.1a1.5 1.5 0 0 0 1.2-2.6l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.5 1.5 0 0 0 2.6-1.1v-.2a1.9 1.9 0 1 1 3.8 0v.1a1.5 1.5 0 0 0 2.6 1.2l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.5 1.5 0 0 0 1.1 2.6h.2a1.9 1.9 0 1 1 0 3.8h-.1a1.5 1.5 0 0 0-1.4 1z"/></svg>{crit.descripcion ? ': ' + crit.descripcion : ''}</span>
+                        {#if !isQualitative}<span style="color: var(--success);">{t('notas.maxCriterio', { n: crit.puntajeMaximo })}</span>{/if}
                       </div>
                       <div style="display: flex; gap: 4px; flex-wrap: wrap;">
                         {#each allowedQualitativeGrades as grade}
@@ -4552,7 +4552,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
           <table class="notas-table" style="width: 100%; min-width: max-content; border-collapse: separate; border-spacing: 0; font-size: 0.7rem;">
             <thead style="position: sticky; top: 0; z-index: 100;">
               <tr style="background: var(--bg-secondary);">
-                <th style="padding: 0.3rem; text-align: center; font-weight: bold; color: var(--text-secondary); position: sticky; left: 0; z-index: 110; background: var(--bg-secondary); border-bottom: 2px solid var(--border); width: 35px;">Nº</th>
+                <th style="padding: 0.3rem; text-align: center; font-weight: bold; color: var(--text-secondary); position: sticky; left: 0; z-index: 110; background: var(--bg-secondary); border-bottom: 2px solid var(--border); width: 35px;">{t('notas.col.num')}</th>
                 <th style="padding: 0.3rem; text-align: left; font-weight: bold; color: var(--text-secondary); position: sticky; left: 35px; z-index: 110; background: var(--bg-secondary); border-bottom: 2px solid var(--border); min-width: 170px; width: 200px;">{t('notas.col.estudiante')}</th>
                 {#each indicadoresSeccion as ind}
                   <th colspan={ind.criterios.length + 1} style="padding: 0.2rem; text-align: center; font-weight: bold; border-bottom: 2px solid {ind.activo ? 'var(--border)' : 'color-mix(in srgb, var(--text-muted) 25%, transparent)'};">
@@ -4562,7 +4562,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                       onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirPopover('indicador', ind.id, 0, e as unknown as MouseEvent); } }}
                       title={ind.activo ? (ind.descripcion || t('notas.indicador', { n: ind.orden })) : `${ind.descripcion || t('notas.indicador', { n: ind.orden })} · ${t('notas.indicadorInactivo')}`}
                       style="background: {ind.activo ? 'rgba(var(--primary-rgb), 0.15)' : 'color-mix(in srgb, var(--text-muted) 8%, transparent)'}; padding: 0.2rem; border-radius:var(--radius-sm); border: 1px solid {ind.activo ? 'rgba(var(--primary-rgb), 0.4)' : 'color-mix(in srgb, var(--text-muted) 30%, transparent)'}; color: {ind.activo ? 'var(--text-secondary)' : 'var(--text-muted)'}; cursor: pointer; {ind.activo ? '' : 'border-style: dashed;'} transition: all 0.15s ease;">
-                      <div style="font-weight: bold; font-size: 0.7rem;">Ind. {ind.orden}{ind.activo ? '' : ' ·'} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="11" height="11" aria-hidden="true" style="vertical-align:-1px;opacity:.7"><circle cx="12" cy="12" r="3.1"/><path d="M19.2 14.4a1.5 1.5 0 0 0 .3 1.7l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.5 1.5 0 0 0-2.6 1.1v.2a1.9 1.9 0 1 1-3.8 0v-.1a1.5 1.5 0 0 0-2.6-1.2l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.5 1.5 0 0 0-1.1-2.6h-.2a1.9 1.9 0 1 1 0-3.8h.1a1.5 1.5 0 0 0 1.2-2.6l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.5 1.5 0 0 0 2.6-1.1v-.2a1.9 1.9 0 1 1 3.8 0v.1a1.5 1.5 0 0 0 2.6 1.2l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.5 1.5 0 0 0 1.1 2.6h.2a1.9 1.9 0 1 1 0 3.8h-.1a1.5 1.5 0 0 0-1.4 1z"/></svg></div>
+                      <div style="font-weight: bold; font-size: 0.7rem;">{t('notas.col.ind', { n: ind.orden })}{ind.activo ? '' : ' ·'} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="11" height="11" aria-hidden="true" style="vertical-align:-1px;opacity:.7"><circle cx="12" cy="12" r="3.1"/><path d="M19.2 14.4a1.5 1.5 0 0 0 .3 1.7l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.5 1.5 0 0 0-2.6 1.1v.2a1.9 1.9 0 1 1-3.8 0v-.1a1.5 1.5 0 0 0-2.6-1.2l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.5 1.5 0 0 0-1.1-2.6h-.2a1.9 1.9 0 1 1 0-3.8h.1a1.5 1.5 0 0 0 1.2-2.6l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.5 1.5 0 0 0 2.6-1.1v-.2a1.9 1.9 0 1 1 3.8 0v.1a1.5 1.5 0 0 0 2.6 1.2l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.5 1.5 0 0 0 1.1 2.6h.2a1.9 1.9 0 1 1 0 3.8h-.1a1.5 1.5 0 0 0-1.4 1z"/></svg></div>
                       {#if ind.unidadNumero && ind.unidadNumero > 0}
                         <div style="margin-top: 0.15rem;">
                           <span style="display: inline-flex; align-items: center; padding: 0.075rem 0.45rem; border-radius: 999px; background: color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 16%, transparent); border: 1px solid color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 40%, transparent); color: {colorUnidadNotas(ind.unidadNumero)}; font-size: 0.75rem; font-weight: 700; white-space: nowrap;">U{ind.unidadNumero}</span>
@@ -5425,7 +5425,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 {/if}
 
 {#if mostrarReporteHtml && reporteHtml}
-  <PrintPreviewModal html={reporteHtml} title="Vista previa - Reporte de Notas" onClose={() => { reporteHtml = null; mostrarReporteHtml = false; }} />
+  <PrintPreviewModal html={reporteHtml} title={t('notas.vpre.titulo')} onClose={() => { reporteHtml = null; mostrarReporteHtml = false; }} />
 {/if}
 
 <style>

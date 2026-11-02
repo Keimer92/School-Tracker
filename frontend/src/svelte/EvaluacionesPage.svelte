@@ -504,7 +504,7 @@ import FilterSelect from "./FilterSelect.svelte";
 
   async function handleUpdateCurriculum() {
     if (await handleSaveConfig(true)) {
-      await bridge.emit("show-toast", { message: "Curriculum updates saved", type: "success" });
+      await bridge.emit("show-toast", { message: t('ev.curriculumGuardado'), type: "success" });
     }
   }
 </script>
@@ -593,7 +593,7 @@ import FilterSelect from "./FilterSelect.svelte";
             class:ev-save-btn-mini={isMobile}
             onclick={handleUpdateCurriculum}
             disabled={!hayCambios || loading || guardando || asignaturas.length === 0}
-            title="Update curriculum">
+            title={t('ev.btn.actualizarCurriculum')}>
             {#if loading}
               <span class="ev-btn-ico" aria-hidden="true">{@html ICONO.reloj}</span>
               {#if !isMobile}<span>...</span>{/if}
@@ -669,7 +669,7 @@ import FilterSelect from "./FilterSelect.svelte";
                   unitsOpen = next;
                 }}>
                   <div class="unit-header-left">
-                    <span class="unit-badge" style="background: color-mix(in srgb, {colorUnidad(unitId)} 16%, transparent); border: 1px solid color-mix(in srgb, {colorUnidad(unitId)} 40%, transparent); color: {colorUnidad(unitId)};">Unidad {unitId}</span>
+                    <span class="unit-badge" style="background: color-mix(in srgb, {colorUnidad(unitId)} 16%, transparent); border: 1px solid color-mix(in srgb, {colorUnidad(unitId)} 40%, transparent); color: {colorUnidad(unitId)};">{t('ev.unidadN', { n: unitId })}</span>
                     <span class="unit-name">{nombreUnidadCurricular(unitId, inds)}</span>
                   </div>
                   <span class="accordion-chevron" class:open={isOpen} aria-hidden="true">{@html ICONO.chevron}</span>
@@ -707,12 +707,12 @@ import FilterSelect from "./FilterSelect.svelte";
                             </div>
                             {#each ind.criterios as crit (crit.id)}
                               <div class="criterio-row">
-                                <span class="criterio-label">Crit. {crit.orden}</span>
+                                <span class="criterio-label">{t('ev.critN', { n: crit.orden })}</span>
                                 <input type="text" value={crit.descripcion} oninput={(e) => handleUpdateCriterio(ind.id, crit.id, "descripcion", (e.target as HTMLInputElement).value)} placeholder={t('ev.ph.descripcion')} class="criterio-input" />
                                 {#if !isQualitative}
                                   <div class="criterio-score">
                                     <input type="number" value={crit.puntajeMaximo} oninput={(e) => handleUpdateCriterio(ind.id, crit.id, "puntajeMaximo", Number((e.target as HTMLInputElement).value))} class="criterio-puntaje" />
-                                    <span class="criterio-pts">pts</span>
+                                    <span class="criterio-pts">{t('ev.pts')}</span>
                                   </div>
                                 {/if}
                               </div>
@@ -740,7 +740,7 @@ import FilterSelect from "./FilterSelect.svelte";
                     unitsOpen = next;
                   }}>
                     <div class="unit-header-left">
-                      <span class="unit-badge" style="background: color-mix(in srgb, {colorUnidad(unitId)} 16%, transparent); border: 1px solid color-mix(in srgb, {colorUnidad(unitId)} 40%, transparent); color: {colorUnidad(unitId)};">Unidad {unitId}</span>
+                      <span class="unit-badge" style="background: color-mix(in srgb, {colorUnidad(unitId)} 16%, transparent); border: 1px solid color-mix(in srgb, {colorUnidad(unitId)} 40%, transparent); color: {colorUnidad(unitId)};">{t('ev.unidadN', { n: unitId })}</span>
                       <span class="unit-name">{nombreUnidadCurricular(unitId, inds)}</span>
                     </div>
                     <span class="accordion-chevron" class:open={isOpen} aria-hidden="true">{@html ICONO.chevron}</span>
@@ -785,14 +785,14 @@ import FilterSelect from "./FilterSelect.svelte";
                 <div class="split-detail-criterios">
                   {#each selected.criterios as crit (crit.id)}
                     <div class="criterio-row">
-                      <span class="criterio-label">Crit. {crit.orden}</span>
+                      <span class="criterio-label">{t('ev.critN', { n: crit.orden })}</span>
                       <input type="text" value={crit.descripcion} oninput={(e) => handleUpdateCriterio(selected.id, crit.id, "descripcion", (e.target as HTMLInputElement).value)} placeholder={t('ev.ph.descripcion')} class="criterio-input" />
                       <!-- Ver nota en la vista accordion: en cualitativo no se
                            muestra el puntaje. -->
                       {#if !isQualitative}
                         <div class="criterio-score">
                           <input type="number" value={crit.puntajeMaximo} oninput={(e) => handleUpdateCriterio(selected.id, crit.id, "puntajeMaximo", Number((e.target as HTMLInputElement).value))} class="criterio-puntaje" />
-                          <span class="criterio-pts">pts</span>
+                          <span class="criterio-pts">{t('ev.pts')}</span>
                         </div>
                       {/if}
                     </div>

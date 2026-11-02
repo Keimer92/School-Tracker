@@ -661,8 +661,8 @@ $effect(() => {
   /** Texto del contador de un día, según el modo. */
   function resumenCelda(fecha: string): string {
     const n = celdasObjetivo(fecha);
-    if (popSel?.modo === 'limpiar') return n === 0 ? 'vacío' : `${n} marcadas`;
-    return n === 0 ? 'completo' : `${n} vacías`;
+    if (popSel?.modo === 'limpiar') return n === 0 ? t('notas.elegir.vacio') : t('asis.limpiar.marcadas', { n });
+    return n === 0 ? t('asis.celda.completo') : t('asis.celda.vacias', { n });
   }
 
   /** ¿Ese día tiene algo que hacer en el modo abierto? */
@@ -724,7 +724,7 @@ $effect(() => {
       }
     }
     if (registros.length === 0) {
-      await bridge.emit("show-toast", { message: "No hay asistencias vacías en esas fechas", type: 'warning' });
+      await bridge.emit("show-toast", { message: t('asis.masivo.sinVacias'), type: 'warning' });
       return;
     }
     const rango = fechas.length === 1
@@ -1429,7 +1429,7 @@ $effect(() => {
       bridge.emit("show-toast", { message: t('asis.sinClases.exito', { nivel: nivelColegio ? t('asis.sinClases.nivelColegio') : t('asis.sinClases.nivelSeccion'), n: objetivos.length, motivo }), type: "success" });
     } catch (e) {
       console.error('Error marcando días sin clases:', e);
-      await bridge.emit("show-toast", { message: "Error al marcar días sin clases: " + e, type: "error" });
+      await bridge.emit("show-toast", { message: t('asis.error.marcarDiasSinClases', { msg: String(e) }), type: "error" });
     } finally { sinClasesGuardando = false; }
   }
 
@@ -1702,7 +1702,7 @@ $effect(() => {
       anos = anosData; colegios = colegiosData; selectedAno = activeAno; selectedColegio = colegioToSelect;
     } catch (error) {
       console.error("Error fetching catalogs:", error);
-      await bridge.emit("show-toast", { message: "Error al cargar catálogos: " + error, type: "error" });
+      await bridge.emit("show-toast", { message: t('asis.error.catalogos', { msg: String(error) }), type: "error" });
     }
   }
 
@@ -1714,7 +1714,7 @@ $effect(() => {
       else selectedGrado = 0;
     } catch (error) {
       console.error("Error fetching grados:", error);
-      await bridge.emit("show-toast", { message: "Error al cargar grados: " + error, type: "error" });
+      await bridge.emit("show-toast", { message: t('asis.error.grados', { msg: String(error) }), type: "error" });
     }
   }
 
@@ -1722,7 +1722,7 @@ $effect(() => {
     try { colegioConfig = await bridge.invoke("get_colegio_dias_asistencia", { colegioId: selectedColegio }); }
     catch (error) {
       console.error("Error fetching colegio config:", error);
-      await bridge.emit("show-toast", { message: "Error al cargar configuración del colegio: " + error, type: "error" });
+      await bridge.emit("show-toast", { message: t('asis.error.configColegio', { msg: String(error) }), type: "error" });
     }
   }
 
@@ -1734,7 +1734,7 @@ $effect(() => {
       else selectedSeccion = 0;
     } catch (error) {
       console.error("Error fetching secciones:", error);
-      await bridge.emit("show-toast", { message: "Error al cargar secciones: " + error, type: "error" });
+      await bridge.emit("show-toast", { message: t('asis.error.secciones', { msg: String(error) }), type: "error" });
     }
   }
 
@@ -1758,7 +1758,7 @@ $effect(() => {
       fetchMonthlyPct();
     } catch (error) {
       console.error("Error fetching students:", error);
-      await bridge.emit("show-toast", { message: "Error al cargar estudiantes: " + error, type: "error" });
+      await bridge.emit("show-toast", { message: t('asis.error.estudiantes', { msg: String(error) }), type: "error" });
     } finally { loading = false; }
   }
 
@@ -1819,7 +1819,7 @@ $effect(() => {
       originalMulti = snapM;
     } catch (error) {
       console.error("Error fetching multi students:", error);
-      await bridge.emit("show-toast", { message: "Error al cargar estudiantes: " + error, type: "error" });
+      await bridge.emit("show-toast", { message: t('asis.error.estudiantes', { msg: String(error) }), type: "error" });
     } finally { loading = false; }
   }
 
@@ -1840,16 +1840,16 @@ $effect(() => {
             draft = {}; syncDraftToStorage(); saving = false;
             capturarOriginalDiario();
             if (pendingRefreshOnSave) { pendingRefreshOnSave = false; refreshingSilent = true; if (selectedColegio && selectedAno) fetchGrados(); }
-            await bridge.emit("show-toast", { message: "Asistencia limpiada correctamente", type: "success" });
+            await bridge.emit("show-toast", { message: t('asis.toast.limpiadaOk'), type: "success" });
             onDataChange('asistencia', { immediate: true });
             skipNextRefresh = true;
             await bridge.emit("asistencia-updated");
           } catch (error) {
             console.error("Error al limpiar asistencia:", error);
-            await bridge.emit("show-toast", { message: "Error al limpiar asistencia: " + error, type: "error" });
+            await bridge.emit("show-toast", { message: t('asis.error.limpiarAsistencia', { msg: String(error) }), type: "error" });
             saving = false;
           }
-        } else { saving = false; await bridge.emit("show-toast", { message: "No hay asistencias marcadas para guardar.", type: "warning" }); }
+        } else { saving = false; await bridge.emit("show-toast", { message: t('asis.toast.nadaQueGuardar'), type: "warning" }); }
         return;
       }
       // Limpiezas parciales: borrar las celdas vaciadas antes de guardar el resto
@@ -1860,13 +1860,13 @@ $effect(() => {
       draft = {}; syncDraftToStorage(); saving = false;
       capturarOriginalDiario();
       if (pendingRefreshOnSave) { pendingRefreshOnSave = false; refreshingSilent = true; if (selectedColegio && selectedAno) fetchGrados(); }
-      await bridge.emit("show-toast", { message: "Asistencia guardada localmente", type: "success" });
+      await bridge.emit("show-toast", { message: t('asis.toast.guardadaOk'), type: "success" });
       onDataChange('asistencia', { immediate: true });
       skipNextRefresh = true;
       await bridge.emit("asistencia-updated");
     } catch (error) {
       console.error("Error saving attendance:", error);
-      await bridge.emit("show-toast", { message: "Error al guardar asistencia: " + error, type: "error" });
+      await bridge.emit("show-toast", { message: t('asis.error.guardarAsistencia', { msg: String(error) }), type: "error" });
       saving = false;
     }
   }
@@ -1900,13 +1900,13 @@ $effect(() => {
           draftMulti = {}; syncDraftMultiToStorage(); saving = false;
           capturarOriginalMulti();
           if (pendingRefreshOnSave) { pendingRefreshOnSave = false; refreshingSilent = true; if (selectedColegio && selectedAno) fetchGrados(); }
-          await bridge.emit("show-toast", { message: "Asistencia limpiada correctamente", type: "success" });
+            await bridge.emit("show-toast", { message: t('asis.toast.limpiadaOk'), type: "success" });
           onDataChange('asistencia', { immediate: true });
           skipNextRefresh = true;
           await bridge.emit("asistencia-updated");
         } else {
           saving = false;
-          await bridge.emit("show-toast", { message: "No hay asistencias marcadas para guardar.", type: "warning" });
+          await bridge.emit("show-toast", { message: t('asis.toast.nadaQueGuardar'), type: "warning" });
         }
         return;
       }
@@ -1914,13 +1914,13 @@ $effect(() => {
       draftMulti = {}; syncDraftMultiToStorage(); saving = false;
       capturarOriginalMulti();
       if (pendingRefreshOnSave) { pendingRefreshOnSave = false; refreshingSilent = true; if (selectedColegio && selectedAno) fetchGrados(); }
-      await bridge.emit("show-toast", { message: "Asistencia guardada localmente", type: "success" });
+      await bridge.emit("show-toast", { message: t('asis.toast.guardadaOk'), type: "success" });
       onDataChange('asistencia', { immediate: true });
       skipNextRefresh = true;
       await bridge.emit("asistencia-updated");
     } catch (error) {
       console.error("Error saving multi attendance:", error);
-      await bridge.emit("show-toast", { message: "Error al guardar asistencia: " + error, type: "error" });
+      await bridge.emit("show-toast", { message: t('asis.error.guardarAsistencia', { msg: String(error) }), type: "error" });
       saving = false;
     }
   }
@@ -1970,10 +1970,14 @@ $effect(() => {
   async function marcarTodos(estado: string) {
     const n = periodoEfectivo === "diario" ? getActiveStudentCount() : estudiantesMulti.length * fechasPeriodo.length;
     if (n === 0) return;
-    const etiqueta = estado === 'P' ? 'Presente' : estado === 'A' ? 'Ausente' : 'Justificado';
-    const ok = await bridge.dialog.ask(`¿Marcar a TODOS como "${etiqueta}" (${estado}) para el período actual?\n\nSe aplicará a ${periodoEfectivo === "diario" ? `${getActiveStudentCount()} estudiante(s)` : `${estudiantesMulti.length} estudiante(s) × ${fechasPeriodo.length} día(s)`}.`, {
-      title: `Marcar todos: ${etiqueta}`, kind: 'info', okLabel: `Sí, marcar todo`, cancelLabel: 'Cancelar',
-    });
+    const etiqueta = estado === 'P' ? t('asis.estado.presente') : estado === 'A' ? t('asis.estado.ausente') : t('asis.estado.justificado');
+    const alcance = periodoEfectivo === "diario"
+      ? t('asis.rellenar.estudiantes', { n: getActiveStudentCount() })
+      : t('asis.todos.estudiantesxDias', { nEst: estudiantesMulti.length, nDias: fechasPeriodo.length });
+    const ok = await bridge.dialog.ask(
+      t('asis.todos.pregunta', { etiqueta, estado }) + '\n\n' + t('asis.todos.aplicara', { alcance }),
+      { title: t('asis.todos.titulo', { estado: etiqueta }), kind: 'info', okLabel: t('asis.todos.ok'), cancelLabel: t('comun.cancelar') },
+    );
     if (!ok) return;
     if (periodoEfectivo === "diario") {
       estudiantes.forEach(est => { draft[est.id] = { ...draft[est.id], estado }; });
@@ -3422,7 +3426,7 @@ $effect(() => {
                     <span>{t('asis.estado.justificado')}</span>
                   </label>
                 </div>
-                <input type="text" placeholder="Observación..." value={est.observacion || ''} oninput={(e) => handleObservacionChange(est.id, (e.target as HTMLInputElement).value)}
+                <input type="text" placeholder={t('asis.obs.phLargo')} value={est.observacion || ''} oninput={(e) => handleObservacionChange(est.id, (e.target as HTMLInputElement).value)}
                   style="width:100%;padding:0.35rem 0.6rem;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--input-bg);color:var(--text-primary);font-size:0.78rem;outline:none;box-sizing:border-box" />
               </div>
             {/each}
@@ -3454,7 +3458,7 @@ $effect(() => {
                     </div>
                   </td>
                   <td style="text-align:left;padding:0.1rem">
-                    <input type="text" placeholder="Obs..." class="obs-inline"
+                    <input type="text" placeholder={t('asis.obs.phCorto')} class="obs-inline"
                       value={est.observacion || ''} oninput={(e) => handleObservacionChange(est.id, (e.target as HTMLInputElement).value)} />
                   </td>
                   <td style="text-align:center;padding:0.1rem">
@@ -3583,7 +3587,7 @@ $effect(() => {
                         <div class="semanal-status" style="font-size:0.6rem;padding:0.15rem 0.3rem;{enInforme ? 'cursor:default' : ''}" class:estado-p={effectiveEstado === 'P'} class:estado-a={effectiveEstado === 'A'} class:estado-j={effectiveEstado === 'J'}
                           onclick={enInforme ? undefined : () => handleTapEstadoCiclo(est.id, fecha)}
                           oncontextmenu={(e) => e.preventDefault()}
-                          title={enInforme ? etiquetaEstado(effectiveEstado) : 'Tocar para cambiar: P → A → J → vacío'}>
+                          title={enInforme ? etiquetaEstado(effectiveEstado) : t('asis.pop.tapHint')}>
                           {effectiveEstado === 'P' ? 'Pres' : effectiveEstado === 'A' ? 'Aus' : effectiveEstado === 'J' ? 'Just' : '—'}
                         </div>
                         {#if enInforme}
@@ -3638,7 +3642,7 @@ $effect(() => {
                             onclick={enInforme ? undefined : () => handleTapEstadoCiclo(est.id, fecha)}
                             oncontextmenu={(e) => e.preventDefault()}
                             style={enInforme ? 'cursor:default' : ''}
-                            title={enInforme ? etiquetaEstado(effectiveEstado) : 'Tocar para cambiar: P → A → J → vacío'}>
+                            title={enInforme ? etiquetaEstado(effectiveEstado) : t('asis.pop.tapHint')}>
                             {new Date(fecha + "T12:00:00").getDate()}
                           </div>
                         {/if}
@@ -3657,7 +3661,7 @@ $effect(() => {
               {#each fechasVisibles as fv (fv.fecha)}
                 <th class:dsc-th={fv.sinClases} class:fch-th={!enInforme}
                   style="min-width:105px;text-align:center;position:sticky;top:0;background:var(--bg-secondary);z-index:10;font-size:0.7rem;font-weight:600;padding:0.3rem 0.15rem"
-                  title={enInforme ? (fv.sinClases ? motivoSinClasesEn(fv.fecha) : '') : (fv.sinClases ? `${motivoSinClasesEn(fv.fecha)} — Click para reactivar clases` : 'Click para marcar este día sin clases')}
+                  title={enInforme ? (fv.sinClases ? motivoSinClasesEn(fv.fecha) : '') : (fv.sinClases ? `${motivoSinClasesEn(fv.fecha)} ${t('asis.sinClases.clickReactivar')}` : t('asis.sinClases.clickMarcar'))}
                   onclick={enInforme ? undefined : () => clickHeaderFecha(fv.fecha)}>
                   {@html (fv.sinClases ? ICONO.sinClases : '')}{fmtFecha(fv.fecha, { weekday: 'short', day: 'numeric' }).replace('.','').replace(',','')}
                 </th>
@@ -3698,10 +3702,10 @@ $effect(() => {
                               onmousedown={(e) => handleMouseEstadoClick(e, est.id, fv.fecha, e.button)}
                               onauxclick={(e) => e.preventDefault()}
                               oncontextmenu={(e) => e.preventDefault()}
-                              title="D-izq: P | D-der: A | D-centro: J (tocar de nuevo para limpiar)">
+                              title={t('asis.pop.mouseHint')}>
                               {etiquetaEstado(effectiveEstado)}
                             </div>
-                            <input type="text" placeholder="Obs..." class="semanal-obs"
+                            <input type="text" placeholder={t('asis.obs.phCorto')} class="semanal-obs"
                               value={getObsMulti(est.id, fv.fecha)}
                               oninput={(e) => handleObservacionChangeMulti(est.id, fv.fecha, (e.target as HTMLInputElement).value)} />
                           </div>
@@ -3709,10 +3713,10 @@ $effect(() => {
                         <div class="semanal-status" class:estado-p={effectiveEstado === 'P'} class:estado-a={effectiveEstado === 'A'} class:estado-j={effectiveEstado === 'J'}
                           onmousedown={(e) => handleMouseEstadoClick(e, est.id, fv.fecha, e.button)}
                           oncontextmenu={(e) => e.preventDefault()}
-                          title="D-izq: P | D-der: A | D-centro: J (tocar de nuevo para limpiar)">
+                          title={t('asis.pop.mouseHint')}>
                           {etiquetaEstado(effectiveEstado)}
                         </div>
-                          <input type="text" placeholder="Obs..." class="semanal-obs"
+                          <input type="text" placeholder={t('asis.obs.phCorto')} class="semanal-obs"
                             value={getObsMulti(est.id, fv.fecha)}
                             oninput={(e) => handleObservacionChangeMulti(est.id, fv.fecha, (e.target as HTMLInputElement).value)} />
                         {/if}
@@ -3739,7 +3743,7 @@ $effect(() => {
                 {#each semanasMes as s (s.numero)}
                   <th colspan={s.fechas.length} class:sep-semana={esPrimeraColumnaDeSemana(s.fechas[0])}
                     class:semana-hl={semanaHover !== null && semanaHover === s.numero}
-                    title={`Semana ${s.numero} · ${rangoSemana(s)}${semanaSinClasesTotal(s) ? ' · ' + t('asis.sinClases.chip') : ''}`}>
+                    title={`${t('asis.sinClases.semanaN', { n: s.numero })} · ${rangoSemana(s)}${semanaSinClasesTotal(s) ? ' · ' + t('asis.sinClases.chip') : ''}`}>
                     <div class="semana-badge">S{s.numero}</div>
                     <div class="semana-rango">{rangoSemana(s)}</div>
                   </th>
@@ -3755,8 +3759,8 @@ $effect(() => {
                     class:semana-hl-ini={semanaHoverRango?.ini === fv.fecha}
                     class:semana-hl-fin={semanaHoverRango?.fin === fv.fecha}
                     title={enInforme
-                      ? `${fv.sinClases ? motivoSinClasesEn(fv.fecha) : ''}${numeroSemanaDe(fv.fecha) ? `${fv.sinClases ? ' · ' : ''}Semana ${numeroSemanaDe(fv.fecha)}` : ''}`
-                      : `${fv.sinClases ? motivoSinClasesEn(fv.fecha) + ' — Click para reactivar clases' : 'Click para marcar este día sin clases'}${numeroSemanaDe(fv.fecha) ? ` · Semana ${numeroSemanaDe(fv.fecha)}` : ''}`}
+                      ? `${fv.sinClases ? motivoSinClasesEn(fv.fecha) : ''}${numeroSemanaDe(fv.fecha) ? `${fv.sinClases ? ' · ' : ''}${t('asis.sinClases.semanaN', { n: numeroSemanaDe(fv.fecha) })}` : ''}`
+                      : `${fv.sinClases ? motivoSinClasesEn(fv.fecha) + ' ' + t('asis.sinClases.clickReactivar') : t('asis.sinClases.clickMarcar')}${numeroSemanaDe(fv.fecha) ? ` · ${t('asis.sinClases.semanaN', { n: numeroSemanaDe(fv.fecha) })}` : ''}`}
                     onclick={enInforme ? undefined : () => clickHeaderFecha(fv.fecha)}>
                     <div style="font-size:0.6rem;opacity:0.7">{@html (fv.sinClases ? ICONO.sinClases : '')}{fmtFecha(fv.fecha, { weekday: 'short' })}</div>
                     {fv.fecha.split('-').slice(1).reverse().join('/')}
@@ -3805,7 +3809,7 @@ $effect(() => {
                               onmousedown={(e) => handleMouseEstadoClick(e, est.id, fv.fecha, e.button)}
                               onauxclick={(e) => e.preventDefault()}
                               oncontextmenu={(e) => e.preventDefault()}
-                              title="D-izq: P | D-der: A | D-centro: J (tocar de nuevo para limpiar)">
+                              title={t('asis.pop.mouseHint')}>
                               {effectiveEstado ?? '-'}
                             </div>
                           </div>
@@ -3813,7 +3817,7 @@ $effect(() => {
                           <div class="ciclo-cell" class:estado-p={effectiveEstado === 'P'} class:estado-a={effectiveEstado === 'A'} class:estado-j={effectiveEstado === 'J'}
                             onmousedown={(e) => handleMouseEstadoClick(e, est.id, fv.fecha, e.button)}
                             oncontextmenu={(e) => e.preventDefault()}
-                            title="D-izq: P | D-der: A | D-centro: J (tocar de nuevo para limpiar)">
+                            title={t('asis.pop.mouseHint')}>
                             {effectiveEstado ?? '-'}
                           </div>
                         {/if}
@@ -3838,7 +3842,7 @@ $effect(() => {
       bind:this={popSelPanelEl}
       use:portalToBody
       role="menu"
-      aria-label="Marcar asistencias masivamente"
+      aria-label={t('asis.pop.ariaMasivos')}
       class="scrollbar-compact-y"
       style="position:fixed; z-index:99995; left:{popSel.x}px; top:{popSel.y}px; bottom:{popSel.abajo}; width:{ANCHO_POP_MASIVOS}px; max-height:min(420px, calc(100dvh - 32px)); overflow-y:auto; background:var(--bg-elevated); backdrop-filter:blur(24px); -webkit-backdrop-filter:blur(24px); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow-lg); padding:0.4rem; box-sizing:border-box; display:flex; flex-direction:column; gap:3px;"
     >
@@ -3847,45 +3851,45 @@ $effect(() => {
              así que va el marcado directo de todo el día (el que usa `marcarTodos`
              y deja el cambio en el borrador, para revisarlo antes de Guardar). -->
         {#each ESTADOS_PAJ as e (e.id)}
-          {@const sub = e.id === 'P' ? 'Marcar presentes' : e.id === 'A' ? 'Marcar ausentes' : 'Marcar justificados'}
+          {@const sub = e.id === 'P' ? t('asis.masivo.presentes') : e.id === 'A' ? t('asis.masivo.ausentes') : t('asis.masivo.justificados')}
           <button
             role="menuitem"
             disabled={getActiveStudentCount() === 0 || masivosGuardando}
             onclick={() => { const est = e.id; cerrarPopSel(); marcarTodos(est); }}
-            title={`${sub} · el día completo`}
+            title={t('asis.pop.diaCompleto', { sub })}
             style="width:100%; display:flex; align-items:center; gap:0.55rem; padding:0.5rem 0.55rem; border-radius:var(--radius-sm); border:1px solid {e.borde}; background:{e.suave}; color:{e.color}; cursor:pointer; text-align:left; transition:all .14s ease; opacity:{getActiveStudentCount() === 0 ? 0.45 : 1};"
             onmouseenter={(ev) => { ev.currentTarget.style.background = e.suaveHover; }}
             onmouseleave={(ev) => { ev.currentTarget.style.background = e.suave; }}
           >
             <span style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:var(--radius-sm);background:var(--bg-tertiary);flex-shrink:0">{@html e.icono}</span>
             <span style="flex:1; min-width:0;">
-              <span style="display:block; font-weight:700; font-size:0.76rem;">Marcar {e.label}</span>
-              <span style="display:block; font-size:0.62rem; color:var(--text-secondary);">{sub} · el día completo</span>
+              <span style="display:block; font-weight:700; font-size:0.76rem;">{t('asis.pop.marcarEstado', { label: e.label })}</span>
+              <span style="display:block; font-size:0.62rem; color:var(--text-secondary);">{t('asis.pop.diaCompleto', { sub })}</span>
             </span>
           </button>
         {/each}
       {:else if popSel.paso === 'estado'}
         {#each ESTADOS_PAJ as e (e.id)}
-          {@const sub = e.id === 'P' ? 'Marcar presentes' : e.id === 'A' ? 'Marcar ausentes' : 'Marcar justificados'}
+          {@const sub = e.id === 'P' ? t('asis.masivo.presentes') : e.id === 'A' ? t('asis.masivo.ausentes') : t('asis.masivo.justificados')}
           <button
             role="menuitem"
             disabled={!hayPendientes || masivosGuardando}
             onclick={() => pasoFechas(e.id)}
-            title={`${sub} · después elegís los días`}
+            title={t('asis.pop.elegisDias', { sub })}
             style="width:100%; display:flex; align-items:center; gap:0.55rem; padding:0.5rem 0.55rem; border-radius:var(--radius-sm); border:1px solid {e.borde}; background:{e.suave}; color:{e.color}; cursor:pointer; text-align:left; transition:all .14s ease; opacity:{!hayPendientes ? 0.45 : 1};"
             onmouseenter={(ev) => { ev.currentTarget.style.background = e.suaveHover; }}
             onmouseleave={(ev) => { ev.currentTarget.style.background = e.suave; }}
           >
             <span style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:var(--radius-sm);background:var(--bg-tertiary);flex-shrink:0">{@html e.icono}</span>
             <span style="flex:1; min-width:0;">
-              <span style="display:block; font-weight:700; font-size:0.76rem;">Marcar {e.label}</span>
-              <span style="display:block; font-size:0.62rem; color:var(--text-secondary);">{sub} · elegí los días</span>
+              <span style="display:block; font-weight:700; font-size:0.76rem;">{t('asis.pop.marcarEstado', { label: e.label })}</span>
+              <span style="display:block; font-size:0.62rem; color:var(--text-secondary);">{t('asis.pop.elegiDias', { sub })}</span>
             </span>
           </button>
         {/each}
         {#if !hayPendientes}
           <div style="padding:0.5rem 0.4rem 0.2rem; font-size:0.66rem; color:var(--text-secondary); text-align:center; line-height:1.35;">
-            Ya están marcadas todas las asistencias del período.
+            {t('asis.pop.todoMarcado')}
           </div>
         {/if}
       {:else}
@@ -3903,24 +3907,24 @@ $effect(() => {
              solo muestra qué se está limpiando. -->
         <div style="display:flex; align-items:center; gap:0.4rem; padding:0.25rem 0.3rem 0.45rem; border-bottom:1px solid var(--border); margin-bottom:0.25rem;">
           {#if !esLimpiar}
-            <button type="button" onclick={volverAEstado} title="Elegir otro estado"
+            <button type="button" onclick={volverAEstado} title={t('asis.pop.elegirOtroEstado')}
               style="flex-shrink:0; display:flex; align-items:center; gap:0.3rem; padding:0.25rem 0.4rem; border-radius:var(--radius-sm); border:1px solid {acento.borde}; background:{acento.suave}; color:{acento.color}; font-size:0.68rem; font-weight:700; cursor:pointer; font-family:inherit;">
               ‹ {@html acento.icono}
             </button>
           {:else}
             <span style="flex-shrink:0; display:flex; align-items:center; padding:0.25rem 0.4rem; border-radius:var(--radius-sm); border:1px solid {acento.borde}; background:{acento.suave}; color:{acento.color}; font-size:0.68rem; font-weight:700;">{@html ICONO.limpiar}</span>
           {/if}
-          <span style="flex:1; min-width:0; font-size:0.68rem; color:var(--text-secondary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{esLimpiar ? '¿Qué días limpiar?' : '¿Qué días marcar?'}</span>
-          <button type="button" onclick={elegirTodasLasFechas} title="Seleccionar todos los días con pendientes"
+          <span style="flex:1; min-width:0; font-size:0.68rem; color:var(--text-secondary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{esLimpiar ? t('asis.limpiar.titulo') : t('asis.masivo.titulo')}</span>
+          <button type="button" onclick={elegirTodasLasFechas} title={t('asis.pop.selPendientes')}
             style="flex-shrink:0; padding:0.2rem 0.35rem; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--bg-tertiary); color:var(--text-secondary); font-size:0.62rem; font-weight:600; cursor:pointer; font-family:inherit;">{t('asis.filtros.todas')}</button>
-          <button type="button" onclick={elegirNinguna} title="Quitar la selección"
+          <button type="button" onclick={elegirNinguna} title={t('est.sub.quitarSel')}
             style="flex-shrink:0; padding:0.2rem 0.35rem; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--bg-tertiary); color:var(--text-secondary); font-size:0.62rem; font-weight:600; cursor:pointer; font-family:inherit;">{t('asis.filtros.ninguna')}</button>
         </div>
 
         <!-- Días, agrupados por semana como las columnas de la tabla -->
         {#each gruposSemanaSel as g (g.numero)}
           {#if gruposSemanaSel.length > 1}
-            <div style="padding:0.4rem 0.5rem 0.15rem; font-size:0.58rem; font-weight:700; letter-spacing:0.5px; text-transform:uppercase; color:var(--text-muted);">Semana {g.numero}</div>
+            <div style="padding:0.4rem 0.5rem 0.15rem; font-size:0.58rem; font-weight:700; letter-spacing:0.5px; text-transform:uppercase; color:var(--text-muted);">{t('asis.sinClases.semanaN', { n: g.numero })}</div>
           {/if}
           {#each g.fechas as f (f)}
             {@const n = celdasObjetivo(f)}
@@ -3931,7 +3935,7 @@ $effect(() => {
               aria-checked={sel}
               disabled={!accionable || masivosGuardando}
               onclick={() => alternarFecha(f)}
-              title={!accionable ? `Nada que ${esLimpiar ? 'limpiar' : 'marcar'} este día` : `${esLimpiar ? 'Vaciar' : 'Marcar'} ${n} asistencia(s) el ${fmtDM(f)}`}
+              title={!accionable ? (esLimpiar ? t('asis.pop.nadaQueLimpiar') : t('asis.pop.nadaQueMarcar')) : (esLimpiar ? t('asis.pop.vaciarN', { n, fecha: fmtDM(f) }) : t('asis.pop.marcarN', { n, fecha: fmtDM(f) }))}
               style="width:100%; display:flex; align-items:center; justify-content:space-between; gap:0.5rem; padding:0.4rem 0.5rem; border-radius:var(--radius-sm); border:1px solid {sel ? acento.borde : 'transparent'}; background:{sel ? acento.suave : 'transparent'}; color:{!accionable ? 'var(--text-muted)' : sel ? acento.color : 'var(--text-secondary)'}; font-size:0.74rem; font-weight:{sel ? 700 : 500}; cursor:{!accionable ? 'not-allowed' : 'pointer'}; text-align:left; transition:all .14s ease; opacity:{!accionable ? 0.5 : 1};"
               onmouseenter={(ev) => { if (accionable && !sel) ev.currentTarget.style.background = 'var(--bg-hover)'; }}
               onmouseleave={(ev) => { if (accionable && !sel) ev.currentTarget.style.background = 'transparent'; }}
@@ -3948,18 +3952,18 @@ $effect(() => {
         <div style="display:flex; align-items:center; gap:0.45rem; padding:0.5rem 0.35rem 0.15rem; margin-top:0.25rem; border-top:1px solid var(--border);">
           <span style="flex:1; min-width:0; font-size:0.66rem; color:var(--text-secondary); line-height:1.3;">
             {#if totalAMarcar === 0}
-              Elegí al menos un día
+              {t('asis.pop.elegiUnDia')}
             {:else}
-              Se van a {esLimpiar ? 'vaciar' : 'marcar'} <strong style="color:{acento.color}">{totalAMarcar}</strong> asistencia(s) y guardar
+              {esLimpiar ? t('asis.pop.vanAVaciar') : t('asis.pop.vanAMarcar')} <strong style="color:{acento.color}">{totalAMarcar}</strong> {t('asis.pop.nAsistYGuardar', { n: totalAMarcar })}
             {/if}
           </span>
           <button
             type="button"
             disabled={totalAMarcar === 0 || masivosGuardando}
             onclick={esLimpiar ? aplicarLimpiar : aplicarMasivos}
-            title={esLimpiar ? 'Vaciar las celdas marcadas de los días elegidos y borrarlas de la base' : 'Rellenar las vacías de los días elegidos y guardar en la base'}
+            title={esLimpiar ? t('asis.pop.vaciarCeldas') : t('asis.limpiar.rellenarDesc')}
             style="flex-shrink:0; display:flex; align-items:center; gap:0.3rem; padding:0.45rem 0.7rem; border-radius:var(--radius-sm); border:1px solid {acento.borde}; background:{totalAMarcar === 0 ? 'var(--bg-tertiary)' : acento.fondo}; color:{totalAMarcar === 0 ? 'var(--text-muted)' : acento.texto}; font-size:0.72rem; font-weight:700; cursor:{totalAMarcar === 0 ? 'not-allowed' : 'pointer'}; font-family:inherit; transition:all .14s ease; white-space:nowrap;">
-            {#if masivosGuardando}{@html ICONO.reloj}{/if}{masivosGuardando ? 'Guardando' : (esLimpiar ? 'Limpiar y guardar' : 'Marcar y guardar')}
+            {#if masivosGuardando}{@html ICONO.reloj}{/if}{masivosGuardando ? t('asis.btn.guardandoCorto') : (esLimpiar ? t('asis.limpiar.limpiarGuardar') : t('asis.masivo.marcarGuardar'))}
           </button>
         </div>
       {/if}
@@ -4006,9 +4010,9 @@ $effect(() => {
       <div class="modal-content category-card" onclick={(e) => e.stopPropagation()} style="width:350px;max-width:90%;padding:1.2rem;text-align:left;position:relative">
         <button type="button" class="modal-x" onclick={() => obsModalStudent = null} aria-label={t('comun.cerrar')} title={t('comun.cerrar')}
           style="position:absolute;top:.5rem;right:.5rem"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg></button>
-        <h3 style="margin-top:0;margin-bottom:1rem;font-size:1rem;color:var(--text-secondary);padding-right:20px">{@html ICONO.nota} Observación - {obsModalStudent.nombre.split(' ')[0]}</h3>
+        <h3 style="margin-top:0;margin-bottom:1rem;font-size:1rem;color:var(--text-secondary);padding-right:20px">{@html ICONO.nota} {t('asis.obs.modalTitulo', { nombre: obsModalStudent.nombre.split(' ')[0] })}</h3>
         <textarea style="width:100%;min-height:100px;padding:0.75rem;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--input-bg);color:var(--text-primary);font-size:0.9rem;resize:vertical;box-sizing:border-box"
-          value={obsModalStudent.observacion || ''} placeholder="Escribe una observación..."
+          value={obsModalStudent.observacion || ''} placeholder={t('asis.obs.phModal')}
           oninput={(e) => { const v = (e.target as HTMLTextAreaElement).value; handleObservacionChange(obsModalStudent!.id, v); obsModalStudent = { ...obsModalStudent!, observacion: v }; }} />
         <div style="display:flex;gap:0.5rem;margin-top:1rem">
           <button class="primary" onclick={() => obsModalStudent = null} style="flex:1">{t('asis.btn.listo')}</button>

@@ -44,8 +44,8 @@
 
   function cerrar() {
     if (!dirty) { onClose?.(); return; }
-    bridge.dialog.ask("Hay cambios sin guardar en este modal.\n¿Descartarlos?", {
-      title: "Cambios sin guardar", kind: "warning", okLabel: "Descartar", cancelLabel: "Seguir editando",
+    bridge.dialog.ask(t('ccm.ask.cerrarMsg'), {
+      title: t('ccm.ask.cerrarTitulo'), kind: "warning", okLabel: t('ccm.ask.descartar'), cancelLabel: t('ccm.ask.seguirEditando'),
     }).then(ok => { if (ok) onClose?.(); });
   }
 
@@ -55,7 +55,7 @@
 
   async function guardar() {
     if (!grado || !dirty) return;
-    if (!await bridge.dialog.ask(`¿Aplicar los cambios de currículo de "${grado.nombre}"?`, { title: "Confirmar cambios", kind: "info", okLabel: "Guardar", cancelLabel: "Cancelar" })) return;
+    if (!await bridge.dialog.ask(t('gcm.ask.aplicar', { nombre: grado.nombre }), { title: t('ccm.ask.confirmarTitulo'), kind: "info", okLabel: t('comun.guardar'), cancelLabel: t('comun.cancelar') })) return;
     saving = true;
     try {
       const prev: number[] = JSON.parse(original);
@@ -67,9 +67,9 @@
       }
       original = JSON.stringify(asignadasIds);
       onDataChange("grado_asignatura");
-      await bridge.emit("show-toast", { message: "Currículo guardado", type: "success" });
+      await bridge.emit("show-toast", { message: t('gcm.toast.guardado'), type: "success" });
       await bridge.emit("subjects-updated");
-    } catch (e) { await bridge.emit("show-toast", { message: "Error al guardar currículo: " + e, type: "error" }); }
+    } catch (e) { await bridge.emit("show-toast", { message: t('gcm.toast.error', { e: String(e) }), type: "error" }); }
     finally { saving = false; }
   }
 </script>
@@ -78,7 +78,7 @@
   <ModalBase
     abierto={true}
     titulo={grado.nombre}
-    subtitulo="Asignaturas"
+    subtitulo={t('gcm.subtitulo')}
     onCerrar={cerrar}
     ancho="460px"
     anchoMaximo="460px"

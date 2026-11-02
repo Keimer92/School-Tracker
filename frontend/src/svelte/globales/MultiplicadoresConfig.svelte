@@ -48,7 +48,7 @@
 
   function update(id: string, multiplicador: number) {
     if (multiplicador < 0 || multiplicador > 1) {
-      bridge.emit("show-toast", { message: `El multiplicador debe estar entre 0 y 1 (recibido: ${multiplicador}). Se ajustó automáticamente.`, type: "error" });
+      bridge.emit("show-toast", { message: t('ccm.errorRango', { multiplicador }), type: "error" });
     }
     const clamped = Math.max(0, Math.min(1, multiplicador));
     multiplicadores = multiplicadores.map(m => m.id === id ? { ...m, multiplicador: clamped } : m);
@@ -56,7 +56,7 @@
 
   async function save() {
     if (!hasUnsaved) {
-      await bridge.emit("show-toast", { message: "No hay cambios en los multiplicadores por guardar.", type: "info" });
+      await bridge.emit("show-toast", { message: t('ccm.toast.sinCambios'), type: "info" });
       return;
     }
     saving = true;
@@ -66,10 +66,10 @@
       }
       original = JSON.stringify(multiplicadores);
       onDataChange("multiplicador_calificacion", { immediate: true });
-      await bridge.emit("show-toast", { message: "Multiplicadores guardados correctamente", type: "success" });
+      await bridge.emit("show-toast", { message: t('ccm.toast.guardado'), type: "success" });
     } catch (error) {
       console.error("[Multiplicadores] Error al guardar:", error);
-      await bridge.emit("show-toast", { message: "Error al guardar multiplicadores: " + error, type: "error" });
+      await bridge.emit("show-toast", { message: t('ccm.toast.error', { error: String(error) }), type: "error" });
     } finally {
       saving = false;
     }
@@ -90,7 +90,7 @@
 
     <div class="mm-grid">
       {#if multiplicadores.length === 0}
-        <div class="mm-vacio">Cargando multiplicadores...</div>
+        <div class="mm-vacio">{t('ccm.multiplicadores.cargando')}</div>
       {:else}
         {#each multiplicadores as m (m.id)}
           {@const gc = ref.find(g => g.id === m.id)}
@@ -100,11 +100,11 @@
               <span class="mm-swatch" style="background:{gc?.color || 'transparent'};"></span>
               <div class="mm-textos">
                 <span class="mm-nombre">{gc?.nombre || m.id}</span>
-                <span class="mm-sub">{m.id} · Ponderación por criterio</span>
+                <span class="mm-sub">{m.id} · {t('ccm.multiplicadores.ponderacion')}</span>
               </div>
             </div>
             <div class="mm-campo">
-              <span class="mm-label">Multiplicador</span>
+              <span class="mm-label">{t('ccm.multiplicadores.campo')}</span>
               <input
                 type="number"
                 class="mm-num"

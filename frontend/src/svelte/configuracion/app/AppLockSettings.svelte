@@ -187,7 +187,7 @@
           {/each}
         </div>
       {:else}
-        <div class="pattern-grid" role="group" aria-label="Unlock pattern" onpointerup={() => (dragging = false)} onpointerleave={() => (dragging = false)}>
+        <div class="pattern-grid" role="group" aria-label={t('applock.ariaPatron')} onpointerup={() => (dragging = false)} onpointerleave={() => (dragging = false)}>
           {#each Array(9) as _, index}
             <button
               type="button"

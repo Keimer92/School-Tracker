@@ -328,8 +328,8 @@
       {#if tab === "tipo"}
         <div class="cc-col">
           {#each [
-            { value: "Primaria", label: "Primaria", desc: t('ccm.tipo.primariaDesc'), icon: "escuela" },
-            { value: "Secundaria", label: "Secundaria", desc: t('ccm.tipo.secundariaDesc'), icon: "birrete" },
+            { value: "Primaria", label: t('welcome.wizard.primaria'), desc: t('ccm.tipo.primariaDesc'), icon: "escuela" },
+            { value: "Secundaria", label: t('welcome.wizard.secundaria'), desc: t('ccm.tipo.secundariaDesc'), icon: "birrete" },
           ] as option}
             <button type="button" class="cc-opcion" class:on={tipo === option.value} onclick={() => tipo = option.value}>
               <span class="cc-opcion-icon" aria-hidden="true">

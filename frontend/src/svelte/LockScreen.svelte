@@ -109,7 +109,7 @@
           {#if k === ''}
             <span></span>
           {:else if k === '⌫'}
-            <button type="button" class="key" onclick={backspace} aria-label="borrar">⌫</button>
+            <button type="button" class="key" onclick={backspace} aria-label={t('applock.borrar')}>⌫</button>
           {:else}
             <button type="button" class="key" onclick={() => pressDigit(k)}>{k}</button>
           {/if}

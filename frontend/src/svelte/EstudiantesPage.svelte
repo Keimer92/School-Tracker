@@ -1071,7 +1071,7 @@ function cambiarModo(id: string) {
   async function handlePromoteStudents() {
     if (!promoteFromAno || !promoteToAno) return;
     const ok = await bridge.dialog.ask(
-      `¿Promover ${promoteStudentCount} estudiantes de "${promoteFromAno.nombre}" a "${promoteToAno.nombre}"?\n\nLos estudiantes subirán de grado (1er→2do, 2do→3ro...). Los de 11mo grado se marcarán como graduados.\n\nLos estudiantes de6to grado (Primaria) serán migrados a un colegio Secundaria si existe.`,
+      t('est.promo.mensaje', { n: promoteStudentCount, de: promoteFromAno.nombre, a: promoteToAno.nombre }),
       { title: t('est.promo.confirmarTitulo'), kind: "info", okLabel: t('est.promo.confirmarOk'), cancelLabel: t('comun.cancelar') }
     );
     if (!ok) return;
@@ -1620,13 +1620,13 @@ function cambiarModo(id: string) {
       <table class="ayuda-table">
         <thead>
           <tr>
-            <th>Nombre</th>
-            <th>Año</th>
-            <th>Colegio</th>
-            <th>Grado</th>
-            <th>Sección</th>
-            <th>Sexo</th>
-            <th>Teléfono</th>
+            <th>{t('cat.nombre')}</th>
+            <th>{t('est.ayuda.col.ano')}</th>
+            <th>{t('est.fallback.colegio')}</th>
+            <th>{t('est.fallback.grado')}</th>
+            <th>{t('est.fallback.seccion')}</th>
+            <th>{t('est.ayuda.col.sexo')}</th>
+            <th>{t('est.ayuda.col.telefono')}</th>
           </tr>
         </thead>
         <!-- Encabezados y filas de ejemplo: coinciden con las columnas REALES
@@ -1641,15 +1641,15 @@ function cambiarModo(id: string) {
 
     <div class="ayuda-cols">
       <ul>
-        <li><strong>Nombre:</strong> {t('est.ayuda.descNombre')}</li>
-        <li><strong>Año:</strong> {t('est.ayuda.descAno')}</li>
-        <li><strong>Colegio:</strong> {t('est.ayuda.descColegio')}</li>
-        <li><strong>Grado:</strong> {t('est.ayuda.descGrado')}</li>
+        <li><strong>{t('cat.nombre')}:</strong> {t('est.ayuda.descNombre')}</li>
+        <li><strong>{t('est.ayuda.col.ano')}:</strong> {t('est.ayuda.descAno')}</li>
+        <li><strong>{t('est.fallback.colegio')}:</strong> {t('est.ayuda.descColegio')}</li>
+        <li><strong>{t('est.fallback.grado')}:</strong> {t('est.ayuda.descGrado')}</li>
       </ul>
       <ul>
-        <li><strong>Sección:</strong> {t('est.ayuda.descSeccion')}</li>
-        <li><strong>Sexo:</strong> {t('est.ayuda.descSexo')}</li>
-        <li><strong>Duplicados:</strong> {t('est.ayuda.descDuplicados')}</li>
+        <li><strong>{t('est.fallback.seccion')}:</strong> {t('est.ayuda.descSeccion')}</li>
+        <li><strong>{t('est.ayuda.col.sexo')}:</strong> {t('est.ayuda.descSexo')}</li>
+        <li><strong>{t('est.ayuda.col.duplicados')}:</strong> {t('est.ayuda.descDuplicados')}</li>
       </ul>
     </div>
 
@@ -2140,7 +2140,7 @@ function cambiarModo(id: string) {
   <div class="modal-overlay" use:portalToBody onpointerdown={(e) => { if (e.target === e.currentTarget) estudiantesHtml = null; }} role="presentation">
     <div class="modal-content" style="max-width:900px;width:100%;height:90dvh;display:flex;flex-direction:column;overflow:hidden">
       <div class="est-html-head" style="padding:15px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background-color:var(--bg-tertiary);gap:10px;flex-wrap:wrap;flex-shrink:0">
-        <span style="font-size:16px;font-weight:600;color:var(--text-primary)">Vista previa - Estudiantes</span>
+        <span style="font-size:16px;font-weight:600;color:var(--text-primary)">{t('est.vpre.titulo')}</span>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <button onclick={() => estudiantesZoom = Math.max(0.5, +(estudiantesZoom - 0.1).toFixed(2))} style="padding:6px 10px;background-color:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;font-weight:600">-</button>
           <span style="min-width:52px;text-align:center;font-size:0.85rem;color:var(--text-secondary)">{Math.round(estudiantesZoom * 100)}%</span>
@@ -2150,7 +2150,7 @@ function cambiarModo(id: string) {
         </div>
       </div>
       <div class="scrollbar-compact" style="flex:1;min-height:0;overflow:auto;display:flex;justify-content:center;padding:12px;background:var(--bg-tertiary)">
-        <iframe srcdoc={estudiantesHtml} style="width:100%;height:100%;border:none;transform:scale({estudiantesZoom});transform-origin:top center" title="Vista previa estudiantes" />
+        <iframe srcdoc={estudiantesHtml} style="width:100%;height:100%;border:none;transform:scale({estudiantesZoom});transform-origin:top center" title={t('est.vpre.iframeTitulo')} />
       </div>
     </div>
   </div>

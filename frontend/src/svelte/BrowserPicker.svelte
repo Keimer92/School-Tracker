@@ -69,7 +69,7 @@
       type="button"
       class="nav-toggle"
       onclick={() => (expandido = !expandido)}
-      title="Con qué navegador se abre el inicio de sesión con Google"
+      title={t('nav.titulo')}
     >
       <span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 2.5 15.3 0 18M12 3c-2.5 2.7-2.5 15.3 0 18"/></svg> {t("nav.compacto", { nombre: etiqueta })}</span>
       <span class="nav-caret" class:abierto={expandido}>▾</span>

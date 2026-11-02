@@ -165,23 +165,23 @@
       onkeydown={onPanelKeydown}
     >
       <div class="dg-nav">
-        <button class="dg-nav-btn" onclick={() => anoDelta(-1)} title="Año anterior" type="button" aria-label="Año anterior">
+        <button class="dg-nav-btn" onclick={() => anoDelta(-1)} title={t('dpg.anioAnterior')} type="button" aria-label={t('dpg.anioAnterior')}>
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="10,3 5,8 10,13"/><line x1="5" y1="8" x2="14" y2="8"/>
           </svg>
         </button>
-        <button class="dg-nav-btn" onclick={() => mesDelta(-1)} title="Mes anterior" type="button" aria-label="Mes anterior">
+        <button class="dg-nav-btn" onclick={() => mesDelta(-1)} title={t('dpg.mesAnterior')} type="button" aria-label={t('dpg.mesAnterior')}>
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="10,3 5,8 10,13"/>
           </svg>
         </button>
         <span class="dg-mes">{MESES[verMes]} {verAno}</span>
-        <button class="dg-nav-btn" onclick={() => mesDelta(1)} title="Mes siguiente" type="button" aria-label="Mes siguiente">
+        <button class="dg-nav-btn" onclick={() => mesDelta(1)} title={t('dpg.mesSiguiente')} type="button" aria-label={t('dpg.mesSiguiente')}>
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="6,3 11,8 6,13"/>
           </svg>
         </button>
-        <button class="dg-nav-btn" onclick={() => anoDelta(1)} title="Año siguiente" type="button" aria-label="Año siguiente">
+        <button class="dg-nav-btn" onclick={() => anoDelta(1)} title={t('dpg.anioSiguiente')} type="button" aria-label={t('dpg.anioSiguiente')}>
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="6,3 11,8 6,13"/><line x1="2" y1="8" x2="11" y2="8"/>
           </svg>

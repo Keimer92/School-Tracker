@@ -525,9 +525,13 @@
     // mínimo). No se traduce: son datos (igual que los encabezados de PDF).
     const leyenda = (def.leyenda || '').trim() || leyendaEscalaConfig(colores.escala, sinAI);
     return {
-      titulo: (def.titulo || '').trim() || 'Instrumento de Evaluación',
+      titulo: (def.titulo || '').trim() || t('pl.preview.tituloDefecto'),
       subtitulo: `${metaSel.COLEGIO} — ${metaSel.GRADO}-${metaSel.SECCION}`,
-      chips: [`Asignatura: ${metaSel.ASIGNATURA}`, `Año: ${metaSel.ANO}`, `Fecha: ${fechaHoyDDMM()}`],
+      chips: [
+        t('pl.preview.chipAsignatura', { valor: metaSel.ASIGNATURA }),
+        t('pl.preview.chipAnio', { valor: metaSel.ANO }),
+        t('pl.preview.chipFecha', { valor: fechaHoyDDMM() }),
+      ],
       corte: `Corte evaluativo: ${metaSel.CORTE}`,
       indicador: `Indicador 1: ${t('pl.preview.ind')}`,
       intro,

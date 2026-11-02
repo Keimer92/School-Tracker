@@ -60,7 +60,7 @@
 
   async function save() {
     if (!hasUnsaved) {
-      await bridge.emit("show-toast", { message: "No hay cambios en las calificaciones por guardar.", type: "info" });
+      await bridge.emit("show-toast", { message: t('cc_calificaciones.sinCambios'), type: "info" });
       return;
     }
     saving = true;
@@ -71,10 +71,10 @@
       original = JSON.stringify(gradeConfigs);
       onDataChange("configuracion_calificacion", { immediate: true });
       await bridge.emit("grade-configs-updated");
-      await bridge.emit("show-toast", { message: "Calificaciones guardadas correctamente", type: "success" });
+      await bridge.emit("show-toast", { message: t('cc_calificaciones.toast.guardado'), type: "success" });
     } catch (error) {
       console.error("[Calificaciones] Error al guardar:", error);
-      await bridge.emit("show-toast", { message: "Error al guardar calificaciones: " + error, type: "error" });
+      await bridge.emit("show-toast", { message: t('cc_calificaciones.toast.error', { error: String(error) }), type: "error" });
     } finally {
       saving = false;
     }
@@ -112,19 +112,19 @@
               oninput={(e) => { const v = e.currentTarget.value; gradeConfigs = gradeConfigs.map(g => g.id === grade.id ? { ...g, id: v } : g); }}
               onblur={(e) => { const old = e.currentTarget.dataset.old || grade.id; if (e.currentTarget.value !== old) update(e.currentTarget.value, grade.nombre, grade.color, grade.minimo, old); }}
               onkeydown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-              aria-label="Sigla" />
+              aria-label={t('cc_calificaciones.campo.sigla')} />
             <input
               class="cc-nombre"
               value={grade.nombre}
               oninput={(e) => { const v = e.currentTarget.value; gradeConfigs = gradeConfigs.map(g => g.id === grade.id ? { ...g, nombre: v } : g); }}
               onblur={(e) => { if (e.currentTarget.value !== grade.nombre) update(grade.id, e.currentTarget.value, grade.color, grade.minimo, grade.id); }}
               onkeydown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-              aria-label="Nombre" />
+              aria-label={t('cc_calificaciones.campo.nombre')} />
           </div>
 
           <div class="cc-item-meta">
             <div class="cc-field">
-              <span class="cc-field-label">Mínimo</span>
+              <span class="cc-field-label">{t('cc_calificaciones.campo.minimo')}</span>
               {#if grade.id !== "AI"}
                 <input
                   type="number"
@@ -137,21 +137,21 @@
             </div>
 
             <div class="cc-field">
-              <span class="cc-field-label">Multiplicador</span>
+              <span class="cc-field-label">{t('cc_calificaciones.campo.multiplicador')}</span>
               <span class="cc-chip" class:cc-chip-off={mult === undefined}>
                 {mult === undefined ? '—' : mult.toFixed(2)}
               </span>
             </div>
 
             <div class="cc-field cc-field-color">
-              <span class="cc-field-label">Color</span>
+              <span class="cc-field-label">{t('cc_calificaciones.campo.color')}</span>
               <div class="cc-color">
                 <button
                   type="button"
                   class="cc-color-btn"
                   style="background:{grade.color};"
                   onclick={() => document.getElementById(`color-input-${grade.id}`)?.click()}
-                  aria-label="Color"
+                  aria-label={t('cc_calificaciones.campo.color')}
                 ></button>
                 <input
                   id={`color-input-${grade.id}`}

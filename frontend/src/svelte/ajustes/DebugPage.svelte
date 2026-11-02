@@ -96,7 +96,7 @@ const handleUpdate = async () => {
       downloadText = texto;
     });
     if (!res.ok) {
-      updateError = res.motivo || "Error desconocido";
+      updateError = res.motivo || t('dbg.update.error_desconocido');
     }
   } catch (e) {
     updateError = String(e);
@@ -388,12 +388,12 @@ void checkForUpdate();
       showBackupPopover = false;
       await bridge.emit("show-toast", {
         message: activo
-          ? `Backup automático cada ${intervalo / 60} h`
-          : "Backup automático desactivado",
+          ? t('dbg.toast.backupCada', { h: intervalo / 60 })
+          : t('dbg.toast.backupDesactivado'),
         type: "success",
       });
     } catch (e) {
-      await bridge.emit("show-toast", { message: "No se pudo guardar la config: " + e, type: "error" });
+      await bridge.emit("show-toast", { message: t('dbg.toast.errorConfigBackup', { e: String(e) }), type: "error" });
     } finally { savingBackupCfg = false; }
   }
 
@@ -425,11 +425,13 @@ void checkForUpdate();
     // el último backup, que es justo lo que no debe pasar.
       const ruta = await bridge.invoke<string>("run_local_backup", { keep: 5 });
       await bridge.emit("show-toast", {
-        message: ruta ? `Backup guardado: ${ruta.split(/[\\/]/).pop()}` : "No se pudo guardar el backup",
+        message: ruta
+          ? t('dbg.toast.backupGuardado', { archivo: ruta.split(/[\\/]/).pop() || ruta })
+          : t('dbg.toast.backupNoGuardado'),
         type: ruta ? "success" : "error",
       });
     } catch (e) {
-      await bridge.emit("show-toast", { message: "Error en el backup: " + e, type: "error" });
+      await bridge.emit("show-toast", { message: t('dbg.toast.errorBackup', { e: String(e) }), type: "error" });
     } finally { runningBackup = false; }
   }
 
@@ -460,9 +462,9 @@ void checkForUpdate();
           nombre,
         });
         if (!ruta) {
-          await bridge.emit("show-toast", { message: "No se pudo guardar en Descargas", type: "error" });
+          await bridge.emit("show-toast", { message: t('dbg.toast.noGuardadoDescargas'), type: "error" });
         } else {
-          await bridge.emit("show-toast", { message: `Guardada en ${ruta}`, type: "success" });
+          await bridge.emit("show-toast", { message: t('dbg.toast.guardadaEn', { ruta }), type: "success" });
         }
         return;
       }
@@ -474,8 +476,8 @@ void checkForUpdate();
       const nombre = backupFileName("db");
       const destino = base + sep + nombre;
       await bridge.fs.copyFile(dbFile, destino);
-      await bridge.emit("show-toast", { message: `Guardada en ${destino}`, type: "success" });
-    } catch (error) { await bridge.emit("show-toast", { message: "Error al exportar: " + error, type: "error" }); }
+      await bridge.emit("show-toast", { message: t('dbg.toast.guardadaEn', { ruta: destino }), type: "success" });
+    } catch (error) { await bridge.emit("show-toast", { message: t('dbg.toast.errorExportar', { e: String(error) }), type: "error" }); }
   }
 
   async function handleImportDB() {
@@ -511,7 +513,7 @@ void checkForUpdate();
         console.error("[Import] reset/sync automático falló:", e);
       }
       if (syncErrores) {
-        await bridge.emit("show-toast", { message: `Base importada y migrada. Sync completo no pudo ejecutarse: ${syncErrores}.`, type: "warning" });
+        await bridge.emit("show-toast", { message: t('dbg.toast.importadoSinSync', { errores: syncErrores }), type: "warning" });
       } else {
         await bridge.emit("show-toast", { message: t('dbg.toast.importOk', { n: sincronizada }), type: "success" });
       }

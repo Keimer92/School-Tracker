@@ -43,6 +43,7 @@
 import { bridge } from './bridge';
 import { esAndroid } from './platform';
 import { fmtFechaNica, type IdiomaFecha } from './fecha';
+import { t } from './i18n.svelte';
 
 /** Versión que el usuario eligió ignorar. Si coincide con la última, no se molesta. */
 const CLAVE_IGNORADA = 'stp_actualizacion_ignorada';
@@ -193,7 +194,7 @@ export async function descargarYInstalar(
     resolver?.({ ok: true });
   });
   const offError = await bridge.on('updater:error', (e: DetalleActualizacion) => {
-    resolver?.({ ok: false, motivo: e?.mensaje || 'error al descargar la actualización' });
+    resolver?.({ ok: false, motivo: e?.mensaje || t('dbg.update.error_descarga') });
   });
 
   const limpiar = () => {
@@ -206,7 +207,7 @@ export async function descargarYInstalar(
     const r = await bridge.invoke<{ iniciado: boolean; mensaje?: string }>('updater_download');
     if (!r?.iniciado) {
       limpiar();
-      return { ok: false, motivo: r?.mensaje || 'no se pudo iniciar la descarga' };
+      return { ok: false, motivo: r?.mensaje || t('dbg.update.error_inicio_descarga') };
     }
   } catch (e) {
     limpiar();

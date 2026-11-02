@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { registerBackHandler } from '../lib/androidBack';
+  import { t } from '../lib/i18n.svelte';
 
   /**
    * Buscador de estudiantes — barra en el FLUJO, arriba del contenido.
@@ -81,7 +82,7 @@
   {#if value}
     <!-- Escoba (SVG): el icono que se pidió para "borrar el texto escrito". Antes
          era una ✕, que se confunde con el botón de cerrar. -->
-    <button class="sfab-clear" onclick={limpiar} title="Borrar texto escrito" aria-label="Borrar texto escrito">
+    <button class="sfab-clear" onclick={limpiar} title={t('comun.borrarTexto')} aria-label={t('comun.borrarTexto')}>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M4 7h16" />
         <path d="M9.5 7V4.5h5V7" />

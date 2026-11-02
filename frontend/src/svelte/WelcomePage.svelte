@@ -477,7 +477,7 @@
         // propiedad `cancelled`: preguntar por `res.cancelled` daba siempre
         // undefined y el usuario veía "error desconocido" al cancelar.
         if (res.status === 'cancelled') {
-          errorMsg = 'Iniciá sesión con Google para continuar.';
+          errorMsg = t('welcome.google.sinSesion');
           errorMsgTecnico = '';
           return;
         }
@@ -532,7 +532,7 @@
    * toast, se espera un instante y recién entonces se cambia de vista.
    */
   async function irAlWizardTrasAviso() {
-    const aviso = errorMsg || 'No encontramos datos previos. Vamos a configurar tu base de datos desde cero.';
+    const aviso = errorMsg || t('welcome.wizard.sinDatos');
     errorMsg = '';
     errorMsgTecnico = '';
     driveSinRespaldo = false;
@@ -1381,7 +1381,7 @@
       {/if}
       {#if errorMsgTecnico}
         <details class="welcome-error-detalle">
-          <summary>Detalle técnico</summary>
+          <summary>{t('welcome.detalleTecnico')}</summary>
           <pre>{errorMsgTecnico}</pre>
         </details>
       {/if}
@@ -1444,7 +1444,7 @@
       {#if errorMsg}<div class="welcome-error">{errorMsg}</div>{/if}
       {#if errorMsgTecnico}
         <details class="welcome-error-detalle">
-          <summary>Detalle técnico</summary>
+          <summary>{t('welcome.detalleTecnico')}</summary>
           <pre>{errorMsgTecnico}</pre>
         </details>
       {/if}
@@ -1838,21 +1838,19 @@
         {/if}
         <div class="modal-actions">
           <button class="btn-primary" onclick={retryCloudRestore}>
-            {@render icon('refresh', 15)} Reintentar descarga
+            {@render icon('refresh', 15)} {t('welcome.nube.btnReintentar')}
           </button>
           {#if isDriveLinked()}
             <button class="btn-secondary" onclick={restoreFromDrive}>
-              {@html iconoDrive(15)} Restaurar desde Drive
+              {@html iconoDrive(15)} {t('welcome.nube.btnDrive')}
             </button>
           {/if}
           <button class="btn-secondary" onclick={forceManualSetup}>
-            {@render icon('settings', 15)} Configurar manualmente
+            {@render icon('settings', 15)} {t('welcome.nube.btnManual')}
           </button>
         </div>
         {#if isDriveLinked()}
-          <p class="modal-footnote">
-            Google Drive está vinculado con tu cuenta. Si tienes respaldos recientes ahí, puedes restaurar sin esperar a que se libere la cuota de Cloudflare.
-          </p>
+          <p class="modal-footnote">{t('welcome.nube.footnoteDrive')}</p>
         {/if}
       </div>
     </div>
