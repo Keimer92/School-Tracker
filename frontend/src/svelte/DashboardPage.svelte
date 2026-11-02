@@ -1908,6 +1908,9 @@ import FilterSelect from "./FilterSelect.svelte";
   .student-stats-loading, .student-stats-error { display: flex; flex-direction: column; align-items: center; gap: 0.8rem; padding: 2rem; color: var(--text-secondary); }
   .student-stats-error h3, .student-stats-error p { margin: 0; text-align: center; }
   @keyframes modal-in { from { opacity: 0; transform: translateY(-8px) scale(0.98); } to { opacity: 1; transform: none; } }
+  /* Bottom-sheet entry: modal-in drops from the top, wrong direction for a sheet
+     anchored to the bottom edge (phones only, see the 480px block). */
+  @keyframes sheet-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
   .detalle-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem; }
   .detalle-titulo {
     margin: 0;
@@ -2153,11 +2156,58 @@ import FilterSelect from "./FilterSelect.svelte";
   @media (max-width: 480px) {
     .performers-heading { align-items: center; flex-direction: row; }
     .performers-limit { align-self: flex-end; }
+
+    /* ── Student results on a phone ───────────────────────────────────
+       Bottom sheet, and the whole point is that the grades are reachable
+       without scrolling three screens. Desktop geometry is untouched. */
     .student-stats-overlay { align-items: flex-end; padding: 0; }
-    .student-stats-modal { width: 100%; max-width: none; max-height: calc(90dvh - env(safe-area-inset-bottom)); border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
-    .student-stats-header { padding: 1rem; }
-    .student-stats-content { padding: 0.85rem 1rem 1rem; }
-    .student-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .student-metric:last-child { grid-column: 1 / -1; }
+    .student-stats-modal {
+      width: 100%;
+      max-width: none;
+      /* The card is flush with the screen edge, so the bottom inset has to be
+         filled by the card itself: otherwise the last rows sit under the
+         gesture bar. The entry slides up because the sheet is bottom-anchored. */
+      max-height: 90dvh;
+      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+      padding-bottom: max(0rem, env(safe-area-inset-bottom));
+      animation-name: sheet-in;
+    }
+    .student-stats-header { gap: 0.65rem; padding: 0.6rem 0.85rem; }
+    .student-profile-avatar { width: 34px; height: 34px; font-size: 0.9rem; }
+    .student-profile-info h3 { font-size: 0.95rem; }
+    /* The single ellipsized line dropped grade and section at 360dp; wrapping
+       costs one line and loses no data. */
+    .student-profile-info p { white-space: normal; font-size: 0.68rem; line-height: 1.25; }
+    .student-stats-content { gap: 0.7rem; padding: 0.7rem 0.85rem 0.85rem; }
+
+    /* Metrics: two KPI cards and the three attendance counts as a chip row.
+       Five equal cards took ~237px of a ~440px scroller before one grade showed,
+       and three of them repeated the same "attendance records" subtitle. */
+    .student-metrics { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.35rem; }
+    .student-metric:nth-child(-n+2) { grid-column: span 3; }
+    .student-metric:nth-child(n+3) {
+      grid-column: span 2;
+      flex-direction: row; align-items: baseline; justify-content: center; gap: 0.3rem;
+      padding: 0.3rem 0.4rem; border-radius: var(--radius-sm); background: var(--bg-tertiary);
+    }
+    .student-metric:nth-child(n+3) .student-metric-label { font-size: 0.62rem; }
+    .student-metric:nth-child(n+3) strong { font-size: 1rem; }
+    .student-metric:nth-child(n+3) > span:last-child { display: none; }
+
+    .student-final-grade-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .student-final-grade-card.year-final { grid-column: 1 / -1; }
+    /* One column: two columns ellipsized the very thing that identifies a row. */
+    .student-final-cut-list { grid-template-columns: 1fr; }
+
+    .student-subject-row { gap: 0.28rem; padding: 0.34rem 0.5rem; }
+    .student-subject-heading { font-size: 0.7rem; }
+
+    /* Recent attendance is four facts, not four rows: flow pills. */
+    .student-attendance-list { flex-direction: row; flex-wrap: wrap; gap: 0.3rem; }
+    .student-attendance-row {
+      justify-content: center; gap: 0.4rem; padding: 0.22rem 0.5rem;
+      border: 1px solid var(--border-light); border-radius: 999px; background: var(--bg-tertiary);
+      font-size: 0.68rem;
+    }
   }
 </style>
