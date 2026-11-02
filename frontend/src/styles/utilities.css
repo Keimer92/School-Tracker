@@ -137,10 +137,13 @@
   }
 }
 
-/* ============= Scrollbar ============= */
+/* ============= Scrollbar =============
+   Global fallback for every scrollable element that carries no `.scrollbar*`
+   class. Sizes come from the shared tokens in scrollbar.css, which already
+   halve themselves on Android (`html.is-android`). */
 ::-webkit-scrollbar {
-  width: 20px;
-  height: 20px;
+  width: var(--scrollbar-size);
+  height: var(--scrollbar-size);
 }
 
 ::-webkit-scrollbar-track {
@@ -150,7 +153,7 @@
 ::-webkit-scrollbar-thumb {
   background: var(--scrollbar-thumb);
   border-radius: 6px;
-  border: 3px solid transparent;
+  border: var(--scrollbar-thumb-inset) solid transparent;
   background-clip: content-box;
 }
 

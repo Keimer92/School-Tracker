@@ -273,10 +273,12 @@
     font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', sans-serif;
     animation: pop-in 0.15s cubic-bezier(0.2, 0.9, 0.3, 1);
   }
-  .sc-panel::-webkit-scrollbar { width: 16px; }
+  .sc-panel::-webkit-scrollbar { width: var(--scrollbar-size-compact); }
   .sc-panel::-webkit-scrollbar-thumb {
     background: var(--scrollbar-thumb);
     border-radius: 4px;
+    border: var(--scrollbar-thumb-inset) solid transparent;
+    background-clip: content-box;
   }
 
   .sc-grupo {

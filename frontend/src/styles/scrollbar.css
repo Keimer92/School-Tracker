@@ -6,8 +6,8 @@
    de las clases de este módulo a su contenedor scrollable en vez de
    redefinir `::-webkit-scrollbar` por su cuenta.
 
-   Tamaños (el doble de los valores anteriores):
-     - .scrollbar         → 20px (estándar, desktop y móvil)
+   Tamaños (desktop):
+     - .scrollbar         → 20px (estándar)
      - .scrollbar-compact → 16px (contenedores densos, p. ej. tablas de notas)
 
    Variantes de dirección:
@@ -15,13 +15,27 @@
      - .scrollbar-y  → solo vertical
      - (sin variante) → ambos ejes
 
-   Funciona en desktop (WebKit/Chromium) y en Android (WebView), donde el
-   scrollbar se pinta como overlay; las dimensiones se respetan igualmente.
+   En Android esas dimensiones se reducen a la mitad (bloque `.is-android` más
+   abajo), porque la WebView reserva el espacio en layout en vez de superponer
+   la barra.
    ========================================================================== */
 
 :root {
   --scrollbar-size: 20px;
   --scrollbar-size-compact: 16px;
+  /* Transparent inset that thins the visible thumb without shrinking the hit
+     area (thumb size = size - 2 * inset). */
+  --scrollbar-thumb-inset: 3px;
+}
+
+/* Android: a styled scrollbar in the WebView is a real bar that takes layout
+   space, not an overlay, so the desktop sizes eat a noticeable strip of a phone
+   screen. Half the size, with the thumb inset halved too so the bar keeps the
+   same visible proportion as on desktop (14/20 on desktop, 7/10 here). */
+html.is-android {
+  --scrollbar-size: 10px;
+  --scrollbar-size-compact: 8px;
+  --scrollbar-thumb-inset: 1.5px;
 }
 
 /* Base compartida: track + thumb con el mismo aspecto en todas las páginas */
@@ -97,7 +111,7 @@
 .scrollbar-compact-y::-webkit-scrollbar-thumb {
   background: var(--scrollbar-thumb);
   border-radius: var(--radius-sm);
-  border: 3px solid transparent;
+  border: var(--scrollbar-thumb-inset) solid transparent;
   background-clip: content-box;
 }
 
