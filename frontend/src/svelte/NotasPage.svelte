@@ -360,9 +360,28 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   let distribuirC3 = $state(true);
   let distribuirInputs = new Map<number, HTMLInputElement>();
 
+  /**
+   * `notas.dist.*` labels carry a decorative glyph; the UI uses SVG icons only,
+   * so the emoji is stripped at the call site and never in the locales.
+   */
+  const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2300}-\u{23FF}\u{21BB}\u{21EA}\u{FE0F}\u{200D}]/gu;
+  function stripEmoji(text: string): string {
+    return text.replace(EMOJI_RE, '').replace(/[ \t]{2,}/g, ' ').trim();
+  }
+
+  /** Footer counter of the Android sheet: how many students have a target set. */
+  let distTargetCount = $derived(
+    Object.values(distribuirTargets).filter((v) => (v ?? '').trim() !== '').length
+  );
+
   function regDistInput(node: HTMLInputElement, id: number) {
     distribuirInputs.set(id, node);
-    return { destroy() { distribuirInputs.delete(id); } };
+    // Android: the soft keyboard covers the lower third of the sheet, so the
+    // focused row is centered inside the scroller to keep what is typed and its
+    // result on screen at the same time.
+    const centerRow = () => node.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    node.addEventListener('focus', centerRow);
+    return { destroy() { distribuirInputs.delete(id); node.removeEventListener('focus', centerRow); } };
   }
 
   let isMobile = $state(false);
@@ -1347,6 +1366,34 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       if (ind.criterios[2]) values.push(g3);
     }
     return calcularNotaCualitativaFinal(values) || targetGrade;
+  }
+
+  /**
+   * View model for one card of the Android distribution sheet: the result the
+   * student has in the corte being distributed and the result that applying the
+   * typed target would produce. It reuses the same helpers the desktop table
+   * columns run, so card and table can never disagree. Colors stay in the
+   * markup: only grade ids travel out of here.
+   */
+  function distCard(est: NotaEstudiante) {
+    const target = distribuirTargets[est.estudianteId] ?? '';
+    const upper = target.trim().toUpperCase();
+    if (isQualitative) {
+      const letters = allCriterios.map(c => notasCualitativas[`${est.estudianteId}-${c.id}`] || '');
+      const gradeActual = calcularNotaCualitativaFinal(letters) || getGradeFromScore(calcularPctActual(est.estudianteId))?.id || '';
+      const gradeNext = allowedQualitativeGrades.includes(upper) ? (previewQualitativeGrade(upper) || '') : '';
+      return { target, upper, actual: gradeActual, gradeActual, next: gradeNext, gradeNext };
+    }
+    const pctActual = calcularPctActual(est.estudianteId);
+    const pctNext = calcularPctPreview(est.estudianteId, target);
+    return {
+      target,
+      upper,
+      actual: String(pctActual),
+      gradeActual: getGradeFromScore(pctActual)?.id || '',
+      next: String(pctNext),
+      gradeNext: getGradeFromScore(pctNext)?.id || '',
+    };
   }
 
   // Undo/Redo
@@ -4895,7 +4942,137 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     {/if}
 
     <!-- Distribuir Modal -->
-    {#if showDistribuirModal}
+    {#if showDistribuirModal && repIsAndroidMobile}
+      <!--
+        Android: full-height sheet with one card per student. The desktop table
+        puts the target input and the resulting grade at opposite ends of a
+        horizontally scrolling strip, so every keystroke needs a swipe to be
+        checked. Here both live in the same card (current value on the name row,
+        target and result on the control row), the header and the three switches
+        collapse to two lines, and the footer stays pinned: no scrolling to see
+        what a number does.
+      -->
+      <div class="distmov-wrap" use:portalToBody role="dialog" aria-modal="true" aria-label={t('notas.dist.titulo')}>
+        <div class="distmov-head">
+          <span class="distmov-hicon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="15" height="15"><path d="M11 3.5 12.6 8 17 9.5 12.6 11 11 15.5 9.4 11 5 9.5 9.4 8z"/><path d="M18 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg></span>
+          <div class="distmov-tit">
+            <h3>{t('notas.dist.titulo')}</h3>
+            {#if contextoChips.some((c) => c.label)}
+              <p class="distmov-ctx">{contextoChips.filter((c) => c.label).map((c) => c.label).join(' · ')}</p>
+            {/if}
+          </div>
+          <button class="modal-x" onclick={() => showDistribuirModal = false} aria-label={t('comun.cerrar')} title={t('comun.cerrar')}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg></button>
+        </div>
+
+        <div class="distmov-opts">
+          <label class="distmov-opt" title={distribuirOverwrite ? t('notas.dist.overwriteOn') : t('notas.dist.overwriteOff')}>
+            <span class="switch">
+              <input type="checkbox" checked={distribuirOverwrite} onchange={() => distribuirOverwrite = !distribuirOverwrite} />
+              <span class="slider round" style="background: {distribuirOverwrite ? 'var(--primary-color)' : 'var(--border)'}; border-color: {distribuirOverwrite ? 'transparent' : 'var(--border-hover)'};"></span>
+            </span>
+            <span class="distmov-opt-txt">{t('notas.dist.movil.optOverwrite')}</span>
+          </label>
+          <label class="distmov-opt" title={distribuirC3 ? t('notas.dist.c3On') : t('notas.dist.c3Off')}>
+            <span class="switch">
+              <input type="checkbox" checked={distribuirC3} onchange={() => distribuirC3 = !distribuirC3} />
+              <span class="slider round" style="background: {distribuirC3 ? 'var(--danger)' : 'var(--border)'}; border-color: {distribuirC3 ? 'transparent' : 'var(--border-hover)'};"></span>
+            </span>
+            <span class="distmov-opt-txt">{t('notas.dist.movil.optC3')}</span>
+          </label>
+          {#if cortesPrecios.length > 0}
+            <label class="distmov-opt" title={t('notas.dist.notaFinalAnterior')}>
+              <span class="switch">
+                <input type="checkbox" checked={mostrarComparacion} onchange={() => mostrarComparacion = !mostrarComparacion} />
+                <span class="slider round" style="background: {mostrarComparacion ? 'var(--primary-color)' : 'var(--border)'}; border-color: {mostrarComparacion ? 'transparent' : 'var(--border-hover)'};"></span>
+              </span>
+              <span class="distmov-opt-txt">{t('notas.dist.movil.optCompare')}</span>
+            </label>
+          {/if}
+        </div>
+        <!-- Un solo estado por línea: lo que los dos interruptores hacen, más el
+             aviso de carga de la comparación (los valores ya se ven en fichas). -->
+        <div class="distmov-states">
+          {distribuirOverwrite ? t('notas.dist.overwriteOn') : t('notas.dist.overwriteOff')}
+          {' · '}{distribuirC3 ? t('notas.dist.c3On') : t('notas.dist.c3Off')}
+        </div>
+        {#if mostrarComparacion && cargandoComparacion}
+          <div class="distmov-states" style="color:var(--primary-color)">{stripEmoji(t('notas.dist.cargandoAnt'))}</div>
+        {/if}
+
+        <div class="distmov-list scrollbar-compact-y">
+          {#each filteredNotas as est, idx (est.estudianteId)}
+            {@const d = distCard(est)}
+            <div class="distmov-card">
+              <div class="distmov-r1">
+                <span class="distmov-idx">{idx + 1}</span>
+                <span class="distmov-nom" style="color:{colorSexo(est.sexo)}" title={est.estudianteNombre}>{est.estudianteNombre}</span>
+                <span class="distmov-cur" title={t('notas.dist.notaFinalActual', { nombre: corteActualNombre })}>
+                  <span class="distmov-cur-lbl">{nombreCortoCorte(corteActualNombre)}</span>
+                  <span class="distmov-val" style="color:{d.gradeActual ? getGradeColor(d.gradeActual) : 'var(--text-secondary)'}">{d.actual || '—'}</span>
+                </span>
+              </div>
+              {#if mostrarComparacion && cortesPrecios.length > 0}
+                <div class="distmov-comp">
+                  {#each cortesPrecios as corte (corte.id)}
+                    {@const pctPrev = comparacionCortes[corte.id]?.[est.estudianteId] ?? null}
+                    {@const gradePrev = pctPrev === null ? '' : (getGradeFromScore(pctPrev)?.id || '')}
+                    <span class="distmov-comp-item" title={t('notas.dist.corteTitulo', { nombre: corte.nombre, valor: pctPrev === null ? t('notas.dist.sinNotas') : (isQualitative ? gradePrev : pctPrev) })}>
+                      <span class="distmov-comp-lbl">{nombreCortoCorte(corte.nombre)}</span>
+                      {#if pctPrev === null}
+                        <span class="distmov-comp-val" style="color:var(--text-muted)">—</span>
+                      {:else if isQualitative}
+                        <span class="distmov-comp-val" style="color:{gradePrev ? getGradeColor(gradePrev) : 'var(--text-secondary)'}">{gradePrev || '—'}</span>
+                      {:else}
+                        <span class="distmov-comp-val" style="color:{colorPctAnterior(pctPrev)}">{pctPrev}</span>
+                      {/if}
+                    </span>
+                  {/each}
+                </div>
+              {/if}
+              <div class="distmov-r3">
+                {#if isQualitative}
+                  <div class="distmov-grades">
+                    {#each allowedQualitativeGrades as grade (grade)}
+                      <button type="button" class="distmov-g" class:sel={d.upper === grade} style="--gc:{getGradeColor(grade)}"
+                        onclick={() => distribuirTargets[est.estudianteId] = d.upper === grade ? '' : grade}>
+                        {grade}
+                      </button>
+                    {/each}
+                  </div>
+                {:else}
+                  <input class="distmov-input" type="number" min="0" max="100" enterkeyhint="next"
+                    value={d.target}
+                    use:regDistInput={est.estudianteId}
+                    oninput={(e) => { distribuirTargets[est.estudianteId] = (e.target as HTMLInputElement).value; }}
+                    onkeydown={(e) => {
+                      const step = (e.key === 'Enter' || e.key === 'ArrowDown') ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+                      if (!step) return;
+                      e.preventDefault();
+                      const next = filteredNotas[idx + step];
+                      if (next) distribuirInputs.get(next.estudianteId)?.focus();
+                    }} />
+                {/if}
+                <span class="distmov-arrow" aria-hidden="true">→</span>
+                <span class="distmov-res" title={isQualitative ? t('notas.dist.metaCual') : t('notas.dist.metaNum')}>
+                  <span style="color:{d.gradeNext ? getGradeColor(d.gradeNext) : 'var(--text-muted)'}">{isQualitative ? (d.next || '—') : d.next}</span>
+                  {#if !isQualitative && d.gradeNext}
+                    <span class="distmov-res-g" style="color:{getGradeColor(d.gradeNext)}">{d.gradeNext}</span>
+                  {/if}
+                </span>
+              </div>
+            </div>
+          {:else}
+            <div class="distmov-empty">{t('notas.dist.movil.empty')}</div>
+          {/each}
+        </div>
+
+        <div class="distmov-foot">
+          <span class="distmov-count">{t('notas.dist.movil.targets', { n: distTargetCount })}</span>
+          <button class="btn-mac" onclick={() => showDistribuirModal = false}>{t('comun.cancelar')}</button>
+          <button class="btn-mac btn-primary" onclick={distribuirNotas}>{stripEmoji(t('notas.dist.aplicar'))}</button>
+        </div>
+      </div>
+    {:else if showDistribuirModal}
       <div class="distribuir-wrap" use:portalToBody style="position: fixed; inset: 0; z-index: 200000; display: flex; align-items: center; justify-content: center; overflow-y: auto; overscroll-behavior: contain; padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));">
         <div onclick={() => showDistribuirModal = false} style="position: absolute; inset: 0; background: var(--modal-overlay); backdrop-filter: blur(4px);"></div>
         <div class="distribuir-modal" style="position: relative; background: var(--bg-elevated); border: 1px solid color-mix(in srgb, var(--primary-color) 25%, transparent); border-radius:var(--radius-lg); padding: 0.75rem; width: min(1240px, 100%); max-height: calc(100dvh - 2rem); display: flex; flex-direction: column; box-shadow: 0 25px 60px -12px var(--modal-overlay);">
@@ -5541,6 +5718,98 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     .rep-tabla tbody tr:nth-child(odd){background:var(--table-row-odd)}
     .rep-tabla tbody tr:nth-child(even){background:var(--table-row-even)}
     .rep-tabla tbody tr{transition:background-color .13s ease}
+
+    /* ── Distribuir en Android: una ficha por estudiante ────────────────
+       Hoja a pantalla completa (nada de backdrop que pierda alto) con
+       cabecera, interruptores y pie fijos y solo la lista en scroll. Cada
+       ficha lleva el valor actual junto al nombre y, en la misma línea del
+       control, la nota que resultaría: se escribe y se ve sin deslizar. */
+    .distmov-wrap {
+      position: fixed; inset: 0; z-index: 200000;
+      display: flex; flex-direction: column;
+      background: var(--bg-elevated);
+      padding: max(0.4rem, env(safe-area-inset-top, 0px))
+        max(0.6rem, env(safe-area-inset-right, 0px))
+        max(0.5rem, env(safe-area-inset-bottom, 0px))
+        max(0.6rem, env(safe-area-inset-left, 0px));
+    }
+    .distmov-head { display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.35rem 0 0.45rem; }
+    .distmov-hicon {
+      width: 26px; height: 26px; margin-top: 1px; flex-shrink: 0; border-radius: var(--radius-sm);
+      background: color-mix(in srgb, var(--primary-color) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--primary-color) 20%, transparent);
+      color: var(--primary-color); display: flex; align-items: center; justify-content: center;
+    }
+    .distmov-tit { min-width: 0; flex: 1 1 auto; }
+    .distmov-tit h3{margin:0;font-size:0.9rem;font-weight:700;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .distmov-ctx{margin:0.12rem 0 0;font-size:0.6rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+    .distmov-opts { display: flex; gap: 0.28rem; margin-top: 0.4rem; }
+    .distmov-opt {
+      flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 0.28rem;
+      padding: 0.22rem 0.4rem; background: var(--bg-hover);
+      border: 1px solid var(--border-light); border-radius: var(--radius-sm); cursor: pointer;
+    }
+    /* El switch global mide 44px: tres celdas en 360dp no lo admiten, así que se
+       escala y se recupera el espacio que deja el transformado. */
+    .distmov-opt .switch { transform: scale(0.66); transform-origin: left center; margin-right: -0.95rem; }
+    .distmov-opt-txt { min-width: 0; font-size: 0.58rem; font-weight: 600; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .distmov-states { margin-top: 0.3rem; font-size: 0.55rem; line-height: 1.3; color: var(--text-muted); }
+
+    .distmov-list {
+      flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+      display: flex; flex-direction: column; gap: 0.28rem; margin-top: 0.45rem; padding-right: 0.15rem;
+    }
+    .distmov-card {
+      display: flex; flex-direction: column; gap: 0.22rem;
+      padding: 0.32rem 0.5rem; border: 1px solid var(--border-light); border-radius: var(--radius-sm);
+    }
+    .distmov-r1 { display: flex; align-items: center; gap: 0.4rem; min-width: 0; }
+    .distmov-idx { flex: 0 0 auto; min-width: 1.3rem; text-align: right; font-size: 0.56rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+    .distmov-nom { flex: 1 1 auto; min-width: 0; font-size: 0.74rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .distmov-cur { flex: 0 0 auto; display: flex; align-items: baseline; gap: 0.25rem; }
+    .distmov-cur-lbl { font-size: 0.55rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.3px; }
+    .distmov-val { font-size: 0.82rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    /* Comparación: la misma info de las columnas previas, como subtítulo corto. */
+    .distmov-comp { display: flex; flex-wrap: wrap; gap: 0.1rem 0.45rem; margin-left: 1.7rem; }
+    .distmov-comp-item { display: inline-flex; align-items: baseline; gap: 0.2rem; font-size: 0.6rem; }
+    .distmov-comp-lbl { color: var(--text-muted); }
+    .distmov-comp-val { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+    .distmov-r3 { display: flex; align-items: center; gap: 0.35rem; margin-left: 1.7rem; }
+    .distmov-input {
+      flex: 1 1 0; min-width: 0; height: 34px; padding: 0 0.5rem; text-align: center;
+      border-radius: var(--radius-sm); border: 1px solid color-mix(in srgb, var(--primary-color) 30%, transparent);
+      background: var(--bg-elevated); color: var(--text-primary); font-size: 0.8rem; outline: none;
+      font-variant-numeric: tabular-nums;
+      transition: border-color .13s ease, box-shadow .13s ease;
+    }
+    .distmov-input:focus { border-color: var(--input-focus-border); box-shadow: 0 0 0 3px var(--primary-light); }
+    .distmov-grades { flex: 1 1 0; min-width: 0; display: flex; gap: 0.25rem; }
+    .distmov-g {
+      flex: 1 1 0; min-width: 0; height: 34px; border-radius: var(--radius-sm); cursor: pointer;
+      border: 1px solid color-mix(in srgb, var(--gc) 45%, transparent); background: transparent; color: var(--gc);
+      font-weight: 700; font-size: 0.68rem;
+      transition: background-color .13s ease, border-color .13s ease;
+    }
+    .distmov-g.sel { border-color: var(--gc); background: color-mix(in srgb, var(--gc) 22%, transparent); }
+    .distmov-arrow { flex: 0 0 auto; font-size: 0.8rem; color: var(--text-muted); }
+    .distmov-res {
+      flex: 0 0 auto; min-width: 3.4rem; height: 34px; padding: 0 0.4rem;
+      display: flex; align-items: center; justify-content: center; gap: 0.22rem;
+      border-radius: var(--radius-sm); font-size: 0.82rem; font-weight: 700; font-variant-numeric: tabular-nums;
+      background: color-mix(in srgb, var(--primary-color) 10%, transparent);
+      border: 1px solid color-mix(in srgb, var(--primary-color) 25%, transparent);
+    }
+    .distmov-res-g { font-size: 0.62rem; }
+    .distmov-empty { padding: 1.2rem 0.5rem; text-align: center; font-size: 0.68rem; color: var(--text-muted); }
+
+    .distmov-foot {
+      display: flex; align-items: center; gap: 0.4rem;
+      margin-top: 0.45rem; padding-top: 0.45rem; border-top: 1px solid var(--border-light);
+      --btn-h: 36px; --btn-pad: 0.7rem; --btn-fs: 0.72rem;
+    }
+    .distmov-count { flex: 1 1 auto; min-width: 0; font-size: 0.62rem; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
     /* ── Modales grandes en pantallas pequeñas ─────────────────────────
        Distribuir, instrumentos y eliminar se portalizan a <body>: en un
