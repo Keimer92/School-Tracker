@@ -8,14 +8,14 @@
     subTabRequest = null as string | null,
   }: { pageActive?: boolean; subTabRequest?: string | null } = $props();
 
-  // Siempre abre en "Tomar asistencia"; un subTabRequest (ej. quick-action del Dashboard)
+  // Siempre abre en "Tomar asistencia"; un subTabRequest (ej. command palette)
   // puede abrir directamente el Informe.
   let activeSub: SubTab = $state("tomar");
 
   // Peticiones externas + reset al entrar:
   // Cada vez que la página pasa de oculta a visible vuelve a "Tomar asistencia",
   // SALVO que exista una petición explícita de abrir el Informe
-  // (ej. quick-action "Informe" del Dashboard).
+  // (ej. command palette "Informe").
   let wasPageActive = pageActive;
   $effect(() => {
     const pa = pageActive;

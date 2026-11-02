@@ -8,7 +8,7 @@
     subTabRequest = null as string | null,
   }: { pageActive?: boolean; subTabRequest?: string | null } = $props();
 
-  // Siempre abre en "Registrar"; un subTabRequest (ej. quick-action del Dashboard)
+  // Siempre abre en "Registrar"; un subTabRequest (ej. command palette)
   // puede abrir directamente los Reportes.
   let activeSub: SubTab = $state("registrar");
 

@@ -65,13 +65,6 @@ import FilterSelect from "./FilterSelect.svelte";
   let loading = $state(true);
   let error = $state("");
 
-  const quickActions: { tab: Tab; label: string; icon: string }[] = [
-    { tab: 'estudiantes', label: 'dash.qa.estudiantes', icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M17 11a3 3 0 0 1 0 6"/></svg>' },
-    { tab: 'asistencia', label: 'dash.qa.asistencia', icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>' },
-    { tab: 'notas', label: 'dash.qa.notas', icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v16H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>' },
-    { tab: 'ajustes', label: 'dash.qa.ajustes', icon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>' },
-  ];
-
   interface KpiCard { label: string; value: number; icon: string; accent: string; }
   let kpis = $derived.by<KpiCard[]>(() => stats ? [
     { label: 'dash.card.estudiantes', value: stats.totalEstudiantes, icon: 'estudiantes', accent: 'var(--primary-color)' },
@@ -717,17 +710,8 @@ import FilterSelect from "./FilterSelect.svelte";
       {/each}
     </div>
 
-    <!-- Quick actions + student search -->
+    <!-- Student search -->
     <div class="dash-toolbar">
-      <div class="quick-actions">
-        {#each quickActions as qa}
-          <button class="qa-btn" onclick={() => onNavigate?.(qa.tab)} type="button">
-            <span class="qa-ico" aria-hidden="true">{@html qa.icon}</span>
-            <span class="qa-label">{t(qa.label as any)}</span>
-          </button>
-        {/each}
-      </div>
-
       <!-- Search shortcut -->
       <div class="search-shortcut">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -1403,7 +1387,10 @@ import FilterSelect from "./FilterSelect.svelte";
   /* Barra de herramientas: acciones rápidas + buscador de estudiantes. */
   .dash-toolbar {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(260px, 380px);
+    /* Search only: the same 260-380px field, parked at the right edge where the
+       quick-action row used to leave it. Phones take the full width (768px). */
+    grid-template-columns: minmax(260px, 380px);
+    justify-content: end;
     align-items: center;
     gap: 0.75rem;
   }
@@ -1967,16 +1954,6 @@ import FilterSelect from "./FilterSelect.svelte";
     .grade-bar-track { width: 100%; flex: 0 0 auto; }
     .grade-count { width: 100%; flex: 0 0 auto; text-align: right; }
   }
-  .quick-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-  .qa-btn {
-    display: inline-flex; align-items: center; gap: 0.45rem;
-    padding: 0.5rem 0.85rem; border-radius: var(--radius-sm);
-    background: var(--surface); border: 1px solid var(--border);
-    color: var(--text-primary); font-size: 0.8rem; font-weight: 500;
-    cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease;
-  }
-  .qa-btn:hover { background: var(--bg-hover); border-color: var(--border-hover); }
-  .qa-ico { display: inline-flex; color: var(--primary-color); }
   .search-shortcut {
     position: relative;
     display: flex; align-items: center; gap: 0.5rem;
@@ -2202,8 +2179,10 @@ import FilterSelect from "./FilterSelect.svelte";
     .student-subject-row { gap: 0.28rem; padding: 0.34rem 0.5rem; }
     .student-subject-heading { font-size: 0.7rem; }
 
-    /* Recent attendance is four facts, not four rows: flow pills. */
-    .student-attendance-list { flex-direction: row; flex-wrap: wrap; gap: 0.3rem; }
+    /* Recent attendance is four facts, not four rows: two aligned columns of
+       pills. Free-wrap staggered them because the status words have different
+       widths, so the second pill of each row landed in the middle. */
+    .student-attendance-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.3rem; }
     .student-attendance-row {
       justify-content: center; gap: 0.4rem; padding: 0.22rem 0.5rem;
       border: 1px solid var(--border-light); border-radius: 999px; background: var(--bg-tertiary);

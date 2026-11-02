@@ -209,20 +209,20 @@
   }
 
   /**
-   * Navegación central. Acepta `string` y no `Tab` a propósito: los
-   * quick-actions del Dashboard y varios `onNavigate` siguen pasando nombres
-   * históricos ("reportes", "informe", "cloud"…) que se redirigen más abajo.
-   * Declarationar `Tab` obligaba a castear en cada comparación.
+   * Central navigation. Deliberately accepts `string`, not `Tab`: callers still
+   * pass historical names ("reportes", "informe", "cloud"…) that are redirected
+   * below — the command palette and the pending-work chips hand over plain
+   * strings, so declaring `Tab` would force a cast at every comparison.
    */
   function handleTabChange(tab: string) {
-    // Migración: el quick-action "Reportes" del Dashboard abre la página unificada en su sub-tab Reportes
+    // Legacy destination: "reportes" opens the unified page on its Reports sub-tab
     if (tab === "reportes") {
       notasSubTabRequest = "reportes";
       setActiveTab("notas");
       if (isMobile || isNarrow) drawerOpen = false;
       return;
     }
-    // Migración: el quick-action "Informe" del Dashboard abre la página unificada en su sub-tab Informe
+    // Legacy destination: "informe" opens the unified page on its Report sub-tab
     if (tab === "informe") {
       asistenciaSubTabRequest = "informe";
       setActiveTab("asistencia");
