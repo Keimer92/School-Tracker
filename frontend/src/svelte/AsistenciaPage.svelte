@@ -24,7 +24,7 @@ import { fmtFechaCorta, fmtFechaLarga, fmtFechaNica, nombreMes } from "../lib/fe
   import SelectChip from "./SelectChip.svelte";
   import { portalToBody } from "../lib/portalToBody";
 import PrintPreviewModal from "./PrintPreviewModal.svelte";
-  import FiltroRail from "./FiltroRail.svelte";
+  import AndroidFilterBar from "./AndroidFilterBar.svelte";
   import SearchFab from "./SearchFab.svelte";
   import PageLayout from "./PageLayout.svelte";
   import ScrollableTable from "./ScrollableTable.svelte";
@@ -2852,34 +2852,174 @@ $effect(() => {
     {/if}
   {/snippet}
 
-  <!--
-    Celda del filtro Sexo en Android. Vive en la MISMA fila que las acciones
-    (Guardar / Sin clases / Limpiar / Marcar todo) en vez de en el riel: así los
-    botones de acción quedan al lado del último filtro y no en una barra aparte.
-    Se declara como snippet porque el `filters()` de `PageLayout` no permite
-    declaraciones dentro.
-  -->
-  {#snippet sexoCelda()}
-    <div class="asis-sexo-celda" title={t('asis.filtro.sexo')}>
-      <SelectMac
-        label=""
-        value={selectedSexo}
-        options={[
-          { id: '', nombre: t('asis.filtro.todos') },
-          { id: 'M', nombre: t('asis.filtros.masculino') },
-          { id: 'F', nombre: t('asis.filtros.femenino') },
-        ]}
-        onchange={(v) => handleFilterChange((s: string) => selectedSexo = s, String(v))} />
-    </div>
-  {/snippet}
-
   <PageLayout>
     {#snippet filters()}
-      <FilterContainer {isMobile} style="padding:{isAndroidMobile ? '0.5rem' : '0.4rem'}">
+    {#if isAndroidMobile}
+      <!--
+        ANDROID filter bar. This page is the layout `AndroidFilterBar` was
+        extracted from, so what is left here is content only: the mode row, the
+        rail cells, the fixed Sexo cell and the action chips. Rows, gaps and chip
+        geometry come from the component and the `.tb-*` block of
+        `styles/utilities.css`, so Estudiantes and Notas cannot drift from it
+        again. Rail order matches desktop: Ano -> Periodo -> [fecha / semana /
+        mes] -> Colegio -> Grado -> Seccion.
+      -->
+      {#snippet asisModo()}
+        <!-- Mode (Asistencia / Informe) + search, on the SAME row. -->
+        <ModoToggle
+          grande
+          valor={modo}
+          etiquetaGrupo={t('comun.modo')}
+          onchange={(id) => onModoChange(id as "tomar" | "informe")}
+          opciones={[
+            { id: "tomar", etiqueta: t('subtab.tomarCorto'), titulo: t('subtab.tomarAsistencia') },
+            { id: "informe", etiqueta: t('subtab.informe') },
+          ]} />
+      {/snippet}
+      {#snippet asisBusqueda()}
+        <SearchFab bind:value={searchTerm} placeholder={t('asis.filtro.buscar')} conMargen={false} />
+      {/snippet}
+      {#snippet asisCeldas()}
+        {#if showAnoDropdown}
+          <div title={t('asis.filtro.ano')} style="min-width:0">
+            <FilterSelect
+              value={selectedAno}
+              onChange={(v) => handleFilterChange((n: number) => selectedAno = n, Number(v))}
+              options={anos} />
+          </div>
+        {/if}
+        <div title={t('asis.filtro.periodo')} style="min-width:0">
+          <FilterSelect
+            value={periodoEfectivo}
+            onChange={(v) => periodo = v as AsistenciaPeriodo}
+            options={[
+              ...(!enInforme ? [{ id: 'diario', nombre: t('asis.periodo.diario') }] : []),
+              { id: 'semanal', nombre: t('asis.periodo.semanal') },
+              { id: 'mensual', nombre: t('asis.periodo.mensual') },
+            ]} />
+        </div>
+        {#if periodoEfectivo === "diario"}
+          <!-- Celda normal de la rejilla (no `grid-column:1/-1`): hereda el
+               ancho de columna y queda justo después del selector de
+               Período, como una pieza más del riel. -->
+          <div class="rail-fecha" style="min-width:0">
+            <DatePickerGlass bind:value={selectedFecha} diaHabilitado={esDiaHabilCalendario} />
+          </div>
+        {:else if periodoEfectivo === "semanal"}
+          <div title={t('asis.periodo.mes')} style="min-width:0">
+            <FilterSelect
+              value={mesSeleccionado}
+              onChange={(v) => elegirMesSemanal(Number(v))}
+              options={mesesOptions.map(m => ({ id: m.value, nombre: m.label }))} />
+          </div>
+          <div title={t('asis.periodo.semanaDe')} style="min-width:0">
+            <FilterSelect
+              value={semanaActiva}
+              onChange={(v) => { const s = semanasOpts.find(x => x.n === Number(v)); if (s) elegirSemana(s); }}
+              options={semanasOpts.map(s => ({ id: s.n, nombre: `${t('asis.sinClases.semanaN', { n: s.n })} · ${s.rango}` }))} />
+          </div>
+        {:else}
+          <div title={t('asis.periodo.mes')} style="min-width:0">
+            <FilterSelect
+              value={mesSeleccionado}
+              onChange={(v) => { mesSeleccionado = Number(v); }}
+              options={mesesOptions.map(m => ({ id: m.value, nombre: m.label }))} />
+          </div>
+        {/if}
+        <div title={t('inf.filtro.colegio')} style="min-width:0">
+          <FilterSelect
+            value={selectedColegio}
+            onChange={(v) => handleFilterChange((n: number) => selectedColegio = n, Number(v))}
+            options={colegios} />
+        </div>
+        <div title={t('inf.filtro.grado')} style="min-width:0">
+          <FilterSelect
+            value={selectedGrado}
+            onChange={(v) => handleFilterChange((n: number) => selectedGrado = n, Number(v))}
+            options={grados} />
+        </div>
+        <div title={t('inf.filtro.seccion')} style="min-width:0">
+          <FilterSelect
+            value={selectedSeccion}
+            onChange={(v) => handleFilterChange((n: number) => selectedSeccion = n, Number(v))}
+            options={secciones} />
+        </div>
+      {/snippet}
+      {#snippet asisSexo()}
+        <!--
+          Sexo lives in the action row (the fixed `lead` cell) instead of the
+          rail, so the action buttons sit next to the last filter rather than on
+          a bar of their own. `AndroidFilterBar` provides the `.tb-lead` cell.
+        -->
+        <SelectMac
+          label=""
+          value={selectedSexo}
+          options={[
+            { id: '', nombre: t('asis.filtro.todos') },
+            { id: 'M', nombre: t('asis.filtros.masculino') },
+            { id: 'F', nombre: t('asis.filtros.femenino') },
+          ]}
+          onchange={(v) => handleFilterChange((s: string) => selectedSexo = s, String(v))} />
+      {/snippet}
+      {#snippet asisAcciones()}
+        <!--
+          Sexo + the FOUR actions in one row of chips (32 px, short label, the
+          accent only in the color). "Sin clases" anchors its own popover with
+          `.tb-anchor`, the row cell that keeps `position:relative`.
+        -->
+        <button class="rail-btn verde" type="button"
+          disabled={!hasUnsavedChanges || saving}
+          onclick={handleManualSave} title={t('asis.btn.guardar')}>
+          {saving ? t('asis.btn.guardandoCorto') : t('asis.btn.guardarCorto')}
+        </button>
+        <div class="tb-anchor" bind:this={popSinClasesEl}>
+          <button class="rail-btn" class:ambar={sinClasesActivo} type="button"
+            disabled={sinClasesGuardando || !selectedSeccion}
+            onclick={handleSinClasesClick}
+            title={periodoEfectivo === 'mensual' ? t('asis.sinClases.descSemana') : t('asis.sinClases.descPeriodo')}>
+            {t('asis.sinClases.chip')}
+          </button>
+        </div>
+        <button class="rail-btn" type="button"
+          disabled={getActiveStudentCount() === 0}
+          onclick={limpiarAsistencia} title={t('asis.limpiar.diario')}>
+          {t('asis.btn.limpiar')}
+        </button>
+        <button class="rail-btn violeta" type="button" bind:this={popSelBtnEl}
+          disabled={getActiveStudentCount() === 0}
+          onclick={() => { if (popSelBtnEl) togglePopSel(popSelBtnEl, 'rellenar'); }}
+          title={t('asis.masivo.todos')}>
+          {t('asis.masivo.marcarTodos')}
+        </button>
+      {/snippet}
+      {#snippet asisAccionesInforme()}
+        <!--
+          Informe: the actions are READ-ONLY (print / export). They used to be
+          rail cells carrying their own inline gradient; the rail is filters
+          only now, so they become `.rail-btn azul` chips like every other
+          action.
+        -->
+        <button class="rail-btn azul" type="button" onclick={handlePrintWithIframe}
+          disabled={filteredEstudiantesMulti.length === 0 || loading} title={t('rep.btn.vistaPrevia')}>
+          {t('rep.btn.vistaPrevia')}
+        </button>
+        <button class="rail-btn azul" type="button" onclick={exportarPdfAsistencia}
+          disabled={exportandoMasivo || !selectedAno} title={t('inf.btn.exportarTitle')}>
+          <span class="rb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span>
+          {exportandoMasivo ? progresoMasivo : 'PDF'}
+        </button>
+      {/snippet}
+      <AndroidFilterBar
+        mode={asisModo}
+        search={asisBusqueda}
+        cells={asisCeldas}
+        lead={asisSexo}
+        actions={enInforme ? asisAccionesInforme : asisAcciones} />
+    {:else}
+      <FilterContainer isMobile style="padding:0.4rem">
         <div class="filter-rows-three" style="gap:var(--filters-gap,0.4rem);width:100%;align-items:flex-end">
-          <!-- El modo va PRIMERO porque es lo que define todo lo demás (en informe
-               no hay borradores ni marcado). En Android no se renderiza: ahí el
-               modo lo lleva la píldora flotante del wrapper. -->
+          <!-- El modo va PRIMERO porque es lo que define todo lo demás (en
+               informe no hay borradores ni marcado). -->
           {#if !isAndroidMobile}
             <FilterGroup label={t('comun.modo')} {isMobile}>
               <ModoToggle
@@ -2969,119 +3109,6 @@ $effect(() => {
               </FilterGroup>
             {/if}
           {/if}
-          {#if isAndroidMobile}
-            <!--
-              Layout Android: mismo control de modo que escritorio (ya no el swipe
-              del wrapper), buscador y un riel INLINE de filtros. Se eliminó
-              `FiltersModalAndroid` de esta página: los `<select>` abren el popup
-              NATIVO del WebView, así que no había motivo para el rodeo modal.
-              Orden IGUAL al de escritorio: Año → Período → [fecha/semana/mes] →
-              Colegio → Grado → Sección → Sexo.
-            -->
-            <!-- Modo (Asistencia / Informe) + buscador en la MISMA fila, igual
-                 que EstudiantesPage: el toggle decide el modo de la página y el
-                 buscador filtra la lista, así que compartir renglón ahorra una
-                 barra completa en un teléfono. -->
-            <div style="width:100%;display:flex;gap:0.4rem;align-items:center">
-              <div style="flex:0 0 auto">
-                <ModoToggle
-                  grande
-                  valor={modo}
-                  etiquetaGrupo={t('comun.modo')}
-                  onchange={(id) => onModoChange(id as "tomar" | "informe")}
-                  opciones={[
-                    { id: "tomar", etiqueta: t('subtab.tomarCorto'), titulo: t('subtab.tomarAsistencia') },
-                    { id: "informe", etiqueta: t('subtab.informe') },
-                  ]} />
-              </div>
-              <div style="flex:1 1 auto;min-width:0">
-                <SearchFab bind:value={searchTerm} placeholder={t('asis.filtro.buscar')} conMargen={false} />
-              </div>
-            </div>
-            <FiltroRail estilo="width:100%;margin-bottom:0.3rem">
-              {#if showAnoDropdown}
-                <div title={t('asis.filtro.ano')} style="min-width:0">
-                  <FilterSelect
-                    value={selectedAno}
-                    onChange={(v) => handleFilterChange((n: number) => selectedAno = n, Number(v))}
-                    options={anos} />
-                </div>
-              {/if}
-              <div title={t('asis.filtro.periodo')} style="min-width:0">
-                <FilterSelect
-                  value={periodoEfectivo}
-                  onChange={(v) => periodo = v as AsistenciaPeriodo}
-                  options={[
-                    ...(!enInforme ? [{ id: 'diario', nombre: t('asis.periodo.diario') }] : []),
-                    { id: 'semanal', nombre: t('asis.periodo.semanal') },
-                    { id: 'mensual', nombre: t('asis.periodo.mensual') },
-                  ]} />
-              </div>
-              {#if periodoEfectivo === "diario"}
-                <!-- Celda normal de la rejilla (no `grid-column:1/-1`): hereda el
-                     ancho de columna y queda justo después del selector de
-                     Período, como una pieza más del riel. -->
-                <div class="rail-fecha" style="min-width:0">
-                  <DatePickerGlass bind:value={selectedFecha} diaHabilitado={esDiaHabilCalendario} />
-                </div>
-              {:else if periodoEfectivo === "semanal"}
-                <div title={t('asis.periodo.mes')} style="min-width:0">
-                  <FilterSelect
-                    value={mesSeleccionado}
-                    onChange={(v) => elegirMesSemanal(Number(v))}
-                    options={mesesOptions.map(m => ({ id: m.value, nombre: m.label }))} />
-                </div>
-                <div title={t('asis.periodo.semanaDe')} style="min-width:0">
-                  <FilterSelect
-                    value={semanaActiva}
-                    onChange={(v) => { const s = semanasOpts.find(x => x.n === Number(v)); if (s) elegirSemana(s); }}
-                    options={semanasOpts.map(s => ({ id: s.n, nombre: `${t('asis.sinClases.semanaN', { n: s.n })} · ${s.rango}` }))} />
-                </div>
-              {:else}
-                <div title={t('asis.periodo.mes')} style="min-width:0">
-                  <FilterSelect
-                    value={mesSeleccionado}
-                    onChange={(v) => { mesSeleccionado = Number(v); }}
-                    options={mesesOptions.map(m => ({ id: m.value, nombre: m.label }))} />
-                </div>
-              {/if}
-              <div title={t('inf.filtro.colegio')} style="min-width:0">
-                <FilterSelect
-                  value={selectedColegio}
-                  onChange={(v) => handleFilterChange((n: number) => selectedColegio = n, Number(v))}
-                  options={colegios} />
-              </div>
-              <div title={t('inf.filtro.grado')} style="min-width:0">
-                <FilterSelect
-                  value={selectedGrado}
-                  onChange={(v) => handleFilterChange((n: number) => selectedGrado = n, Number(v))}
-                  options={grados} />
-              </div>
-              <div title={t('inf.filtro.seccion')} style="min-width:0">
-                <FilterSelect
-                  value={selectedSeccion}
-                  onChange={(v) => handleFilterChange((n: number) => selectedSeccion = n, Number(v))}
-                  options={secciones} />
-              </div>
-              {#if enInforme}
-                <button type="button"
-                  onclick={exportarPdfAsistencia}
-                  disabled={exportandoMasivo || !selectedAno}
-                  title={t('inf.btn.exportarTitle')}
-                  style="min-width:0; width:100%; height:32px; padding:0 0.45rem; display:flex; align-items:center; justify-content:center; gap:0.35rem; border:1px solid color-mix(in srgb,var(--primary-color) 45%,transparent); border-radius:var(--radius-sm); background:color-mix(in srgb,var(--primary-color) 18%,transparent); color:var(--text-primary); font-weight:700; font-size:0.72rem; cursor:{exportandoMasivo || !selectedAno ? 'default' : 'pointer'}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; opacity:{exportandoMasivo || !selectedAno ? 0.65 : 1};">
-                  <span style="display:flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:var(--radius-sm);background:color-mix(in srgb,var(--primary-color) 24%,transparent);color:var(--primary-color);flex-shrink:0">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                  </span>
-                  {exportandoMasivo ? progresoMasivo : 'PDF'}
-                </button>
-                 <button onclick={handlePrintWithIframe} disabled={filteredEstudiantesMulti.length === 0 || loading}
-                   title={t('rep.btn.vistaPrevia')}
-                   style="min-width:0; width:100%; height:32px; padding:0 0.45rem; display:flex; align-items:center; justify-content:center; gap:0.35rem; border:1px solid color-mix(in srgb, var(--primary-color) 50%, transparent); border-radius:var(--radius-sm); background:color-mix(in srgb, var(--primary-color) 18%, transparent); color:var(--primary-color); font-weight:700; font-size:0.72rem; cursor:{filteredEstudiantesMulti.length === 0 || loading ? 'default' : 'pointer'}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; opacity:{filteredEstudiantesMulti.length === 0 || loading ? 0.65 : 1};">
-                   {t('rep.btn.vistaPrevia')}
-                 </button>
-              {/if}
-            </FiltroRail>
-          {:else}
             <FilterGroup label={t('inf.filtro.colegio')} {isMobile}>
               <SelectChip
                 value={selectedColegio}
@@ -3110,17 +3137,16 @@ $effect(() => {
                   { value: 'F', label: t('asis.filtros.femenino') },
                 ]} />
             </FilterGroup>
-          {/if}
           {#if enInforme}
             <!-- Informe: las acciones son de LECTURA (imprimir / exportar). En
                  Tomar asistencia la misma tira lleva Sin Clases, Limpiar,
                  Rellenar y Guardar; un solo componente para no mantener dos
                  barras de acciones iguales. -->
-            <!-- Misma regla que `.android-actions` de tomar asistencia: en escritorio la
-         fila cede espacio (flex-shrink:1 + min-width:0) para que su
-         flex-wrap:wrap pueda bajar Imprimir/PDF a la siguiente línea en vez de
-         salirse por la derecha. Los botones NO encogen (flex-shrink:0 +
-         white-space:nowrap en .btn-mod): bajan enteros. -->
+            <!-- Regla de la fila de acciones de escritorio: cede espacio
+                 (flex:0 0 auto + min-width:0) para que los botones bajen enteros
+                 a la línea siguiente en vez de salirse por la derecha. Los
+                 botones NO encogen (flex-shrink:0 + white-space:nowrap en
+                 .btn-mod). -->
             <div style="display:flex;gap:var(--actions-gap,0.3rem);align-items:stretch;flex:0 0 auto;min-width:0;flex-wrap:nowrap;padding-right:var(--actions-gap,0.3rem)">
               {#if !isAndroidMobile}
               <button onclick={handlePrintWithIframe} disabled={filteredEstudiantesMulti.length === 0 || loading}
@@ -3151,48 +3177,10 @@ $effect(() => {
                {/if}
             </div>
           {:else}
-          <!-- Android: UNA sola fila de 4 (Guardar / Sin Clases / Limpiar /
-               Rellenar) alineadas, no una rejilla 2×2 ni una fila con scroll
-               lateral. El control de fecha/semana/mes vive en el `FiltroRail` de
-               arriba —es un filtro, igual que en escritorio—, así que acá NO se
-               repite. -->
-          <div class="android-actions"
-            style="{isAndroidMobile
-              ? 'display:flex;gap:0.22rem;align-items:center;width:100%;flex-shrink:0;min-width:0;flex-wrap:nowrap;'
-              : 'display:flex;gap:var(--actions-gap,0.3rem);align-items:stretch;flex:0 0 auto;min-width:0;flex-wrap:nowrap;padding-right:var(--actions-gap,0.3rem);overflow-x:visible'}">
-          {#if isAndroidMobile}
-            <!--
-              Android: Sexo y las CUATRO acciones en una sola fila, con el mismo
-              lenguaje que los botones del riel de EstudiantesPage (32 px, texto
-              corto, acento solo en el color). Antes eran cuatro `BotonMod` de dos
-              líneas en una rejilla 4×1: 44 px de alto para decir "Guardar".
-            -->
-            {@render sexoCelda()}
-            <button class="rail-btn verde" type="button"
-              disabled={!hasUnsavedChanges || saving}
-              onclick={handleManualSave} title={t('asis.btn.guardar')}>
-              {saving ? t('asis.btn.guardandoCorto') : t('asis.btn.guardarCorto')}
-            </button>
-            <div class="pop-wrap" bind:this={popSinClasesEl} style="flex:0 0 auto;width:auto">
-              <button class="rail-btn" class:ambar={sinClasesActivo} type="button"
-                disabled={sinClasesGuardando || !selectedSeccion}
-                onclick={handleSinClasesClick}
-                title={periodoEfectivo === 'mensual' ? t('asis.sinClases.descSemana') : t('asis.sinClases.descPeriodo')}>
-                {t('asis.sinClases.chip')}
-              </button>
-            </div>
-            <button class="rail-btn" type="button"
-              disabled={getActiveStudentCount() === 0}
-              onclick={limpiarAsistencia} title={t('asis.limpiar.diario')}>
-              {t('asis.btn.limpiar')}
-            </button>
-            <button class="rail-btn violeta" type="button" bind:this={popSelBtnEl}
-              disabled={getActiveStudentCount() === 0}
-              onclick={() => { if (popSelBtnEl) togglePopSel(popSelBtnEl, 'rellenar'); }}
-              title={t('asis.masivo.todos')}>
-              {t('asis.masivo.marcarTodos')}
-            </button>
-          {:else}
+          <!-- Tomar asistencia (desktop): Sin clases / Limpiar / Rellenar /
+               Guardar. The Android variant lives above, in `asisAcciones`. -->
+          <div style="display:flex;gap:var(--actions-gap,0.3rem);align-items:stretch;flex:0 0 auto;min-width:0;flex-wrap:nowrap;padding-right:var(--actions-gap,0.3rem);overflow-x:visible">
+
           <!-- El boton de "Sin clases" va en un pop-wrap (es el ancla del
                popover) y ese pop-wrap mide 100% por defecto: por eso lleva
                width:auto, o se quedaba solo en la fila y empujaba los demas
@@ -3209,76 +3197,6 @@ $effect(() => {
               title: periodoEfectivo === 'mensual' ? t('asis.sinClases.descSemana') : t('asis.sinClases.descPeriodo'),
             }} />
           </div>
-          {/if}
-          {#if popSinClasesAbierta}
-            <div use:portalToBody class="modal-overlay" onclick={(e) => { if (e.target === e.currentTarget) cerrarPopSinClases(); }}
-              style="z-index:2000;{isAndroidMobile ? '' : 'background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;align-items:center;justify-content:center;padding-top:14vh;'}">
-              <div bind:this={popModalSinClasesEl} class="pop-panel scrollbar-compact-y" tabindex="-1"
-                style="position:relative;top:auto;left:auto;right:auto;bottom:auto;width:{modalCardWidth};max-width:{modalCardWidth};max-height:85dvh;overflow-y:auto;{isAndroidMobile ? '' : 'box-shadow:var(--shadow-lg);'}">
-                <button type="button" class="modal-x" onclick={cerrarPopSinClases} aria-label={t('comun.cerrar')} title={t('comun.cerrar')} style="position:absolute;top:.5rem;right:.5rem;z-index:1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg></button>
-                <div class="pop-mes"><span class="pop-mes-txt">{colFechaObjetivo ? t('asis.sinClases.marcarFecha', { fecha: fmtDM(colFechaObjetivo) }) : periodoEfectivo === 'mensual' ? t('asis.sinClases.tituloSemana') : t('asis.sinClases.motivo')}</span></div>
-                {#if colFechaObjetivo}
-                  <div style="font-size:.65rem;color:var(--text-secondary);margin:-.3rem 0 .5rem">{t('asis.ausencia.soloEstaFecha')}</div>
-                {:else if periodoEfectivo === 'mensual'}
-                  <div style="font-size:.65rem;color:var(--text-secondary);margin:-.3rem 0 .4rem">{t('asis.ausencia.hintSemana')}</div>
-                  <div style="display:flex;flex-direction:column;gap:3px;margin-bottom:.55rem">
-                    {#each semanasMes as s (s.numero)}
-                      {@const todas = semanaSinClasesTotal(s)}
-                      <button type="button" class="pop-sem" class:sel={semanaSeleccionada === s.numero}
-                        style="justify-content:space-between;border-radius:var(--radius-sm);padding:.5rem .6rem"
-                        onclick={() => semanaSeleccionada = s.numero}
-                        onmouseenter={() => semanaHover = s.numero}
-                        onmouseleave={() => semanaHover = null}
-                        onfocus={() => semanaHover = s.numero}
-                        onblur={() => semanaHover = null}>
-                        <span class="pop-sem-n">{t('asis.sinClases.semanaN', { n: s.numero })}</span>
-                        <span class="pop-sem-rango">{rangoSemana(s)}{todas ? ' · ' + t('asis.sinClases.chip') : ''}</span>
-                      </button>
-                    {/each}
-                  </div>
-                {/if}
-                <input class="obs-inline" placeholder={t('asis.sinClases.phMotivo')}
-                  bind:value={sinClasesDescripcion}
-                  onkeydown={(e) => { if (e.key === 'Enter' && sinClasesDescripcion.trim()) activarSinClases(false); }} />
-                <div style="display:flex;flex-direction:column;gap:3px;margin-top:.55rem">
-                  {#if periodoEfectivo === 'mensual' && semanaSeleccionada && semanaSinClasesTotal(semanasMes.find(w => w.numero === semanaSeleccionada)!)}
-                    <button type="button" class="pop-sem" style="justify-content:center;border-radius:var(--radius-sm);border-left:2px solid var(--success)" disabled={sinClasesGuardando}
-                      onclick={() => { const s = semanasMes.find(w => w.numero === semanaSeleccionada); if (s) { cerrarPopSinClases(); desactivarSinClases(s.fechas); } }}>
-                      {@html ICONO.reactivar} {t('asis.sinClases.reactivarSemana', { n: semanaSeleccionada })}
-                    </button>
-                    <button type="button" class="pop-sem" style="justify-content:center;border-radius:var(--radius-sm);border-left:2px solid var(--success)" disabled={sinClasesGuardando}
-                      onclick={desactivarSinClasesTodosColegios}>
-                      {@html ICONO.reactivar} {t('asis.sinClases.reactivarTodos')}
-                    </button>
-                  {:else if periodoEfectivo !== 'mensual' && sinClasesActivo}
-                    <button type="button" class="pop-sem" style="justify-content:center;border-radius:var(--radius-sm);border-left:2px solid var(--success)" disabled={sinClasesGuardando}
-                      onclick={desactivarSinClasesTodosColegios}>
-                      {@html ICONO.reactivar} {t('asis.sinClases.reactivarTodos')}
-                    </button>
-                  {/if}
-                  <!-- Los tres alcances llevan color propio y escalan con el
-                       tamaño de lo que tocan: la sección es la más suave y la que
-                       abarca todos los colegios la más llamativa, que es justo el
-                       aviso de "esto toca todo". -->
-                  <button type="button" class="btn-mac" style="justify-content:center;color:var(--primary-color);border-color:color-mix(in srgb,var(--primary-color) 40%,transparent)" disabled={!sinClasesDescripcion.trim() || sinClasesGuardando || faltaElegirSemana}
-                    onclick={() => activarSinClases(false)}
-                    title={t('asis.sinClases.tituloSeccion', { seccion: secciones.find(s => s.id === selectedSeccion)?.nombre || t('asis.limpiar.alcanceSeccion'), grado: grados.find(g => g.id === selectedGrado)?.nombre || t('asis.limpiar.alcanceGrado') })}>
-                    {t('asis.sinClases.marcarSeccion')}
-                  </button>
-                  <button type="button" class="btn-mac" style="justify-content:center;color:var(--success);border-color:color-mix(in srgb,var(--success) 40%,transparent)" disabled={!sinClasesDescripcion.trim() || sinClasesGuardando || faltaElegirSemana}
-                    onclick={() => activarSinClases(true)}
-                    title={t('asis.sinClases.tituloColegio', { colegio: colegios.find(c => c.id === selectedColegio)?.nombre || t('asis.limpiar.alcanceColegio') })}>
-                    {t('asis.sinClases.marcarColegio')}
-                  </button>
-                  <button type="button" class="btn-mac" style="justify-content:center;color:var(--warning);border-color:color-mix(in srgb,var(--warning) 40%,transparent)" disabled={!sinClasesDescripcion.trim() || sinClasesGuardando || faltaElegirSemana}
-                    onclick={activarSinClasesTodosColegios}
-                    title={t('asis.sinClases.tituloTodos', { n: colegios.length })}>
-                    {t('asis.sinClases.marcarTodos')}
-                  </button>
-                </div>
-              </div>
-            </div>
-          {/if}
           {#if !isAndroidMobile}
             <BotonMod bind:ref={popLimpiarBtnEl} opts={{
               onclick: () => { if (popLimpiarBtnEl) togglePopSel(popLimpiarBtnEl, 'limpiar'); },
@@ -3303,6 +3221,83 @@ $effect(() => {
           {/if}
         </div>
       </FilterContainer>
+    {/if}
+
+    <!--
+      "Sin clases" popover: both branches share it (the chip lives in the Android
+      action row and in the desktop bar). It mounts on <body> through
+      `portalToBody`, so it hangs off the bar instead of being duplicated inside
+      each branch.
+    -->
+    {#if popSinClasesAbierta}
+      <div use:portalToBody class="modal-overlay" onclick={(e) => { if (e.target === e.currentTarget) cerrarPopSinClases(); }}
+        style="z-index:2000;{isAndroidMobile ? '' : 'background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;align-items:center;justify-content:center;padding-top:14vh;'}">
+        <div bind:this={popModalSinClasesEl} class="pop-panel scrollbar-compact-y" tabindex="-1"
+          style="position:relative;top:auto;left:auto;right:auto;bottom:auto;width:{modalCardWidth};max-width:{modalCardWidth};max-height:85dvh;overflow-y:auto;{isAndroidMobile ? '' : 'box-shadow:var(--shadow-lg);'}">
+          <button type="button" class="modal-x" onclick={cerrarPopSinClases} aria-label={t('comun.cerrar')} title={t('comun.cerrar')} style="position:absolute;top:.5rem;right:.5rem;z-index:1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg></button>
+          <div class="pop-mes"><span class="pop-mes-txt">{colFechaObjetivo ? t('asis.sinClases.marcarFecha', { fecha: fmtDM(colFechaObjetivo) }) : periodoEfectivo === 'mensual' ? t('asis.sinClases.tituloSemana') : t('asis.sinClases.motivo')}</span></div>
+          {#if colFechaObjetivo}
+            <div style="font-size:.65rem;color:var(--text-secondary);margin:-.3rem 0 .5rem">{t('asis.ausencia.soloEstaFecha')}</div>
+          {:else if periodoEfectivo === 'mensual'}
+            <div style="font-size:.65rem;color:var(--text-secondary);margin:-.3rem 0 .4rem">{t('asis.ausencia.hintSemana')}</div>
+            <div style="display:flex;flex-direction:column;gap:3px;margin-bottom:.55rem">
+              {#each semanasMes as s (s.numero)}
+                {@const todas = semanaSinClasesTotal(s)}
+                <button type="button" class="pop-sem" class:sel={semanaSeleccionada === s.numero}
+                  style="justify-content:space-between;border-radius:var(--radius-sm);padding:.5rem .6rem"
+                  onclick={() => semanaSeleccionada = s.numero}
+                  onmouseenter={() => semanaHover = s.numero}
+                  onmouseleave={() => semanaHover = null}
+                  onfocus={() => semanaHover = s.numero}
+                  onblur={() => semanaHover = null}>
+                  <span class="pop-sem-n">{t('asis.sinClases.semanaN', { n: s.numero })}</span>
+                  <span class="pop-sem-rango">{rangoSemana(s)}{todas ? ' · ' + t('asis.sinClases.chip') : ''}</span>
+                </button>
+              {/each}
+            </div>
+          {/if}
+          <input class="obs-inline" placeholder={t('asis.sinClases.phMotivo')}
+            bind:value={sinClasesDescripcion}
+            onkeydown={(e) => { if (e.key === 'Enter' && sinClasesDescripcion.trim()) activarSinClases(false); }} />
+          <div style="display:flex;flex-direction:column;gap:3px;margin-top:.55rem">
+            {#if periodoEfectivo === 'mensual' && semanaSeleccionada && semanaSinClasesTotal(semanasMes.find(w => w.numero === semanaSeleccionada)!)}
+              <button type="button" class="pop-sem" style="justify-content:center;border-radius:var(--radius-sm);border-left:2px solid var(--success)" disabled={sinClasesGuardando}
+                onclick={() => { const s = semanasMes.find(w => w.numero === semanaSeleccionada); if (s) { cerrarPopSinClases(); desactivarSinClases(s.fechas); } }}>
+                {@html ICONO.reactivar} {t('asis.sinClases.reactivarSemana', { n: semanaSeleccionada })}
+              </button>
+              <button type="button" class="pop-sem" style="justify-content:center;border-radius:var(--radius-sm);border-left:2px solid var(--success)" disabled={sinClasesGuardando}
+                onclick={desactivarSinClasesTodosColegios}>
+                {@html ICONO.reactivar} {t('asis.sinClases.reactivarTodos')}
+              </button>
+            {:else if periodoEfectivo !== 'mensual' && sinClasesActivo}
+              <button type="button" class="pop-sem" style="justify-content:center;border-radius:var(--radius-sm);border-left:2px solid var(--success)" disabled={sinClasesGuardando}
+                onclick={desactivarSinClasesTodosColegios}>
+                {@html ICONO.reactivar} {t('asis.sinClases.reactivarTodos')}
+              </button>
+            {/if}
+            <!-- Los tres alcances llevan color propio y escalan con el
+                 tamaño de lo que tocan: la sección es la más suave y la que
+                 abarca todos los colegios la más llamativa, que es justo el
+                 aviso de "esto toca todo". -->
+            <button type="button" class="btn-mac" style="justify-content:center;color:var(--primary-color);border-color:color-mix(in srgb,var(--primary-color) 40%,transparent)" disabled={!sinClasesDescripcion.trim() || sinClasesGuardando || faltaElegirSemana}
+              onclick={() => activarSinClases(false)}
+              title={t('asis.sinClases.tituloSeccion', { seccion: secciones.find(s => s.id === selectedSeccion)?.nombre || t('asis.limpiar.alcanceSeccion'), grado: grados.find(g => g.id === selectedGrado)?.nombre || t('asis.limpiar.alcanceGrado') })}>
+              {t('asis.sinClases.marcarSeccion')}
+            </button>
+            <button type="button" class="btn-mac" style="justify-content:center;color:var(--success);border-color:color-mix(in srgb,var(--success) 40%,transparent)" disabled={!sinClasesDescripcion.trim() || sinClasesGuardando || faltaElegirSemana}
+              onclick={() => activarSinClases(true)}
+              title={t('asis.sinClases.tituloColegio', { colegio: colegios.find(c => c.id === selectedColegio)?.nombre || t('asis.limpiar.alcanceColegio') })}>
+              {t('asis.sinClases.marcarColegio')}
+            </button>
+            <button type="button" class="btn-mac" style="justify-content:center;color:var(--warning);border-color:color-mix(in srgb,var(--warning) 40%,transparent)" disabled={!sinClasesDescripcion.trim() || sinClasesGuardando || faltaElegirSemana}
+              onclick={activarSinClasesTodosColegios}
+              title={t('asis.sinClases.tituloTodos', { n: colegios.length })}>
+              {t('asis.sinClases.marcarTodos')}
+            </button>
+          </div>
+        </div>
+      </div>
+    {/if}
     {/snippet}
 
     {#if isAndroidMobile}
@@ -4032,17 +4027,6 @@ $effect(() => {
 </div>
 
 <style>
-  /* Android: Sexo + Guardar / Sin clases / Limpiar / Marcar todo en UNA sola
-     fila y a 32 px de alto, con el mismo lenguaje que los botones del riel de
-     EstudiantesPage. Antes eran cuatro `BotonMod` de dos líneas (icono arriba,
-     etiqueta abajo) en una rejilla 4×1: 36 px para decir "Guardar" y una barra
-     entera de la pantalla. */
-  .asis-sexo-celda {
-    flex: 0 0 92px;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-  }
   /* Aviso de días sin clases: vive fuera del `ScrollableTable` (ver markup)
      para no desaparecer al desplazarse en vertical, en cualquiera de los dos
      modos. No debe encogerse ni dejar que el scroll de la tabla lo empuje
@@ -4053,30 +4037,10 @@ $effect(() => {
     position: relative;
     z-index: 2;
   }
-  /* Los `.rail-btn` (chips de acción) viven en `App.css`: los comparten
-     Estudiantes, Asistencia y Notas para que midan y se vean igual. */
+  /* Los `.rail-btn` (chips de acción) y la geometría de la barra Android
+     (`.tb-*`) viven en `styles/utilities.css`: los comparten Estudiantes,
+     Asistencia y Notas a través de `AndroidFilterBar`. */
 
-  .android-actions{scrollbar-width:none;-ms-overflow-style:none;}
-  /* El pop-wrap del boton "Sin clases" mide 100% por defecto (ancho de la
-     columna), y eso lo dejaba SOLO en la fila: empujaba Limpiar, Rellenar y
-     Guardar contra el borde derecho. En la fila de acciones ocupa lo que
-     ocupa. */
-  .android-actions :global(.pop-wrap) { width: auto; }
-  .android-actions .rail-btn {
-    flex:1 1 0;
-    min-width:0;
-    white-space:nowrap;
-    overflow:hidden;
-    text-overflow:ellipsis;
-  }
-  .android-actions :global(.pop-wrap) {
-    flex:1 1 0;
-    min-width:0;
-  }
-  :global(.android-actions .pop-wrap .rail-btn) {
-    width:100%;
-  }
-  .android-actions::-webkit-scrollbar{display:none;width:0;height:0;}
   /* El DatePicker del riel va como una celda más: iguala altura y tipografía de
      los `<select>` (32px / 0.72rem) para no estirar la fila ni recortar
      "dd/mm/aaaa". La clase la pone AsistenciaPage; `:global` porque el `<button>`

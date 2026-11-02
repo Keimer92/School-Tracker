@@ -11,9 +11,8 @@ import { primerColegio } from "../lib/catalogo";
   import SelectChip from "./SelectChip.svelte";
   import ModoToggle from "./ModoToggle.svelte";
   import SearchFab from "./SearchFab.svelte";
-  import FiltroRail from "./FiltroRail.svelte";
-  import AccionesRail from "./AccionesRail.svelte";
   import AndroidFilterBar from "./AndroidFilterBar.svelte";
+  import PageLayout from "./PageLayout.svelte";
   import FilterSelect from "./FilterSelect.svelte";
   import SelectMac from "./SelectMac.svelte";
   import { generarInstrumentoPDF, generarInstrumentosTodosPDF, INSTRUMENTO_OPS, type InstrumentoInput, type InstrumentoTipo } from "../lib/instrumentosPdf";
@@ -3455,6 +3454,23 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 </script>
 {#if enReporte}
 {#snippet botonCopiar(compacto: boolean)}
+  {#if compacto}
+    <!--
+      Android: the Copiar trigger is a chip of `.tb-actions`, so it takes the
+      shared `.rail-btn azul` body (32px, no tinted box, no JS-driven hover —
+      `:disabled` and `:hover` are CSS). The menu it opens is still positioned
+      with viewport coordinates and portalized, so it needs no anchor element.
+    -->
+    <button class="rail-btn azul" type="button" bind:this={clipboardBtn}
+      onclick={(e) => toggleClipboardMenu(e.currentTarget)}
+      disabled={filteredReporte.length === 0 || repLoading}
+      title={t('rep.copiar.title')}>
+      <span class="rb-ico">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      </span>
+      {t('rep.copiar.btn')}
+    </button>
+  {:else}
   <div style="position:relative;flex-shrink:0">
     <button bind:this={clipboardBtn} onclick={(e) => toggleClipboardMenu(e.currentTarget)} disabled={filteredReporte.length === 0 || repLoading}
       style="height:{compacto || repIsMobile ? '32px' : 'var(--btn-h, 42px)'};padding:0 {compacto || repIsMobile ? '0.55rem' : 'var(--btn-pad, 1rem)'};font-size:{compacto || repIsMobile ? '0.64rem' : 'var(--btn-fs, 0.85rem)'};background:color-mix(in srgb, var(--primary-color) 12%, transparent);border:1px solid color-mix(in srgb, var(--primary-color) 28%, transparent);color:var(--primary-color);border-radius:var(--radius-sm);display:flex;align-items:center;gap:{compacto ? '0.45rem' : '9px'};font-weight:700;cursor:{filteredReporte.length === 0 || repLoading ? 'default' : 'pointer'};transition:all 0.2s ease;flex-shrink:0;white-space:nowrap;opacity:{filteredReporte.length === 0 || repLoading ? 0.6 : 1}"
@@ -3474,6 +3490,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       {/if}
     </button>
   </div>
+  {/if}
 {/snippet}
 
 {#snippet menuCopiar()}
@@ -3547,34 +3564,33 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 {/snippet}
 
 
-<div class="page-container notas-page-root" style="height:100%;min-height:0">
-  <div class="category-grid" style="display:flex;flex-direction:column;height:100%">
+<!--
+  PageLayout (both platforms): the filter band stops in flow and the body
+  scrolls under it, exactly like Asistencia. `overflow:auto` is mandatory —
+  `.page-layout__content` ships `overflow:hidden`, and this page used to scroll
+  through `.main-content` / `.category-grid`. The `gap` is the gap the old
+  `.notas-page-root .category-grid` column carried (0.25rem, not the 1.5rem of
+  the global `.category-grid` rule).
+-->
+<PageLayout contentStyle="overflow:auto;gap:0.25rem">
+  {#snippet filters()}
     {#if !repIsAndroidMobile}<SearchFab bind:value={searchTerm} placeholder={t('inf.buscar')} />{/if}
-<div class="print-header" style="display:none">
-    <div class="print-title">Reporte de Calificaciones</div>
-    <div class="print-grid">
-      <div><strong>Colegio:</strong> {selectedNames.colegio}</div>
-      <div><strong>Año Lectivo:</strong> {selectedNames.ano}</div>
-      <div><strong>Grado:</strong> {selectedNames.grado}</div>
-      <div><strong>Sección:</strong> {selectedNames.seccion}</div>
-      <div><strong>Asignatura:</strong> {selectedNames.asignatura}</div>
-      <div><strong>Corte:</strong> {selectedNames.corte}</div>
-      <div><strong>Fecha:</strong> {fmtFechaNica(new Date(), getLocale())}</div>
-      <div><strong>Sexo:</strong> {repSelectedSexo === "M" ? "Masculino" : repSelectedSexo === "F" ? "Femenino" : "Todos"}</div>
-    </div>
-  </div>
-
-  
-        {#if printHtml}
-          <PrintPreviewModal html={printHtml} onClose={() => printHtml = null} />
-        {/if}
 
         {#if repIsAndroidMobile}
-          <div class="category-card sticky-filters" style="margin-bottom:0.3rem;padding:0.8rem;position:sticky;top:0;z-index:999;background:var(--bg-elevated);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:var(--shadow-sm);border-radius:0 0 12px 12px;border:1px solid var(--border-light);border-top:none">
-          <!-- Mismo control que en `registrar`: un único ModoToggle visible en
-               Android, sin swipe. Ver el comentario gemelo en esa rama. -->
-          <div style="width:100%;display:flex;gap:0.4rem;align-items:center;padding:0 0 0.4rem;">
-            <div style="flex:0 0 auto">
+          <!--
+            ANDROID: the same shared bar as `registrar`, so the two modes of
+            this page are one structure. The card this replaces was hand-rolled
+            and broke the design system (`blur(10px)` instead of `var(--blur)`,
+            a 12px radius, `--border-light`, `--shadow-sm`); `FilterContainer`
+            inside the bar already carries the right tokens. `AccionesRail` is
+            gone as well — `.tb-actions` owns the chip geometry now, and the
+            three gradient buttons became plain `.rail-btn azul` chips (accent
+            in the text, never in the background).
+          -->
+          <AndroidFilterBar>
+            {#snippet mode()}
+              <!-- Mismo control que en `registrar`: un único ModoToggle visible en
+                   Android, sin swipe. Ver el comentario gemelo en esa rama. -->
               <ModoToggle
                 grande
                 valor={modo}
@@ -3584,109 +3600,100 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                   { id: "registrar", etiqueta: t('subtab.registrarCorto'), titulo: t('subtab.registrar') },
                   { id: "reportes", etiqueta: t('subtab.reportes') },
                 ]} />
-            </div>
-            <div style="flex:1 1 auto;min-width:0">
+            {/snippet}
+            {#snippet search()}
               <SearchFab bind:value={searchTerm} placeholder={t('inf.buscar')} conMargen={false} />
-            </div>
-          </div>
-          <!--
-            FILTROS INLINE (Android): en el WebView un `<select>` abre el popup
-            NATIVO del sistema, así que sacarlos del modal no reintroduce el bug
-            del "cierre fantasma" (ese bug era del overlay, no del select) y
-            ahorra el rodeo Filtros → elegir → Aplicar. El riel ocupa lo mismo
-            que ocupaba el botón que abría el modal.
-
-            Tres columnas fijas: el riel del modo reporte va por la MISMA rejilla
-            que el del modo registrar y el de Asistencia (3 dropdowns por fila,
-            nunca 4). El default del FiltroRail es `auto-fit`, que en anchos
-            intermedios armaba filas de 4 y dejaba la última fila a medias.
-          -->
-          <FiltroRail estilo="width:100%;margin-bottom:0.3rem;grid-template-columns:repeat(3,minmax(0,1fr))">
-            {#if showAnoDropdown}
-              <div title={t('rep.filtro.ano')} style="min-width:0">
+            {/snippet}
+            {#snippet cells()}
+              <!--
+                FILTROS INLINE (Android): en el WebView un `<select>` abre el popup
+                NATIVO del sistema, así que sacarlos del modal no reintroduce el bug
+                del "cierre fantasma" (ese bug era del overlay, no del select) y
+                ahorra el rodeo Filtros → elegir → Aplicar.
+              -->
+              {#if showAnoDropdown}
+                <div title={t('rep.filtro.ano')} style="min-width:0">
+                  <FilterSelect
+                    value={repSelectedAno}
+                    onChange={(v) => { repSelectedAno = Number(v); }}
+                    options={repAnos} />
+                </div>
+              {/if}
+              <div title={t('rep.filtro.corte')} style="min-width:0">
                 <FilterSelect
-                  value={repSelectedAno}
-                  onChange={(v) => { repSelectedAno = Number(v); }}
-                  options={repAnos} />
+                  value={specialCorte || repSelectedCorte}
+                  onChange={(v) => {
+                    const val = String(v);
+                    if (val === "1S" || val === "2S" || val === "NF") { specialCorte = val; repSelectedCorte = 0; }
+                    else { specialCorte = ""; repSelectedCorte = Number(val); }
+                  }}
+                  options={[
+                    ...repCortes.map(c => ({ id: c.id, nombre: c.nombre })),
+                    { id: '1S', nombre: t('rep.corte.1s') },
+                    { id: '2S', nombre: t('rep.corte.2s') },
+                    { id: 'NF', nombre: t('rep.corte.nf') },
+                  ]} />
               </div>
-            {/if}
-            <div title={t('rep.filtro.corte')} style="min-width:0">
-              <FilterSelect
-                value={specialCorte || repSelectedCorte}
-                onChange={(v) => {
-                  const val = String(v);
-                  if (val === "1S" || val === "2S" || val === "NF") { specialCorte = val; repSelectedCorte = 0; }
-                  else { specialCorte = ""; repSelectedCorte = Number(val); }
-                }}
-                options={[
-                  ...repCortes.map(c => ({ id: c.id, nombre: c.nombre })),
-                  { id: '1S', nombre: t('rep.corte.1s') },
-                  { id: '2S', nombre: t('rep.corte.2s') },
-                  { id: 'NF', nombre: t('rep.corte.nf') },
-                ]} />
-            </div>
-            <div title={t('inf.filtro.colegio')} style="min-width:0">
-              <FilterSelect
-                value={repSelectedColegio}
-                onChange={(v) => { repSelectedColegio = Number(v); }}
-                options={repColegios} />
-            </div>
-            <div title={t('inf.filtro.grado')} style="min-width:0">
-              <FilterSelect
-                value={repSelectedGrado}
-                onChange={(v) => { repSelectedGrado = Number(v); }}
-                options={repGrados} />
-            </div>
-            <div title={t('inf.filtro.seccion')} style="min-width:0">
-              <FilterSelect
-                value={repSelectedSeccion}
-                onChange={(v) => { repSelectedSeccion = Number(v); }}
-                options={repSecciones} />
-            </div>
-            <div title={t('inf.filtro.sexo')} style="min-width:0">
-              <FilterSelect
-                value={repSelectedSexo}
-                onChange={(v) => { repSelectedSexo = String(v); }}
-                options={[
-                  { id: '', nombre: t('asis.filtro.todos') },
-                  { id: 'M', nombre: t('asis.filtros.masculino') },
-                  { id: 'F', nombre: t('asis.filtros.femenino') },
-                ]} />
-            </div>
-            <div title={t('rep.filtro.asignatura')} style="min-width:0">
-              <FilterSelect
-                disabled={repAsignaturas.length === 0}
-                value={repSelectedAsignatura}
-                onChange={(v) => { repSelectedAsignatura = Number(v); }}
-                options={repAsignaturas.map(a => ({ id: a.id, nombre: a.nombre }))} />
-            </div>
-            <AccionesRail estilo="grid-column:span 3;flex-wrap:nowrap;min-width:0">
-            {#if !repIsAndroid}
-            {/if}
-            <button onclick={verReporteHtml} disabled={filteredReporte.length === 0 || repLoading}
-              style="height:{repIsMobile ? '32px' : 'var(--btn-h, 42px)'};padding:0 var(--btn-pad, 0.95rem);display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid var(--border);border-radius:var(--radius-sm);background:color-mix(in srgb, var(--primary-color) 18%, transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--primary-color);font-weight:700;font-size:{repIsMobile ? '0.64rem' : 'var(--btn-fs, 0.8rem)'};cursor:{filteredReporte.length === 0 || repLoading ? 'default' : 'pointer'};box-shadow:0 4px 14px color-mix(in srgb, var(--primary-color) 20%, transparent);white-space:nowrap;opacity:{filteredReporte.length === 0 || repLoading ? 0.65 : 1};transition:transform 0.15s ease,box-shadow 0.2s ease">
-              {t('rep.btn.vistaPrevia')}
-            </button>
-            <button onclick={() => exportarPdfs('colegio')} disabled={exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte}
-              style="height:{repIsMobile ? '32px' : '32px'};padding:0 0.55rem;display:flex;align-items:center;gap:0.45rem;flex-shrink:0;border:1px solid color-mix(in srgb, var(--danger) 50%, transparent);border-radius:var(--radius-sm);background:linear-gradient(135deg,color-mix(in srgb, var(--danger) 26%, transparent),color-mix(in srgb, var(--warning) 20%, transparent));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--danger);font-weight:700;font-size:{repIsMobile ? '0.64rem' : '0.75rem'};cursor:{exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte ? 'default' : 'pointer'};box-shadow:0 6px 18px color-mix(in srgb, var(--danger) 26%, transparent);white-space:nowrap;opacity:{exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte ? 0.65 : 1};transition:transform 0.15s ease,box-shadow 0.2s ease"
-              title={t('rep.btn.pdfColegioTitle')}>
-              <span style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:var(--radius-sm);background:color-mix(in srgb, var(--danger) 40%, transparent);color:var(--danger);flex-shrink:0">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
-              </span>
-              {exportandoMasivo ? progresoMasivo : 'PDF'}
-            </button>
-            <button onclick={() => exportarPdfs('todos')} disabled={exportandoMasivo || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte}
-              style="height:{repIsMobile ? '32px' : '32px'};padding:0 0.55rem;display:flex;align-items:center;gap:0.45rem;flex-shrink:0;border:1px solid color-mix(in srgb, var(--primary-color) 50%, transparent);border-radius:var(--radius-sm);background:linear-gradient(135deg,color-mix(in srgb, var(--primary-color) 28%, transparent),color-mix(in srgb, var(--info) 22%, transparent));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--info);font-weight:700;font-size:{repIsMobile ? '0.64rem' : '0.75rem'};cursor:{exportandoMasivo || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte ? 'default' : 'pointer'};box-shadow:0 6px 18px color-mix(in srgb, var(--primary-color) 28%, transparent);white-space:nowrap;opacity:{exportandoMasivo || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte ? 0.65 : 1};transition:transform 0.15s ease,box-shadow 0.2s ease"
-              title={t('rep.btn.exportarTodoTitle')}>
-              <span style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:var(--radius-sm);background:color-mix(in srgb, var(--primary-color) 45%, transparent);color:var(--info);flex-shrink:0">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" aria-hidden="true"><path d="M4.5 19.2A2.7 2.7 0 0 1 7.2 16.5h12.3"/><path d="M7.2 3.5h12.3v17H7.2a2.7 2.7 0 0 1-2.7-2.7V6.2a2.7 2.7 0 0 1 2.7-2.7z"/></svg>
-              </span>
-              {exportandoMasivo ? progresoMasivo : t('rep.btn.todo')}
-            </button>
-            {@render botonCopiar(true)}
-            </AccionesRail>
-          </FiltroRail>
-          </div>
+              <div title={t('inf.filtro.colegio')} style="min-width:0">
+                <FilterSelect
+                  value={repSelectedColegio}
+                  onChange={(v) => { repSelectedColegio = Number(v); }}
+                  options={repColegios} />
+              </div>
+              <div title={t('inf.filtro.grado')} style="min-width:0">
+                <FilterSelect
+                  value={repSelectedGrado}
+                  onChange={(v) => { repSelectedGrado = Number(v); }}
+                  options={repGrados} />
+              </div>
+              <div title={t('inf.filtro.seccion')} style="min-width:0">
+                <FilterSelect
+                  value={repSelectedSeccion}
+                  onChange={(v) => { repSelectedSeccion = Number(v); }}
+                  options={repSecciones} />
+              </div>
+              <div title={t('inf.filtro.sexo')} style="min-width:0">
+                <FilterSelect
+                  value={repSelectedSexo}
+                  onChange={(v) => { repSelectedSexo = String(v); }}
+                  options={[
+                    { id: '', nombre: t('asis.filtro.todos') },
+                    { id: 'M', nombre: t('asis.filtros.masculino') },
+                    { id: 'F', nombre: t('asis.filtros.femenino') },
+                  ]} />
+              </div>
+              <div title={t('rep.filtro.asignatura')} style="min-width:0">
+                <FilterSelect
+                  disabled={repAsignaturas.length === 0}
+                  value={repSelectedAsignatura}
+                  onChange={(v) => { repSelectedAsignatura = Number(v); }}
+                  options={repAsignaturas.map(a => ({ id: a.id, nombre: a.nombre }))} />
+              </div>
+            {/snippet}
+            {#snippet actions()}
+              <button class="rail-btn azul" type="button" onclick={verReporteHtml}
+                disabled={filteredReporte.length === 0 || repLoading}>
+                {t('rep.btn.vistaPrevia')}
+              </button>
+              <button class="rail-btn azul" type="button" onclick={() => exportarPdfs('colegio')}
+                disabled={exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte}
+                title={t('rep.btn.pdfColegioTitle')}>
+                <span class="rb-ico">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+                </span>
+                {exportandoMasivo ? progresoMasivo : 'PDF'}
+              </button>
+              <button class="rail-btn azul" type="button" onclick={() => exportarPdfs('todos')}
+                disabled={exportandoMasivo || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte}
+                title={t('rep.btn.exportarTodoTitle')}>
+                <span class="rb-ico">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" aria-hidden="true"><path d="M4.5 19.2A2.7 2.7 0 0 1 7.2 16.5h12.3"/><path d="M7.2 3.5h12.3v17H7.2a2.7 2.7 0 0 1-2.7-2.7V6.2a2.7 2.7 0 0 1 2.7-2.7z"/></svg>
+                </span>
+                {exportandoMasivo ? progresoMasivo : t('rep.btn.todo')}
+              </button>
+              {@render botonCopiar(true)}
+            {/snippet}
+          </AndroidFilterBar>
         {:else}
         <FilterContainer {isMobile} style="margin-bottom:0.25rem">
           <!-- El modo va PRIMERO: es lo que define si esta barra reporta o
@@ -3804,9 +3811,30 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
           </div>
         </FilterContainer>
         {/if}
+      {/snippet}
 
+      <!--
+        Print header: `display:none` on screen and revealed by the `@media print`
+        block below. It belongs to the body, not to the filter band (the band is
+        `.category-card`, which print hides).
+      -->
+      <div class="print-header" style="display:none">
+        <div class="print-title">Reporte de Calificaciones</div>
+        <div class="print-grid">
+          <div><strong>Colegio:</strong> {selectedNames.colegio}</div>
+          <div><strong>Año Lectivo:</strong> {selectedNames.ano}</div>
+          <div><strong>Grado:</strong> {selectedNames.grado}</div>
+          <div><strong>Sección:</strong> {selectedNames.seccion}</div>
+          <div><strong>Asignatura:</strong> {selectedNames.asignatura}</div>
+          <div><strong>Corte:</strong> {selectedNames.corte}</div>
+          <div><strong>Fecha:</strong> {fmtFechaNica(new Date(), getLocale())}</div>
+          <div><strong>Sexo:</strong> {repSelectedSexo === "M" ? "Masculino" : repSelectedSexo === "F" ? "Femenino" : "Todos"}</div>
+        </div>
+      </div>
 
-    
+      {#if printHtml}
+        <PrintPreviewModal html={printHtml} onClose={() => printHtml = null} />
+      {/if}
 
     <div style="position:relative;flex:1;min-height:400px;display:flex;flex-direction:column;overflow:hidden">
       {#if repLoading}
@@ -4004,15 +4032,13 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   {#if showClipboardMenu}
     {@render menuCopiar()}
   {/if}
-</div>
-</div>
+</PageLayout>
 
 {:else}
-<div class="page-container notas-page-root" style="height: 100%; min-height: 0;">
-  <div class="category-grid" style="display: flex; flex-direction: column; height: 100%;">
+<PageLayout contentStyle="overflow:auto;gap:0.25rem">
+  {#snippet filters()}
     {#if !isAndroidMobile}<SearchFab bind:value={searchTerm} placeholder={t('notas.buscar.placeholder')} />{/if}
-    <div style="{isAndroid && isMobile ? 'position: sticky; top: 0; z-index: 50; background: var(--bg-primary); padding-bottom: 0.2rem; margin-bottom: 0.3rem;' : ''}">
-      {#if !isAndroidMobile}
+    {#if !isAndroidMobile}
       <FilterContainer {isMobile} style="margin-bottom:0.25rem">
         <!-- El modo va PRIMERO: es lo que define si esta barra guarda o solo
              muestra. En Android no se renderiza: ahí el único control del
@@ -4237,6 +4263,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         </AndroidFilterBar>
 
       {/if}
+      {/snippet}
 
       <!-- Mobile: Card View -->
       {#if isMobile && !loading && estudiantes.length > 0}
@@ -4297,7 +4324,6 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
             {/if}
         </div>
       {/if}
-    </div>
 
     {#if loading}
       <div style="text-align: center; padding: {isMobile ? '0.5rem' : '2rem'}; font-size: {isMobile ? '0.75rem' : '1rem'};">{t('notas.cargando')}</div>
@@ -5215,8 +5241,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 
 
 
-    </div>
-</div>
+    </PageLayout>
 
 {/if}
 
@@ -5254,10 +5279,6 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       overflow-x: auto;
       scrollbar-width: none;
       -webkit-overflow-scrolling: touch;
-    }
-
-    :global(.notas-page-root .category-grid) {
-      gap: 0.25rem !important;
     }
 
     /*
@@ -5421,10 +5442,10 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
        barra de estudiante + Nota Final fusionada. Reemplaza 5 tarjetas
        apiladas (~300px) por ~3 filas compactas (~135px).
        ───────────────────────────────────────────────────────────────────── */
-    /* El riel de filtros, la fila de acciones y la rejilla de botones ahora
-       viven en los componentes compartidos `FiltroRail`, `AccionesRail` y
-       `BtnRail` (ver sus comentarios): así Asistencia y Estudiantes reutilizan
-       el mismo layout sin copiar CSS. */
+    /* The filter rail, the action row and the button grid are no longer here:
+       both Android modes of this page render `AndroidFilterBar`, whose geometry
+       lives in the `.tb-*` block of `styles/utilities.css` (shared with
+       Asistencia and Estudiantes, so the three bars are one structure). */
 
     /* Estudiante + Nota Final en DOS filas: el nombre completo necesita todo el
        ancho (envuelve a 2 líneas si es largo), así que la Nota Final baja a su
@@ -5520,28 +5541,6 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     .rep-tabla tbody tr:nth-child(odd){background:var(--table-row-odd)}
     .rep-tabla tbody tr:nth-child(even){background:var(--table-row-even)}
     .rep-tabla tbody tr{transition:background-color .13s ease}
-
-    /* Android: Sexo + Guardar / Deshacer / Rehacer / ⋯ en la última fila del
-       riel. Sexo ocupa una celda y este bloque las dos restantes, así que la
-       barra queda de tres columnas igual que en Asistencia. Los `.rail-btn`
-       viven en `App.css` (compartidos por las tres páginas). */
-    .notas-rail-acciones{
-      grid-column:span 2;
-      display:flex;
-      align-items:center;
-      gap:0.22rem;
-      min-width:0;
-    }
-    .notas-rail-acciones .rail-btn:not(.icono){
-      flex:1 1 0;
-      min-width:0;
-      white-space:nowrap;
-      overflow:hidden;
-      text-overflow:ellipsis;
-    }
-    .notas-rail-acciones .rail-btn.icono{
-      flex:0 0 34px;
-    }
 
     /* ── Modales grandes en pantallas pequeñas ─────────────────────────
        Distribuir, instrumentos y eliminar se portalizan a <body>: en un

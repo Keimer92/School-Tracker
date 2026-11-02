@@ -19,7 +19,8 @@ import ModoToggle from "./ModoToggle.svelte";
 import SelectChip from "./SelectChip.svelte";
   import SearchFab from "./SearchFab.svelte";
   import BotonMod from "./BotonMod.svelte";
-  import FiltroRail from "./FiltroRail.svelte";
+  import AndroidFilterBar from "./AndroidFilterBar.svelte";
+  import PageLayout from "./PageLayout.svelte";
   import FilterSelect from "./FilterSelect.svelte";
   import SelectMac from "./SelectMac.svelte";
   import SummaryCard from "./SummaryCard.svelte";
@@ -47,6 +48,7 @@ import SelectChip from "./SelectChip.svelte";
     excel: SVG('<path d="M5 4.6A1.6 1.6 0 0 1 6.6 3H19v15H6.6A1.6 1.6 0 0 0 5 19.6z"/><path d="M9 3v15"/><path d="m11.8 12.4 1.6 1.6 3-3.4"/>'),
     carpeta: SVG('<path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h3.2l1.8 2.4h8a2 2 0 0 1 2 2v8.6a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>'),
     mas: SVG('<path d="M12 5.5v13M5.5 12h13"/>'),
+    eye: SVG('<path d="M2.6 12S6.1 5.8 12 5.8 21.4 12 21.4 12 17.9 18.2 12 18.2 2.6 12 2.6 12z"/><circle cx="12" cy="12" r="2.9"/>'),
     plantilla: SVG('<path d="M12 3.5v11"/><path d="m7.8 10.4 4.2 4.2 4.2-4.2"/><path d="M4.5 16.5v2.2a1.8 1.8 0 0 0 1.8 1.8h11.4a1.8 1.8 0 0 0 1.8-1.8v-2.2"/>'),
     ayuda: SVG('<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2.9-1.2 1.7v.4"/><path d="M12 17h.01"/>'),
     lapiz: SVG('<path d="M16.6 3.9 20 7.3 8.6 18.7 4 20l1.3-4.6z"/><path d="m14.6 5.9 3.5 3.5"/>'),
@@ -1215,258 +1217,264 @@ function cambiarModo(id: string) {
     </div>
   {/if}
 {/snippet}
-<div class="page-container" id="estudiantes-page" style="height: 100%; min-height: 0;">
+{#snippet estBarra()}
+<!--
+  Desktop page header: the search field only. On the phone the search lives
+  inside the filter bar (`estBusqueda`), because a title row and the action
+  rail do not fit the same band.
+-->
+{#if !isAndroidMobile}<SearchFab bind:value={searchTerm} placeholder={t('est.buscarPh')} />{/if}
+{#if isAndroidMobile}
   <!--
-    Encabezado de página (escritorio). En el teléfono NO se muestra: ahí las
-    acciones van en la barra de acciones de abajo (un botón con popover),
-    porque en una barra de filtros no entra el título y el riel de acciones al
-    mismo tiempo.
+    ANDROID filter bar: `AndroidFilterBar`, i.e. the Asistencia structure (see
+    the `.tb-*` block in `styles/utilities.css`). Everything this page used to
+    hand out — the 3-column rail override, the `grid-column:1/-1` wrapper, the
+    inline `width:100%` on each chip and the shrunken `.est-rail-acciones`
+    chips — is now the component's job.
+
+    Six chips do not fit one 360dp row, so the page uses the optional second
+    action row instead of hiding actions behind a `⋯`.
   -->
-  {#if !isAndroidMobile}<SearchFab bind:value={searchTerm} placeholder={t('est.buscarPh')} />{/if}
-  {#if isAndroidMobile}
+  {#snippet estModo()}
     <!--
-      Fila 1: Activos / Retirados + buscador, en la MISMA línea.
+      Row 1: Activos / Retirados + search, on the SAME line.
 
-      El control va antes del buscador para que quede siempre visible y no se
-     no se desplace al medio: decide de dónde sale toda la página —en retirados la
-      fila de acciones se reduce a exportar y la tabla cambia— así que es la
-      decisión más importante de la vista, no un filtro más.
+      The toggle comes first so it never drifts to the middle: it decides
+      where the whole page reads from — in retired mode the action row drops
+      to export only and the table changes — so it is the most important
+      choice in the view, not one filter among many.
 
-      Compartir la fila con el buscador ahorra una barra completa, que en un
-      teléfono es altura que no sobra.
-
-      `flex: 0 0 auto` en el toggle para que NO se encoja ni empuje al buscador
-      (que a su vez usa `flex: 1`): con `min-width:0` ausente, el texto largo de
-      "Retirados" haría desbordar la fila en pantallas angostas. El toggle usa
-      `grande` porque los tamaños por defecto de `ModoToggle` están calibrados
-      para la barra densa de escritorio.
-
-      El bloque de escritorio con este mismo control vive en la rama `{:else}` de
-      `{#if isAndroidMobile}`, que en Android no se renderiza: por eso hace falta
-      una copia explícita acá y no alcanza con mover el existente. -->
-    <div class="category-card" style="padding: 0.4rem 0.5rem; margin-bottom: 0.4rem; display:flex; gap:0.5rem; align-items:center;">
-      <div style="flex: 0 0 auto;">
-        <ModoToggle
-          grande
-          valor={modo}
-          etiquetaGrupo={t('comun.modo')}
-          onchange={(id) => cambiarModo(id)}
-          opciones={[
-            { id: "activos", etiqueta: t('est.modo.activos'), titulo: t('est.modo.activosDesc') },
-            { id: "retirados", etiqueta: t('est.modo.retirados'), titulo: t('est.modo.retiradosDesc') },
-          ]} />
-      </div>
-      <div style="flex: 1 1 auto; min-width: 0;">
-        <SearchFab bind:value={searchTerm} placeholder={t('est.buscarPhAndroid')} conMargen={false} />
-      </div>
-    </div>
-    <!--
-      Riel de filtros INLINE (Android): mismos selects y mismo orden que la barra
-      de escritorio (Año → Colegio → Grado → Sección → Sexo), sin el rodeo del
-      modal Filtros → elegir → Aplicar. El resumen inline del botón desaparece
-      con él: el estado de cada filtro se lee directamente en su select.
+      Desktop has its own copy of this control in the `{:else}` branch below,
+      which never renders on Android, so the duplication is deliberate.
     -->
-    <FiltroRail estilo="margin-bottom:0.4rem;grid-template-columns:repeat(3,minmax(0,1fr))">
-      <div title={t('est.filtro.ano')} style="min-width:0">
-        <FilterSelect
+    <ModoToggle
+      grande
+      valor={modo}
+      etiquetaGrupo={t('comun.modo')}
+      onchange={(id) => cambiarModo(id)}
+      opciones={[
+        { id: "activos", etiqueta: t('est.modo.activos'), titulo: t('est.modo.activosDesc') },
+        { id: "retirados", etiqueta: t('est.modo.retirados'), titulo: t('est.modo.retiradosDesc') },
+      ]} />
+  {/snippet}
+  {#snippet estBusqueda()}
+    <SearchFab bind:value={searchTerm} placeholder={t('est.buscarPhAndroid')} conMargen={false} />
+  {/snippet}
+  {#snippet estCeldas()}
+    <!--
+      Inline filter rail: the same selectors in the same order as the desktop
+      bar, without the Filters modal detour (choose → Apply). Sexo is no
+      longer here: it is the fixed cell (`lead`) of the action row.
+    -->
+    <div title={t('est.filtro.ano')} style="min-width:0">
+      <FilterSelect
+        value={filters.anoLectivoId}
+        onChange={(v) => setFilter('anoLectivoId', Number(v))}
+        options={anosOpciones} />
+    </div>
+    <div title={t('est.filtro.colegio')} style="min-width:0">
+      <FilterSelect
+        value={filters.colegioId}
+        onChange={(v) => setFilter('colegioId', Number(v))}
+        options={colegiosFilterOpciones} />
+    </div>
+    <div title={t('est.filtro.grado')} style="min-width:0">
+      <FilterSelect
+        value={filters.gradoId}
+        onChange={(v) => setFilter('gradoId', Number(v))}
+        options={gradosOpciones} />
+    </div>
+    <div title={t('est.filtro.seccion')} style="min-width:0">
+      <FilterSelect
+        value={filters.seccionId}
+        onChange={(v) => setFilter('seccionId', Number(v))}
+        options={seccionesOpciones} />
+    </div>
+  {/snippet}
+  {#snippet estLead()}
+    <SelectMac
+      label=""
+      value={filters.sexo}
+      options={[
+        { id: '', nombre: t('est.todos') },
+        { id: 'M', nombre: t('est.masculino') },
+        { id: 'F', nombre: t('est.femenino') },
+      ]}
+      onchange={(v) => setFilter('sexo', String(v))} />
+  {/snippet}
+  {#snippet estAcciones()}
+    {#if esRetirados}
+      <button class="rail-btn info" type="button" disabled={exportando}
+        onclick={abrirModalExport} title={t('est.title.exportarCorto')}>
+        <span class="rb-ico" aria-hidden="true">{@html ICON.excel}</span>
+        {exportando ? t('est.btn.exportando') : t('est.btn.exportar')}
+      </button>
+      <button class="rail-btn info" type="button" disabled={filteredStudents.length === 0}
+        onclick={verEstudiantesHtml} title={t('rep.btn.vistaPrevia')}>
+        <span class="rb-ico" aria-hidden="true">{@html ICON.eye}</span>
+        {t('rep.btn.vistaPrevia')}
+      </button>
+    {:else}
+      <button class="rail-btn azul" type="button"
+        onclick={openAddModal} title={t('est.title.agregar')}>
+        <span class="rb-ico" aria-hidden="true">{@html ICON.mas}</span>
+        {t('est.btn.nuevo')}
+      </button>
+      <button class="rail-btn verde" type="button" disabled={isImporting}
+        onclick={handleImportExcel} title={t('est.title.importarExcelCorto')}>
+        <span class="rb-ico" aria-hidden="true">{@html ICON.carpeta}</span>
+        {isImporting ? t('est.btn.importando') : t('est.btn.importarCorto')}
+      </button>
+      <button class="rail-btn info" type="button" disabled={exportando}
+        onclick={abrirModalExport} title={t('est.title.exportarCorto')}>
+        <span class="rb-ico" aria-hidden="true">{@html ICON.excel}</span>
+        {exportando ? t('est.btn.exportando') : t('est.btn.exportar')}
+      </button>
+    {/if}
+  {/snippet}
+  {#snippet estAcciones2()}
+    <!--
+      Plantilla and Ayuda used to hide behind a `⋯` popover; they stay visible
+      chips (icon + label), only on the second row so the first one does not
+      have to shrink their text.
+    -->
+    <button class="rail-btn info" type="button" disabled={filteredStudents.length === 0}
+      onclick={verEstudiantesHtml} title={t('rep.btn.vistaPrevia')}>
+      <span class="rb-ico" aria-hidden="true">{@html ICON.eye}</span>
+      {t('rep.btn.vistaPrevia')}
+    </button>
+    <button class="rail-btn violeta" type="button"
+      onclick={handleDownloadTemplate} title={t('est.title.plantilla')}>
+      <span class="rb-ico" aria-hidden="true">{@html ICON.plantilla}</span>
+      {t('est.btn.plantilla')}
+    </button>
+    <button class="rail-btn ambar" type="button"
+      onclick={() => showImportHelp = true} title={t('est.title.ayuda')}>
+      <span class="rb-ico" aria-hidden="true">{@html ICON.ayuda}</span>
+      {t('est.btn.ayuda')}
+    </button>
+  {/snippet}
+  <AndroidFilterBar
+    mode={estModo}
+    search={estBusqueda}
+    cells={estCeldas}
+    lead={estLead}
+    actions={estAcciones}
+    actionsSecond={esRetirados ? undefined : estAcciones2} />
+
+{:else}
+<FilterContainer {isMobile}>
+    <!-- Fila unica de filtros + acciones: los desplegables van primero y las
+         acciones van JUSTO DESPUES, en la misma fila (no en un encabezado
+         aparte arriba). El flex-wrap deja que las acciones bajen
+         a la linea siguiente si no entran, sin salirse por la derecha. -->
+    <div style="display:flex;flex-wrap:wrap;gap:var(--filters-gap,0.4rem);width:100%;align-items:flex-end">
+    <!-- Activos / Retirados: mismo toggle segmentado que usa AsistenciaPage.
+         Va primero porque decide de dónde sale la lista. -->
+    <FilterGroup label={t('comun.modo')} {isMobile}>
+      <ModoToggle
+        valor={modo}
+        etiquetaGrupo={t('comun.modo')}
+        onchange={(id) => cambiarModo(id)}
+        opciones={[
+          { id: "activos", etiqueta: t('est.modo.activos'), titulo: t('est.modo.activosDesc') },
+          { id: "retirados", etiqueta: t('est.modo.retirados'), titulo: t('est.modo.retiradosDesc') },
+        ]} />
+    </FilterGroup>
+    <FilterGroup label={t('est.modal.anoLectivo')} {isMobile}>
+        <SelectChip
           value={filters.anoLectivoId}
-          onChange={(v) => setFilter('anoLectivoId', Number(v))}
-          options={anosOpciones} />
-      </div>
-      <div title={t('est.filtro.colegio')} style="min-width:0">
-        <FilterSelect
+          onchange={(v) => setFilter('anoLectivoId', v)}
+          options={anos.map(a => ({ value: a.id, label: a.nombre, sub: a.activo ? t('est.activo') : undefined }))} />
+    </FilterGroup>
+    <FilterGroup label={t('est.filtro.colegio')} {isMobile}>
+        <SelectChip
           value={filters.colegioId}
-          onChange={(v) => setFilter('colegioId', Number(v))}
-          options={colegiosFilterOpciones} />
-      </div>
-      <div title={t('est.filtro.grado')} style="min-width:0">
-        <FilterSelect
+          onchange={(v) => setFilter('colegioId', v)}
+          options={colegiosChipOpciones} />
+    </FilterGroup>
+    <FilterGroup label={t('est.filtro.grado')} {isMobile}>
+        <SelectChip
           value={filters.gradoId}
-          onChange={(v) => setFilter('gradoId', Number(v))}
-          options={gradosOpciones} />
-      </div>
-      <div title={t('est.filtro.seccion')} style="min-width:0">
-        <FilterSelect
-          value={filters.seccionId}
-          onChange={(v) => setFilter('seccionId', Number(v))}
-          options={seccionesOpciones} />
-      </div>
-      <div title={t('est.filtro.sexo')} style="min-width:0;">
-        <FilterSelect
+          onchange={(v) => setFilter('gradoId', v)}
+          options={gradoOpciones} />
+    </FilterGroup>
+<FilterGroup label={t('est.filtro.seccion')} {isMobile}>
+  <SelectChip
+    value={filters.seccionId}
+    onchange={(v) => setFilter('seccionId', v)}
+    options={seccionOpciones} />
+</FilterGroup>
+    <FilterGroup label={t('est.filtro.sexo')} {isMobile}>
+        <SelectChip
           value={filters.sexo}
-          onChange={(v) => setFilter('sexo', String(v))}
+          onchange={(v) => setFilter('sexo', v)}
           options={[
-            { id: '', nombre: t('est.todos') },
-            { id: 'M', nombre: t('est.masculino') },
-            { id: 'F', nombre: t('est.femenino') },
+            { value: '', label: t('est.todos') },
+            { value: 'M', label: t('est.masculino') },
+            { value: 'F', label: t('est.femenino') },
           ]} />
-      </div>
+    </FilterGroup>
+    <!--
+      Acciones de escritorio: van en la MISMA fila que los desplegables,
+      justo despues del ultimo. Antes vivian en el encabezado de pagina
+      (arriba del todo), separadas de los filtros a los que se aplican.
+      En el telefono van detras del botón "Acciones" de la rama movil.
+    -->
+    <div class="est-acciones-fila">
       {#if esRetirados}
-        <button class="rail-btn info" type="button" disabled={exportando}
-          onclick={abrirModalExport} title={t('est.title.exportarCorto')}
-          style="min-width:0; width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-          <span class="rb-ico" aria-hidden="true">{@html ICON.excel}</span>
-          {exportando ? t('est.btn.exportando') : t('est.btn.exportar')}
-        </button>
-        <div style="grid-column:1 / -1; min-width:0;">
-          <button class="rail-btn info" type="button" disabled={filteredStudents.length === 0}
-            onclick={verEstudiantesHtml} title="Ver"
-            style="min-width:0; width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-            {t('rep.btn.vistaPrevia')}
-          </button>
-        </div>
+        <BotonMod opts={{
+          onclick: abrirModalExport, disabled: exportando,
+          icono: '', etiqueta: exportando ? t('est.btn.exportando') : t('est.btn.exportar'), tono: 'azul',
+          sub: exportando ? t('est.sub.generandoLibros') : t('est.sub.estudiantes', { n: stats.total }),
+          title: t('est.title.exportar'),
+        }} />
       {:else}
-        <button class="rail-btn azul" type="button"
-          onclick={openAddModal} title={t('est.title.agregar')}
-          style="min-width:0; width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-          <span class="rb-ico" aria-hidden="true">{@html ICON.mas}</span>
-          {t('est.btn.nuevo')}
-        </button>
+        <BotonMod opts={{
+          onclick: openAddModal,
+          icono: '', etiqueta: t('est.btn.nuevo'), tono: 'azul',
+          sub: t('est.sub.enFiltro', { n: stats.total }), title: t('est.title.agregar'),
+        }} />
+        <BotonMod opts={{
+          onclick: handleImportExcel, disabled: isImporting,
+          icono: isImporting ? '?' : '',
+          etiqueta: isImporting ? t('est.btn.importando') : t('est.btn.importar'), tono: 'verde',
+          sub: isImporting ? t('est.sub.leyendo') : t('est.sub.enBase', { n: students.length }),
+          title: t('est.title.importarExcel'),
+        }} />
+        <BotonMod opts={{
+          onclick: handleDownloadTemplate,
+          icono: '', etiqueta: t('est.btn.plantilla'), tono: 'violeta',
+          sub: t('est.sub.formato'), title: t('est.title.plantilla'),
+        }} />
+        <BotonMod opts={{
+          onclick: abrirModalExport, disabled: exportando,
+          icono: '', etiqueta: exportando ? t('est.btn.exportando') : t('est.btn.exportar'), tono: 'azul',
+          sub: exportando ? t('est.sub.generandoLibros') : t('est.sub.estudiantes', { n: stats.total }),
+          title: t('est.title.exportar'),
+        }} />
+        <BotonMod opts={{
+          onclick: () => showImportHelp = true,
+          icono: '', etiqueta: t('est.btn.ayuda'), tono: 'ambar',
+          sub: t('est.sub.formatoExcel'), title: t('est.title.ayuda'),
+        }} />
       {/if}
-      <!--
-        Acciones de la página (Android) en la TERCERA fila del riel: tres
-        columnas fijas → los cinco filtros ocupan dos filas (3 + 2) y esta
-        ocupa el ancho completo, así que los cinco botones entran en una sola
-        fila.
+      <!-- Acciones masivas: van aqui, con los filtros, no en una fila aparte. -->
+      {@render accionesMasivas()}
+    </div>
+    </div>
+</FilterContainer>
+{/if}
+{/snippet}
 
-        Plantilla y Ayuda antes vivían en un popover `⋯`; ahora son chips como
-        el resto (icono + etiqueta) porque la fila tiene espacio y así no hay
-        acciones escondidas.
-      -->
-      {#if !esRetirados}
-      <div class="est-rail-acciones">
-          <button class="rail-btn info" type="button" disabled={filteredStudents.length === 0}
-            onclick={verEstudiantesHtml} title="Ver">
-            <span class="rb-ico" aria-hidden="true">{@html ICON.mas}</span>
-            {t('rep.btn.vistaPrevia')}
-          </button>
-          <button class="rail-btn verde" type="button" disabled={isImporting}
-            onclick={handleImportExcel} title={t('est.title.importarExcelCorto')}>
-            <span class="rb-ico" aria-hidden="true">{@html ICON.carpeta}</span>
-            {isImporting ? t('est.btn.importando') : t('est.btn.importarCorto')}
-          </button>
-          <button class="rail-btn info" type="button" disabled={exportando}
-            onclick={abrirModalExport} title={t('est.title.exportarCorto')}>
-            <span class="rb-ico" aria-hidden="true">{@html ICON.excel}</span>
-            {exportando ? t('est.btn.exportando') : t('est.btn.exportar')}
-          </button>
-          <button class="rail-btn violeta" type="button"
-            onclick={handleDownloadTemplate} title={t('est.title.plantilla')}>
-            <span class="rb-ico" aria-hidden="true">{@html ICON.plantilla}</span>
-            {t('est.btn.plantilla')}
-          </button>
-          <button class="rail-btn ambar" type="button"
-            onclick={() => showImportHelp = true} title={t('est.title.ayuda')}>
-            <span class="rb-ico" aria-hidden="true">{@html ICON.ayuda}</span>
-            {t('est.btn.ayuda')}
-          </button>
-      </div>
-      {/if}
-    </FiltroRail>
-
-  {:else}
-  <FilterContainer {isMobile}>
-      <!-- Fila unica de filtros + acciones: los desplegables van primero y las
-           acciones van JUSTO DESPUES, en la misma fila (no en un encabezado
-           aparte arriba). El flex-wrap deja que las acciones bajen
-           a la linea siguiente si no entran, sin salirse por la derecha. -->
-      <div style="display:flex;flex-wrap:wrap;gap:var(--filters-gap,0.4rem);width:100%;align-items:flex-end">
-      <!-- Activos / Retirados: mismo toggle segmentado que usa AsistenciaPage.
-           Va primero porque decide de dónde sale la lista. -->
-      <FilterGroup label={t('comun.modo')} {isMobile}>
-        <ModoToggle
-          valor={modo}
-          etiquetaGrupo={t('comun.modo')}
-          onchange={(id) => cambiarModo(id)}
-          opciones={[
-            { id: "activos", etiqueta: t('est.modo.activos'), titulo: t('est.modo.activosDesc') },
-            { id: "retirados", etiqueta: t('est.modo.retirados'), titulo: t('est.modo.retiradosDesc') },
-          ]} />
-      </FilterGroup>
-      <FilterGroup label={t('est.modal.anoLectivo')} {isMobile}>
-          <SelectChip
-            value={filters.anoLectivoId}
-            onchange={(v) => setFilter('anoLectivoId', v)}
-            options={anos.map(a => ({ value: a.id, label: a.nombre, sub: a.activo ? t('est.activo') : undefined }))} />
-      </FilterGroup>
-      <FilterGroup label={t('est.filtro.colegio')} {isMobile}>
-          <SelectChip
-            value={filters.colegioId}
-            onchange={(v) => setFilter('colegioId', v)}
-            options={colegiosChipOpciones} />
-      </FilterGroup>
-      <FilterGroup label={t('est.filtro.grado')} {isMobile}>
-          <SelectChip
-            value={filters.gradoId}
-            onchange={(v) => setFilter('gradoId', v)}
-            options={gradoOpciones} />
-      </FilterGroup>
-  <FilterGroup label={t('est.filtro.seccion')} {isMobile}>
-    <SelectChip
-      value={filters.seccionId}
-      onchange={(v) => setFilter('seccionId', v)}
-      options={seccionOpciones} />
-  </FilterGroup>
-      <FilterGroup label={t('est.filtro.sexo')} {isMobile}>
-          <SelectChip
-            value={filters.sexo}
-            onchange={(v) => setFilter('sexo', v)}
-            options={[
-              { value: '', label: t('est.todos') },
-              { value: 'M', label: t('est.masculino') },
-              { value: 'F', label: t('est.femenino') },
-            ]} />
-      </FilterGroup>
-      <!--
-        Acciones de escritorio: van en la MISMA fila que los desplegables,
-        justo despues del ultimo. Antes vivian en el encabezado de pagina
-        (arriba del todo), separadas de los filtros a los que se aplican.
-        En el telefono van detras del botón "Acciones" de la rama movil.
-      -->
-      <div class="est-acciones-fila">
-        {#if esRetirados}
-          <BotonMod opts={{
-            onclick: abrirModalExport, disabled: exportando,
-            icono: '', etiqueta: exportando ? t('est.btn.exportando') : t('est.btn.exportar'), tono: 'azul',
-            sub: exportando ? t('est.sub.generandoLibros') : t('est.sub.estudiantes', { n: stats.total }),
-            title: t('est.title.exportar'),
-          }} />
-        {:else}
-          <BotonMod opts={{
-            onclick: openAddModal,
-            icono: '', etiqueta: t('est.btn.nuevo'), tono: 'azul',
-            sub: t('est.sub.enFiltro', { n: stats.total }), title: t('est.title.agregar'),
-          }} />
-          <BotonMod opts={{
-            onclick: handleImportExcel, disabled: isImporting,
-            icono: isImporting ? '?' : '',
-            etiqueta: isImporting ? t('est.btn.importando') : t('est.btn.importar'), tono: 'verde',
-            sub: isImporting ? t('est.sub.leyendo') : t('est.sub.enBase', { n: students.length }),
-            title: t('est.title.importarExcel'),
-          }} />
-          <BotonMod opts={{
-            onclick: handleDownloadTemplate,
-            icono: '', etiqueta: t('est.btn.plantilla'), tono: 'violeta',
-            sub: t('est.sub.formato'), title: t('est.title.plantilla'),
-          }} />
-          <BotonMod opts={{
-            onclick: abrirModalExport, disabled: exportando,
-            icono: '', etiqueta: exportando ? t('est.btn.exportando') : t('est.btn.exportar'), tono: 'azul',
-            sub: exportando ? t('est.sub.generandoLibros') : t('est.sub.estudiantes', { n: stats.total }),
-            title: t('est.title.exportar'),
-          }} />
-          <BotonMod opts={{
-            onclick: () => showImportHelp = true,
-            icono: '', etiqueta: t('est.btn.ayuda'), tono: 'ambar',
-            sub: t('est.sub.formatoExcel'), title: t('est.title.ayuda'),
-          }} />
-        {/if}
-        <!-- Acciones masivas: van aqui, con los filtros, no en una fila aparte. -->
-        {@render accionesMasivas()}
-      </div>
-      </div>
-  </FilterContainer>
-  {/if}
+<div class="page-container" id="estudiantes-page" style="height: 100%; min-height: 0;">
+<!--
+  PageLayout keeps the filter band out of the scroller (like Asistencia and
+  Notas). The `#estudiantes-page` wrapper stays because its `:global()` rule
+  carries the page font stack, and `overflow:auto` is mandatory because
+  `.page-layout__content` ships `overflow:hidden`.
+-->
+<PageLayout contentStyle="overflow:auto" filters={estBarra}>
 
   {#if showPromoteBanner && promoteFromAno && promoteToAno}
     <div class="promo-banner" class:promo-movil={isMobile}>
@@ -2125,6 +2133,7 @@ function cambiarModo(id: string) {
       </button>
     </div>
   </ModalBase>
+</PageLayout>
 </div>
 
 {#if estudiantesHtml}
@@ -2388,36 +2397,9 @@ function cambiarModo(id: string) {
   .rchip.f { color: var(--sexo-f, #f472b6); background: color-mix(in srgb, var(--sexo-f, #f472b6) 14%, transparent); border-color: color-mix(in srgb, var(--sexo-f, #f472b6) 34%, transparent); }
   .rchip.m { color: var(--sexo-m, #60a5fa); background: color-mix(in srgb, var(--sexo-m, #60a5fa) 14%, transparent); border-color: color-mix(in srgb, var(--sexo-m, #60a5fa) 34%, transparent); }
 
-  /* ---------- Acciones en el riel de filtros (Android) ----------
-     Los tres botones de uso diario ocupan las celdas que sobran a la derecha
-     del último desplegable (`grid-column: span 3`), con la MISMA altura que los
-     `SelectMac` del riel (32 px) para que la fila se lea como una sola barra.
-     El acento va SOLO en el icono: el texto se queda en el color primario, que
-     es la regla del design system (nada de fondos ni textos de color). */
-      .est-rail-acciones {
-    grid-column: 1 / -1;
-    display: flex;
-    align-items: center;
-    gap: 0.18rem;
-    min-width: 0;
-    flex-wrap: nowrap;
-  }
-  /* Cinco chips en una fila de 360 dp: un punto menos de cuerpo y de relleno
-     que los de Asistencia/Notas (que llevan cuatro) para que "Plantilla" y
-     "Exportar" entren completos en español. */
-      .est-rail-acciones .rail-btn {
-      flex:1 1 0;
-      min-width:0;
-      padding: 0 0.25rem;
-      font-size: 0.62rem;
-      gap: 0.12rem;
-      white-space:nowrap;
-      overflow:hidden;
-      text-overflow:ellipsis;
-    }
-  .est-rail-acciones :global(.rb-ico svg) { width: 12px; height: 12px; }
-  /* Los `.rail-btn` (chips de acción) viven en `App.css`: los comparten
-     Estudiantes, Asistencia y Notas para que midan y se vean igual. */
+  /* The Android action chips are no longer styled here: they are `.rail-btn`
+     cells of `AndroidFilterBar`'s action row (see the `.tb-*` block in
+     `styles/utilities.css`), shared with Asistencia and Notas. */
 
   /* ---------- Selección masiva (Android) ----------
      Enlaces mínimos alineados a la derecha de los chips. Nunca se encogen: si no

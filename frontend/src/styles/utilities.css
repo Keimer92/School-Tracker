@@ -260,19 +260,19 @@
 }
 
 /* ==========================================================================
-   BARRA DE FILTROS DE ANDROID — geometría compartida (`AndroidFilterBar`)
+   ANDROID FILTER BAR — shared geometry (`AndroidFilterBar`)
    ==========================================================================
-   Vive acá y no en el <style> del componente por el mismo motivo que
-   `.rail-btn`: los chips, las celdas del riel y las anclas los acuña la
-   PÁGINA desde sus snippets, así que llegan con el hash de scope de la página
-   y nunca casarían con un selector hijo del componente.
+   It lives here instead of in the component's `<style>` for the same reason as
+   `.rail-btn`: the chips, the rail cells and the anchors are created by the
+   PAGE inside its snippets, so they arrive with the page's scope hash and a
+   child selector of the component would never match them.
 
-   Los valores son los de `AsistenciaPage`, que es la referencia. Ninguna
-   página debe volver a pisar filas, gaps ni alturas: si hace falta un knob
-   nuevo, es un cambio de diseño para las tres.
+   The values are `AsistenciaPage`'s, which is the reference. No page may
+   override rows, gaps or heights again: a new knob here is a design change for
+   all three pages.
    ========================================================================== */
 
-/* Contenedor de las tres filas (toggle+buscador, riel, acciones). */
+/* Wrapper of the rows (toggle + search, rail, actions). */
 .tb-rows {
   display: flex;
   flex-wrap: wrap;
@@ -281,8 +281,8 @@
   align-items: flex-end;
 }
 
-/* Fila 1: el toggle decide el modo de la página y el buscador filtra la lista,
-   así que comparten renglón para no gastar una barra entera en el teléfono. */
+/* Row 1: the toggle picks the page mode and the search filters the list, so
+   they share a line instead of burning a whole bar on a phone. */
 .tb-row {
   display: flex;
   gap: 0.4rem;
@@ -292,7 +292,7 @@
 .tb-mode { flex: 0 0 auto; }
 .tb-search { flex: 1 1 auto; min-width: 0; }
 
-/* Fila de acciones: una sola línea que se desbaja sin mostrar scrollbar. */
+/* Action row: one line that can be scrolled sideways without a scrollbar. */
 .tb-actions {
   display: flex;
   gap: 0.22rem;
@@ -306,8 +306,7 @@
 }
 .tb-actions::-webkit-scrollbar { display: none; width: 0; height: 0; }
 
-/* Los chips se reparten el ancho por igual; el texto se corta con elipsis
-   antes que agrandar la fila. */
+/* Chips split the width evenly; text ellipsizes before the row grows. */
 .tb-actions > * {
   flex: 1 1 0;
   min-width: 0;
@@ -318,15 +317,20 @@
   text-overflow: ellipsis;
 }
 
-/* Control fijo que abre la fila (el `SelectMac` de Sexo). */
+/* Fixed control that opens the row (the Sexo `SelectMac`). It takes the rail's
+   `SelectMac` tokens at chip height: it lives IN the action row, so 32px is its
+   right height and `.filtro-rail` cannot reach it from here. */
 .tb-actions > .tb-lead {
   flex: 0 0 92px;
   display: flex;
   align-items: center;
+  --sm-h: 32px;
+  --sm-fs: 0.72rem;
+  --sm-fw: 600;
 }
 
-/* Chip que ancla un popover propio: necesita seguir siendo una celda de la
-   fila, pero con `position: relative` para que el panel cuelgue de él. */
+/* Chip that anchors its own popover: still a cell of the row, but
+   `position: relative` so the panel can hang from it. */
 .tb-actions > .tb-anchor {
   width: auto;
   position: relative;
