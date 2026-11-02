@@ -13,6 +13,7 @@ import { primerColegio } from "../lib/catalogo";
   import SearchFab from "./SearchFab.svelte";
   import FiltroRail from "./FiltroRail.svelte";
   import AccionesRail from "./AccionesRail.svelte";
+  import AndroidFilterBar from "./AndroidFilterBar.svelte";
   import FilterSelect from "./FilterSelect.svelte";
   import SelectMac from "./SelectMac.svelte";
   import { generarInstrumentoPDF, generarInstrumentosTodosPDF, INSTRUMENTO_OPS, type InstrumentoInput, type InstrumentoTipo } from "../lib/instrumentosPdf";
@@ -4116,14 +4117,21 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 
       {#if isAndroidMobile}
         <!--
-          MODO en Android, igual que en escritorio: el mismo `ModoToggle` que el
-          branch de escritorio, en su variante `grande` (fila propia). Reemplaza
-          al swipe horizontal del wrapper: un control visible se descubre solo,
-          el gesto no. El estado sigue viviendo en el wrapper (`NotasMainPage`) y
-          este control solo avisa por `onModoChange`.
+          ANDROID filter bar: the shared `AndroidFilterBar`, i.e. the Asistencia
+          layout pixel for pixel. Every geometric decision (row split, rail
+          `auto-fit`, chip row gap) is owned by the component, so this page only
+          hands over content. That is why the old forced 3-column grid and the
+          `.notas-rail-acciones` wrapper are gone.
         -->
-        <div style="width:100%;padding-top:0.4rem;display:flex;gap:0.4rem;align-items:center">
-          <div style="flex:0 0 auto">
+        <AndroidFilterBar>
+          {#snippet mode()}
+            <!--
+              MODO en Android, igual que en escritorio: el mismo `ModoToggle` que el
+              branch de escritorio, en su variante `grande` (fila propia). Reemplaza
+              al swipe horizontal del wrapper: un control visible se descubre solo,
+              el gesto no. El estado sigue viviendo en el wrapper (`NotasMainPage`) y
+              este control solo avisa por `onModoChange`.
+            -->
             <ModoToggle
               grande
               valor={modo}
@@ -4133,75 +4141,63 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                 { id: "registrar", etiqueta: t('subtab.registrarCorto'), titulo: t('subtab.registrar') },
                 { id: "reportes", etiqueta: t('subtab.reportes') },
               ]} />
-          </div>
-          <div style="flex:1 1 auto;min-width:0">
+          {/snippet}
+          {#snippet search()}
             <SearchFab bind:value={searchTerm} placeholder={t('notas.buscar.placeholder')} conMargen={false} />
-          </div>
-        </div>
-        <!--
-          FILTROS INLINE (Android): en el WebView un `<select>` abre el popup
-          NATIVO del sistema, así que sacarlos del modal no reintroduce el bug
-          del "cierre fantasma" (ese bug era del overlay, no del select) y
-          ahorra el rodeo Filtros → elegir → Aplicar. El riel ocupa lo mismo
-          que ocupaba el botón que abría el modal.
-        -->
-        <!-- Tres columnas fijas: el riel de Notas se lee igual que el de
-             Asistencia (3 + 3 + Sexo/acciones) en vez de 4 + 3, que dejaba la
-             última fila a medias. -->
-        <FiltroRail estilo="width:100%;margin-bottom:0.3rem;grid-template-columns:repeat(3,minmax(0,1fr))">
-          {#if showAnoDropdown}
-            <div title={t('notas.filtro.anoLectivo')} style="min-width:0">
-              <FilterSelect
-                value={selectedAno}
-                onChange={(v) => { selectedAno = Number(v); }}
-                options={anos} />
-            </div>
-          {/if}
-          <!-- Mismo orden que el branch de escritorio: Año → Corte → Colegio →
-               Grado → Sección → Sexo → Asignatura. El corte va antes del colegio
-               a propósito (lo pidió el usuario): es una decisión de vista, no
-               cambia la lógica. -->
-          <div title={t('notas.filtro.corte')} style="min-width:0">
-            <FilterSelect
-              value={selectedCorte}
-              onChange={(v) => { selectedCorte = Number(v); }}
-              options={cortes} />
-          </div>
-          <div title={t('notas.filtro.colegio')} style="min-width:0">
-            <FilterSelect
-              value={selectedColegio}
-              onChange={(v) => { selectedColegio = Number(v); }}
-              options={colegios} />
-          </div>
-          <div title={t('notas.filtro.grado')} style="min-width:0">
-            <FilterSelect
-              value={selectedGrado}
-              onChange={(v) => cambiarGrado(Number(v))}
-              options={grados} />
-          </div>
-          <div title={t('notas.filtro.seccion')} style="min-width:0">
-            <FilterSelect
-              value={selectedSeccion}
-              onChange={(v) => { selectedSeccion = Number(v); }}
-              options={secciones} />
-          </div>
-          <div title={t('notas.filtro.asignatura')} style="min-width:0">
-            <FilterSelect
-              value={selectedAsignatura}
-              onChange={(v) => { selectedAsignatura = Number(v); localStorage.setItem('notas-last-asignatura', String(selectedAsignatura)); }}
-              options={asignaturas} />
-          </div>
-          <!--
-            Sexo + las cuatro acciones (Guardar / Deshacer / Rehacer / ⋯) en la
-            MISMA fila, y dentro del riel: los botones ocupan las dos celdas que
-            quedan libres a la derecha de Sexo, así que la barra mide lo mismo
-            que en Asistencia y no aparece una cuarta fila.
+          {/snippet}
+          {#snippet cells()}
+            <!--
+              FILTROS INLINE (Android): en el WebView un `<select>` abre el popup
+              NATIVO del sistema, así que sacarlos del modal no reintroduce el bug
+              del "cierre fantasma" (ese bug era del overlay, no del select) y
+              ahorra el rodeo Filtros → elegir → Aplicar.
 
-            Las acciones de administración (Instrumentos, Distribuir, Eliminar
-            notas) siguen detrás del `⋯`, con el MISMO popover de escritorio
-            (`popAcciones`), no una copia.
-          -->
-          <div title={t('notas.filtro.sexo')} style="min-width:0">
+              Mismo orden que el branch de escritorio: Año → Corte → Colegio →
+              Grado → Sección → Asignatura. El corte va antes del colegio
+              a propósito (lo pidió el usuario): es una decisión de vista, no
+              cambia la lógica.
+            -->
+            {#if showAnoDropdown}
+              <div title={t('notas.filtro.anoLectivo')} style="min-width:0">
+                <FilterSelect
+                  value={selectedAno}
+                  onChange={(v) => { selectedAno = Number(v); }}
+                  options={anos} />
+              </div>
+            {/if}
+            <div title={t('notas.filtro.corte')} style="min-width:0">
+              <FilterSelect
+                value={selectedCorte}
+                onChange={(v) => { selectedCorte = Number(v); }}
+                options={cortes} />
+            </div>
+            <div title={t('notas.filtro.colegio')} style="min-width:0">
+              <FilterSelect
+                value={selectedColegio}
+                onChange={(v) => { selectedColegio = Number(v); }}
+                options={colegios} />
+            </div>
+            <div title={t('notas.filtro.grado')} style="min-width:0">
+              <FilterSelect
+                value={selectedGrado}
+                onChange={(v) => cambiarGrado(Number(v))}
+                options={grados} />
+            </div>
+            <div title={t('notas.filtro.seccion')} style="min-width:0">
+              <FilterSelect
+                value={selectedSeccion}
+                onChange={(v) => { selectedSeccion = Number(v); }}
+                options={secciones} />
+            </div>
+            <div title={t('notas.filtro.asignatura')} style="min-width:0">
+              <FilterSelect
+                value={selectedAsignatura}
+                onChange={(v) => { selectedAsignatura = Number(v); localStorage.setItem('notas-last-asignatura', String(selectedAsignatura)); }}
+                options={asignaturas} />
+            </div>
+          {/snippet}
+          {#snippet lead()}
+            <!-- Sexo is a fixed lead cell of the actions row, not a rail cell. -->
             <SelectMac
               label=""
               value={selectedSexo}
@@ -4211,8 +4207,13 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                 { id: 'F', nombre: t('notas.filtro.femenino') },
               ]}
               onchange={(v) => { selectedSexo = String(v); }} />
-          </div>
-          <div class="notas-rail-acciones">
+          {/snippet}
+          {#snippet actions()}
+            <!--
+              Las acciones de administración (Instrumentos, Distribuir, Eliminar
+              notas) siguen detrás del `⋯`, con el MISMO popover de escritorio
+              (`popAcciones`), no una copia.
+            -->
             <button class="rail-btn verde" type="button"
               disabled={!hasUnsavedChanges || saving || estudiantes.length === 0}
               onclick={handleGuardarNotas} title={t('notas.btn.guardar')}>
@@ -4232,8 +4233,8 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
               title={t('notas.btn.acciones')}>
               {@html ICONO.puntos}
             </button>
-          </div>
-        </FiltroRail>
+          {/snippet}
+        </AndroidFilterBar>
 
       {/if}
 

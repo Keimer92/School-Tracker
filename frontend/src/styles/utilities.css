@@ -245,6 +245,7 @@
 .rail-btn.icono {
   width: 30px;
   padding: 0;
+  flex: 0 0 30px;
   color: var(--text-secondary);
 }
 
@@ -257,6 +258,83 @@
   height: 15px;
   stroke-width: 2.6;
 }
+
+/* ==========================================================================
+   BARRA DE FILTROS DE ANDROID — geometría compartida (`AndroidFilterBar`)
+   ==========================================================================
+   Vive acá y no en el <style> del componente por el mismo motivo que
+   `.rail-btn`: los chips, las celdas del riel y las anclas los acuña la
+   PÁGINA desde sus snippets, así que llegan con el hash de scope de la página
+   y nunca casarían con un selector hijo del componente.
+
+   Los valores son los de `AsistenciaPage`, que es la referencia. Ninguna
+   página debe volver a pisar filas, gaps ni alturas: si hace falta un knob
+   nuevo, es un cambio de diseño para las tres.
+   ========================================================================== */
+
+/* Contenedor de las tres filas (toggle+buscador, riel, acciones). */
+.tb-rows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  width: 100%;
+  align-items: flex-end;
+}
+
+/* Fila 1: el toggle decide el modo de la página y el buscador filtra la lista,
+   así que comparten renglón para no gastar una barra entera en el teléfono. */
+.tb-row {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  width: 100%;
+}
+.tb-mode { flex: 0 0 auto; }
+.tb-search { flex: 1 1 auto; min-width: 0; }
+
+/* Fila de acciones: una sola línea que se desbaja sin mostrar scrollbar. */
+.tb-actions {
+  display: flex;
+  gap: 0.22rem;
+  align-items: center;
+  width: 100%;
+  flex-shrink: 0;
+  min-width: 0;
+  flex-wrap: nowrap;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.tb-actions::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+/* Los chips se reparten el ancho por igual; el texto se corta con elipsis
+   antes que agrandar la fila. */
+.tb-actions > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.tb-actions > .rail-btn {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Control fijo que abre la fila (el `SelectMac` de Sexo). */
+.tb-actions > .tb-lead {
+  flex: 0 0 92px;
+  display: flex;
+  align-items: center;
+}
+
+/* Chip que ancla un popover propio: necesita seguir siendo una celda de la
+   fila, pero con `position: relative` para que el panel cuelgue de él. */
+.tb-actions > .tb-anchor {
+  width: auto;
+  position: relative;
+}
+.tb-actions > .tb-anchor > .rail-btn {
+  width: 100%;
+}
+
 .item-actions {
   display: flex;
   gap: 0.5rem;
