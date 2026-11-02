@@ -378,8 +378,10 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     distribuirInputs.set(id, node);
     // Android: the soft keyboard covers the lower third of the sheet, so the
     // focused row is centered inside the scroller to keep what is typed and its
-    // result on screen at the same time.
-    const centerRow = () => node.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    // result on screen at the same time. Desktop keeps its own scroll behavior.
+    const centerRow = () => {
+      if (repIsAndroidMobile) node.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    };
     node.addEventListener('focus', centerRow);
     return { destroy() { distribuirInputs.delete(id); node.removeEventListener('focus', centerRow); } };
   }
@@ -4989,8 +4991,8 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
             </label>
           {/if}
         </div>
-        <!-- Un solo estado por línea: lo que los dos interruptores hacen, más el
-             aviso de carga de la comparación (los valores ya se ven en fichas). -->
+        <!-- One state line: what the two switches would do. The comparison
+             needs no text once loaded, its values are inside the cards. -->
         <div class="distmov-states">
           {distribuirOverwrite ? t('notas.dist.overwriteOn') : t('notas.dist.overwriteOff')}
           {' · '}{distribuirC3 ? t('notas.dist.c3On') : t('notas.dist.c3Off')}
@@ -5719,11 +5721,11 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     .rep-tabla tbody tr:nth-child(even){background:var(--table-row-even)}
     .rep-tabla tbody tr{transition:background-color .13s ease}
 
-    /* ── Distribuir en Android: una ficha por estudiante ────────────────
-       Hoja a pantalla completa (nada de backdrop que pierda alto) con
-       cabecera, interruptores y pie fijos y solo la lista en scroll. Cada
-       ficha lleva el valor actual junto al nombre y, en la misma línea del
-       control, la nota que resultaría: se escribe y se ve sin deslizar. */
+    /* ── Distribuir on Android: one card per student ────────────────────
+       Full-height sheet (no backdrop eating vertical space) with the header,
+       the switches and the footer pinned; only the list scrolls. Every card
+       carries the corte's current value next to the name and, on the same row
+       as the control, the grade that applying it would produce. */
     .distmov-wrap {
       position: fixed; inset: 0; z-index: 200000;
       display: flex; flex-direction: column;
@@ -5750,8 +5752,8 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       padding: 0.22rem 0.4rem; background: var(--bg-hover);
       border: 1px solid var(--border-light); border-radius: var(--radius-sm); cursor: pointer;
     }
-    /* El switch global mide 44px: tres celdas en 360dp no lo admiten, así que se
-       escala y se recupera el espacio que deja el transformado. */
+    /* The global switch is 44px wide: three cells cannot hold it at 360dp, so it
+       is scaled down and the space the transform leaves behind is reclaimed. */
     .distmov-opt .switch { transform: scale(0.66); transform-origin: left center; margin-right: -0.95rem; }
     .distmov-opt-txt { min-width: 0; font-size: 0.58rem; font-weight: 600; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .distmov-states { margin-top: 0.3rem; font-size: 0.55rem; line-height: 1.3; color: var(--text-muted); }
@@ -5770,7 +5772,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     .distmov-cur { flex: 0 0 auto; display: flex; align-items: baseline; gap: 0.25rem; }
     .distmov-cur-lbl { font-size: 0.55rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.3px; }
     .distmov-val { font-size: 0.82rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-    /* Comparación: la misma info de las columnas previas, como subtítulo corto. */
+    /* Comparison: the previous columns as a short subtitle inside the card. */
     .distmov-comp { display: flex; flex-wrap: wrap; gap: 0.1rem 0.45rem; margin-left: 1.7rem; }
     .distmov-comp-item { display: inline-flex; align-items: baseline; gap: 0.2rem; font-size: 0.6rem; }
     .distmov-comp-lbl { color: var(--text-muted); }
@@ -5780,7 +5782,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     .distmov-input {
       flex: 1 1 0; min-width: 0; height: 34px; padding: 0 0.5rem; text-align: center;
       border-radius: var(--radius-sm); border: 1px solid color-mix(in srgb, var(--primary-color) 30%, transparent);
-      background: var(--bg-elevated); color: var(--text-primary); font-size: 0.8rem; outline: none;
+      background: var(--input-bg); color: var(--text-primary); font-size: 0.8rem; outline: none;
       font-variant-numeric: tabular-nums;
       transition: border-color .13s ease, box-shadow .13s ease;
     }
