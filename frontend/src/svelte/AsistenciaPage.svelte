@@ -282,7 +282,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     onclick: handleManualSave,
     disabled: !hasUnsavedChanges || saving,
     icono: saving ? '⏳' : '',
-    etiqueta: saving ? 'Guardando' : 'Guardar',
+    etiqueta: saving ? t('asis.btn.guardandoCorto') : t('comun.guardar'),
     tono: 'verde' as const,
     sub: saving
       ? t('asis.guardado.escribiendo')
@@ -1434,25 +1434,47 @@ $effect(() => {
   }
 
   /**
-   * Aplica la misma fecha/semana/período a TODOS los colegios del catálogo.
-   * `dia_sin_clases` no tiene un nivel "global": se guarda por colegio, así que
-   * se itera llamando al comando una vez por colegio, siempre a nivel colegio
-   * (grado y sección en null) para que la marca aplique a todas sus secciones.
+   * `dia_sin_clases` no tiene un nivel global: se guarda por colegio, así que
+   * se itera llamando al comando una vez por colegio, siempre a nivel colegio.
+   * Al marcar, `fechasPorColegio` limita cada marca a sus días lectivos.
    */
-  async function aplicarEnTodosLosColegios(fechas: string[], motivo: string, activo: boolean) {
+  async function aplicarEnTodosLosColegios(
+    fechas: string[],
+    motivo: string,
+    activo: boolean,
+    fechasPorColegio?: Map<number, string[]>,
+  ) {
     if (colegios.length === 0) {
       await bridge.emit("show-toast", { message: t('asis.sinClases.sinColegios'), type: 'warning' });
       return;
     }
     for (const col of colegios) {
+      const fechasColegio = fechasPorColegio?.get(col.id) ?? fechas;
+      if (fechasColegio.length === 0) continue;
       await bridge.invoke('set_dias_sin_clases', {
         colegioId: col.id, gradoId: null, seccionId: null,
-        fechas, descripcion: motivo, activo,
+        fechas: fechasColegio, descripcion: motivo, activo,
       });
     }
     onDataChange('dia_sin_clases');
     await fetchDiasSinClases();
     if (periodoEfectivo !== 'diario') { refreshingSilent = true; fetchEstudiantesMulti(); }
+  }
+
+  async function obtenerFechasLectivasPorColegio(fechas: string[]): Promise<Map<number, string[]>> {
+    const dayNames = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'] as const;
+    const configs = await Promise.all(colegios.map(async colegio => ({
+      colegioId: colegio.id,
+      config: await bridge.invoke<ColegioDiasAsistencia>('get_colegio_dias_asistencia', { colegioId: colegio.id }),
+    })));
+    const fechasPorColegio = new Map<number, string[]>();
+    for (const { colegioId, config } of configs) {
+      fechasPorColegio.set(colegioId, fechas.filter(fecha => {
+        const dia = dayNames[new Date(fecha + 'T12:00:00').getDay()];
+        return config[dia];
+      }));
+    }
+    return fechasPorColegio;
   }
 
   async function activarSinClasesTodosColegios() {
@@ -1465,18 +1487,32 @@ $effect(() => {
     }
     const objetivos = obj.fechas;
     if (objetivos.length === 0) return;
+    let fechasPorColegio: Map<number, string[]>;
+    try {
+      fechasPorColegio = await obtenerFechasLectivasPorColegio(objetivos);
+    } catch (e) {
+      console.error('Error cargando días lectivos de los colegios:', e);
+      await bridge.emit("show-toast", { message: t('asis.sinClases.errorMarcarTodos', { msg: String(e) }), type: "error" });
+      return;
+    }
+    const colegiosElegibles = colegios.filter(col => (fechasPorColegio.get(col.id)?.length ?? 0) > 0);
+    if (colegiosElegibles.length === 0) {
+      await bridge.emit("show-toast", { message: t('asis.sinClases.todosSinDiasLectivos'), type: "warning" });
+      return;
+    }
+    const diasAplicables = new Set(colegiosElegibles.flatMap(col => fechasPorColegio.get(col.id) ?? []));
     const rangoTxt = objetivos.length === 1 ? objetivos[0].split('-').reverse().join('/') : `${objetivos[0].split('-').reverse().join('/')} ${t('asis.masivo.al')} ${objetivos[objetivos.length - 1].split('-').reverse().join('/')}`;
     const ok = await bridge.dialog.ask(
-      t('asis.sinClases.todosConfirmarMsg', { rango: rangoTxt, n: colegios.length, alcance: t('asis.sinClases.todosTitulo'), afecta: obj.etiqueta, motivo }),
+      t('asis.sinClases.todosConfirmarMsg', { rango: rangoTxt, n: colegiosElegibles.length, alcance: t('asis.sinClases.todosTitulo'), afecta: obj.etiqueta, motivo }),
       { title: t('asis.sinClases.todosColegios'), kind: 'warning', okLabel: t('asis.sinClases.todosColegiosConfirmar'), cancelLabel: t('comun.cancelar') }
     );
     if (!ok) return;
     sinClasesGuardando = true;
     try {
-      await aplicarEnTodosLosColegios(objetivos, motivo, true);
+      await aplicarEnTodosLosColegios(objetivos, motivo, true, fechasPorColegio);
       cerrarPopSinClases();
       sinClasesDescripcion = '';
-      bridge.emit("show-toast", { message: t('asis.sinClases.todosExito', { dias: objetivos.length, n: colegios.length, motivo }), type: "success" });
+      bridge.emit("show-toast", { message: t('asis.sinClases.todosExito', { dias: diasAplicables.size, n: colegiosElegibles.length, motivo }), type: "success" });
     } catch (e) {
       console.error('Error marcando días sin clases en todos los colegios:', e);
       await bridge.emit("show-toast", { message: t('asis.sinClases.errorMarcarTodos', { msg: String(e) }), type: "error" });
@@ -3759,8 +3795,8 @@ $effect(() => {
                     class:semana-hl-ini={semanaHoverRango?.ini === fv.fecha}
                     class:semana-hl-fin={semanaHoverRango?.fin === fv.fecha}
                     title={enInforme
-                      ? `${fv.sinClases ? motivoSinClasesEn(fv.fecha) : ''}${numeroSemanaDe(fv.fecha) ? `${fv.sinClases ? ' · ' : ''}${t('asis.sinClases.semanaN', { n: numeroSemanaDe(fv.fecha) })}` : ''}`
-                      : `${fv.sinClases ? motivoSinClasesEn(fv.fecha) + ' ' + t('asis.sinClases.clickReactivar') : t('asis.sinClases.clickMarcar')}${numeroSemanaDe(fv.fecha) ? ` · ${t('asis.sinClases.semanaN', { n: numeroSemanaDe(fv.fecha) })}` : ''}`}
+                      ? `${fv.sinClases ? motivoSinClasesEn(fv.fecha) : ''}${numeroSemanaDe(fv.fecha) ? `${fv.sinClases ? ' · ' : ''}${t('asis.sinClases.semanaN', { n: numeroSemanaDe(fv.fecha)! })}` : ''}`
+                      : `${fv.sinClases ? motivoSinClasesEn(fv.fecha) + ' ' + t('asis.sinClases.clickReactivar') : t('asis.sinClases.clickMarcar')}${numeroSemanaDe(fv.fecha) ? ` · ${t('asis.sinClases.semanaN', { n: numeroSemanaDe(fv.fecha)! })}` : ''}`}
                     onclick={enInforme ? undefined : () => clickHeaderFecha(fv.fecha)}>
                     <div style="font-size:0.6rem;opacity:0.7">{@html (fv.sinClases ? ICONO.sinClases : '')}{fmtFecha(fv.fecha, { weekday: 'short' })}</div>
                     {fv.fecha.split('-').slice(1).reverse().join('/')}

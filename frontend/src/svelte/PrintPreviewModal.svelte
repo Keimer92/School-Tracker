@@ -42,7 +42,7 @@
         </div>
       </div>
       <div class="scrollbar-compact" style="flex:1;min-height:0;overflow:auto;display:flex;justify-content:center;padding:12px;background:var(--bg-tertiary)">
-        <iframe srcdoc={html} style="width:100%;height:100%;border:none;transform:scale({zoom});transform-origin:top center" title="Print Preview" />
+        <iframe srcdoc={html} style="width:100%;height:100%;border:none;transform:scale({zoom});transform-origin:top center" title={t('comun.vistaPrevia')} />
       </div>
     </div>
   </div>

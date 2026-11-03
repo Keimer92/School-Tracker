@@ -26,6 +26,7 @@ export const es = {
   'comun.sinOpcionesCorto': 'Sin opciones',
   'comun.borrarTexto': 'Borrar texto escrito',
   'comun.busquedaGlobal': 'Búsqueda global',
+  'comun.vistaPrevia': 'Vista previa',
   'comun.si': 'Sí',
   'comun.no': 'No',
   'comun.activo': 'Activo',
@@ -392,10 +393,11 @@ export const es = {
   'asis.sinClases.exitoTodos': '🚫 {n} día(s) sin clases en todos los colegios ({motivo})',
   'asis.sinClases.reactivarExito': 'Clases reactivadas: {n} día(s)',
   'asis.sinClases.sinColegios': '⚠️ No hay colegios registrados',
+  'asis.sinClases.todosSinDiasLectivos': 'Ningún colegio tiene días lectivos habilitados en las fechas seleccionadas',
   'asis.sinClases.todosTitulo': 'TODOS los colegios',
   'asis.sinClases.todosConfirmarMsg':
-    '¿Marcar {rango} sin clases en los {n} colegio(s)?\n\nAlcance: {alcance}\nAfecta: {afecta}\nMotivo: {motivo}',
-  'asis.sinClases.todosExito': '🌐 {dias} día(s) sin clases en {n} colegio(s) ({motivo})',
+    '¿Marcar las fechas de {rango} sin clases en los {n} colegio(s), solo en los días que tienen habilitados?\n\nAlcance: {alcance}\nAfecta: {afecta}\nMotivo: {motivo}',
+  'asis.sinClases.todosExito': '🌐 {dias} fecha(s) sin clases en {n} colegio(s), solo en días lectivos ({motivo})',
   'asis.sinClases.reactivarTodosMsg':
     '¿Reactivar las clases del {rango} en los {n} colegio(s)?\n\nSe quitará la marca en todos los colegios.',
   'asis.sinClases.reactivarSi': 'Sí, reactivar',

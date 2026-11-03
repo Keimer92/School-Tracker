@@ -23,6 +23,7 @@ export const en: Record<Clave, string> = {
   'comun.sinOpcionesCorto': 'No options',
   'comun.borrarTexto': 'Clear typed text',
   'comun.busquedaGlobal': 'Global search',
+  'comun.vistaPrevia': 'Preview',
   'comun.si': 'Yes',
   'comun.no': 'No',
   'comun.activo': 'Active',
@@ -381,10 +382,11 @@ export const en: Record<Clave, string> = {
   'asis.sinClases.exitoTodos': '🚫 {n} day(s) without classes in every school ({motivo})',
   'asis.sinClases.reactivarExito': 'Classes restored: {n} day(s)',
   'asis.sinClases.sinColegios': '⚠️ No schools registered',
+  'asis.sinClases.todosSinDiasLectivos': 'No school has working days enabled on the selected dates',
   'asis.sinClases.todosTitulo': 'ALL schools',
   'asis.sinClases.todosConfirmarMsg':
-    'Mark {rango} as no classes in the {n} school(s)?\n\nScope: {alcance}\nAffects: {afecta}\nReason: {motivo}',
-  'asis.sinClases.todosExito': '🌐 {dias} day(s) without classes in {n} school(s) ({motivo})',
+    'Mark the dates in {rango} as no classes in the {n} school(s), only on their enabled working days?\n\nScope: {alcance}\nAffects: {afecta}\nReason: {motivo}',
+  'asis.sinClases.todosExito': '🌐 {dias} date(s) without classes in {n} school(s), on working days only ({motivo})',
   'asis.sinClases.reactivarTodosMsg':
     'Restore the classes for {rango} in the {n} school(s)?\n\nThe mark will be removed from every school.',
   'asis.sinClases.reactivarSi': 'Yes, restore',
