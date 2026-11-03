@@ -15,14 +15,17 @@
    */
   import { onMount } from 'svelte';
   import { bridge } from '../../lib/bridge';
-  import { t } from '../../lib/i18n.svelte';
+  import { getLocale, t } from '../../lib/i18n.svelte';
   import {
     DEFAULT_WORKER_URL,
     deleteAccount,
     deleteUserData,
     fetchAdminUsers,
+    fetchAdminUserActivity,
     getPerfilLocal,
+    setAdminUserPassword,
     suspendUser,
+    type AdminUserActivity,
     type AdminUserInfo,
   } from '../../lib/cloudAuth';
   import { d1SyncService } from '../../lib/d1SyncService';
@@ -56,6 +59,10 @@
   let errorCarga = $state('');
   /** email -> name of the action currently running on that row. */
   let ocupado = $state<Record<string, string>>({});
+  let selectedEmail = $state('');
+  let activity = $state<AdminUserActivity | null>(null);
+  let loadingActivity = $state(false);
+  let activityError = $state('');
 
   let worker = $state('');
 
@@ -83,6 +90,35 @@
     await bridge.emit('show-toast', { message, type });
   }
 
+  async function loadActivity(user: AdminUserInfo) {
+    selectedEmail = user.email;
+    activity = null;
+    activityError = '';
+    loadingActivity = true;
+    try {
+      const result = await fetchAdminUserActivity(user.email, worker || DEFAULT_WORKER_URL);
+      if (selectedEmail === user.email) activity = result;
+    } catch (e) {
+      if (selectedEmail === user.email) {
+        activityError = e instanceof Error ? e.message : String(e);
+      }
+    } finally {
+      if (selectedEmail === user.email) loadingActivity = false;
+    }
+  }
+
+  async function toggleDetails(user: AdminUserInfo) {
+    if (selectedEmail === user.email) {
+      selectedEmail = '';
+      activity = null;
+      activityError = '';
+      loadingActivity = false;
+      return;
+    }
+
+    await loadActivity(user);
+  }
+
   async function accionSuspend(u: AdminUserInfo, suspender: boolean) {
     ocupado = { ...ocupado, [u.email]: 'suspend' };
     try {
@@ -107,6 +143,43 @@
     !!confirmacion && textoEscrito.trim().toLowerCase() === confirmacion.email.toLowerCase(),
   );
   let procesando = $state(false);
+
+  let passwordTarget = $state<AdminUserInfo | null>(null);
+  let newPassword = $state('');
+  let confirmPassword = $state('');
+  let isChangingPassword = $state(false);
+  let isPasswordValid = $derived(newPassword.length >= 8 && newPassword.length <= 128 && newPassword === confirmPassword);
+
+  function openPasswordDialog(user: AdminUserInfo) {
+    passwordTarget = user;
+    newPassword = '';
+    confirmPassword = '';
+  }
+
+  function closePasswordDialog() {
+    if (isChangingPassword) return;
+    passwordTarget = null;
+    newPassword = '';
+    confirmPassword = '';
+  }
+
+  async function changePassword() {
+    if (!passwordTarget || !isPasswordValid || isChangingPassword) return;
+    const user = passwordTarget;
+    isChangingPassword = true;
+    try {
+      await setAdminUserPassword(user.email, newPassword, worker || DEFAULT_WORKER_URL);
+      await toast(t('adm.password.done', { email: user.email }), 'success');
+      closePasswordDialog();
+      if (selectedEmail === user.email) {
+        await loadActivity(user);
+      }
+    } catch (e) {
+      await toast(t('adm.error', { msg: e instanceof Error ? e.message : String(e) }), 'error');
+    } finally {
+      isChangingPassword = false;
+    }
+  }
 
   function abrirConfirmacion(email: string, modo: ModoBorrado) {
     confirmacion = { email, modo };
@@ -140,10 +213,15 @@
     }
   }
 
-  function fechaCreado(v: string): string {
+  function formatDateTime(v: string | null | undefined): string {
     if (!v) return '—';
-    const d = new Date(v.includes('T') || v.includes('-') ? v : Number(v) * 1000);
-    return Number.isNaN(d.getTime()) ? v : d.toLocaleDateString();
+    const normalized = v.includes('T') || /[+-]\d{2}:\d{2}$|Z$/.test(v) ? v : `${v.replace(' ', 'T')}Z`;
+    const d = new Date(normalized);
+    if (Number.isNaN(d.getTime())) return v;
+    return new Intl.DateTimeFormat(getLocale() === 'es' ? 'es-NI' : 'en-US', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(d);
   }
 
   function iniciales(u: AdminUserInfo): string {

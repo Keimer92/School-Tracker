@@ -143,6 +143,16 @@ export async function getValidAuthToken(): Promise<string> {
 export interface AdminUserInfo {
   email: string; nombre: string; foto: string;
   rol: "admin" | "user"; creado: string; suspendido: boolean;
+  lastLoginAt: string | null;
+}
+
+export interface AdminUserActivity {
+  email: string;
+  passwordChangedAt: string | null;
+  lastActivityAt: string | null;
+  totalRows: number;
+  deletedRows: number;
+  tables: { name: string; rows: number; lastModifiedAt: string | null }[];
 }
 
 async function adminFetch(workerUrl: string, path: string, body: unknown): Promise<any> {
@@ -160,6 +170,22 @@ async function adminFetch(workerUrl: string, path: string, body: unknown): Promi
 export async function fetchAdminUsers(workerUrl = DEFAULT_WORKER_URL): Promise<AdminUserInfo[]> {
   const d = await adminFetch(workerUrl, "/admin/users", {});
   return d.users as AdminUserInfo[];
+}
+
+export async function fetchAdminUserActivity(
+  email: string,
+  workerUrl = DEFAULT_WORKER_URL,
+): Promise<AdminUserActivity> {
+  const d = await adminFetch(workerUrl, "/admin/user-activity", { email });
+  return d as AdminUserActivity;
+}
+
+export async function setAdminUserPassword(
+  email: string,
+  password: string,
+  workerUrl = DEFAULT_WORKER_URL,
+): Promise<void> {
+  await adminFetch(workerUrl, "/admin/set-password", { email, password });
 }
 
 export async function suspendUser(email: string, suspend: boolean, workerUrl = DEFAULT_WORKER_URL): Promise<void> {
