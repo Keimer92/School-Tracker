@@ -343,6 +343,7 @@
                     <span class="adm-protected">{t('adm.protected')}</span>
                   {:else}
                     <button type="button" class="btn-mac adm-btn"
+                      disabled={ocupada || cargando}
                       onclick={() => openPasswordDialog(u)}>
                       <span class="adm-btn-ico" aria-hidden="true">{@html ICONO.password}</span>
                       <span>{t('adm.action.setPassword')}</span>
@@ -424,6 +425,7 @@
                           <button type="button" class="btn-mac adm-btn adm-btn-icono"
                             aria-label={t('adm.action.setPassword')}
                             title={t('adm.action.setPassword')}
+                            disabled={ocupada || cargando}
                             onclick={() => openPasswordDialog(u)}>
                             <span class="adm-btn-ico" aria-hidden="true">{@html ICONO.password}</span>
                           </button>
@@ -720,7 +722,7 @@
 
   .adm-tabla {
     width: 100%;
-    min-width: 660px;
+    min-width: 800px;
     border-collapse: collapse;
     font-size: 0.8rem;
     table-layout: auto;
