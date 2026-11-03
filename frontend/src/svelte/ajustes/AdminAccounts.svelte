@@ -172,6 +172,7 @@
     try {
       await setAdminUserPassword(user.email, newPassword, worker || DEFAULT_WORKER_URL);
       await toast(t('adm.password.done', { email: user.email }), 'success');
+      isChangingPassword = false;
       closePasswordDialog();
       if (selectedEmail === user.email) {
         await loadActivity(user);
