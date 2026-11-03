@@ -1693,6 +1693,9 @@ $effect(() => {
     localStorage.setItem("selectedSexo", selectedSexo);
     sessionStorage.setItem("asistencia_selectedFecha_v2", selectedFecha);
     localStorage.setItem("asistencia_periodo", periodo);
+    // Monthly navigation changes these without necessarily changing selectedFecha.
+    void mesSeleccionado;
+    void anoSeleccionado;
     // `periodoEfectivo` depende también de `modo` (el informe no ofrece diario):
     // sin declararlo acá, cambiar de sub-tab no recargaba la grilla.
     void modo;
