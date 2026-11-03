@@ -361,6 +361,7 @@
                 onclick={() => removeYear(year)}
                 aria-label="{t('welcome.wizard.eliminar')} {year}">
                 {@render ic("trash", 13)}
+                <span>{t("welcome.wizard.eliminar")}</span>
               </button>
             </li>
           {/each}
@@ -428,6 +429,7 @@
                     onclick={() => removeCustomSubject(subject.nombre)}
                     aria-label="{t('welcome.wizard.eliminar')} {subject.nombre}">
                     {@render ic("trash", 13)}
+                    <span>{t("welcome.wizard.eliminar")}</span>
                   </button>
                 {/if}
               </li>
@@ -490,6 +492,7 @@
                 onclick={() => toggleSection(section)}
                 aria-label="{t('welcome.wizard.eliminar')} {section}">
                 {@render ic("trash", 13)}
+                <span>{t("welcome.wizard.eliminar")}</span>
               </button>
             </li>
           {/each}
@@ -550,6 +553,7 @@
                   onclick={() => removeSchool(index)}
                   aria-label="{t('welcome.wizard.eliminar')} {school.nombre}">
                   {@render ic("trash", 13)}
+                  <span>{t("welcome.wizard.eliminar")}</span>
                 </button>
               </header>
 
@@ -946,23 +950,31 @@
     cursor: pointer;
   }
   .row-action {
-    width: 26px;
-    height: 26px;
+    min-height: 32px;
+    padding: 0 0.6rem;
     flex-shrink: 0;
-    display: grid;
-    place-items: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
     margin-left: auto;
     border: 1px solid var(--border);
-    border-radius: 50%;
+    border-radius: var(--radius-sm);
     background: var(--bg-tertiary);
     color: var(--text-secondary);
-    box-shadow: var(--shadow-sm);
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
     cursor: pointer;
     transition:
       background 0.15s ease,
       border-color 0.15s ease,
       color 0.15s ease,
       box-shadow 0.15s ease;
+  }
+  .row-action:focus-visible {
+    outline: 2px solid var(--input-focus-border);
+    outline-offset: 2px;
   }
   .row-action:hover {
     background: color-mix(in srgb, var(--danger) 14%, var(--bg-tertiary));
