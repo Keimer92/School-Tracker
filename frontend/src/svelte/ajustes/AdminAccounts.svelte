@@ -43,6 +43,8 @@
     refresh: SVG('<path d="M20 11.5a8 8 0 1 0-.6 4.5"/><path d="M20.5 5.5v5h-5"/>'),
     suspend: SVG('<path d="M9.5 5.5v13M14.5 5.5v13"/>'),
     restore: SVG('<path d="M8 5.5v13l10-6.5z"/>'),
+    details: SVG('<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>'),
+    password: SVG('<path d="M7 10V7.5a5 5 0 0 1 10 0V10"/><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M12 14v2"/>'),
     eraseData: SVG('<path d="M4.5 7.5h15"/><path d="M9 7.5V5.4a1.4 1.4 0 0 1 1.4-1.4h3.2A1.4 1.4 0 0 1 15 5.4v2.1"/><path d="M6.5 7.5 7.4 19a1.6 1.6 0 0 0 1.6 1.5h6a1.6 1.6 0 0 0 1.6-1.5l.9-11.5"/>'),
     trash: SVG('<path d="M4.5 7.5h15"/><path d="M9 7.5V5.4a1.4 1.4 0 0 1 1.4-1.4h3.2A1.4 1.4 0 0 1 15 5.4v2.1"/><path d="M6.5 7.5 7.4 19a1.6 1.6 0 0 0 1.6 1.5h6a1.6 1.6 0 0 0 1.6-1.5l.9-11.5"/><path d="M10.4 11v6M13.6 11v6"/>'),
   };
@@ -200,10 +202,16 @@
       if (modo === 'data') {
         const rows = await deleteUserData(email, url);
         await toast(t('adm.deleteData.done', { rows, email }), 'success');
+        const selectedUser = usuarios.find((user) => user.email.toLowerCase() === email.toLowerCase());
+        if (selectedEmail && selectedUser?.email === selectedEmail) await loadActivity(selectedUser);
       } else {
         const rows = await deleteAccount(email, url);
         await toast(t('adm.deleteAccount.done', { email, rows }), 'success');
         usuarios = usuarios.filter(u => u.email.toLowerCase() !== email);
+        if (selectedEmail.toLowerCase() === email.toLowerCase()) {
+          selectedEmail = '';
+          activity = null;
+        }
       }
       cerrarConfirmacion();
     } catch (e) {
@@ -319,13 +327,25 @@
                 </div>
                 <div class="adm-card-l2">
                   <span class="adm-mail">{u.email}</span>
-                  <span class="adm-fecha">{fechaCreado(u.creado)}</span>
+                  <span class="adm-fecha">{t('adm.col.created')}: {formatDateTime(u.creado)}</span>
+                  <span class="adm-fecha">{t('adm.col.lastLogin')}: {formatDateTime(u.lastLoginAt)}</span>
                 </div>
                 <div class="adm-acciones">
+                  <button type="button" class="btn-mac adm-btn"
+                    aria-expanded={selectedEmail === u.email}
+                    onclick={() => void toggleDetails(u)}>
+                    <span class="adm-btn-ico" aria-hidden="true">{@html ICONO.details}</span>
+                    <span>{selectedEmail === u.email ? t('adm.detail.hide') : t('adm.detail.show')}</span>
+                  </button>
                   {#if esAdmin}
                     <span class="adm-pill adm-pill-admin">{t('adm.role.admin')}</span>
                     <span class="adm-protected">{t('adm.protected')}</span>
                   {:else}
+                    <button type="button" class="btn-mac adm-btn"
+                      onclick={() => openPasswordDialog(u)}>
+                      <span class="adm-btn-ico" aria-hidden="true">{@html ICONO.password}</span>
+                      <span>{t('adm.action.setPassword')}</span>
+                    </button>
                     <button type="button" class="btn-mac adm-btn {u.suspendido ? 'btn-success' : ''}"
                       disabled={ocupada || cargando}
                       onclick={() => void accionSuspend(u, !u.suspendido)}>
@@ -357,6 +377,7 @@
                   <th>{t('adm.col.account')}</th>
                   <th>{t('adm.col.role')}</th>
                   <th>{t('adm.col.created')}</th>
+                  <th>{t('adm.col.lastLogin')}</th>
                   <th>{t('adm.col.status')}</th>
                   <th class="adm-col-acciones">{t('adm.col.actions')}</th>
                 </tr>
@@ -380,17 +401,31 @@
                         {esAdmin ? t('adm.role.admin') : t('adm.role.user')}
                       </span>
                     </td>
-                    <td class="adm-fecha">{fechaCreado(u.creado)}</td>
+                    <td class="adm-fecha">{formatDateTime(u.creado)}</td>
+                    <td class="adm-fecha">{formatDateTime(u.lastLoginAt)}</td>
                     <td>
                       <span class="adm-pill-celda" class:adm-pill-susp={u.suspendido}>
                         {u.suspendido ? t('adm.status.suspended') : t('adm.status.active')}
                       </span>
                     </td>
                     <td class="adm-col-acciones">
+                      <div class="adm-acciones">
+                        <button type="button" class="btn-mac adm-btn adm-btn-icono"
+                          aria-label={selectedEmail === u.email ? t('adm.detail.hide') : t('adm.detail.show')}
+                          aria-expanded={selectedEmail === u.email}
+                          title={selectedEmail === u.email ? t('adm.detail.hide') : t('adm.detail.show')}
+                          onclick={() => void toggleDetails(u)}>
+                          <span class="adm-btn-ico" aria-hidden="true">{@html ICONO.details}</span>
+                        </button>
                       {#if esAdmin}
                         <span class="adm-protected">{t('adm.protected')}</span>
                       {:else}
-                        <div class="adm-acciones">
+                          <button type="button" class="btn-mac adm-btn adm-btn-icono"
+                            aria-label={t('adm.action.setPassword')}
+                            title={t('adm.action.setPassword')}
+                            onclick={() => openPasswordDialog(u)}>
+                            <span class="adm-btn-ico" aria-hidden="true">{@html ICONO.password}</span>
+                          </button>
                           <button type="button" class="btn-mac adm-btn adm-btn-icono {u.suspendido ? 'btn-success' : ''}"
                             disabled={ocupada || cargando}
                             title={u.suspendido ? t('adm.action.restore') : t('adm.action.suspend')}
@@ -404,19 +439,74 @@
                             <span class="adm-btn-ico" aria-hidden="true">{@html ICONO.eraseData}</span>
                           </button>
                           <button type="button" class="btn-mac btn-danger adm-btn adm-btn-icono"
+                            aria-label={t('adm.action.deleteAccount')}
                             disabled={ocupada || cargando}
                             title={t('adm.action.deleteAccount')}
                             onclick={() => abrirConfirmacion(u.email, 'account')}>
                             <span class="adm-btn-ico" aria-hidden="true">{@html ICONO.trash}</span>
                           </button>
-                        </div>
                       {/if}
+                      </div>
                     </td>
                   </tr>
                 {/each}
               </tbody>
             </table>
           </div>
+        {/if}
+        {#if selectedEmail}
+          {@const selectedUser = usuarios.find((user) => user.email === selectedEmail)}
+          {#if selectedUser}
+            <section class="adm-detail" aria-live="polite">
+              <header class="adm-detail-head">
+                <div>
+                  <h4>{t('adm.detail.title')}</h4>
+                  <p>{selectedUser.nombre || selectedUser.email} · {selectedUser.email}</p>
+                </div>
+                <button type="button" class="btn-mac adm-btn" onclick={() => void toggleDetails(selectedUser)}>
+                  {t('adm.detail.hide')}
+                </button>
+              </header>
+              {#if loadingActivity}
+                <div class="adm-estado">{t('adm.detail.loading')}</div>
+              {:else if activityError}
+                <div class="adm-error" role="alert">
+                  <span>{t('adm.detail.error')}</span>
+                  <span class="adm-error-det">{activityError}</span>
+                  <button type="button" class="btn-mac adm-btn" onclick={() => void loadActivity(selectedUser)}>{t('adm.retry')}</button>
+                </div>
+              {:else if activity}
+                <div class="adm-detail-meta">
+                  <div><span>{t('adm.col.created')}</span><strong>{formatDateTime(selectedUser.creado)}</strong></div>
+                  <div><span>{t('adm.col.lastLogin')}</span><strong>{formatDateTime(selectedUser.lastLoginAt)}</strong></div>
+                  <div><span>{t('adm.detail.passwordChanged')}</span><strong>{formatDateTime(activity.passwordChangedAt)}</strong></div>
+                  <div><span>{t('adm.detail.lastCloudActivity')}</span><strong>{formatDateTime(activity.lastActivityAt)}</strong></div>
+                </div>
+                <div class="adm-detail-counts">
+                  <div><strong>{activity.totalRows.toLocaleString(getLocale() === 'es' ? 'es-NI' : 'en-US')}</strong><span>{t('adm.detail.records')}</span></div>
+                  <div><strong>{activity.deletedRows.toLocaleString(getLocale() === 'es' ? 'es-NI' : 'en-US')}</strong><span>{t('adm.detail.deletions')}</span></div>
+                </div>
+                <div class="adm-detail-changes">
+                  <h5>{t('adm.detail.latestChanges')}</h5>
+                  {#if activity.tables.length > 0}
+                    <div class="adm-detail-table-wrap">
+                      <table class="adm-detail-table">
+                        <thead><tr><th>{t('adm.detail.table')}</th><th>{t('adm.detail.records')}</th><th>{t('adm.detail.lastModified')}</th></tr></thead>
+                        <tbody>
+                          {#each activity.tables as table (table.name)}
+                            <tr><td>{table.name}</td><td>{table.rows.toLocaleString(getLocale() === 'es' ? 'es-NI' : 'en-US')}</td><td>{formatDateTime(table.lastModifiedAt)}</td></tr>
+                          {/each}
+                        </tbody>
+                      </table>
+                    </div>
+                  {:else}
+                    <p class="adm-estado">{t('adm.detail.noChanges')}</p>
+                  {/if}
+                </div>
+                <p class="adm-detail-privacy">{t('adm.detail.privacy')}</p>
+              {/if}
+            </section>
+          {/if}
         {/if}
       {/if}
     </div>
@@ -459,6 +549,37 @@
         </button>
       </div>
     </div>
+  {/if}
+</ModalBase>
+
+<ModalBase
+  abierto={!!passwordTarget}
+  titulo={t('adm.password.title')}
+  onCerrar={closePasswordDialog}
+  ancho="460px"
+>
+  {#if passwordTarget}
+    <form class="adm-confirm" onsubmit={(e) => { e.preventDefault(); void changePassword(); }}>
+      <p class="adm-confirm-txt">{t('adm.password.description', { email: passwordTarget.email })}</p>
+      <label class="adm-confirm-label" for="adm-new-password">{t('adm.password.new')}</label>
+      <input id="adm-new-password" class="adm-confirm-input" type="password" autocomplete="new-password"
+        minlength="8" maxlength="128" bind:value={newPassword} required />
+      <p class="adm-password-hint">{t('adm.password.requirement')}</p>
+      <label class="adm-confirm-label" for="adm-confirm-password">{t('adm.password.confirm')}</label>
+      <input id="adm-confirm-password" class="adm-confirm-input" type="password" autocomplete="new-password"
+        minlength="8" maxlength="128" bind:value={confirmPassword} required />
+      {#if confirmPassword && newPassword !== confirmPassword}
+        <p class="adm-password-error" role="alert">{t('adm.password.mismatch')}</p>
+      {/if}
+      <div class="adm-confirm-acciones">
+        <button type="button" class="btn-mac" onclick={closePasswordDialog} disabled={isChangingPassword}>
+          {t('adm.confirm.cancel')}
+        </button>
+        <button type="submit" class="btn-mac btn-primary" disabled={!isPasswordValid || isChangingPassword}>
+          {isChangingPassword ? t('adm.password.saving') : t('adm.password.submit')}
+        </button>
+      </div>
+    </form>
   {/if}
 </ModalBase>
 
@@ -790,6 +911,133 @@
     justify-content: flex-end;
   }
 
+  .adm-detail {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    margin-top: 0.35rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .adm-detail-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .adm-detail-head h4,
+  .adm-detail-changes h5 {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: 0.85rem;
+    font-weight: 650;
+  }
+
+  .adm-detail-head p {
+    margin: 0.2rem 0 0;
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+  }
+
+  .adm-detail-meta {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.65rem 1rem;
+  }
+
+  .adm-detail-meta > div,
+  .adm-detail-counts > div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.22rem;
+    min-width: 0;
+  }
+
+  .adm-detail-meta span,
+  .adm-detail-counts span {
+    color: var(--text-muted);
+    font-size: 0.68rem;
+  }
+
+  .adm-detail-meta strong {
+    color: var(--text-primary);
+    font-size: 0.75rem;
+    font-weight: 550;
+    overflow-wrap: anywhere;
+  }
+
+  .adm-detail-counts {
+    display: flex;
+    gap: 2rem;
+    padding: 0.7rem 0;
+    border-block: 1px solid var(--border-light);
+  }
+
+  .adm-detail-counts strong {
+    color: var(--text-primary);
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .adm-detail-changes {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+
+  .adm-detail-table-wrap {
+    overflow-x: auto;
+  }
+
+  .adm-detail-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.75rem;
+  }
+
+  .adm-detail-table th,
+  .adm-detail-table td {
+    padding: 0.45rem 0.55rem;
+    border-bottom: 1px solid var(--border-light);
+    text-align: left;
+  }
+
+  .adm-detail-table th {
+    color: var(--text-muted);
+    font-size: 0.64rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.035em;
+  }
+
+  .adm-detail-table td {
+    color: var(--text-primary);
+  }
+
+  .adm-detail-table td:nth-child(2) {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .adm-detail-privacy,
+  .adm-password-hint,
+  .adm-password-error {
+    margin: 0;
+    font-size: 0.72rem;
+    line-height: 1.4;
+  }
+
+  .adm-detail-privacy,
+  .adm-password-hint {
+    color: var(--text-muted);
+  }
+
+  .adm-password-error {
+    color: var(--danger);
+  }
+
   .adm-btn {
     padding: 0 0.7rem;
   }
@@ -846,9 +1094,9 @@
 
   .adm-card-l2 {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.2rem;
   }
 
   .adm-card-l1 .adm-nombre {
@@ -908,6 +1156,16 @@
   @media (max-width: 420px) {
     .adm-confirm-acciones > button {
       flex: 1 1 120px;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .adm-detail-meta {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .adm-detail-head {
+      align-items: center;
     }
   }
 
