@@ -135,6 +135,7 @@
     }
   }
   let authEmail = $state('');
+  let authName = $state('');
   let authPassword = $state('');
   let authPasswordConfirm = $state('');
   let showPassword = $state(false);
@@ -145,7 +146,9 @@
     errorMsg = '';
     errorMsgTecnico = '';
     const email = authEmail.trim();
+    const nombre = authName.trim();
     const pass = authPassword;
+    const isRegistration = nubeAuthTab === 'register';
 
     if (nubeAuthTab === 'forgot') {
       if (!email) {
@@ -221,6 +224,16 @@
       return;
     }
 
+    if (isRegistration && !nombre) {
+      errorMsg = t('welcome.nube.nameRequired');
+      return;
+    }
+
+    if (isRegistration && nombre.length > 100) {
+      errorMsg = t('welcome.nube.nameTooLong');
+      return;
+    }
+
     if (pass.length < 8) {
       errorMsg = t('welcome.nube.passShort');
       return;
@@ -237,9 +250,8 @@
       : t('welcome.nube.creando');
 
     try {
-      const isRegistration = nubeAuthTab === 'register';
       const res = isRegistration
-        ? await registerWithEmail(DEFAULT_WORKER, email, pass)
+        ? await registerWithEmail(DEFAULT_WORKER, email, pass, nombre)
         : await loginWithEmail(DEFAULT_WORKER, email, pass);
 
       await d1SyncService.saveConfig(DEFAULT_WORKER, res.schoolKey);
@@ -1533,6 +1545,22 @@
         </div>
 
         <form class="auth-form" onsubmit={(e) => { e.preventDefault(); handleCloudEmailAuth(); }}>
+          {#if nubeAuthTab === 'register'}
+            <div class="auth-field">
+              <label class="auth-label" for="cloud-name">{t('welcome.nube.name')}</label>
+              <input
+                id="cloud-name"
+                class="wizard-input auth-input"
+                type="text"
+                autocomplete="name"
+                maxlength="100"
+                bind:value={authName}
+                disabled={loading}
+                required
+              />
+            </div>
+          {/if}
+
           <div class="auth-field">
             <label class="auth-label" for="cloud-email">{t('welcome.nube.email')}</label>
             <input

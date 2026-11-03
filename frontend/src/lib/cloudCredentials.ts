@@ -18,16 +18,21 @@ export interface CloudAuthResponse {
 export async function registerWithEmail(
   workerUrl: string,
   email: string,
-  pass: string
+  pass: string,
+  nombre: string
 ): Promise<{ ok: true; schoolKey: string; email: string }> {
   const cleanEmail = email.trim().toLowerCase();
+  const cleanName = nombre.trim();
   const cleanPass = pass;
+  if (!cleanName || cleanName.length > 100) {
+    throw new Error('Name must contain between 1 and 100 characters');
+  }
   const base = workerUrl.replace(/\/+$/, '');
 
   const res = await fetch(`${base}/auth/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: cleanEmail, password: cleanPass }),
+    body: JSON.stringify({ email: cleanEmail, password: cleanPass, nombre: cleanName }),
   });
 
   const data = (await res.json().catch(() => ({}))) as CloudAuthResponse;
