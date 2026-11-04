@@ -1,8 +1,8 @@
 <script lang="ts">
     import { onMount, onDestroy, tick, untrack } from "svelte";
   import { bridge } from "../lib/bridge";
-  import { t } from "../lib/i18n.svelte";
-  import { getPerfilLocal, onCloudPerfilChange } from "../lib/cloudAuth";
+  import { t, type Clave } from "../lib/i18n.svelte";
+  import { getPerfilLocal, onCloudPerfilChange, type CloudPerfil } from "../lib/cloudAuth";
   import {
     SETTINGS_SECTIONS,
     SETTINGS_GROUP_LABEL_KEY,
@@ -137,10 +137,73 @@
   const SVG = (paths: string) =>
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="17" height="17" aria-hidden="true">${paths}</svg>`;
 
-  // Cloud role of the signed-in profile: the admin section only shows for
-  // administrators and follows login/logout mid-session.
-  let esAdmin = $state(getPerfilLocal()?.rol === 'admin');
-  $effect(() => onCloudPerfilChange(() => { esAdmin = getPerfilLocal()?.rol === 'admin'; }));
+  const ADMIN_AVATAR_DEFINITIONS: { id: string; label: Clave; art: string }[] = [
+    { id: "trailblazer", label: "sb.avatar.trailblazer", art: '<path d="M5 22c.7-4.5 3.2-6.8 7-6.8s6.3 2.3 7 6.8"/><path d="M6 11a6 6 0 0 1 12 0v2H6z"/><path d="M4 10.5 12 4l8 6.5"/><path d="M8.5 11h.01M15.5 11h.01"/>' },
+    { id: "navigator", label: "sb.avatar.navigator", art: '<path d="M4 9.5h16l-2-3H6z"/><path d="M6 10v2a6 6 0 0 0 12 0v-2"/><path d="M5 20h14M8 16.8l-1 3.2m9-3.2 1 3.2"/><path d="m9 6 3-2 3 2"/>' },
+    { id: "tracker", label: "sb.avatar.tracker", art: '<path d="M4 22c.6-4.5 3.3-7 8-7s7.4 2.5 8 7"/><path d="M5 13V9a7 7 0 0 1 14 0v4l-3-2-4 2-4-2z"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/>' },
+    { id: "sentinel", label: "sb.avatar.sentinel", art: '<path d="M5 22c.6-4.5 3-6.8 7-6.8s6.4 2.3 7 6.8"/><path d="M12 3 5.5 6v5.3c0 4 2.7 6.6 6.5 8.7 3.8-2.1 6.5-4.7 6.5-8.7V6z"/><path d="m9 11 2 2 4-4"/>' },
+  ];
+  const ADMIN_AVATARES = ADMIN_AVATAR_DEFINITIONS.map((avatar) => ({
+    ...avatar,
+    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${avatar.art}</svg>`,
+  }));
+  const ADMIN_AVATAR_KEY = "school-tracker-admin-avatar";
+  const avatarKeyFor = (email: string) => `${ADMIN_AVATAR_KEY}:${email.trim().toLowerCase()}`;
+  function readAdminAvatar(email: string | undefined): string | null {
+    if (!email) return null;
+    try {
+      const saved = localStorage.getItem(avatarKeyFor(email));
+      return ADMIN_AVATARES.some((avatar) => avatar.id === saved) ? saved : null;
+    } catch (error) {
+      console.error("Could not load the administrator avatar", error);
+      return null;
+    }
+  }
+
+  let perfilAdmin = $state<CloudPerfil | null>(getPerfilLocal());
+  let adminAvatarId = $state<string | null>(readAdminAvatar(perfilAdmin?.email));
+  let menuAdminAbierto = $state(false);
+  let menuAdminEl: HTMLDivElement | null = $state(null);
+  const esAdmin = $derived(perfilAdmin?.rol === "admin");
+  const avatarAdmin = $derived(ADMIN_AVATARES.find((avatar) => avatar.id === adminAvatarId) ?? null);
+  const nombreAdmin = $derived(perfilAdmin?.nombre || perfilAdmin?.email || t("sb.admin"));
+
+  function actualizarPerfilAdmin() {
+    perfilAdmin = getPerfilLocal();
+    adminAvatarId = readAdminAvatar(perfilAdmin?.email);
+    if (perfilAdmin?.rol !== "admin") menuAdminAbierto = false;
+  }
+
+  function elegirAvatarAdmin(id: string) {
+    if (!perfilAdmin?.email) return;
+    try {
+      localStorage.setItem(avatarKeyFor(perfilAdmin.email), id);
+      adminAvatarId = id;
+    } catch (error) {
+      console.error("Could not save the administrator avatar", error);
+    }
+  }
+
+  function abrirCuentasAdmin() {
+    menuAdminAbierto = false;
+    bridge.emit("open-ajustes", { section: "admin-accounts" });
+  }
+
+  $effect(() => onCloudPerfilChange(actualizarPerfilAdmin));
+  onMount(() => {
+    const alPulsarFuera = (event: PointerEvent) => {
+      if (menuAdminEl && !menuAdminEl.contains(event.target as Node)) menuAdminAbierto = false;
+    };
+    const alPulsarEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") menuAdminAbierto = false;
+    };
+    document.addEventListener("pointerdown", alPulsarFuera);
+    window.addEventListener("keydown", alPulsarEscape);
+    return () => {
+      document.removeEventListener("pointerdown", alPulsarFuera);
+      window.removeEventListener("keydown", alPulsarEscape);
+    };
+  });
 
   /**
    * Secciones del acordeón ⚙️. La lista, el orden, los íconos y la visibilidad
@@ -152,6 +215,7 @@
   const SECCIONES_AJUSTES = $derived(
     groupSettingsSections(
       visibleSettingsSections(SETTINGS_SECTIONS, { android: isAndroid, admin: esAdmin })
+        .filter((section) => section.id !== "admin-accounts")
     ).map((g) => ({
       grupo: t(SETTINGS_GROUP_LABEL_KEY[g.group]),
       items: g.items.map((s) => ({
@@ -339,6 +403,66 @@
   <div class="sidebar-cloud-sticky">
     <CloudCards />
   </div>
+  {#if !isMobile && esAdmin}
+    <div class="sidebar-admin" bind:this={menuAdminEl}>
+      {#if menuAdminAbierto}
+        <div class="sidebar-admin-menu" role="dialog" aria-label={t("sb.adminMenu")}>
+          <div class="sidebar-admin-identity">
+            <span class="sidebar-admin-name">{nombreAdmin}</span>
+            {#if perfilAdmin?.email}<span class="sidebar-admin-email">{perfilAdmin.email}</span>{/if}
+          </div>
+          <div class="sidebar-admin-picker">
+            <span class="sidebar-admin-picker-label">{t("sb.avatar.choose")}</span>
+            <div class="sidebar-avatar-options">
+              {#each ADMIN_AVATARES as avatar (avatar.id)}
+                <button
+                  type="button"
+                  class="sidebar-avatar-option"
+                  class:sidebar-avatar-selected={adminAvatarId === avatar.id}
+                  aria-label={t(avatar.label)}
+                  aria-pressed={adminAvatarId === avatar.id}
+                  title={t(avatar.label)}
+                  onclick={() => elegirAvatarAdmin(avatar.id)}
+                >
+                  <span class="sidebar-avatar-art">{@html avatar.svg}</span>
+                  <span>{t(avatar.label)}</span>
+                </button>
+              {/each}
+            </div>
+          </div>
+          <button type="button" class="sidebar-admin-action" onclick={abrirCuentasAdmin}>
+            <span class="sidebar-admin-action-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-1.6a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V21"/><circle cx="9.5" cy="7.5" r="3.5"/><path d="M17 11.5a3.5 3.5 0 1 0 0-7M17 15.4a4 4 0 0 1 4 4V21"/></svg>
+            </span>
+            <span>{t("cfg.sec.adminAccounts")}</span>
+          </button>
+        </div>
+      {/if}
+      <button
+        type="button"
+        class="sidebar-admin-trigger"
+        aria-haspopup="dialog"
+        aria-expanded={menuAdminAbierto}
+        aria-label={t("sb.adminMenu")}
+        onclick={() => menuAdminAbierto = !menuAdminAbierto}
+      >
+        <span class="sidebar-admin-avatar" class:sidebar-admin-avatar-custom={!!avatarAdmin}>
+          {#if avatarAdmin}
+            {@html avatarAdmin.svg}
+          {:else if perfilAdmin?.foto}
+            <img src={perfilAdmin.foto} alt="" referrerpolicy="no-referrer" />
+          {:else}
+            <span>{nombreAdmin.slice(0, 1).toLocaleUpperCase()}</span>
+          {/if}
+        </span>
+        <span class="sidebar-admin-trigger-copy">
+          <span class="sidebar-admin-trigger-name">{nombreAdmin}</span>
+          <span class="sidebar-admin-trigger-role">{t("sb.admin")}</span>
+        </span>
+        <svg class="sidebar-admin-chevron" class:sidebar-admin-chevron-open={menuAdminAbierto} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      </button>
+    </div>
+  {/if}
 </nav>
 
 <style>
@@ -350,6 +474,9 @@
      ===================================================================== */
 
   .sidebar {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", sans-serif;
     color: var(--text-primary);
     background: var(--sidebar-bg);
@@ -689,6 +816,199 @@
   .sidebar-cloud-sticky :global(.cloud-head) {
     gap: 0.35rem;
   }
+
+  .sidebar-admin {
+    position: relative;
+    flex: 0 0 auto;
+    margin-top: 0.5rem;
+  }
+  .sidebar-admin-trigger {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    gap: 0.65rem;
+    padding: 0.55rem 0.45rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .sidebar-admin-trigger:hover,
+  .sidebar-admin-trigger[aria-expanded="true"] {
+    background: var(--bg-hover);
+    border-color: var(--border-hover);
+  }
+  .sidebar-admin-avatar,
+  .sidebar-avatar-art {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 34px;
+    height: 34px;
+    overflow: hidden;
+    border-radius: 50%;
+    background: var(--primary-light);
+    color: var(--primary-color);
+  }
+  .sidebar-admin-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .sidebar-admin-avatar svg,
+  .sidebar-avatar-art svg {
+    width: 24px;
+    height: 24px;
+  }
+  .sidebar-admin-trigger-copy {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+  }
+  .sidebar-admin-trigger-name,
+  .sidebar-admin-email {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sidebar-admin-trigger-name {
+    font-size: 0.76rem;
+    font-weight: 650;
+  }
+  .sidebar-admin-trigger-role {
+    color: var(--text-secondary);
+    font-size: 0.65rem;
+  }
+  .sidebar-admin-chevron {
+    flex: 0 0 auto;
+    width: 15px;
+    height: 15px;
+    color: var(--text-muted);
+    transition: transform 0.15s ease;
+  }
+  .sidebar-admin-chevron-open { transform: rotate(180deg); }
+  .sidebar-admin-menu {
+    position: absolute;
+    z-index: 60;
+    left: 0;
+    bottom: calc(100% + 0.5rem);
+    display: flex;
+    flex-direction: column;
+    width: min(250px, calc(100vw - 24px));
+    max-height: min(420px, calc(100dvh - 24px));
+    overflow-y: auto;
+    padding: 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-elevated);
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: var(--blur);
+    box-shadow: var(--shadow-lg);
+    color: var(--text-primary);
+    animation: acc-aparece-arriba 0.15s ease;
+  }
+  .sidebar-admin-identity {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+    padding: 0.2rem 0.25rem 0.65rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar-admin-name {
+    overflow: hidden;
+    font-size: 0.8rem;
+    font-weight: 650;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sidebar-admin-email {
+    color: var(--text-secondary);
+    font-size: 0.66rem;
+  }
+  .sidebar-admin-picker { padding: 0.65rem 0 0.7rem; }
+  .sidebar-admin-picker-label {
+    display: block;
+    margin: 0 0 0.45rem;
+    color: var(--text-secondary);
+    font-size: 0.68rem;
+    font-weight: 600;
+  }
+  .sidebar-avatar-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.35rem;
+  }
+  .sidebar-avatar-option {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: 0.4rem;
+    padding: 0.35rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 0.65rem;
+    text-align: left;
+    cursor: pointer;
+  }
+  .sidebar-avatar-option:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .sidebar-avatar-selected {
+    border-color: var(--primary-color);
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
+  .sidebar-avatar-option .sidebar-avatar-art {
+    width: 30px;
+    height: 30px;
+    background: var(--primary-light);
+    color: var(--primary-color);
+  }
+  .sidebar-avatar-option:nth-child(2) .sidebar-avatar-art {
+    background: color-mix(in srgb, var(--info) 16%, transparent);
+    color: var(--info);
+  }
+  .sidebar-avatar-option:nth-child(3) .sidebar-avatar-art {
+    background: color-mix(in srgb, var(--warning) 16%, transparent);
+    color: var(--warning);
+  }
+  .sidebar-avatar-option:nth-child(4) .sidebar-avatar-art {
+    background: color-mix(in srgb, var(--success) 16%, transparent);
+    color: var(--success);
+  }
+  .sidebar-admin-action {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    width: 100%;
+    padding: 0.55rem 0.3rem 0.2rem;
+    border: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 0.76rem;
+    text-align: left;
+    cursor: pointer;
+  }
+  .sidebar-admin-action:hover { color: var(--primary-color); }
+  .sidebar-admin-action-icon {
+    display: flex;
+    width: 20px;
+    height: 20px;
+    color: var(--primary-color);
+  }
+  .sidebar-admin-action-icon svg { width: 100%; height: 100%; }
 
   /* ------------------------------------------------- drawer (móvil) */
   .sidebar.drawer .sidebar-button {
