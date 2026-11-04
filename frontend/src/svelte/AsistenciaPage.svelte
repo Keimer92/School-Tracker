@@ -3060,7 +3060,7 @@ $effect(() => {
         actions={enInforme ? asisAccionesInforme : asisAcciones} />
     {:else}
       <FilterContainer isMobile style="padding:0.4rem">
-        <div class="filter-rows-three fila-unica" style="gap:var(--filters-gap,0.4rem);width:100%;align-items:flex-end">
+        <div style="display:flex;flex-wrap:wrap;gap:var(--filters-gap,0.4rem);width:100%;align-items:flex-end">
           <!-- El modo va PRIMERO porque es lo que define todo lo demás (en
                informe no hay borradores ni marcado). -->
           {#if !isAndroidMobile}
@@ -3103,12 +3103,10 @@ $effect(() => {
             {/if}
           {:else if periodoEfectivo === "semanal"}
             {#if !isAndroidMobile}
-              <FilterGroup label={t('asis.periodo.mes')} {isMobile}>
-                <SelectChip
-                  value={mesSeleccionado}
-                  onchange={(v) => elegirMesSemanal(Number(v))}
-                  options={mesesOptions.map(m => ({ value: m.value, label: m.label }))} />
-              </FilterGroup>
+              <!-- Un solo control: el popover de la semana ya lleva su propio
+                   navegador de mes (`pop-nav` ‹/›), así que un chip de "Mes"
+                   aparte era redundante y era el costo de ancho que empujaba
+                   los botones a la fila siguiente. -->
               <FilterGroup label={t('asis.periodo.semanaDe')} {isMobile}>
                 <div class="pop-wrap" bind:this={popRootEl} style="min-width:0">
                   <button type="button" class="filter-select pop-trigger" onclick={() => popSemanaAbierta = !popSemanaAbierta} style="min-width:0">
@@ -3185,11 +3183,7 @@ $effect(() => {
                  Tomar asistencia la misma tira lleva Sin Clases, Limpiar,
                  Rellenar y Guardar; un solo componente para no mantener dos
                  barras de acciones iguales. -->
-            <!-- Regla de la fila de acciones de escritorio: cede espacio
-                 (flex:0 0 auto + min-width:0) para que los botones bajen enteros
-                 a la línea siguiente en vez de salirse por la derecha. Los
-                 botones NO encogen (flex-shrink:0 + white-space:nowrap en
-                 .btn-mod). -->
+            <!-- Keep actions grouped as in the other desktop filter bars. -->
             <div style="display:flex;gap:var(--actions-gap,0.3rem);align-items:stretch;flex:0 0 auto;min-width:0;flex-wrap:nowrap;padding-right:var(--actions-gap,0.3rem)">
               {#if !isAndroidMobile}
               <button onclick={handlePrintWithIframe} disabled={filteredEstudiantesMulti.length === 0 || loading}
@@ -3222,7 +3216,7 @@ $effect(() => {
           {:else}
           <!-- Tomar asistencia (desktop): Sin clases / Limpiar / Rellenar /
                Guardar. The Android variant lives above, in `asisAcciones`. -->
-          <div style="display:flex;gap:var(--actions-gap,0.3rem);align-items:stretch;flex:0 0 auto;min-width:0;flex-wrap:nowrap;padding-right:var(--actions-gap,0.3rem);overflow-x:visible">
+          <div style="display:flex;gap:var(--actions-gap,0.3rem);align-items:stretch;flex:0 0 auto;min-width:0;flex-wrap:nowrap">
 
           <!-- El boton de "Sin clases" va en un pop-wrap (es el ancla del
                popover) y ese pop-wrap mide 100% por defecto: por eso lleva

@@ -338,6 +338,20 @@ button.primary:hover {
     width: 100%;
     max-width: 100%;
   }
+
+  /* Same height for every control of the bar. Without it the three kinds
+     disagree: the chip that sizes itself by padding is 38.5px, the popover
+     trigger 41.2px (it has no `line-height:1.2`), `DatePickerGlass` 36.2px and
+     `ModoToggle` 40px — and in the compact tier the percentage `flex-basis` of
+     `.filter-rows-three .filter-select` (a column child, so the basis is the
+     HEIGHT) collapses the chips to 14.7px next to a 36.2px date picker. One
+     explicit height settles both tiers; `--filter-h` is the token the compact
+     tier already uses for the chips. */
+  .filter-rows-three.fila-unica .filter-select,
+  .filter-rows-three.fila-unica .dg-trigger,
+  .filter-rows-three.fila-unica .mt {
+    height: var(--filter-h, 38px);
+  }
 }
 
 /* ============= Compact desktop toolbar density =============
