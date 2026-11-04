@@ -75,9 +75,9 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     /** Chevron hacia abajo (caret de los selectores). */
     chevronDown: SVG('<path d="m6.5 9.5 5.5 5.5 5.5-5.5"/>', 14),
     /** Chevron a la izquierda (mes anterior). */
-    chevronLeft: SVG('<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>', 16),
+    chevronLeft: SVG('<path d="m16 4-8 8 8 8"/>', 20),
     /** Chevron a la derecha (mes siguiente). */
-    chevronRight: SVG('<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>', 16),
+    chevronRight: SVG('<path d="m8 4 8 8-8 8"/>', 20),
   };
 
   interface CategoryItem { id: number; nombre: string; activo?: boolean; }
@@ -2795,7 +2795,7 @@ $effect(() => {
     .pop-nav{width:26px;height:26px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--bg-tertiary);
       color:var(--text-secondary);font-size:.85rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .14s ease}
     .pop-nav:hover{background:var(--bg-hover);color:var(--text-primary);border-color:var(--border-hover)}
-    .pop-nav :global(svg){width:16px;height:16px;display:block}
+    .pop-nav :global(svg){width:20px;height:20px;display:block}
     .pop-mes-txt{font-weight:700;font-size:.8rem;color:var(--text-primary)}
     .pop-sems{display:flex;flex-direction:column;gap:3px;max-height:240px;overflow-y:auto}
     .pop-sem{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.5rem .6rem;border:none;
