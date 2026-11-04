@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { appLock } from "../../../lib/appLock.svelte";
+  import { appLock, GRACE_OPCIONES, NEVER_GRACE } from "../../../lib/appLock.svelte";
   import { bridge } from "../../../lib/bridge";
   import { portalToBody } from "../../../lib/portalToBody";
   import { t } from "../../../lib/i18n.svelte";
+  import SelectMac from "../../SelectMac.svelte";
   import SettingsCard from "../SettingsCard.svelte";
 
   type LockMode = "pin" | "pattern";
@@ -20,6 +21,30 @@
   let dragging = $state(false);
 
   const inputType = $derived(action === "disable" ? appLock.type ?? "pin" : mode);
+
+  // `$derived` because the labels follow the language: a `const` would freeze
+  // them at the wording of app start.
+  const opcionesRetardo = $derived(
+    GRACE_OPCIONES.map((seg) => ({
+      id: seg,
+      nombre:
+        seg === NEVER_GRACE
+          ? t("applock.nunca")
+          : seg >= 60
+            ? t("applock.minutos", { n: seg / 60 })
+            : t("applock.segundos", { n: seg }),
+    })),
+  );
+
+  async function cambiarRetardo(valor: string) {
+    const seg = Number(valor);
+    if (!(await appLock.setDelay(seg))) return;
+    const etiqueta = opcionesRetardo.find((o) => Number(o.id) === seg)?.nombre ?? "";
+    await bridge.emit("show-toast", {
+      message: t("applock.retardoAjustado", { t: etiqueta }),
+      type: "success",
+    });
+  }
 
   function openModal(nextAction: LockAction) {
     action = nextAction;
@@ -123,6 +148,16 @@
     <p class="lock-status">
       {t("applock.tipo")}: {appLock.type === "pin" ? t("applock.pin") : t("applock.patron")}
     </p>
+    <div class="lock-delay">
+      <span class="lock-delay-label">{t("applock.tras")}</span>
+      <SelectMac
+        label=""
+        value={String(appLock.graceSeconds)}
+        options={opcionesRetardo}
+        onchange={cambiarRetardo}
+      />
+      <p class="lock-delay-hint">{t("applock.trasDesc")}</p>
+    </div>
     <div class="lock-actions">
       <button class="btn-mac btn-danger" type="button" onclick={() => openModal("disable")}>{t("applock.desactivar")}</button>
       <button class="btn-mac btn-primary" type="button" onclick={() => { mode = appLock.type ?? "pin"; openModal("create"); }}>{t("applock.cambiar")}</button>
@@ -214,6 +249,15 @@
 
 <style>
   .lock-status { margin: 0 0 0.75rem; color: var(--text-secondary); font-size: 0.84rem; }
+  .lock-delay { display: flex; flex-direction: column; gap: 0.4rem; margin-bottom: 0.85rem; }
+  .lock-delay-label {
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .lock-delay-hint { margin: 0; color: var(--text-secondary); font-size: 0.78rem; }
   .lock-actions { display: flex; flex-wrap: wrap; gap: 0.55rem; }
   .lock-overlay {
     position: fixed;

@@ -4,6 +4,9 @@ const STORAGE_KEY = 'stp_app_lock';
 
 export type LockType = 'pin' | 'pattern';
 
+/** Value stored for "never lock on return from the background". */
+export const NEVER_GRACE = -1;
+
 interface StoredLock {
   enabled: boolean;
   type: LockType;
@@ -13,6 +16,8 @@ interface StoredLock {
   recoveryHash: string;
   attempts: number;
   lockoutUntil: number;
+  /** Seconds hidden before the app re-locks. `-1` = never (manual lock only). */
+  graceSeconds?: number;
 }
 
 function b64(buf: ArrayBuffer): string {
@@ -43,7 +48,8 @@ async function sha256(salt: Uint8Array, secret: string): Promise<string> {
   return 'fb_' + h.toString(16) + '_' + data.length;
 }
 
-const GRACE_MS = 5000;
+export const GRACE_OPCIONES = [10, 15, 30, 45, 60, NEVER_GRACE] as const;
+const GRACE_DEFECTO = 10;
 const MAX_ATTEMPTS = 5;
 const LOCKOUT_MS = 30000;
 
@@ -53,6 +59,7 @@ let type = $state<LockType | null>(null);
 let locked = $state(false);
 let attemptsLeft = $state(5);
 let lockoutSeconds = $state(0);
+let graceSeconds = $state<number>(GRACE_DEFECTO);
 let hiddenAt = 0;
 
 function load(): StoredLock | null {
@@ -62,6 +69,7 @@ function save(s: StoredLock) { localStorage.setItem(STORAGE_KEY, JSON.stringify(
 
 async function init() {
   const s = load();
+  graceSeconds = s?.graceSeconds ?? GRACE_DEFECTO;
   if (s && s.enabled) {
     enabled = true;
     type = s.type;
@@ -76,8 +84,8 @@ async function init() {
 
 function onVisibilityChange() {
   if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
-  if (!enabled) return;
-  if (hiddenAt && Date.now() - hiddenAt > GRACE_MS) locked = true;
+  if (!enabled || graceSeconds < 0) return;
+  if (hiddenAt && Date.now() - hiddenAt >= graceSeconds * 1000) locked = true;
   hiddenAt = 0;
 }
 
@@ -93,7 +101,7 @@ async function setCredential(tipo: LockType, secret: string, recovery: string): 
     recoverySalt = b64(rs.buffer);
     recoveryHash = await sha256(rs, recovery.trim().toLowerCase());
   }
-  const s: StoredLock = { enabled: true, type: tipo, salt: b64(salt.buffer), hash, recoverySalt, recoveryHash, attempts: 0, lockoutUntil: 0 };
+  const s: StoredLock = { enabled: true, type: tipo, salt: b64(salt.buffer), hash, recoverySalt, recoveryHash, attempts: 0, lockoutUntil: 0, graceSeconds };
   save(s);
   enabled = true; type = tipo; attemptsLeft = 5; lockoutSeconds = 0; locked = false;
   return { ok: true };
@@ -121,11 +129,11 @@ async function verify(secret: string): Promise<{ ok: boolean; attemptsLeft: numb
 
 async function disable(secret: string): Promise<{ ok: boolean; error?: string }> {
   const s = load();
-  if (!s || !s.enabled) { enabled = false; type = null; locked = false; localStorage.removeItem(STORAGE_KEY); return { ok: true }; }
+  if (!s || !s.enabled) { enabled = false; type = null; locked = false; graceSeconds = GRACE_DEFECTO; localStorage.removeItem(STORAGE_KEY); return { ok: true }; }
   const ok = s.hash === await sha256(unb64(s.salt), secret);
   if (!ok) return { ok: false, error: t('applock.errorClave') };
   localStorage.removeItem(STORAGE_KEY);
-  enabled = false; type = null; locked = false;
+  enabled = false; type = null; locked = false; graceSeconds = GRACE_DEFECTO;
   return { ok: true };
 }
 
@@ -141,6 +149,7 @@ function lock() { if (enabled) locked = true; }
 
 async function refresh() {
   const s = load();
+  graceSeconds = s?.graceSeconds ?? GRACE_DEFECTO;
   if (s && s.enabled) {
     enabled = true; type = s.type;
     attemptsLeft = Math.max(0, MAX_ATTEMPTS - (s.attempts || 0));
@@ -148,6 +157,22 @@ async function refresh() {
   } else {
     enabled = false; type = null; locked = false;
   }
+}
+
+/**
+ * Background delay before the app re-locks. `NEVER_GRACE` (-1) means the
+ * background return never locks it; only a cold start or `lock()` do.
+ * Returns false when the value is not offered or no lock is stored, so state
+ * and storage can never drift apart.
+ */
+async function setDelay(seconds: number): Promise<boolean> {
+  if (!(GRACE_OPCIONES as readonly number[]).includes(seconds)) return false;
+  const s = load();
+  if (!s || !s.enabled) return false;
+  s.graceSeconds = seconds;
+  save(s);
+  graceSeconds = seconds;
+  return true;
 }
 
 function destroy() {
@@ -166,5 +191,7 @@ export const appLock = {
   set attemptsLeft(v: number) { attemptsLeft = v; },
   get lockoutSeconds() { return lockoutSeconds; },
   set lockoutSeconds(v: number) { lockoutSeconds = v; },
+  get graceSeconds() { return graceSeconds; },
+  setDelay,
   init, lock, unlock: verify, setCredential, disable, resetWithRecovery, refresh, destroy,
 };
