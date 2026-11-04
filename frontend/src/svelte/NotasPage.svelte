@@ -5075,25 +5075,29 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         </div>
       </div>
     {:else if showDistribuirModal}
-      <div class="distribuir-wrap" use:portalToBody style="position: fixed; inset: 0; z-index: 200000; display: flex; align-items: center; justify-content: center; overflow-y: auto; overscroll-behavior: contain; padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));">
-        <div onclick={() => showDistribuirModal = false} style="position: absolute; inset: 0; background: var(--modal-overlay); backdrop-filter: blur(4px);"></div>
-        <div class="distribuir-modal" style="position: relative; background: var(--bg-elevated); border: 1px solid color-mix(in srgb, var(--primary-color) 25%, transparent); border-radius:var(--radius-lg); padding: 0.75rem; width: min(1240px, 100%); max-height: calc(100dvh - 2rem); display: flex; flex-direction: column; box-shadow: 0 25px 60px -12px var(--modal-overlay);">
-          <div style="display: flex; align-items: flex-start; gap: 0.75rem; margin-bottom: 0.5rem;">
-            <div style="width: 44px; height: 44px; border-radius:var(--radius); background: color-mix(in srgb, var(--primary-color) 12%, transparent); border: 1px solid color-mix(in srgb, var(--primary-color) 20%, transparent); display: flex; align-items: center; justify-content: center; flex-shrink: 0;color:var(--primary-color);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="22" height="22" aria-hidden="true"><path d="M11 3.5 12.6 8 17 9.5 12.6 11 11 15.5 9.4 11 5 9.5 9.4 8z"/><path d="M18 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg></div>
-            <div style="min-width: 0; flex: 1;">
-              <h3 style="margin: 0; color: var(--text-primary); font-size: 1.15rem; font-weight: 700;">{t('notas.dist.titulo')}</h3>
-               <p style="margin: 0.2rem 0 0; color: var(--text-secondary); font-size: 0.75rem;">{isQualitative ? t('notas.dist.subCual', { c3: distribuirC3 ? t('notas.dist.subCualC3') : '', sinC3: distribuirC3 ? '' : t('notas.dist.subCualSinC3') }) : t('notas.dist.subNum', { c3: distribuirC3 ? t('notas.dist.subCualC3') : '' })}</p>
+      <!--
+        Escritorio: la tabla. A diferencia de la hoja de Android, aquí cada
+        estudiante es una fila completa; el padding holgado y los anchos mínimos
+        existen para que el objetivo y su resultado se vean sin scroll vertical
+        ni horizontal en una ventana de 1280px.
+      -->
+      <div class="distribuir-wrap" use:portalToBody role="dialog" aria-modal="true" aria-label={t('notas.dist.titulo')}>
+        <div class="distribuir-backdrop" onpointerdown={() => showDistribuirModal = false}></div>
+        <div class="distribuir-modal">
+          <div class="dist-head">
+            <div class="dist-head-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><path d="M11 3.5 12.6 8 17 9.5 12.6 11 11 15.5 9.4 11 5 9.5 9.4 8z"/><path d="M18 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg></div>
+            <div class="dist-head-txt">
+              <h3>{t('notas.dist.titulo')}</h3>
+              <p class="dist-sub">{isQualitative ? t('notas.dist.subCual', { c3: distribuirC3 ? t('notas.dist.subCualC3') : '', sinC3: distribuirC3 ? '' : t('notas.dist.subCualSinC3') }) : t('notas.dist.subNum', { c3: distribuirC3 ? t('notas.dist.subCualC3') : '' })}</p>
               {#if !isQualitative}
-                <p style="margin: 0.25rem 0 0; color: var(--text-muted); font-size: 0.68rem;">
-                  {t('notas.dist.consejo1')}<strong style="color:var(--primary-color);">C1 ≤ C2 ≤ C3</strong>{t('notas.dist.consejo2')}
-                </p>
+                <p class="dist-hint">{t('notas.dist.consejo1')}<strong>C1 ≤ C2 ≤ C3</strong>{t('notas.dist.consejo2')}</p>
               {/if}
-              {#if contextoChips.some(c => c.label)}
-                <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.4rem;">
+              {#if contextoChips.some((c) => c.label)}
+                <div class="dist-chips">
                   {#each contextoChips as chip (chip.titulo)}
                     {#if chip.label}
-                      <span title={t('notas.dist.chipTitle', { titulo: chip.titulo, label: chip.label })} style="display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.18rem 0.5rem; border-radius: 999px; background: color-mix(in srgb, {chip.color} 12%, transparent); border: 1px solid color-mix(in srgb, {chip.color} 28%, transparent); font-size: 0.7rem; color: var(--text-primary); white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis;">
-                        <span style="display:flex;align-items:center;color:{chip.color}">{@html chip.icon}</span>{chip.label}
+                      <span class="dist-chip" style="--acento:{chip.color}" title={t('notas.dist.chipTitle', { titulo: chip.titulo, label: chip.label })}>
+                        <span class="dist-chip-ico">{@html chip.icon}</span>{chip.label}
                       </span>
                     {/if}
                   {/each}
@@ -5102,37 +5106,38 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
             </div>
             <button class="modal-x" onclick={() => showDistribuirModal = false} aria-label={t('comun.cerrar')} title={t('comun.cerrar')}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg></button>
           </div>
+
           <!-- Opciones: toggles (switch global de App.css) con su texto de estado -->
-          <div style="display: flex; align-items: stretch; gap: 0.75rem; margin: 0.6rem 0 0.8rem; flex-wrap: wrap;">
-            <label style="display: flex; align-items: center; gap: 0.55rem; padding: 0.4rem 0.75rem 0.4rem 0.55rem; background: var(--bg-hover); border: 1px solid var(--border-light); border-radius: var(--radius); cursor: pointer; transition: all 0.2s ease;">
-              <span class="switch" style="margin: 0;">
+          <div class="dist-opts">
+            <label class="dist-opt">
+              <span class="switch">
                 <input type="checkbox" checked={distribuirOverwrite} onchange={() => distribuirOverwrite = !distribuirOverwrite} />
                 <span class="slider round" style="background: {distribuirOverwrite ? 'var(--primary-color)' : 'var(--border)'}; border-color: {distribuirOverwrite ? 'transparent' : 'var(--border-hover)'};"></span>
               </span>
-              <span style="line-height: 1.2;">
-                <span style="display: block; font-size: 0.78rem; color: var(--text-secondary); font-weight: 500;">{t('notas.popover.sobrescribir')}</span>
-                <span style="display: block; font-size: 0.68rem; color: {distribuirOverwrite ? 'var(--primary-color)' : 'var(--success)'};">{distribuirOverwrite ? t('notas.dist.overwriteOn') : t('notas.dist.overwriteOff')}</span>
+              <span class="dist-opt-txt">
+                <span class="dist-opt-lbl">{t('notas.popover.sobrescribir')}</span>
+                <span class="dist-opt-state" style="--state:{distribuirOverwrite ? 'var(--primary-color)' : 'var(--success)'};">{distribuirOverwrite ? t('notas.dist.overwriteOn') : t('notas.dist.overwriteOff')}</span>
               </span>
             </label>
-            <label style="display: flex; align-items: center; gap: 0.55rem; padding: 0.4rem 0.75rem 0.4rem 0.55rem; background: var(--bg-hover); border: 1px solid var(--border-light); border-radius: var(--radius); cursor: pointer; transition: all 0.2s ease;">
-              <span class="switch" style="margin: 0;">
+            <label class="dist-opt">
+              <span class="switch">
                 <input type="checkbox" checked={distribuirC3} onchange={() => distribuirC3 = !distribuirC3} />
                 <span class="slider round" style="background: {distribuirC3 ? 'var(--danger)' : 'var(--border)'}; border-color: {distribuirC3 ? 'transparent' : 'var(--border-hover)'};"></span>
               </span>
-              <span style="line-height: 1.2;">
-                <span style="display: block; font-size: 0.78rem; color: var(--text-secondary); font-weight: 500;">{t('notas.popover.modificarC3')}</span>
-                <span style="display: block; font-size: 0.68rem; color: {distribuirC3 ? 'var(--danger)' : 'var(--warning)'};">{distribuirC3 ? t('notas.dist.c3On') : t('notas.dist.c3Off')}</span>
+              <span class="dist-opt-txt">
+                <span class="dist-opt-lbl">{t('notas.popover.modificarC3')}</span>
+                <span class="dist-opt-state" style="--state:{distribuirC3 ? 'var(--danger)' : 'var(--warning)'};">{distribuirC3 ? t('notas.dist.c3On') : t('notas.dist.c3Off')}</span>
               </span>
             </label>
             {#if cortesPrecios.length > 0}
-              <label style="display: flex; align-items: center; gap: 0.55rem; padding: 0.4rem 0.75rem 0.4rem 0.55rem; background: var(--bg-hover); border: 1px solid var(--border-light); border-radius: var(--radius); cursor: pointer; transition: all 0.2s ease;">
-                <span class="switch" style="margin: 0;">
+              <label class="dist-opt">
+                <span class="switch">
                   <input type="checkbox" checked={mostrarComparacion} onchange={() => mostrarComparacion = !mostrarComparacion} />
                   <span class="slider round" style="background: {mostrarComparacion ? 'var(--primary-color)' : 'var(--border)'}; border-color: {mostrarComparacion ? 'transparent' : 'var(--border-hover)'};"></span>
                 </span>
-                <span style="line-height: 1.2;">
-                  <span style="display: block; font-size: 0.78rem; color: var(--text-secondary); font-weight: 500;">{t('notas.popover.compararCortes')}</span>
-                  <span style="display: block; font-size: 0.68rem; color: {cargandoComparacion ? 'var(--primary-color)' : 'var(--text-muted)'};">
+                <span class="dist-opt-txt">
+                  <span class="dist-opt-lbl">{t('notas.popover.compararCortes')}</span>
+                  <span class="dist-opt-state" style="--state:{cargandoComparacion ? 'var(--primary-color)' : 'var(--text-muted)'};">
                     {#if cargandoComparacion}{t('notas.dist.cargandoAnt')}
                     {:else if mostrarComparacion}{t(cortesPrecios.length > 1 ? 'notas.dist.colConNotaN' : 'notas.dist.colConNota1', { n: cortesPrecios.length })}
                     {:else}{t('notas.dist.notaFinalAnterior')}{/if}
@@ -5141,65 +5146,65 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
               </label>
             {/if}
           </div>
-          <div style="overflow: auto; flex: 1; border: 1px solid var(--border-light); border-radius: var(--radius);">
-            <table class="tabla-distribuir" style="width: auto; max-width: 100%; margin: 0 auto; border-collapse: collapse; font-size: 0.78rem;">
+
+          <div class="dist-scroll scrollbar-compact-y">
+            <table class="tabla-distribuir">
               <thead>
-                <tr style="position: sticky; top: 0; z-index: 1;">
-                  <th class="col-idx" style="width: 30px; text-align: left; padding: 0.4rem 0.5rem; background: var(--bg-elevated); color: var(--text-secondary); font-weight: 600; border-bottom: 1px solid var(--border-light);">#</th>
-                  <th style="min-width: 150px; text-align: left; padding: 0.4rem 0.6rem; background: var(--bg-elevated); color: var(--text-secondary); font-weight: 600; border-bottom: 1px solid var(--border-light);">{t('notas.col.estudiante')}</th>
+                <tr>
+                  <th class="col-idx th-idx">#</th>
+                  <th class="th-est">{t('notas.col.estudiante')}</th>
                   {#if mostrarComparacion}
                     {#each cortesPrecios as corte (corte.id)}
-                      <th class="col-num" title={corte.nombre} style="text-align: center; padding: 0.3rem 0.3rem; background: var(--bg-elevated); border-bottom: 1px solid color-mix(in srgb, var(--primary-color) 15%, transparent);">
-                        <div style="font-size: 0.66rem; color: var(--primary-color); font-weight: 700; white-space: nowrap;">{nombreCortoCorte(corte.nombre)}</div>
-                        <div style="font-size: 0.5rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.3px;">{t('notas.dist.corte')}</div>
+                      <th class="th-corte" title={corte.nombre}>
+                        <span class="th-nom">{nombreCortoCorte(corte.nombre)}</span>
+                        <span class="th-sub">{t('notas.dist.corte')}</span>
                       </th>
                     {/each}
                   {/if}
-                  <th class="col-num" title={t('notas.dist.corteDistribuyendo', { nombre: corteActualNombre })} style="text-align: center; padding: 0.3rem 0.3rem; background: color-mix(in srgb, var(--danger) 16%, transparent); border-bottom: 2px solid color-mix(in srgb, var(--danger) 50%, transparent); border-left: 1px solid color-mix(in srgb, var(--danger) 20%, transparent); border-right: 1px solid color-mix(in srgb, var(--danger) 20%, transparent);">
-                    <div style="font-size: 0.68rem; color: var(--danger); font-weight: 700; white-space: nowrap;">{nombreCortoCorte(corteActualNombre)}</div>
-                    <div style="font-size: 0.5rem; color: var(--danger); text-transform: uppercase; letter-spacing: 0.3px;">{t('notas.dist.corteActual')}</div>
+                  <th class="th-actual" title={t('notas.dist.corteDistribuyendo', { nombre: corteActualNombre })}>
+                    <span class="th-nom">{nombreCortoCorte(corteActualNombre)}</span>
+                    <span class="th-sub">{t('notas.dist.corteActual')}</span>
                   </th>
                   <!-- Se quitó la columna "Meta" (solo cualitativo): repetía literalmente
                        la letra elegida en la columna "Nota objetivo" de la derecha, sin
                        aportar nada. Su sentido de "total objetivo" solo aplica a las notas
                        numéricas, y ese caso ya tiene su propia columna "Nuevo total". -->
-                  <th class="col-num" title={isQualitative ? t('notas.dist.metaCual') : t('notas.dist.metaNum')} style="text-align: center; padding: 0.4rem 0.4rem; background: var(--bg-elevated); color: var(--primary-color); font-weight: 600; white-space: nowrap; border-bottom: 1px solid color-mix(in srgb, var(--primary-color) 15%, transparent);">{isQualitative ? t('notas.dist.nuevaNota') : t('notas.dist.resultante')}</th>
-                  <th class="col-num" style="text-align: center; padding: 0.4rem 0.4rem; background: var(--bg-elevated); color: var(--text-secondary); font-weight: 600; white-space: nowrap; border-bottom: 1px solid var(--border-light);">{isQualitative ? t('notas.dist.notaObjetivo') : t('notas.dist.nuevoTotal')}</th>
+                  <th class="th-res" title={isQualitative ? t('notas.dist.metaCual') : t('notas.dist.metaNum')}>{isQualitative ? t('notas.dist.nuevaNota') : t('notas.dist.resultante')}</th>
+                  <th class="th-goal">{isQualitative ? t('notas.dist.notaObjetivo') : t('notas.dist.nuevoTotal')}</th>
                 </tr>
               </thead>
               <tbody>
                 {#each filteredNotas as est, idx}
-                  <tr style="border-bottom: 1px solid var(--table-row-even);">
-                    <td class="col-idx" style="padding: 0.3rem 0.5rem; color: var(--text-muted); text-align: left;">{idx + 1}</td>
-                    <td title={est.estudianteNombre} style="padding: 0.3rem 0.6rem; color: {colorSexo(est.sexo)}; font-weight: 500; white-space: nowrap;">{est.estudianteNombre}</td>
+                  <tr>
+                    <td class="col-idx">{idx + 1}</td>
+                    <td class="td-est" title={est.estudianteNombre} style="color:{colorSexo(est.sexo)}">{est.estudianteNombre}</td>
                     {#if mostrarComparacion}
                       {#each cortesPrecios as corte (corte.id)}
                         {@const pctPrevCorte = comparacionCortes[corte.id]?.[est.estudianteId] ?? null}
                         {@const gradePrevCorte = pctPrevCorte === null ? '' : (getGradeFromScore(pctPrevCorte)?.id || '')}
-                          <td class="col-num" title={t('notas.dist.corteTitulo', { nombre: corte.nombre, valor: pctPrevCorte === null ? t('notas.dist.sinNotas') : (isQualitative ? gradePrevCorte : pctPrevCorte) })} style="padding: 0.3rem 0.3rem; text-align: center; white-space: nowrap; font-size: 0.74rem; font-weight: 600; color: {isQualitative ? (gradePrevCorte ? getGradeColor(gradePrevCorte) : 'var(--text-secondary)') : colorPctAnterior(pctPrevCorte)};">
-
+                        <td class="td-corte" title={t('notas.dist.corteTitulo', { nombre: corte.nombre, valor: pctPrevCorte === null ? t('notas.dist.sinNotas') : (isQualitative ? gradePrevCorte : pctPrevCorte) })} style="color:{isQualitative ? (gradePrevCorte ? getGradeColor(gradePrevCorte) : 'var(--text-secondary)') : colorPctAnterior(pctPrevCorte)}">
                           {#if pctPrevCorte === null}
-                            —
+                            <span class="dist-none">—</span>
                           {:else if isQualitative}
-                            {gradePrevCorte || '—'}
+                            <span class="dist-strong">{gradePrevCorte || '—'}</span>
                           {:else}
-                            {pctPrevCorte}
+                            <span class="dist-strong">{pctPrevCorte}</span>
                           {/if}
                         </td>
                       {/each}
                     {/if}
-                    <td class="col-num" title={t('notas.dist.notaFinalActual', { nombre: corteActualNombre })} style="padding: 0.3rem 0.3rem; text-align: center; white-space: nowrap; background: color-mix(in srgb, var(--danger) 7%, transparent); border-left: 1px solid color-mix(in srgb, var(--danger) 20%, transparent); border-right: 1px solid color-mix(in srgb, var(--danger) 20%, transparent);">
+                    <td class="td-actual" title={t('notas.dist.notaFinalActual', { nombre: corteActualNombre })}>
                       {#if isQualitative}
                         {@const qualValues = allCriterios.map(c => notasCualitativas[`${est.estudianteId}-${c.id}`] || '')}
                         {@const gradeActual = calcularNotaCualitativaFinal(qualValues) || getGradeFromScore(calcularPctActual(est.estudianteId))?.id || ''}
-                        <span style="color: {gradeActual ? getGradeColor(gradeActual) : 'var(--text-secondary)'}; font-weight: 600;">{gradeActual || '—'}</span>
+                        <span class="dist-strong" style="color:{gradeActual ? getGradeColor(gradeActual) : 'var(--text-secondary)'}">{gradeActual || '—'}</span>
                       {:else}
                         {@const pctActual = calcularPctActual(est.estudianteId)}
                         {@const gradeActual = getGradeFromScore(pctActual)?.id || ''}
-                        <span style="color: {gradeActual ? getGradeColor(gradeActual) : 'var(--text-secondary)'}; font-weight: 600;">{pctActual}</span>
+                        <span class="dist-strong" style="color:{gradeActual ? getGradeColor(gradeActual) : 'var(--text-secondary)'}">{pctActual}</span>
                       {/if}
                     </td>
-                    <td class="col-num" style="padding: 0.3rem 0.4rem; text-align: center; font-weight: 600; white-space: nowrap;">
+                    <td class="td-res">
                       {#if isQualitative}
                         <!-- "Nueva Nota": queda VACÍA hasta que se elige una letra.
                              Mostrar antes el equivalente de la nota actual era
@@ -5213,38 +5218,38 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                           ? (previewQualitativeGrade(objetivoQual) || '')
                           : ''}
                         {#if gradePrev}
-                          <span style="color: {getGradeColor(gradePrev)}; font-size:0.9rem;">{gradePrev}</span>
+                          <span class="dist-strong dist-big" style="color:{getGradeColor(gradePrev)}">{gradePrev}</span>
                         {:else}
-                          <span style="color: var(--text-muted);">—</span>
+                          <span class="dist-none">—</span>
                         {/if}
                       {:else}
                         {@const pctPrev = calcularPctPreview(est.estudianteId, distribuirTargets[est.estudianteId])}
                         {@const gradePrevNum = getGradeFromScore(pctPrev)?.id || ''}
-                        <span style="color: {gradePrevNum ? getGradeColor(gradePrevNum) : 'var(--primary-color)'}">{pctPrev}</span>
+                        <span class="dist-strong" style="color:{gradePrevNum ? getGradeColor(gradePrevNum) : 'var(--primary-color)'}">{pctPrev}</span>
                       {/if}
                     </td>
-                    <td class="col-num" style="padding: 0.15rem 0.3rem; text-align: center; white-space: nowrap;">
+                    <td class="td-goal">
                       {#if isQualitative}
-                        <div style="display:flex;gap:3px;justify-content:center;flex-wrap:nowrap">
-                           {#each allowedQualitativeGrades as grade}
-                             {@const isSelected = distribuirTargets[est.estudianteId]?.trim().toUpperCase() === grade}
-                            {@const gradeColor = getGradeColor(grade)}
+                        <div class="dist-grades">
+                          {#each allowedQualitativeGrades as grade}
+                            {@const isSelected = distribuirTargets[est.estudianteId]?.trim().toUpperCase() === grade}
                             <button
+                              type="button"
                               class="btn-grade"
+                              class:sel={isSelected}
+                              style="--gc:{getGradeColor(grade)}"
                               onclick={() => {
                                 distribuirTargets[est.estudianteId] = isSelected ? '' : grade;
                                 distribuirTargets = distribuirTargets;
                               }}
-                              style="width:34px;padding:0.2rem 0;border-radius:var(--radius-sm);border:2px solid {gradeColor};background:{isSelected ? gradeColor : 'transparent'};color:{isSelected ? '#fff' : gradeColor};font-weight:bold;font-size:0.72rem;cursor:pointer;text-align:center;transition:all 0.15s ease;"
                             >{grade}</button>
                           {/each}
                         </div>
                       {:else}
-                        <input class="input-total" type="number" min="0" max="100" value={distribuirTargets[est.estudianteId] ?? ''}
+                        <input class="input-total" type="number" min="0" max="100" enterkeyhint="next" value={distribuirTargets[est.estudianteId] ?? ''}
                           use:regDistInput={est.estudianteId}
                           oninput={(e) => { const v = (e.target as HTMLInputElement).value; distribuirTargets[est.estudianteId] = v; distribuirTargets = distribuirTargets; }}
-                          onkeydown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const dir = e.key === 'ArrowUp' ? -1 : 1; const next = filteredNotas[idx + dir]; if (next) distribuirInputs.get(next.estudianteId)?.focus(); } }}
-                          style="width:62px;padding:0.25rem 0.3rem;border-radius:var(--radius-sm);border:1px solid color-mix(in srgb, var(--primary-color) 30%, transparent);background:var(--bg-elevated);color:var(--text-primary);font-size:0.78rem;text-align:center;outline:none;" />
+                          onkeydown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const dir = e.key === 'ArrowUp' ? -1 : 1; const next = filteredNotas[idx + dir]; if (next) distribuirInputs.get(next.estudianteId)?.focus(); } }} />
                       {/if}
                     </td>
                   </tr>
@@ -5252,13 +5257,10 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
               </tbody>
             </table>
           </div>
-          <div class="distribuir-actions" style="display: flex; gap: 0.75rem; justify-content: flex-end; flex-wrap: wrap; margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--border-light);">
-            <button onclick={() => showDistribuirModal = false}
-              style="padding: 0.5rem 1rem; border-radius:var(--radius-sm); background: transparent; border: 1px solid var(--border); color: var(--text-secondary); font-weight: 600; font-size: 0.82rem; cursor: pointer;">{t('comun.cancelar')}</button>
-            <button onclick={distribuirNotas}
-              style="padding: 0.5rem 1.2rem; border-radius:var(--radius-sm); background: var(--primary-color); border: none; color: white; font-weight: 700; font-size: 0.82rem; cursor: pointer; box-shadow: 0 4px 14px color-mix(in srgb, var(--primary-color) 35%, transparent);">
-              {t('notas.dist.aplicar')}
-            </button>
+
+          <div class="distribuir-actions">
+            <button class="btn-mac" onclick={() => showDistribuirModal = false}>{t('comun.cancelar')}</button>
+            <button class="btn-mac btn-primary" onclick={distribuirNotas}>{stripEmoji(t('notas.dist.aplicar'))}</button>
           </div>
         </div>
       </div>
@@ -5812,6 +5814,157 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       --btn-h: 36px; --btn-pad: 0.7rem; --btn-fs: 0.72rem;
     }
     .distmov-count { flex: 1 1 auto; min-width: 0; font-size: 0.62rem; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* ── Distribuir (rama de escritorio: tabla) ───────────────────────
+       La hoja de tarjetas es `.distmov-*` (Android); esta es la tabla de
+       escritorio. El espaciado vive aquí, en tokens, para que el sistema de
+       diseño y los breakpoints manden y no los estilos en línea sueltos. */
+    .distribuir-wrap {
+      position: fixed; inset: 0; z-index: 200000;
+      display: flex; align-items: center; justify-content: center;
+      overflow-y: auto; overscroll-behavior: contain;
+      padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
+    }
+    .distribuir-backdrop {
+      position: absolute; inset: 0;
+      background: var(--modal-overlay);
+      backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    }
+    .distribuir-modal {
+      position: relative;
+      display: flex; flex-direction: column;
+      width: min(1240px, 100%);
+      max-height: calc(100dvh - 2rem);
+      padding: 1.15rem 1.25rem 1.1rem;
+      background: var(--bg-elevated);
+      border: 1px solid color-mix(in srgb, var(--primary-color) 25%, transparent);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 25px 60px -12px var(--modal-overlay);
+    }
+    .dist-head { display: flex; align-items: flex-start; gap: 0.85rem; }
+    .dist-head-ico {
+      flex: 0 0 auto; width: 44px; height: 44px; border-radius: var(--radius);
+      display: flex; align-items: center; justify-content: center;
+      color: var(--primary-color);
+      background: color-mix(in srgb, var(--primary-color) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--primary-color) 20%, transparent);
+    }
+    .dist-head-txt { flex: 1 1 auto; min-width: 0; }
+    .dist-head-txt h3 { margin: 0; color: var(--text-primary); font-size: 1.12rem; font-weight: 700; line-height: 1.25; }
+    .dist-sub { margin: 0.3rem 0 0; color: var(--text-secondary); font-size: 0.82rem; line-height: 1.4; }
+    .dist-hint { margin: 0.3rem 0 0; color: var(--text-muted); font-size: 0.75rem; line-height: 1.4; }
+    .dist-hint strong { color: var(--primary-color); font-weight: 700; }
+    .dist-chips { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; margin-top: 0.6rem; }
+    .dist-chip {
+      display: inline-flex; align-items: center; gap: 0.35rem;
+      max-width: 260px; padding: 0.26rem 0.6rem; border-radius: 999px;
+      font-size: 0.75rem; color: var(--text-primary);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      background: color-mix(in srgb, var(--acento) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--acento) 28%, transparent);
+    }
+    .dist-chip-ico { flex: 0 0 auto; display: flex; align-items: center; color: var(--acento); }
+
+    .dist-opts { display: flex; align-items: stretch; gap: 0.85rem; flex-wrap: wrap; margin: 1.05rem 0 1.15rem; }
+    .dist-opt {
+      flex: 1 1 260px; min-width: 0;
+      display: flex; align-items: center; gap: 0.7rem;
+      padding: 0.6rem 0.95rem 0.6rem 0.7rem;
+      background: var(--bg-hover);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .dist-opt:hover { border-color: var(--border-hover); }
+    .dist-opt .switch { flex: 0 0 auto; margin: 0; }
+    .dist-opt-txt { min-width: 0; line-height: 1.3; }
+    .dist-opt-lbl { display: block; font-size: 0.84rem; font-weight: 600; color: var(--text-primary); }
+    .dist-opt-state { display: block; font-size: 0.75rem; color: var(--state, var(--text-muted)); }
+
+    .dist-scroll {
+      flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain;
+      border: 1px solid var(--border-light); border-radius: var(--radius);
+    }
+    .tabla-distribuir {
+      width: 100%; border-collapse: separate; border-spacing: 0;
+      font-size: 0.84rem; font-variant-numeric: tabular-nums;
+    }
+    .tabla-distribuir th {
+      position: sticky; top: 0; z-index: 1;
+      padding: 0.65rem 0.7rem; text-align: center; white-space: nowrap;
+      background: var(--bg-elevated);
+      color: var(--text-secondary); font-weight: 600; font-size: 0.78rem;
+      border-bottom: 1px solid var(--border-light);
+    }
+    .tabla-distribuir .th-idx { width: 40px; text-align: left; padding-left: 0.9rem; }
+    .tabla-distribuir .th-est { min-width: 200px; text-align: left; padding-left: 0.9rem; }
+    .tabla-distribuir .th-corte { min-width: 66px; }
+    .tabla-distribuir .th-nom { display: block; font-size: 0.76rem; font-weight: 700; color: var(--primary-color); }
+    .tabla-distribuir .th-sub {
+      display: block; margin-top: 0.1rem; font-size: 0.58rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.4px; color: var(--text-muted);
+    }
+    .tabla-distribuir .th-actual {
+      min-width: 88px;
+      background: color-mix(in srgb, var(--danger) 16%, var(--bg-elevated));
+      border-left: 1px solid color-mix(in srgb, var(--danger) 22%, transparent);
+      border-right: 1px solid color-mix(in srgb, var(--danger) 22%, transparent);
+      border-bottom: 2px solid color-mix(in srgb, var(--danger) 50%, transparent);
+    }
+    .tabla-distribuir .th-actual .th-nom,
+    .tabla-distribuir .th-actual .th-sub { color: var(--danger); }
+    .tabla-distribuir .th-res {
+      min-width: 96px; color: var(--primary-color);
+      border-bottom: 1px solid color-mix(in srgb, var(--primary-color) 15%, transparent);
+    }
+    .tabla-distribuir .th-goal { min-width: 200px; }
+    .tabla-distribuir td {
+      padding: 0.5rem 0.7rem; text-align: center; white-space: nowrap;
+      border-bottom: 1px solid var(--table-row-even); color: var(--text-primary);
+    }
+    .tabla-distribuir tbody tr:last-child td { border-bottom: none; }
+    .tabla-distribuir tbody tr:hover td { background: var(--bg-hover); }
+    .tabla-distribuir .col-idx { width: 40px; text-align: left; padding-left: 0.9rem; color: var(--text-muted); font-size: 0.75rem; }
+    .tabla-distribuir .td-est {
+      min-width: 200px; max-width: 340px; text-align: left; padding-left: 0.9rem;
+      font-weight: 500; overflow: hidden; text-overflow: ellipsis;
+    }
+    .tabla-distribuir .td-corte { min-width: 66px; font-size: 0.8rem; }
+    .tabla-distribuir .td-actual {
+      min-width: 88px;
+      background: color-mix(in srgb, var(--danger) 7%, transparent);
+      border-left: 1px solid color-mix(in srgb, var(--danger) 20%, transparent);
+      border-right: 1px solid color-mix(in srgb, var(--danger) 20%, transparent);
+    }
+    .tabla-distribuir tbody tr:hover .td-actual { background: color-mix(in srgb, var(--danger) 12%, var(--bg-hover)); }
+    .tabla-distribuir .td-res { min-width: 96px; }
+    .tabla-distribuir .td-goal { min-width: 200px; padding: 0.35rem 0.7rem; }
+    .dist-strong { font-weight: 700; }
+    .dist-big { font-size: 1rem; }
+    .dist-none { color: var(--text-muted); }
+    .dist-grades { display: flex; gap: 0.3rem; justify-content: center; flex-wrap: nowrap; }
+    .btn-grade {
+      width: 40px; height: 34px; padding: 0; border-radius: var(--radius-sm); cursor: pointer;
+      border: 2px solid var(--gc); background: transparent; color: var(--gc);
+      font-weight: 700; font-size: 0.78rem; text-align: center;
+      transition: background-color 0.13s ease, box-shadow 0.13s ease;
+    }
+    .btn-grade:hover { background: color-mix(in srgb, var(--gc) 14%, transparent); }
+    .btn-grade.sel { background: color-mix(in srgb, var(--gc) 26%, transparent); box-shadow: inset 0 0 0 1px var(--gc); }
+    .tabla-distribuir .input-total {
+      width: 92px; height: 34px; padding: 0 0.5rem; text-align: center; outline: none;
+      border-radius: var(--radius-sm);
+      border: 1px solid color-mix(in srgb, var(--primary-color) 30%, transparent);
+      background: var(--input-bg); color: var(--text-primary);
+      font-size: 0.85rem; font-variant-numeric: tabular-nums;
+      transition: border-color 0.13s ease, box-shadow 0.13s ease;
+    }
+    .tabla-distribuir .input-total:focus { border-color: var(--input-focus-border); box-shadow: 0 0 0 3px var(--primary-light); }
+    .distribuir-actions {
+      display: flex; gap: 0.85rem; justify-content: flex-end; flex-wrap: wrap;
+      margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border-light);
+    }
 
     /* ── Modales grandes en pantallas pequeñas ─────────────────────────
        Distribuir, instrumentos y eliminar se portalizan a <body>: en un
