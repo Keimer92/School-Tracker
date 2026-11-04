@@ -563,7 +563,7 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 6px;
-    background: var(--bg-elevated);
+    background: color-mix(in srgb, var(--bg-elevated) 72%, var(--bg-secondary));
     backdrop-filter: var(--blur);
     -webkit-backdrop-filter: var(--blur);
     border: 1px solid var(--border);

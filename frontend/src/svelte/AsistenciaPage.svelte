@@ -74,10 +74,6 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     circle: SVG('<circle cx="12" cy="12" r="7.4"/>', 14),
     /** Chevron hacia abajo (caret de los selectores). */
     chevronDown: SVG('<path d="m6.5 9.5 5.5 5.5 5.5-5.5"/>', 14),
-    /** Chevron a la izquierda (mes anterior). */
-    chevronLeft: SVG('<path d="m16 4-8 8 8 8"/>', 20),
-    /** Chevron a la derecha (mes siguiente). */
-    chevronRight: SVG('<path d="m8 4 8 8-8 8"/>', 20),
   };
 
   interface CategoryItem { id: number; nombre: string; activo?: boolean; }
@@ -2795,7 +2791,7 @@ $effect(() => {
     .pop-nav{width:26px;height:26px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--bg-tertiary);
       color:var(--text-secondary);font-size:.85rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .14s ease}
     .pop-nav:hover{background:var(--bg-hover);color:var(--text-primary);border-color:var(--border-hover)}
-    .pop-nav :global(svg){width:20px;height:20px;display:block}
+    .pop-nav svg{width:18px;height:18px;display:block;flex:none;color:var(--text-primary)}
     .pop-mes-txt{font-weight:700;font-size:.8rem;color:var(--text-primary)}
     .pop-sems{display:flex;flex-direction:column;gap:3px;max-height:240px;overflow-y:auto}
     .pop-sem{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.5rem .6rem;border:none;
@@ -3117,9 +3113,13 @@ $effect(() => {
                   {#if popSemanaAbierta}
                     <div class="pop-panel" tabindex="-1">
                       <div class="pop-mes">
-                        <button class="pop-nav" onclick={() => cambiarMesSem(-1)} title={t('inf.sem.mesAnterior')} aria-label={t('inf.sem.mesAnterior')}>{@html ICONO.chevronLeft}</button>
+                        <button class="pop-nav" onclick={() => cambiarMesSem(-1)} title={t('inf.sem.mesAnterior')} aria-label={t('inf.sem.mesAnterior')}>
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 4-8 8 8 8" /></svg>
+                        </button>
                         <span class="pop-mes-txt">{nombreMesSel} {anoSeleccionado}</span>
-                        <button class="pop-nav" onclick={() => cambiarMesSem(1)} title={t('inf.sem.mesSiguiente')} aria-label={t('inf.sem.mesSiguiente')}>{@html ICONO.chevronRight}</button>
+                        <button class="pop-nav" onclick={() => cambiarMesSem(1)} title={t('inf.sem.mesSiguiente')} aria-label={t('inf.sem.mesSiguiente')}>
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 4 8 8-8 8" /></svg>
+                        </button>
                       </div>
 
                       <div class="pop-sems">

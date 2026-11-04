@@ -492,7 +492,7 @@
     gap: 0.85rem;
     width: 100%;
     padding: 0.85rem 1rem;
-    background: var(--card-bg);
+    background: color-mix(in srgb, var(--bg-elevated) 72%, var(--bg-secondary));
     backdrop-filter: var(--blur);
     -webkit-backdrop-filter: var(--blur);
     border: 1px solid var(--card-border);
