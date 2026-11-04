@@ -1,8 +1,11 @@
 import type { InstrumentoTipo } from './instrumentosPdf';
 import {
   gridPresetChecklist,
+  instrumentLabels,
+  instrumentLanguage,
   templateFitsSubject,
   type GridCelda,
+  type InstrumentLanguage,
   type PlantillaDefinicion,
   type PlantillaGrid,
 } from './instrumentoPlantilla';
@@ -15,13 +18,17 @@ import {
  * collide with (or overwrite) a user template on another device. Only a code
  * change can modify them.
  *
+ * They are GLOBAL by design (`subject: ''`): every subject gets the same three
+ * instruments. What changes per subject is the LANGUAGE of the document, not
+ * which presets exist (see `instrumentLanguage`).
+ *
  * Their ids are NEGATIVE sentinels stored in `indicador.plantilla_id`, which is
- * a plain INTEGER column: -1 already means AUTO, so presets start at -2. That
- * choice stays local, like every other per-indicator template choice
- * (`plantilla_id` is not part of the synced column list).
+ * a plain INTEGER column: -1 already means AUTO, so presets start at -2. The
+ * ids are identical in both languages, so a saved pointer keeps resolving after
+ * the subject (and therefore the language) changes. That choice stays local,
+ * like every other per-indicator template choice (`plantilla_id` is not part of
+ * the synced column list).
  */
-
-export const PRESET_SUBJECT = 'Ingles';
 
 export const INDICADOR_PLANTILLA_AUTO = -1;
 
@@ -44,11 +51,12 @@ export interface InstrumentoPreset {
  * the indicator total. Two rows (header + expanding student row) keep the
  * printed sheet readable on a phone.
  */
-export function gridPresetCotejo(): PlantillaGrid {
+export function gridPresetCotejo(lang: InstrumentLanguage = 'es'): PlantillaGrid {
+  const L = instrumentLabels(lang);
   const celdas: Record<string, GridCelda> = {
-    '0:0': { v: 'Nº' },
-    '0:1': { v: 'Estudiante' },
-    '0:5': { v: 'Total' },
+    '0:0': { v: L.number },
+    '0:1': { v: L.student },
+    '0:5': { v: L.total },
     '1:0': { v: '{N}' },
     '1:1': { v: '{ESTUDIANTE}' },
     '1:5': { v: '{TOTAL}' },
@@ -61,25 +69,25 @@ export function gridPresetCotejo(): PlantillaGrid {
 }
 
 /**
- * Rubric: each criterion spans its four performance levels (same labels as the
- * quick-mode rubric) plus its earned points. The student's mark is a merged
- * band across the four levels, because the renderer cannot tick a single level.
+ * Rubric: each criterion spans its four performance levels plus its earned
+ * points. The student's mark is a merged band across the four levels, because
+ * the renderer cannot tick a single level.
  */
-export function gridPresetRubrica(): PlantillaGrid {
+export function gridPresetRubrica(lang: InstrumentLanguage = 'es'): PlantillaGrid {
+  const L = instrumentLabels(lang);
   const celdas: Record<string, GridCelda> = {
-    '0:0': { v: 'Nº', rs: 2 },
-    '0:1': { v: 'Estudiante', rs: 2 },
-    '0:17': { v: 'Total', rs: 2 },
+    '0:0': { v: L.number, rs: 2 },
+    '0:1': { v: L.student, rs: 2 },
+    '0:17': { v: L.total, rs: 2 },
     '2:0': { v: '{N}' },
     '2:1': { v: '{ESTUDIANTE}' },
     '2:17': { v: '{TOTAL}' },
   };
-  const NIVELES = ['Superior (4)', 'Alto (3)', 'Básico (2)', 'Bajo (1)'];
   for (let k = 0; k < 3; k++) {
     const base = 2 + k * 5;
     celdas[`0:${base}`] = { v: `{CRIT_${k + 1}}`, cs: 5 };
-    NIVELES.forEach((n, i) => { celdas[`1:${base + i}`] = { v: n }; });
-    celdas[`1:${base + 4}`] = { v: 'Puntaje' };
+    L.levels.forEach((n, i) => { celdas[`1:${base + i}`] = { v: n }; });
+    celdas[`1:${base + 4}`] = { v: L.score };
     celdas[`2:${base}`] = { v: `{LETRA_${k + 1}}`, cs: 4 };
     celdas[`2:${base + 4}`] = { v: `{TC_${k + 1}}` };
   }
@@ -94,53 +102,45 @@ function baseDef(grid: PlantillaGrid, titulo: string, textoIntro: string): Plant
     mostrarPuntajeCriterios: true,
     colFinal: 'total',
     orientacion: 'horizontal',
-    subject: PRESET_SUBJECT,
+    subject: '',
     grid,
   };
 }
 
-/** The three presets, built once. Consumers only read them. */
-export const INSTRUMENTO_PRESETS: InstrumentoPreset[] = [
-  {
-    id: PRESET_IDS.escala,
-    nombre: 'Escala de Evaluación · Inglés',
-    tipo: 'escala',
-    subject: PRESET_SUBJECT,
-    def: baseDef(
-      gridPresetChecklist(),
-      'Escala de Evaluación',
-      'Instrumento para evaluar Listening, Speaking, Reading and Writing. Registra el nivel alcanzado (AA/AS/AF/AI) en cada criterio.',
-    ),
-  },
-  {
-    id: PRESET_IDS.cotejo,
-    nombre: 'Lista de Cotejo · Inglés',
-    tipo: 'cotejo',
-    subject: PRESET_SUBJECT,
-    def: baseDef(
-      gridPresetCotejo(),
-      'Lista de Cotejo',
-      'Lista de cotejo para evaluar Listening, Speaking, Reading and Writing. Marca el nivel alcanzado en cada criterio y su total.',
-    ),
-  },
-  {
-    id: PRESET_IDS.rubrica,
-    nombre: 'Rúbrica · Inglés',
-    tipo: 'rubrica',
-    subject: PRESET_SUBJECT,
-    def: baseDef(
-      gridPresetRubrica(),
-      'Rúbrica',
-      'Rúbrica para valorar Listening, Speaking, Reading and Writing en cuatro niveles: Superior, Alto, Básico y Bajo.',
-    ),
-  },
-];
+const GRID_BY_TIPO: Record<InstrumentoTipo, (lang: InstrumentLanguage) => PlantillaGrid> = {
+  escala: gridPresetChecklist,
+  cotejo: gridPresetCotejo,
+  rubrica: gridPresetRubrica,
+};
 
-export function presetById(id: number): InstrumentoPreset | null {
-  return INSTRUMENTO_PRESETS.find(p => p.id === id) ?? null;
+/**
+ * The three presets in the given document language: title, intro and grid
+ * wording all come from `instrumentLabels`, so an English subject is assessed
+ * on an entirely English sheet.
+ */
+export function presetsInstrumento(lang: InstrumentLanguage): InstrumentoPreset[] {
+  const L = instrumentLabels(lang);
+  const tipos: InstrumentoTipo[] = ['escala', 'cotejo', 'rubrica'];
+  return tipos.map((tipo) => ({
+    id: PRESET_IDS[tipo],
+    nombre: L.titles[tipo],
+    tipo,
+    subject: '',
+    def: baseDef(GRID_BY_TIPO[tipo](lang), L.titles[tipo], L.intros[tipo]),
+  }));
 }
 
-/** Presets offered for the current subject (general + matching templates). */
+/** Spanish presets (the app default). Prefer `presetsForSubject`. */
+export const INSTRUMENTO_PRESETS: InstrumentoPreset[] = presetsInstrumento('es');
+
+/** Preset by id, in the language of `subject` (Spanish when unhandled). */
+export function presetById(id: number, subject?: string | null): InstrumentoPreset | null {
+  const lista = subject === undefined ? INSTRUMENTO_PRESETS : presetsForSubject(subject);
+  return lista.find(p => p.id === id) ?? null;
+}
+
+/** Presets offered for the current subject: global, in its document language. */
 export function presetsForSubject(subject: string | null | undefined): InstrumentoPreset[] {
-  return INSTRUMENTO_PRESETS.filter(p => templateFitsSubject(p.subject, subject));
+  return presetsInstrumento(instrumentLanguage(subject))
+    .filter(p => templateFitsSubject(p.subject, subject));
 }

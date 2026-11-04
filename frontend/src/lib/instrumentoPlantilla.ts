@@ -328,16 +328,22 @@ export function defaultDefinicion(tipo: InstrumentoTipo = "escala", lang: Instru
 
 /** JSON guardado en BD → PlantillaDefinicion completa (tolera claves faltantes). */
 export function parseDefinicion(raw: string | null | undefined): PlantillaDefinicion {
-  const base = defaultDefinicion();
-  if (!raw) return base;
-  try {
-    const obj = JSON.parse(raw) as Partial<PlantillaDefinicion>;
-    const def = { ...base, ...obj };
-    if (def.grid) def.grid = sinColumnaNF(def.grid);
-    return def;
-  } catch {
-    return base;
+  let obj: Partial<PlantillaDefinicion> = {};
+  let valido = true;
+  if (raw) {
+    try {
+      obj = JSON.parse(raw) as Partial<PlantillaDefinicion>;
+    } catch {
+      valido = false;
+    }
   }
+  if (!valido) return defaultDefinicion();
+  // La cuadrícula de relleno sale en el idioma de la plantilla: un instrumento
+  // de inglés nunca puede heredar encabezados en español.
+  const base = defaultDefinicion('escala', instrumentLanguage(obj.subject));
+  const def = { ...base, ...obj };
+  if (def.grid) def.grid = sinColumnaNF(def.grid);
+  return def;
 }
 
 /** Case/accent-insensitive subject name used for comparisons. */

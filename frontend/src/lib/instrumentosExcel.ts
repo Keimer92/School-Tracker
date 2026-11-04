@@ -1,7 +1,7 @@
 import { carpetaInstrumento, subcarpetaInstrumento, abrirInstrumentoExportado, XLSX_MIME } from './instrumentosEntrega';
 import { crearLibro, agregarHoja, escribirPortada, escribirCabecera, escribirFila, escribirLibroEnCarpeta, nombreHojaSeguro, BORDE_NEGRO, argb } from './excel';
 import type { InstrumentoColores, PlantillaDefinicion, PlantillaGrid, TokenDatos } from './instrumentoPlantilla';
-import { resolverTokens, columnasCualitativo, leyendaEscalaConfig, colorDeCelda } from './instrumentoPlantilla';
+import { resolverTokens, columnasCualitativo, leyendaEscalaConfig, colorDeCelda, labelsForSubject } from './instrumentoPlantilla';
 
 /**
  * Exportación de instrumentos a .xlsx.
@@ -189,11 +189,12 @@ function renderGridXlsx(wb: any, grid: PlantillaGrid, def: PlantillaDefinicion, 
   // ── Encabezado ESTÁNDAR (convención informe/reporte): 4 filas antes de la
   // cuadrícula. La cuadrícula del preset ya no trae tokens de cabecera.
   const mEnc = input.meta as unknown as Record<string, string>;
+  const LEnc = labelsForSubject(mEnc.asignatura);
   const lineasEncabezado: { texto: string; estilo: 'titulo' | 'meta' | 'corte' | 'indicador' }[] = [
-    { texto: (def.titulo || '').trim() || 'Instrumento de Evaluación', estilo: 'titulo' },
-    { texto: `Colegio: ${mEnc.colegio || ''} · Grado-Sección: ${mEnc.grado || ''}-${mEnc.seccion || ''} · Asignatura: ${mEnc.asignatura || ''} · Año: ${mEnc.ano || ''}`, estilo: 'meta' },
-    { texto: `Corte evaluativo: ${mEnc.corte || ''}`, estilo: 'corte' },
-    { texto: `Indicador ${input.indicadorOrden}: ${input.indicadorDescripcion || ''}`, estilo: 'indicador' },
+    { texto: (def.titulo || '').trim() || LEnc.instrument, estilo: 'titulo' },
+    { texto: `${LEnc.school}: ${mEnc.colegio || ''} · ${LEnc.gradeSection}: ${mEnc.grado || ''}-${mEnc.seccion || ''} · ${LEnc.subject}: ${mEnc.asignatura || ''} · ${LEnc.year}: ${mEnc.ano || ''}`, estilo: 'meta' },
+    { texto: `${LEnc.term}: ${mEnc.corte || ''}`, estilo: 'corte' },
+    { texto: `${LEnc.indicator} ${input.indicadorOrden}: ${input.indicadorDescripcion || ''}`, estilo: 'indicador' },
   ];
   const introEnc = (def.textoIntro || '').trim();
   if (introEnc) lineasEncabezado.push({ texto: introEnc, estilo: 'meta' });
@@ -275,7 +276,7 @@ function agregarInstrumentoAHoja(
     renderGridXlsx(wb, def.grid, def, input, `Ind ${input.indicadorOrden}`, usados);
     return;
   }
-  renderQuickXlsx(wb, def, input, `Indicador ${input.indicadorOrden}`, usados);
+  renderQuickXlsx(wb, def, input, `${labelsForSubject(input.meta.asignatura).indicator} ${input.indicadorOrden}`, usados);
 }
 
 /** Modo "rápido" (campos clásicos, sin cuadrícula): agrega su hoja al libro. */
@@ -287,24 +288,25 @@ function renderQuickXlsx(
   usados?: Set<string>,
 ): any {
   const conFinal = def.colFinal !== 'ninguno';
+  const L = labelsForSubject(input.meta.asignatura);
   const headers = conFinal
-    ? ['#', 'Estudiante', ...input.criterios.map(c => `C${c.orden}`), def.colFinal === 'total' ? 'Total' : 'Valoración']
-    : ['#', 'Estudiante', ...input.criterios.map(c => `C${c.orden}`)];
+    ? [L.number, L.student, ...input.criterios.map(c => `C${c.orden}`), def.colFinal === 'total' ? L.total : L.rating]
+    : [L.number, L.student, ...input.criterios.map(c => `C${c.orden}`)];
   // La columna del nombre se adapta al nombre más largo (no queda fija).
   const maxNombre = input.estudiantes.reduce((m, e) => Math.max(m, (e.nombre || '').length), 0);
   const anchoNombre = Math.min(Math.max(18, maxNombre + 3), 46);
   const anchos = headers.map((_h, i) => (i === 0 ? 5 : (i === 1 ? anchoNombre : 13)));
 
-  const ws = agregarHoja(wb, nombreHojaSeguro(nombreHoja ?? `Indicador ${input.indicadorOrden}`, usados), anchos);
+  const ws = agregarHoja(wb, nombreHojaSeguro(nombreHoja ?? `${L.indicator} ${input.indicadorOrden}`, usados), anchos);
 
   const tituloDef = (def.titulo || '').trim();
   const titulo = tituloDef
-    ? `${tituloDef} — Ind ${input.indicadorOrden}`
-    : `Instrumento Indicador ${input.indicadorOrden}`;
+    ? `${tituloDef} — ${L.indicator} ${input.indicadorOrden}`
+    : `${L.instrument} ${L.indicator} ${input.indicadorOrden}`;
   const lineasEncabezado = [
-    `Colegio: ${input.meta.colegio}    Año: ${input.meta.ano}    Corte: ${input.meta.corte}`,
-    `Grado-Sección: ${input.meta.grado}-${input.meta.seccion}    Asignatura: ${input.meta.asignatura}`,
-    `Indicador ${input.indicadorOrden}: ${input.indicadorDescripcion || ''}`.trimEnd(),
+    `${L.school}: ${input.meta.colegio}    ${L.year}: ${input.meta.ano}    ${L.term}: ${input.meta.corte}`,
+    `${L.gradeSection}: ${input.meta.grado}-${input.meta.seccion}    ${L.subject}: ${input.meta.asignatura}`,
+    `${L.indicator} ${input.indicadorOrden}: ${input.indicadorDescripcion || ''}`.trimEnd(),
   ];
   const intro = (def.textoIntro || '').trim();
   if (intro) lineasEncabezado.push(intro);

@@ -3,7 +3,7 @@ import { unirRuta } from './platform';
 import { abrirInstrumentoExportado, carpetaInstrumento, subcarpetaInstrumento } from './instrumentosEntrega';
 // Importe SOLO de tipos: no hay ciclo en runtime (el otro lado también importa tipos).
 import type { InstrumentoColores, PlantillaDefinicion, PlantillaGrid, TokenDatos } from './instrumentoPlantilla';
-import { resolverTokens, columnasCualitativo, leyendaEscalaConfig, fechaHoyDDMM, colorDeCelda, centrarCelda } from './instrumentoPlantilla';
+import { resolverTokens, columnasCualitativo, leyendaEscalaConfig, fechaHoyDDMM, colorDeCelda, centrarCelda, labelsForSubject } from './instrumentoPlantilla';
 import { dibujarTitulo, dibujarChips, CHIP_INFO, CHIP_ROSA, CHIP_NEUTRO } from './pdfChrome';
 
 /**
@@ -76,7 +76,6 @@ export interface InstrumentoInput {
   plantilla?: PlantillaDefinicion;
 }
 
-const NIVELES_RUBRICA = ['Superior (4)', 'Alto (3)', 'Básico (2)', 'Bajo (1)'];
 const GUIONES = '________________________________________';
 
 // jspdf-autotable v5: API funcional (no parchea el prototipo de jsPDF)
@@ -117,33 +116,36 @@ function rgbDe(hex: string): [number, number, number] {
  */
 function encabezadoInstrumento(doc: any, input: InstrumentoInput): number {
   const m = input.meta;
+  // El idioma del DOCUMENTO lo decide la asignatura (inglés → hoja en inglés).
+  const L = labelsForSubject(m.asignatura);
   const pageW = (doc as any).internal.pageSize.getWidth();
   const usable = pageW - 20;
   const rightMargin = pageW - 10;
 
-  const titulo = (input.plantilla?.titulo || '').trim() || 'Instrumento de Evaluación';
+  const titulo = (input.plantilla?.titulo || '').trim() || L.instrument;
   const subtitulo = `${m.colegio} — ${m.grado}-${m.seccion}`;
   let y = dibujarTitulo(doc as any, titulo, subtitulo, 10, usable) + 1.5;
 
   const chips = [
-    { texto: `Asignatura: ${m.asignatura}`, estilo: CHIP_INFO },
-    { texto: `Año: ${m.ano}`, estilo: CHIP_ROSA },
-    { texto: `Fecha: ${fechaHoyDDMM()}`, estilo: CHIP_NEUTRO },
+    { texto: `${L.subject}: ${m.asignatura}`, estilo: CHIP_INFO },
+    { texto: `${L.year}: ${m.ano}`, estilo: CHIP_ROSA },
+    { texto: `${L.date}: ${fechaHoyDDMM()}`, estilo: CHIP_NEUTRO },
   ];
   y = dibujarChips(doc as any, chips, 10, y, usable);
 
   // ── Corte evaluativo: fila propia ──
+  const labelCorte = `${L.term}:`;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9.5);
   doc.setTextColor(17, 24, 39);
-  doc.text('Corte evaluativo:', 10, y);
+  doc.text(labelCorte, 10, y);
   doc.setFont('helvetica', 'normal');
-  doc.text(m.corte || '', 10 + doc.getTextWidth('Corte evaluativo: ') + 2, y);
+  doc.text(m.corte || '', 10 + doc.getTextWidth(labelCorte + ' ') + 2, y);
   y += 6;
 
   // ── Indicador: fila propia (con descripción si la lleva) ──
   const desc = (input.descripcion || "").trim();
-  const label = desc ? `Indicador ${input.orden}:` : `Indicador ${input.orden}`;
+  const label = desc ? `${L.indicator} ${input.orden}:` : `${L.indicator} ${input.orden}`;
   doc.setFont('helvetica', 'bold');
   doc.text(label, 10, y);
   const totalPts = input.criterios.reduce((s, c) => s + (c.puntajeMaximo || 0), 0);
@@ -276,11 +278,12 @@ function tablaEstudiantes(
   lastColLabel: string
 ): void {
   const colFinal = input.plantilla?.colFinal ?? 'valoracion';
+  const L = labelsForSubject(input.meta.asignatura);
   const conFinal = colFinal !== 'ninguno';
-  const etiquetaFinal = colFinal === 'total' ? 'Total' : lastColLabel;
+  const etiquetaFinal = colFinal === 'total' ? L.total : lastColLabel;
   const headers = conFinal
-    ? ['#', 'Estudiante', ...input.criterios.map(c => `C${c.orden}`), etiquetaFinal]
-    : ['#', 'Estudiante', ...input.criterios.map(c => `C${c.orden}`)];
+    ? [L.number, L.student, ...input.criterios.map(c => `C${c.orden}`), etiquetaFinal]
+    : [L.number, L.student, ...input.criterios.map(c => `C${c.orden}`)];
   const rows = input.estudiantes.map((e, i) => {
     const base = [String(i + 1), e.nombre, ...input.criterios.map((_c, ci) => e.letras[ci] || '-')];
     return conFinal ? [...base, e.valoracion || '-'] : base;
@@ -307,7 +310,8 @@ function matrizRubrica(
   startY: number,
   autoTable: AutoTableFn
 ): void {
-  const headers = ['Criterio', ...NIVELES_RUBRICA, 'Puntaje'];
+  const L = labelsForSubject(input.meta.asignatura);
+  const headers = [L.criterion, ...L.levels, L.score];
   const rows = input.criterios.map(c => [
     `${c.orden}. ${c.descripcion || GUIONES} (${c.puntajeMaximo} pts)`,
     '', '', '', '', // descriptores manuales
@@ -585,6 +589,7 @@ function construir(doc: any, input: InstrumentoInput, autoTable: AutoTableFn): v
     return;
   }
   const def = input.plantilla;
+  const L = labelsForSubject(input.meta.asignatura);
   let startY = encabezadoInstrumento(doc, input);
 
   switch (input.tipo) {
@@ -594,14 +599,14 @@ function construir(doc: any, input: InstrumentoInput, autoTable: AutoTableFn): v
       startY = ((doc as any).lastAutoTable?.finalY ?? startY) + 8;
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(9.5);
-      doc.text('Registro por estudiante:', 10, startY);
-      tablaEstudiantes(doc, input, startY + 2, autoTable, 'Valoración');
+      doc.text(`${L.perStudent}:`, 10, startY);
+      tablaEstudiantes(doc, input, startY + 2, autoTable, L.rating);
       break;
     case 'cotejo':
-      tablaEstudiantes(doc, input, startY, autoTable, 'Total');
+      tablaEstudiantes(doc, input, startY, autoTable, L.total);
       break;
     case 'escala':
-      tablaEstudiantes(doc, input, startY, autoTable, 'Valoración');
+      tablaEstudiantes(doc, input, startY, autoTable, L.rating);
       {
         const after = (doc as any).lastAutoTable?.finalY ?? startY + 20;
         // Leyenda personalizada o la de la CONFIGURACIÓN real (nombres/siglas/
@@ -618,7 +623,7 @@ function construir(doc: any, input: InstrumentoInput, autoTable: AutoTableFn): v
       }
       break;
     default:
-      tablaEstudiantes(doc, input, startY, autoTable, 'Valoración');
+      tablaEstudiantes(doc, input, startY, autoTable, L.rating);
   }
 }
 

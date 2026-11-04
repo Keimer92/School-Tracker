@@ -38,9 +38,11 @@
     colorDeCelda,
     columnasCualitativo,
     leyendaEscalaConfig,
-    sameSubject,
     templateFitsSubject,
+    instrumentLanguage,
+    labelsForSubject,
     type InstrumentoPlantilla,
+    type InstrumentLanguage,
     type PlantillaDefinicion,
     type PlantillaGrid,
     type GridCelda,
@@ -48,7 +50,7 @@
     type InstrumentoColores,
   } from "../../lib/instrumentoPlantilla";
   import { INSTRUMENTO_OPS, type InstrumentoTipo } from "../../lib/instrumentosPdf";
-  import { INSTRUMENTO_PRESETS, presetsForSubject } from "../../lib/instrumentoPresets";
+  import { presetsForSubject } from "../../lib/instrumentoPresets";
 
   interface FilaUI extends InstrumentoPlantilla {
     def: PlantillaDefinicion;
@@ -131,14 +133,13 @@
    * Opciones del selector: el catálogo completo, no solo las asignaturas que ya
    * tienen algo. La plantilla guarda la asignatura por NOMBRE (los ids nunca
    * sincronizan), así que también se ofrece cualquier nombre referenciado por
-   * una fila o un preset que ya no esté en el catálogo: si no, sus instrumentos
-   * quedarían inalcanzables para verlos o editarlos.
+   * una fila que ya no esté en el catálogo: si no, sus instrumentos quedarían
+   * inalcanzables para verlos o editarlos.
    */
   const opcionesAsignatura = $derived.by(() => {
     const nombres = new Set<string>();
     for (const a of asignaturas) if (a.nombre) nombres.add(a.nombre);
     for (const p of plantillas) if (p.def.subject) nombres.add(p.def.subject);
-    for (const p of INSTRUMENTO_PRESETS) if (p.subject) nombres.add(p.subject);
     return [...nombres]
       .sort((a, b) => a.localeCompare(b, 'es'))
       .map((nombre) => ({ id: nombre, nombre }));
@@ -163,13 +164,18 @@
         : plantillas.filter(p => templateFitsSubject(p.def.subject, filtroAsignatura)),
   );
 
-  /** Built-in presets shown for the current filter (read-only). */
+  /**
+   * Los presets son GLOBALES (subject ''), así que se muestran con cualquier
+   * filtro. Lo único que cambia es el IDIOMA del documento: con "Ingles"
+   * aparecen traducidos (No. · Student · Total · Rating Scale…).
+   */
   const presetsVisibles = $derived(
-    filtroAsignatura === '@all'
-      ? INSTRUMENTO_PRESETS
-      : filtroAsignatura === '@general'
-        ? []
-        : presetsForSubject(filtroAsignatura),
+    presetsForSubject(filtroEsAsignatura ? filtroAsignatura : null),
+  );
+
+  /** Idioma del documento que se está editando (lo fija la asignatura). */
+  const idiomaEditor = $derived<InstrumentLanguage>(
+    instrumentLanguage(filtroEsAsignatura ? filtroAsignatura : null),
   );
 
   function abrirCrear() {
@@ -178,7 +184,10 @@
     // Sin tags de tipo: el usuario arma SU instrumento desde cero. El tipo
     // queda fijo en la BD (columna legada) pero ya no se elige ni se muestra.
     editTipo = "escala";
-    editDef = defaultDefinicion();
+    // La cuadrícula inicial sale en el idioma de la asignatura filtrada: un
+    // instrumento de inglés nace en inglés, sin tener que traducir celda a
+    // celda. El texto queda guardado literal (así lo consume la BD y D1).
+    editDef = defaultDefinicion("escala", idiomaEditor);
     // Al crear desde el filtro, la asignatura elegida es la asignatura de la
     // plantilla: si no, el usuario termina con un instrumento "General" sin
     // querer y tiene que ir a corregirlo al editor.
@@ -191,7 +200,8 @@
     editandoId = p.id;
     editNombre = p.nombre;
     editTipo = p.tipo;
-    editDef = { ...defaultDefinicion(p.tipo), ...p.def };
+    // El fallback del tipo sigue el idioma de la plantilla guardada.
+    editDef = { ...defaultDefinicion(p.tipo, instrumentLanguage(p.def.subject)), ...p.def };
     selR = 0; selC = 0;
     editando = true;
   }
@@ -202,7 +212,7 @@
 
   // ════════════════ Cuadrícula tipo Excel ════════════════
 
-  const grid = (): PlantillaGrid => editDef.grid ?? gridPresetChecklist();
+  const grid = (): PlantillaGrid => editDef.grid ?? gridPresetChecklist(instrumentLanguage(editDef.subject));
 
   function mutarGrid(fn: (g: PlantillaGrid) => void) {
     const g = { ...grid(), celdas: { ...grid().celdas } };
@@ -453,7 +463,11 @@
   }
 
   function construirPreview(def: PlantillaDefinicion, cualitativo: boolean): PvDoc {
-    const g = def.grid ?? gridPresetChecklist();
+    // El idioma del documento lo decide su asignatura: la cuadrícula inicial y
+    // el encabezado fijo salen en inglés solo para inglés (los valores de
+    // ejemplo siguen el idioma de la app: son datos simulados, no encabezados).
+    const L = labelsForSubject(def.subject);
+    const g = def.grid ?? gridPresetChecklist(instrumentLanguage(def.subject));
     const sinAI = cualitativo;
     const escala = escalaEfectiva;
     const sx = coloresSexo();
@@ -553,15 +567,15 @@
     // mínimo). No se traduce: son datos (igual que los encabezados de PDF).
     const leyenda = (def.leyenda || '').trim() || leyendaEscalaConfig(colores.escala, sinAI);
     return {
-      titulo: (def.titulo || '').trim() || t('pl.preview.tituloDefecto'),
+      titulo: (def.titulo || '').trim() || L.instrument,
       subtitulo: `${metaSel.COLEGIO} — ${metaSel.GRADO}-${metaSel.SECCION}`,
       chips: [
-        t('pl.preview.chipAsignatura', { valor: metaSel.ASIGNATURA }),
-        t('pl.preview.chipAnio', { valor: metaSel.ANO }),
-        t('pl.preview.chipFecha', { valor: fechaHoyDDMM() }),
+        `${L.subject}: ${metaSel.ASIGNATURA}`,
+        `${L.year}: ${metaSel.ANO}`,
+        `${L.date}: ${fechaHoyDDMM()}`,
       ],
-      corte: `Corte evaluativo: ${metaSel.CORTE}`,
-      indicador: `Indicador 1: ${t('pl.preview.ind')}`,
+      corte: `${L.term}: ${metaSel.CORTE}`,
+      indicador: `${L.indicator} 1: ${t('pl.preview.ind')}`,
       intro,
       leyenda,
       filas,
@@ -689,7 +703,7 @@
                   <div class="pl-card-meta">
                     <span class="pl-chip pl-chip-preset">{t('pl.presets.badge')}</span>
                     <span class="pl-chip">{tipoLabel(p.tipo)}</span>
-                    <span class="pl-chip">{p.subject}</span>
+                    <span class="pl-chip">{t('pl.opt.general')}</span>
                   </div>
                 </div>
               </div>

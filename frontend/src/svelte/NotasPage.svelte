@@ -297,7 +297,8 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       const p = plantillasBD.find(x => x.id === id);
       if (p) return { id: p.id, nombre: p.nombre, tipo: p.tipo, def: parseDefinicion(p.definicion) };
     } else if (id < INDICADOR_PLANTILLA_AUTO) {
-      const p = presetById(id);
+      // El mismo preset, en el idioma del documento de ESTA asignatura.
+      const p = presetById(id, asignaturaActual);
       if (p) return { id: p.id, nombre: p.nombre, tipo: p.tipo, def: p.def };
     }
     const candidatas: PlantillaResuelta[] = [...plantillasAsignatura, ...presetsAsignatura];
