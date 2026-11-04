@@ -39,6 +39,7 @@
     columnasCualitativo,
     leyendaEscalaConfig,
     sameSubject,
+    templateFitsSubject,
     type InstrumentoPlantilla,
     type PlantillaDefinicion,
     type PlantillaGrid,
@@ -47,7 +48,7 @@
     type InstrumentoColores,
   } from "../../lib/instrumentoPlantilla";
   import { INSTRUMENTO_OPS, type InstrumentoTipo } from "../../lib/instrumentosPdf";
-  import { INSTRUMENTO_PRESETS } from "../../lib/instrumentoPresets";
+  import { INSTRUMENTO_PRESETS, presetsForSubject } from "../../lib/instrumentoPresets";
 
   interface FilaUI extends InstrumentoPlantilla {
     def: PlantillaDefinicion;
@@ -126,17 +127,40 @@
   }
   recargar();
 
-  /** Distinct subjects used by saved templates (for the list filter). */
-  const asignaturasPlantillas = $derived(
-    Array.from(new Set(plantillas.map(p => p.def.subject).filter(Boolean))).sort((a, b) => a.localeCompare(b)),
+  /**
+   * Opciones del selector: el catálogo completo, no solo las asignaturas que ya
+   * tienen algo. La plantilla guarda la asignatura por NOMBRE (los ids nunca
+   * sincronizan), así que también se ofrece cualquier nombre referenciado por
+   * una fila o un preset que ya no esté en el catálogo: si no, sus instrumentos
+   * quedarían inalcanzables para verlos o editarlos.
+   */
+  const opcionesAsignatura = $derived.by(() => {
+    const nombres = new Set<string>();
+    for (const a of asignaturas) if (a.nombre) nombres.add(a.nombre);
+    for (const p of plantillas) if (p.def.subject) nombres.add(p.def.subject);
+    for (const p of INSTRUMENTO_PRESETS) if (p.subject) nombres.add(p.subject);
+    return [...nombres]
+      .sort((a, b) => a.localeCompare(b, 'es'))
+      .map((nombre) => ({ id: nombre, nombre }));
+  });
+
+  /** La opción elegida es una asignatura real (no "Todas" / "General"). */
+  const filtroEsAsignatura = $derived(
+    filtroAsignatura !== '@all' && filtroAsignatura !== '@general',
   );
 
+  /**
+   * Lo que muestra la lista. Con una asignatura concreta el criterio es el
+   * mismo que usa Notas al ofrecer instrumentos: las plantillas generales
+   * aplican a todas, así que filtrar por asignatura nunca esconde un
+   * instrumento reutilizable.
+   */
   const plantillasVisibles = $derived(
     filtroAsignatura === '@all'
       ? plantillas
       : filtroAsignatura === '@general'
         ? plantillas.filter(p => !p.def.subject)
-        : plantillas.filter(p => sameSubject(p.def.subject, filtroAsignatura)),
+        : plantillas.filter(p => templateFitsSubject(p.def.subject, filtroAsignatura)),
   );
 
   /** Built-in presets shown for the current filter (read-only). */
@@ -145,7 +169,7 @@
       ? INSTRUMENTO_PRESETS
       : filtroAsignatura === '@general'
         ? []
-        : INSTRUMENTO_PRESETS.filter(p => sameSubject(p.subject, filtroAsignatura)),
+        : presetsForSubject(filtroAsignatura),
   );
 
   function abrirCrear() {
@@ -155,6 +179,10 @@
     // queda fijo en la BD (columna legada) pero ya no se elige ni se muestra.
     editTipo = "escala";
     editDef = defaultDefinicion();
+    // Al crear desde el filtro, la asignatura elegida es la asignatura de la
+    // plantilla: si no, el usuario termina con un instrumento "General" sin
+    // querer y tiene que ir a corregirlo al editor.
+    if (filtroEsAsignatura) editDef = { ...editDef, subject: filtroAsignatura };
     selR = 0; selC = 0;
     editando = true;
   }
@@ -611,11 +639,36 @@
   <div class="cfg-body">
     <p class="pl-desc">{t('pl.desc')}</p>
 
-    <div class="pl-crear-wrap">
-      <button class="pl-btn-crear" onclick={abrirCrear} type="button">
-        <span class="pl-ico">{@html ICO.plus}</span>
-        {t('pl.btn.crear')}
-      </button>
+    <!--
+      Barra de trabajo: el selector de asignatura gobierna las dos listas (los
+      presets de la app y las plantillas guardadas) y define la asignatura de lo
+      que se cree desde aquí. Vive arriba y siempre visible: con cero plantillas
+      guardadas es justo cuando hace falta elegir para cuál se trabaja.
+    -->
+    <div class="pl-barra">
+      <div class="pl-filtro">
+        <span class="pl-filtro-label">{t('pl.filtro.asignatura')}</span>
+        <div class="pl-filtro-select">
+          <SelectMac
+            label=""
+            value={filtroAsignatura}
+            options={[
+              { id: '@all', nombre: t('pl.filtro.todas') },
+              { id: '@general', nombre: t('pl.opt.general') },
+              ...opcionesAsignatura,
+            ]}
+            onchange={(v) => { filtroAsignatura = String(v); }} />
+        </div>
+      </div>
+      <div class="pl-barra-der">
+        {#if filtroEsAsignatura}
+          <span class="pl-barra-resumen">{t('pl.filtro.aplican', { n: plantillasVisibles.length, p: presetsVisibles.length })}</span>
+        {/if}
+        <button class="pl-btn-crear" onclick={abrirCrear} type="button">
+          <span class="pl-ico">{@html ICO.plus}</span>
+          {t('pl.btn.crear')}
+        </button>
+      </div>
     </div>
 
     <!-- Built-in presets: fixed in the app code, never saved to the DB, so
@@ -647,23 +700,6 @@
               </div>
             </div>
           {/each}
-        </div>
-      </div>
-    {/if}
-
-    {#if plantillas.length > 0}
-      <div class="pl-filtro">
-        <span class="pl-filtro-label">{t('pl.filtro.asignatura')}</span>
-        <div class="pl-filtro-select">
-          <SelectMac
-            label=""
-            value={filtroAsignatura}
-            options={[
-              { id: '@all', nombre: t('pl.filtro.todas') },
-              { id: '@general', nombre: t('pl.opt.general') },
-              ...asignaturasPlantillas.map(s => ({ id: s, nombre: s })),
-            ]}
-            onchange={(v) => { filtroAsignatura = String(v); }} />
         </div>
       </div>
     {/if}
@@ -935,7 +971,28 @@
     line-height: 1.5;
   }
 
-  .pl-crear-wrap { display: flex; justify-content: flex-start; margin-bottom: 1rem; }
+  /* Barra: selector de asignatura a la izquierda, resumen + Crear a la derecha */
+  .pl-barra {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin: 0 0 0.95rem;
+  }
+  .pl-barra .pl-filtro { margin: 0; }
+  .pl-barra-der {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    flex-wrap: wrap;
+    margin-left: auto;
+  }
+  .pl-barra-resumen {
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    line-height: 1.35;
+  }
 
   /* Built-in presets (read-only) */
   .pl-presets {
