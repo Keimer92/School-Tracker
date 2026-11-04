@@ -353,6 +353,11 @@
   function toggleDrawer() { drawerOpen = !drawerOpen; }
   function openDrawer() { drawerOpen = true; }
   function closeDrawer() { drawerOpen = false; }
+  function openAdminAccounts() {
+    ajustesSeccion = "admin-accounts";
+    setActiveTab("ajustes");
+    if (isMobile || isNarrow) drawerOpen = false;
+  }
 
   function startResize(e: MouseEvent) {
     e.preventDefault();
@@ -716,6 +721,7 @@
       {activeTab}
       {d1Status}
       {isAndroid}
+      onOpenAdminAccounts={openAdminAccounts}
       onTabChange={handleTabChange}
     />
     {#if isAndroid}

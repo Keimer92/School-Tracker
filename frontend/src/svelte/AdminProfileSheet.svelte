@@ -1,12 +1,15 @@
 <script lang="ts">
-  import { bridge } from "../lib/bridge";
   import { getPerfilLocal, onCloudPerfilChange, type CloudPerfil } from "../lib/cloudAuth";
   import { ADMIN_AVATARES, getAdminAvatar, onAdminAvatarChange, saveAdminAvatar } from "../lib/adminAvatars";
   import { portalToBody } from "../lib/portalToBody";
   import { registerBackHandler } from "../lib/androidBack";
   import { t } from "../lib/i18n.svelte";
 
-  let { abierto, onCerrar }: { abierto: boolean; onCerrar: () => void } = $props();
+  let {
+    abierto,
+    onCerrar,
+    onAbrirCuentas,
+  }: { abierto: boolean; onCerrar: () => void; onAbrirCuentas: () => void } = $props();
   let perfil = $state<CloudPerfil | null>(getPerfilLocal());
   let avatarId = $state<string | null>(null);
   const avatarActual = $derived(ADMIN_AVATARES.find((item) => item.id === avatarId) ?? null);
@@ -36,7 +39,7 @@
 
   function abrirCuentas() {
     onCerrar();
-    bridge.emit("open-ajustes", { section: "admin-accounts" });
+    onAbrirCuentas();
   }
 </script>
 

@@ -45,10 +45,11 @@
     activeTab: Tab;
     isAndroid?: boolean;
     d1Status?: string;
+    onOpenAdminAccounts: () => void;
     onTabChange: (tab: Tab) => void;
   }
 
-  let { activeTab, isAndroid = false, d1Status = "idle", onTabChange }: Props = $props();
+  let { activeTab, isAndroid = false, d1Status = "idle", onOpenAdminAccounts, onTabChange }: Props = $props();
 
   /**
    * `$derived`, no `const`: las etiquetas usan `t()` y con `const` quedarían
@@ -216,7 +217,11 @@
   </div>
 </div>
 {#if isAndroid}
-  <AdminProfileSheet abierto={profileSheetOpen} onCerrar={() => profileSheetOpen = false} />
+  <AdminProfileSheet
+    abierto={profileSheetOpen}
+    onCerrar={() => profileSheetOpen = false}
+    onAbrirCuentas={onOpenAdminAccounts}
+  />
 {/if}
 
 <style>

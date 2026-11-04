@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { onMount, onDestroy } from "svelte";
   import { registerBackHandler } from "../lib/androidBack";
   import { portalToBody } from "../lib/portalToBody";
   import { t } from "../lib/i18n.svelte";
@@ -23,7 +22,7 @@
   } = $props();
 
   let panel: HTMLElement | null = $state(null);
-  let inicioGesto: { id: number; x: number; y: number; cerrar: boolean } | null = null;
+  let inicioGesto: { id: number; x: number; y: number; cerrar: boolean; capturador: HTMLElement } | null = null;
 
   $effect(() => {
     if (!abierto) return;
@@ -35,16 +34,19 @@
       && !!target.closest('[role="dialog"], .modal-overlay, input, textarea, select, [contenteditable="true"]');
   }
 
-  function alIniciarGesto(event: PointerEvent) {
+  function iniciarApertura(event: PointerEvent) {
     if (event.pointerType !== "touch") return;
-    if (abierto) {
-      if (panel?.contains(event.target as Node)) {
-        inicioGesto = { id: event.pointerId, x: event.clientX, y: event.clientY, cerrar: true };
-      }
-      return;
-    }
-    if (event.clientX < 32 || event.clientX > 96 || targetProtegido(event.target)) return;
-    inicioGesto = { id: event.pointerId, x: event.clientX, y: event.clientY, cerrar: false };
+    if (abierto || targetProtegido(event.target)) return;
+    const capturador = event.currentTarget as HTMLElement;
+    capturador.setPointerCapture(event.pointerId);
+    inicioGesto = { id: event.pointerId, x: event.clientX, y: event.clientY, cerrar: false, capturador };
+  }
+
+  function iniciarCierre(event: PointerEvent) {
+    if (event.pointerType !== "touch" || !panel?.contains(event.target as Node)) return;
+    const capturador = event.currentTarget as HTMLElement;
+    capturador.setPointerCapture(event.pointerId);
+    inicioGesto = { id: event.pointerId, x: event.clientX, y: event.clientY, cerrar: true, capturador };
   }
 
   function alMoverGesto(event: PointerEvent) {
@@ -65,26 +67,24 @@
   }
 
   function terminarGesto(event: PointerEvent) {
-    if (inicioGesto?.id === event.pointerId) inicioGesto = null;
+    if (inicioGesto?.id !== event.pointerId) return;
+    if (inicioGesto.capturador.hasPointerCapture(event.pointerId)) {
+      inicioGesto.capturador.releasePointerCapture(event.pointerId);
+    }
+    inicioGesto = null;
   }
-
-  onMount(() => {
-    window.addEventListener("pointerdown", alIniciarGesto, true);
-    window.addEventListener("pointermove", alMoverGesto, true);
-    window.addEventListener("pointerup", terminarGesto, true);
-    window.addEventListener("pointercancel", terminarGesto, true);
-    return () => {
-      window.removeEventListener("pointerdown", alIniciarGesto, true);
-      window.removeEventListener("pointermove", alMoverGesto, true);
-      window.removeEventListener("pointerup", terminarGesto, true);
-      window.removeEventListener("pointercancel", terminarGesto, true);
-    };
-  });
-
-  onDestroy(() => { inicioGesto = null; });
 </script>
 
-<span class="android-drawer-edge-hint" aria-hidden="true"></span>
+{#if !abierto}
+  <div
+    class="android-drawer-edge-swipe"
+    aria-hidden="true"
+    onpointerdown={iniciarApertura}
+    onpointermove={alMoverGesto}
+    onpointerup={terminarGesto}
+    onpointercancel={terminarGesto}
+  ></div>
+{/if}
 
 {#if abierto}
   <div class="android-drawer-layer" use:portalToBody>
@@ -100,6 +100,10 @@
       aria-modal="true"
       aria-label={t("sb.principal")}
       tabindex="-1"
+      onpointerdown={iniciarCierre}
+      onpointermove={alMoverGesto}
+      onpointerup={terminarGesto}
+      onpointercancel={terminarGesto}
     >
       <header class="android-drawer-header">
         <img src={appIcon} alt="" draggable="false" />
@@ -135,9 +139,17 @@
 {/if}
 
 <style>
-  .android-drawer-edge-hint {
+  .android-drawer-edge-swipe {
     position: fixed;
-    z-index: 9999;
+    z-index: 10001;
+    inset: 0 auto 0 0;
+    width: 64px;
+    background: transparent;
+    touch-action: pan-y;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .android-drawer-edge-swipe::after {
+    position: absolute;
     top: 50%;
     left: 3px;
     width: 3px;
@@ -145,6 +157,7 @@
     border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
     background: var(--primary-color);
     opacity: 0.36;
+    content: "";
     pointer-events: none;
     transform: translateY(-50%);
   }

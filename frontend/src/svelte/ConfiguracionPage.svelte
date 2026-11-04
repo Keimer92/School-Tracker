@@ -272,8 +272,13 @@
     const previo = fueVisible;
     fueVisible = ahora;
     if (!ahora || previo) return;
-    if (modoLista) { activaId = null; }
-    else { abrirPorId(seccion); }
+    if (modoLista && seccion !== 'admin-accounts') {
+      activaId = null;
+    } else if (seccion === 'admin-accounts') {
+      activaId = seccion;
+    } else {
+      abrirPorId(seccion);
+    }
     void cargarTodosLosContadores(true);
   });
 
