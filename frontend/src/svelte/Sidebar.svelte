@@ -3,6 +3,12 @@
   import { bridge } from "../lib/bridge";
   import { t } from "../lib/i18n.svelte";
   import { getPerfilLocal, onCloudPerfilChange } from "../lib/cloudAuth";
+  import {
+    SETTINGS_SECTIONS,
+    SETTINGS_GROUP_LABEL_KEY,
+    visibleSettingsSections,
+    groupSettingsSections,
+  } from "../lib/settingsSections";
   import appIcon from '../assets/app-icon.png';
   import CloudCards from './CloudCards.svelte';
 
@@ -123,63 +129,39 @@
   let ultimaSeccionSeleccionada: string | null = $state(null);
 
   /**
-   * Iconos SVG de las secciones de Configuración.
-   *
-   * Nada de emojis: cada sección tiene un glifo de trazo (`stroke`, `currentColor`)
-   * con la misma caja de 24×24, para que la columna del desplegable quede
-   * alineada. Se renderizan con `{@html}` porque vienen de datos.
+   * Glifo de una sección de Configuración: caja 24×24 y trazo `currentColor`
+   * (nada de emojis). El DIBUJO viene de `lib/settingsSections.ts`, así que el
+   * acordeón ⚙️ y la página de Ajustes muestran el mismo ícono; acá solo se
+   * elige el tamaño del desplegable (17px).
    */
   const SVG = (paths: string) =>
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="17" height="17" aria-hidden="true">${paths}</svg>`;
-
-  const ICONO_SECCION: Record<string, string> = {
-    general: SVG('<circle cx="12" cy="12" r="3.1"/><path d="M19.2 14.6a1.5 1.5 0 0 0 .3 1.7l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.5 1.5 0 0 0-1.7-.3 1.5 1.5 0 0 0-.9 1.4v.2a1.9 1.9 0 1 1-3.8 0v-.1a1.5 1.5 0 0 0-1-1.4 1.5 1.5 0 0 0-1.7.3l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.5 1.5 0 0 0 .3-1.7 1.5 1.5 0 0 0-1.4-.9h-.2a1.9 1.9 0 1 1 0-3.8h.1a1.5 1.5 0 0 0 1.4-1 1.5 1.5 0 0 0-.3-1.7l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.5 1.5 0 0 0 1.7.3h.1a1.5 1.5 0 0 0 .9-1.4v-.2a1.9 1.9 0 1 1 3.8 0v.1a1.5 1.5 0 0 0 .9 1.4 1.5 1.5 0 0 0 1.7-.3l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.5 1.5 0 0 0-.3 1.7v.1a1.5 1.5 0 0 0 1.4.9h.2a1.9 1.9 0 1 1 0 3.8h-.1a1.5 1.5 0 0 0-1.4.9z"/>'),
-    notificaciones: SVG('<path d="M18 8.5a6 6 0 1 0-12 0c0 6.5-2.5 8.5-2.5 8.5h17S18 15 18 8.5"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/>'),
-    evaluaciones: SVG('<path d="M12.4 20.5H21"/><path d="M16.4 3.9a2.1 2.1 0 0 1 3 3L8.6 17.7 4 19l1.3-4.6z"/>'),
-    notas: SVG('<path d="m12 3.2 2.7 5.5 6.1.9-4.4 4.3 1 6-5.4-2.9-5.4 2.9 1-6L3.2 9.6l6.1-.9z"/>'),
-    plantillas: SVG('<path d="M10.2 3.5h3.6v2.3a1.8 1.8 0 1 1 3.6 0v.3h2.6v3.6h-.3a1.8 1.8 0 1 0 0 3.6h.3v3.6h-3.6v-.3a1.8 1.8 0 1 0-3.6 0v.3H8.4v-3.6h-.3a1.8 1.8 0 1 1 0-3.6h.3V6.1h1.8z"/>'),
-    multiplicadores: SVG('<path d="M6 6l12 12M18 6 6 18"/>'),
-    'ano-lectivo': SVG('<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 9.8h17M8.2 3.2v3.4M15.8 3.2v3.4"/>'),
-    corte: SVG('<circle cx="6.5" cy="6.5" r="2.8"/><circle cx="6.5" cy="17.5" r="2.8"/><path d="M20 4.5 8.8 15.4M20 19.5 8.8 8.6"/>'),
-    asignaturas: SVG('<path d="M4.5 19.2A2.7 2.7 0 0 1 7.2 16.5h12.3"/><path d="M7.2 3.5h12.3v17H7.2a2.7 2.7 0 0 1-2.7-2.7V6.2a2.7 2.7 0 0 1 2.7-2.7z"/>'),
-    colegios: SVG('<path d="M3.5 10.6 12 4l8.5 6.6"/><path d="M5.6 9.4V19h12.8V9.4"/><path d="M9.8 19v-5.2h4.4V19"/>'),
-    grados: SVG('<path d="M4 3.5v16.5h16"/><path d="M8.5 16.5v-5M12.5 16.5V7.5M16.5 16.5v-8"/>'),
-    secciones: SVG('<circle cx="9.3" cy="8.2" r="3.1"/><path d="M3.6 19.6a5.7 5.7 0 0 1 11.4 0"/><path d="M16.1 5.6a3.1 3.1 0 0 1 0 5.9M17.6 19.6a5.6 5.6 0 0 0-2.3-4.5"/>'),
-    debug: SVG('<rect x="8.5" y="6.5" width="7" height="13" rx="3.5"/><path d="M8.5 12H4.5M19.5 12h-4M9.8 8 7.5 5.7M14.2 8l2.3-2.3M9.8 16l-2.3 2.3M14.2 16l2.3 2.3"/>'),
-    info: SVG('<path d="M5 4.5h11a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3z"/><path d="M19 19.5v-12"/>'),
-    admin: SVG('<path d="M12 3.5 5 6v5.2c0 4.3 2.9 7.3 7 9.3 4.1-2 7-5 7-9.3V6z"/><path d="m9.4 11.8 1.8 1.9 3.4-3.7"/>'),
-  };
 
   // Cloud role of the signed-in profile: the admin section only shows for
   // administrators and follows login/logout mid-session.
   let esAdmin = $state(getPerfilLocal()?.rol === 'admin');
   $effect(() => onCloudPerfilChange(() => { esAdmin = getPerfilLocal()?.rol === 'admin'; }));
 
-  /** Canales de secciones de Configuración, para el acordeón del sidebar. */
-  const SECCIONES_AJUSTES = $derived([
-    // General primero.
-    { grupo: t('cfg.grupo.aplicacion'), items: [
-      { id: 'general', label: t('cfg.sec.general'), icono: 'general', color: 'var(--primary-color)' },
-      ...(isAndroid ? [{ id: 'notificaciones', label: t('cfg.sec.notificaciones'), icono: 'notificaciones', color: 'var(--primary-color)' }] : []),
-    ]},
-    { grupo: t('cfg.grupo.academico'), items: [
-      { id: 'evaluaciones', label: t('cfg.sec.evaluaciones'), icono: 'evaluaciones', color: 'var(--primary-color)' },
-      { id: 'notas', label: t('cfg.sec.notas'), icono: 'notas', color: 'var(--primary-color)' },
-      { id: 'plantillas', label: t('cfg.sec.plantillas'), icono: 'plantillas', color: 'var(--primary-color)' },
-      { id: 'multiplicadores', label: t('cfg.sec.multiplicadores'), icono: 'multiplicadores', color: 'var(--primary-color)' },
-      { id: 'ano-lectivo', label: t('cfg.sec.ano-lectivo'), icono: 'ano-lectivo', color: 'var(--primary-color)' },
-      { id: 'corte', label: t('cfg.sec.corte'), icono: 'corte', color: 'var(--primary-color)' },
-      { id: 'asignaturas', label: t('cfg.sec.asignaturas'), icono: 'asignaturas', color: 'var(--primary-color)' },
-      { id: 'colegios', label: t('cfg.sec.colegios'), icono: 'colegios', color: 'var(--primary-color)' },
-      { id: 'grados', label: t('cfg.sec.grados'), icono: 'grados', color: 'var(--primary-color)' },
-      { id: 'secciones', label: t('cfg.sec.secciones'), icono: 'secciones', color: 'var(--primary-color)' },
-    ]},
-    { grupo: t('cfg.grupo.sistema'), items: [
-      { id: 'debug', label: t('cfg.sec.debug'), icono: 'debug', color: 'var(--primary-color)' },
-      ...(esAdmin ? [{ id: 'admin-accounts', label: t('cfg.sec.adminAccounts'), icono: 'admin', color: 'var(--primary-color)' }] : []),
-      { id: 'info', label: t('cfg.sec.info'), icono: 'info', color: 'var(--primary-color)' },
-    ]},
-  ]);
+  /**
+   * Secciones del acordeón ⚙️. La lista, el orden, los íconos y la visibilidad
+   * salen de `lib/settingsSections.ts`, la misma fuente que usa la página de
+   * Ajustes. Mantener dos listas a mano fue lo que hizo que el acordeón siguiera
+   * ofreciendo "General" en Android (donde es de escritorio) y nunca mostrara
+   * Apariencia, Colores, Idioma ni Bloqueo.
+   */
+  const SECCIONES_AJUSTES = $derived(
+    groupSettingsSections(
+      visibleSettingsSections(SETTINGS_SECTIONS, { android: isAndroid, admin: esAdmin })
+    ).map((g) => ({
+      grupo: t(SETTINGS_GROUP_LABEL_KEY[g.group]),
+      items: g.items.map((s) => ({
+        id: s.id,
+        label: t(s.labelKey),
+        icono: SVG(s.icon),
+        color: "var(--primary-color)",
+      })),
+    }))
+  );
 
   /** Get the color for a section ID */
   function getSectionColor(sectionId: string): string {
@@ -336,7 +318,7 @@
             <div class="acc-grupo">{grupo.grupo}</div>
             {#each grupo.items as s (s.id)}
               <button class="acc-item {ultimaSeccionSeleccionada === s.id ? 'acc-item-activa' : ''}" style="--acento:{s.color}" onclick={() => irASeccion(s.id)} type="button" title={s.label}>
-                <span class="acc-icono">{@html ICONO_SECCION[s.icono] ?? ''}</span>
+                <span class="acc-icono">{@html s.icono}</span>
                 <span class="acc-label">{s.label}</span>
               </button>
             {/each}

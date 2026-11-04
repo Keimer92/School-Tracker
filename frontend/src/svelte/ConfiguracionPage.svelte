@@ -13,6 +13,13 @@
   import InfoPage from "./ajustes/InfoPage.svelte";
   import AdminAccounts from "./ajustes/AdminAccounts.svelte";
   import { getPerfilLocal, onCloudPerfilChange } from "../lib/cloudAuth";
+  import {
+    SETTINGS_SECTIONS,
+    SETTINGS_GROUPS,
+    SETTINGS_GROUP_LABEL_KEY,
+    visibleSettingsSections,
+    type SettingsGroup,
+  } from "../lib/settingsSections";
   import AppGeneral from "./configuracion/app/AppGeneral.svelte";
   import AppAppearance from "./configuracion/app/AppAppearance.svelte";
   import AppColors from "./configuracion/app/AppColors.svelte";
@@ -72,75 +79,31 @@
     { title: "Sección", table: "seccion", endpoints: { get: "get_secciones", add: "add_seccion", update: "update_seccion", delete: "delete_seccion" } },
   ];
 
-  interface Seccion {
-    id: string; label: string; icono: string; color: string; grupo: string;
-    cat?: CategoryConfig; modulo: Component<any>; contador?: string; soloAndroid?: boolean; soloEscritorio?: boolean; soloAdmin?: boolean;
-  }
-  // Los grupos son claves de dominio (se usan para agrupar `s.grupo`); la
-  // etiqueta visible va aparte en GRUPO_LABEL para poder traducirla.
-  const GRUPOS = ['Aplicación', 'Académico', 'Sistema'] as const;
-
   /* ------------------------------------------------------------------ *
-   * Iconos SVG de las secciones (nada de emojis).
-   *
-   * Mismo patrón que `Sidebar.svelte`: un mapa por clave + glifos de
-   * trazo (`currentColor`, 1.7) con la misma caja 24×24 para que la
-   * lista quede alineada.
+   * Iconos propios de esta página (nada de emojis). Los glifos de las
+   * SECCIONES ya no viven acá: vienen de `lib/settingsSections.ts` para que
+   * esta lista y el acordeón ⚙️ del sidebar dibujen el mismo trazo.
    * ------------------------------------------------------------------ */
   const SVG = (paths: string, size = 20) =>
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="${size}" height="${size}" aria-hidden="true">${paths}</svg>`;
 
-  const ICONO_SECCION: Record<string, string> = {
-    evaluaciones: SVG('<path d="M12.4 20.5H21"/><path d="M16.4 3.9a2.1 2.1 0 0 1 3 3L8.6 17.7 4 19l1.3-4.6z"/>'),
-    notas: SVG('<path d="m12 3.2 2.7 5.5 6.1.9-4.4 4.3 1 6-5.4-2.9-5.4 2.9 1-6L3.2 9.6l6.1-.9z"/>'),
-    plantillas: SVG('<path d="M10.2 3.5h3.6v2.3a1.8 1.8 0 1 1 3.6 0v.3h2.6v3.6h-.3a1.8 1.8 0 1 0 0 3.6h.3v3.6h-3.6v-.3a1.8 1.8 0 1 0-3.6 0v.3H8.4v-3.6h-.3a1.8 1.8 0 1 1 0-3.6h.3V6.1h1.8z"/>'),
-    multiplicadores: SVG('<path d="M6 6l12 12M18 6 6 18"/>'),
-    'ano-lectivo': SVG('<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 9.8h17M8.2 3.2v3.4M15.8 3.2v3.4"/>'),
-    corte: SVG('<circle cx="6.5" cy="6.5" r="2.8"/><circle cx="6.5" cy="17.5" r="2.8"/><path d="M20 4.5 8.8 15.4M20 19.5 8.8 8.6"/>'),
-    asignaturas: SVG('<path d="M4.5 19.2A2.7 2.7 0 0 1 7.2 16.5h12.3"/><path d="M7.2 3.5h12.3v17H7.2a2.7 2.7 0 0 1-2.7-2.7V6.2a2.7 2.7 0 0 1 2.7-2.7z"/>'),
-    colegios: SVG('<path d="M3.5 10.6 12 4l8.5 6.6"/><path d="M5.6 9.4V19h12.8V9.4"/><path d="M9.8 19v-5.2h4.4V19"/>'),
-    grados: SVG('<path d="M4 3.5v16.5h16"/><path d="M8.5 16.5v-5M12.5 16.5V7.5M16.5 16.5v-8"/>'),
-    secciones: SVG('<path d="M20.4 13.1 12.9 20.6a2 2 0 0 1-2.8 0l-5.7-5.7a2 2 0 0 1-.6-1.5l.3-7a2 2 0 0 1 1.9-1.9l7-.3a2 2 0 0 1 1.5.6l5.9 5.5a2 2 0 0 1 0 2.8z"/><path d="M7.6 7.6h.01"/>'),
-    general: SVG('<circle cx="12" cy="12" r="3.1"/><path d="M19.2 14.6a1.5 1.5 0 0 0 .3 1.7l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.5 1.5 0 0 0-1.7-.3 1.5 1.5 0 0 0-.9 1.4v.2a1.9 1.9 0 1 1-3.8 0v-.1a1.5 1.5 0 0 0-1-1.4 1.5 1.5 0 0 0-1.7.3l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.5 1.5 0 0 0 .3-1.7 1.5 1.5 0 0 0-1.4-.9h-.2a1.9 1.9 0 1 1 0-3.8h.1a1.5 1.5 0 0 0 1.4-1 1.5 1.5 0 0 0-.3-1.7l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.5 1.5 0 0 0 1.7.3h.1a1.5 1.5 0 0 0 .9-1.4v-.2a1.9 1.9 0 1 1 3.8 0v.1a1.5 1.5 0 0 0 .9 1.4 1.5 1.5 0 0 0 1.7-.3l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.5 1.5 0 0 0-.3 1.7v.1a1.5 1.5 0 0 0 1.4.9h.2a1.9 1.9 0 1 1 0 3.8h-.1a1.5 1.5 0 0 0-1.4.9z"/>'),
-    notificaciones: SVG('<path d="M18 8.5a6 6 0 1 0-12 0c0 6.5-2.5 8.5-2.5 8.5h17S18 15 18 8.5"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/>'),
-    debug: SVG('<rect x="8.5" y="6.5" width="7" height="13" rx="3.5"/><path d="M8.5 12H4.5M19.5 12h-4M9.8 8 7.5 5.7M14.2 8l2.3-2.3M9.8 16l-2.3 2.3M14.2 16l2.3 2.3"/>'),
-    info: SVG('<path d="M5 4.5h11a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3z"/><path d="M19 19.5v-12"/>'),
+  const ICONO = {
     calendario: SVG('<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 9.8h17M8.2 3.2v3.4M15.8 3.2v3.4"/>'),
-    admin: SVG('<path d="M12 3.5 5 6v5.2c0 4.3 2.9 7.3 7 9.3 4.1-2 7-5 7-9.3V6z"/><path d="m9.4 11.8 1.8 1.9 3.4-3.7"/>'),
     chevron: SVG('<path d="m9 6 6 6-6 6"/>', 16),
   };
 
-  /** Etiqueta visible de cada grupo (GRUPOS conserva la clave de dominio). */
-  const GRUPO_LABEL = $derived<Record<string, string>>({
-    'Académico': t('cfg.grupo.academico'),
-    'Aplicación': t('cfg.grupo.aplicacion'),
-    'Sistema': t('cfg.grupo.sistema'),
-  });
+  interface Seccion {
+    id: string; label: string; icono: string; color: string; grupo: SettingsGroup;
+    cat?: CategoryConfig; modulo: Component<any>; contador?: string;
+  }
+  // Los grupos son claves de dominio (se usan para agrupar `s.grupo`); la
+  // etiqueta visible va aparte en GRUPO_LABEL para poder traducirla.
+  const GRUPOS = SETTINGS_GROUPS;
 
-  // `$derived` y no `const`: las etiquetas cambian al cambiar el idioma.
-  // `icono` es la CLAVE del SVG (mapa `ICONO_SECCION`).
-  // Catalog modules use the section color for their accent.
-  const SECCIONES = $derived<Seccion[]>([
-    { id: 'general', label: t('cfg.sec.general'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación', modulo: AppGeneral, soloEscritorio: true },
-    { id: 'apariencia', label: t('cfg.sec.apariencia'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación', modulo: AppAppearance, soloAndroid: true },
-    { id: 'colores', label: t('cfg.sec.colores'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación', modulo: AppColors, soloAndroid: true },
-    { id: 'notificaciones', label: t('cfg.sec.notificaciones'), icono: 'notificaciones', color: '#fbbf24', grupo: 'Aplicación', modulo: AppNotifications, soloAndroid: true },
-    { id: 'idioma', label: t('cfg.sec.idioma'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación', modulo: AppLanguage, soloAndroid: true },
-    { id: 'bloqueo', label: t('cfg.sec.bloqueo'), icono: 'general', color: '#60a5fa', grupo: 'Aplicación', modulo: AppLockSettings, soloAndroid: true },
-    { id: 'evaluaciones', label: t('cfg.sec.evaluaciones'), icono: 'evaluaciones', color: '#c084fc', grupo: 'Académico', modulo: EvaluacionesConfig },
-    { id: 'notas', label: t('cfg.sec.notas'), icono: 'notas', color: '#fbbf24', grupo: 'Académico', modulo: NotasConfig, contador: 'get_grade_configs' },
-    { id: 'plantillas', label: t('cfg.sec.plantillas'), icono: 'plantillas', color: '#38bdf8', grupo: 'Académico', modulo: PlantillasAcademicas },
-    { id: 'multiplicadores', label: t('cfg.sec.multiplicadores'), icono: 'multiplicadores', color: '#a78bfa', grupo: 'Académico', modulo: MultiplicadoresAcademicos, contador: 'get_multiplicadores' },
-    { id: 'ano-lectivo', label: t('cfg.sec.ano-lectivo'), icono: 'ano-lectivo', color: '#818cf8', grupo: 'Académico', modulo: AnoLectivoConfig, cat: CATEGORIES[0], contador: 'get_anos' },
-    { id: 'corte', label: t('cfg.sec.corte'), icono: 'corte', color: '#f472b6', grupo: 'Académico', modulo: CorteEvaluativoConfig, cat: CATEGORIES[1], contador: 'get_cortes' },
-    { id: 'asignaturas', label: t('cfg.sec.asignaturas'), icono: 'asignaturas', color: '#60a5fa', grupo: 'Académico', modulo: AsignaturaConfig, cat: CATEGORIES[2], contador: 'get_asignaturas' },
-    { id: 'colegios', label: t('cfg.sec.colegios'), icono: 'colegios', color: '#34d399', grupo: 'Académico', modulo: ColegioConfig, cat: CATEGORIES[3], contador: 'get_colegios' },
-    { id: 'grados', label: t('cfg.sec.grados'), icono: 'grados', color: '#fb923c', grupo: 'Académico', modulo: GradoConfig, cat: CATEGORIES[4], contador: 'get_grados' },
-    { id: 'secciones', label: t('cfg.sec.secciones'), icono: 'secciones', color: '#a78bfa', grupo: 'Académico', modulo: SeccionConfig, cat: CATEGORIES[5], contador: 'get_secciones' },
-    { id: 'debug', label: t('cfg.sec.debug'), icono: 'debug', color: '#ef4444', grupo: 'Sistema', modulo: DebugPage },
-    { id: 'admin-accounts', label: t('cfg.sec.adminAccounts'), icono: 'admin', color: '#34d399', grupo: 'Sistema', modulo: AdminAccounts, soloAdmin: true },
-    { id: 'info', label: t('cfg.sec.info'), icono: 'info', color: '#a78bfa', grupo: 'Sistema', modulo: InfoPage },
-  ]);
+  /** Etiqueta visible de cada grupo (GRUPOS conserva la clave de dominio). */
+  const GRUPO_LABEL = $derived(
+    Object.fromEntries(SETTINGS_GROUPS.map((g) => [g, t(SETTINGS_GROUP_LABEL_KEY[g])]))
+  );
 
   // Cloud role of the signed-in profile (localStorage). Re-read every time the
   // page becomes active, so a login/logout updates the rail without a reload.
@@ -149,7 +112,56 @@
     if (pageActive) esAdmin = getPerfilLocal()?.rol === 'admin';
   });
 
-  const seccionesVisibles = $derived(SECCIONES.filter(s => (!s.soloAndroid || isAndroid) && !(s.soloEscritorio && isAndroid) && (!s.soloAdmin || esAdmin)));
+  /**
+   * El contenido de cada sección. Vive acá (y no en el módulo compartido) porque
+   * importar los componentes fuera de esta página arrastraría todo el árbol de
+   * Ajustes —y con él jsPDF/Exceljs— al chunk del `Sidebar`.
+   */
+  const MODULOS: Record<string, Component<any>> = {
+    general: AppGeneral,
+    apariencia: AppAppearance,
+    colores: AppColors,
+    notificaciones: AppNotifications,
+    idioma: AppLanguage,
+    bloqueo: AppLockSettings,
+    evaluaciones: EvaluacionesConfig,
+    notas: NotasConfig,
+    plantillas: PlantillasAcademicas,
+    multiplicadores: MultiplicadoresAcademicos,
+    'ano-lectivo': AnoLectivoConfig,
+    corte: CorteEvaluativoConfig,
+    asignaturas: AsignaturaConfig,
+    colegios: ColegioConfig,
+    grados: GradoConfig,
+    secciones: SeccionConfig,
+    debug: DebugPage,
+    'admin-accounts': AdminAccounts,
+    info: InfoPage,
+  };
+
+  /**
+   * Lista visible de secciones, derivada de `SETTINGS_SECTIONS`: el acordeón ⚙️
+   * del `Sidebar` usa la misma lista y el mismo filtro. Antes cada pantalla
+   * tenía la suya y se desincronizaron (el sidebar mostraba "General" en Android,
+   * donde es de escritorio, y nunca mostró Apariencia/Colores/Idioma/Bloqueo).
+   *
+   * `$derived` y no `const`: las etiquetas siguen el idioma. `icono` guarda el
+   * SVG ya dibujado (el glifo viene del módulo compartido), así que el ítem del
+   * sidebar y el de esta lista son el mismo trazo.
+   */
+  const SECCIONES = $derived<Seccion[]>(
+    visibleSettingsSections(SETTINGS_SECTIONS, { android: isAndroid, admin: esAdmin }).map((s) => ({
+      id: s.id,
+      label: t(s.labelKey),
+      icono: SVG(s.icon),
+      color: s.color,
+      grupo: s.group,
+      modulo: MODULOS[s.id],
+      cat: s.catalog === undefined ? undefined : CATEGORIES[s.catalog],
+      contador: s.counter,
+    }))
+  );
+
   /** Sección que se abre siempre que se entra a Configuración. */
   const SECCION_POR_DEFECTO = 'evaluaciones';
   // En escritorio se abre directamente la sección pedida (por defecto Evaluaciones):
@@ -158,6 +170,7 @@
   // guardado, la etiqueta se quedaría con la traducción vieja al cambiar idioma.
   let activaId = $state<string | null>(modoLista ? null : SECCION_POR_DEFECTO);
   const activa = $derived(activaId ? SECCIONES.find(s => s.id === activaId) ?? null : null);
+
   // Modales de configuracion de catalogo (⚙️ de Colegio y de Grado).
   let colegioConfig = $state<{ id: number; nombre: string; cualitativo?: boolean } | null>(null);
   let gradoConfig = $state<{ id: number; nombre: string; cualitativo?: boolean } | null>(null);
@@ -309,7 +322,7 @@
 
 {#snippet anoLectivoHeader()}
   <div class="cfg-nota">
-    <span class="cfg-nota-ico" aria-hidden="true">{@html ICONO_SECCION.calendario}</span>
+    <span class="cfg-nota-ico" aria-hidden="true">{@html ICONO.calendario}</span>
     <span class="cfg-nota-txt">
       {t('cfg.anio.p1')}<strong>{t('cfg.anio.p2')}</strong>{t('cfg.anio.p3')}
     </span>
@@ -360,15 +373,15 @@
         <h1 class="cfg-titulo">{t('cfg.titulo')}</h1>
         <div style="display:flex;flex-direction:column;gap:0.75rem;">
           {#each GRUPOS as grupo (grupo)}
-            {@const delGrupo = seccionesVisibles.filter(s => s.grupo === grupo)}
+            {@const delGrupo = SECCIONES.filter(s => s.grupo === grupo)}
             {#if delGrupo.length > 0}
               <div class="cfg-grupo">{GRUPO_LABEL[grupo]}</div>
               {#each delGrupo as s (s.id)}
                 <button onclick={() => abrir(s)} class="cfg-item">
-                  <span class="cfg-item-ico" aria-hidden="true">{@html ICONO_SECCION[s.icono] ?? ''}</span>
+                  <span class="cfg-item-ico" aria-hidden="true">{@html s.icono}</span>
                   <span class="cfg-item-txt">{s.label}</span>
                   {#if contadores[s.id] !== undefined}<span class="cfg-item-count">{contadores[s.id]}</span>{/if}
-                  <span class="cfg-item-chev" aria-hidden="true">{@html ICONO_SECCION.chevron}</span>
+                  <span class="cfg-item-chev" aria-hidden="true">{@html ICONO.chevron}</span>
                 </button>
               {/each}
             {/if}
@@ -383,7 +396,7 @@
           abierta era una trampa (de ahí el "no me deja ver las otras páginas").
         -->
         <button type="button" class="cfg-volver" onclick={cerrar}>
-          <span class="cfg-volver-ico" aria-hidden="true">{@html ICONO_SECCION.chevron}</span>
+          <span class="cfg-volver-ico" aria-hidden="true">{@html ICONO.chevron}</span>
           <span>{t('comun.volver')}</span>
         </button>
         {@render contenidoSeccion()}
