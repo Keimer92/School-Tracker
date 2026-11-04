@@ -37,10 +37,12 @@
   import GradoConfig from "./configuracion/catalogos/Grado.svelte";
   import SeccionConfig from "./configuracion/catalogos/Seccion.svelte";
   import type { Component } from "svelte";
-  let { pageActive = true, seccion = $bindable('evaluaciones'), sectionRequest = 0, sinSidebar = false, themeMode = 'sistema', setThemeMode = () => {} }: {
+  let { pageActive = true, seccion = $bindable('evaluaciones'), sectionRequest = 0, directSection = false, sinSidebar = false, themeMode = 'sistema', setThemeMode = () => {} }: {
     pageActive?: boolean;
     seccion?: string;
     sectionRequest?: number;
+    /** Android abre el contenido pedido sin interponer la lista de secciones. */
+    directSection?: boolean;
     /** Ver `AppTabContent`: no hay acordeón de secciones en el `Sidebar`. */
     sinSidebar?: boolean;
     themeMode?: string;
@@ -273,10 +275,8 @@
     const previo = fueVisible;
     fueVisible = ahora;
     if (!ahora || previo) return;
-    if (modoLista && seccion !== 'admin-accounts') {
+    if (modoLista && !directSection) {
       activaId = null;
-    } else if (seccion === 'admin-accounts') {
-      activaId = seccion;
     } else {
       abrirPorId(seccion);
     }
@@ -310,7 +310,7 @@
     if (colegioConfig || gradoConfig) {
       return registerBackHandler(() => { colegioConfig = null; gradoConfig = null; return true; });
     }
-    if (!activa) return;
+    if (!activa || directSection) return;
     return registerBackHandler(() => { cerrar(); return true; });
   });
 
@@ -382,7 +382,7 @@
   {/if}
 {/snippet}
 
-{#if modoLista}
+{#if modoLista && !directSection}
   <div class="page-container">
     {#if !activa}
       <div class="cfg-lista" style="padding:0.5rem 0.75rem;" bind:this={listaRef}>
@@ -403,6 +403,16 @@
             {/if}
           {/each}
         </div>
+      </div>
+    {:else if modoLista && directSection}
+      <div class="page-container">
+        {#if activa}
+          <div class="cfg-directo">
+            {@render contenidoSeccion()}
+          </div>
+        {:else}
+          <div class="cont-placeholder">{t('cfg.placeholder')}</div>
+        {/if}
       </div>
     {:else}
       <div style="padding:0;width:100%;">

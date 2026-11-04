@@ -761,6 +761,7 @@
     {notasSubTabRequest}
     {ajustesSeccion}
     {solicitudSeccionAjustes}
+    android={isAndroid}
     {esBarraSuperior}
     {themeMode}
     {setThemeMode}

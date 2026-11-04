@@ -149,6 +149,11 @@
         </button>
       </header>
 
+      <section class="android-drawer-drive" aria-label={t("ccards.drive")}>
+        <CloudCards ocultarD1 />
+      </section>
+
+      <div class="android-drawer-divider"></div>
       <nav class="android-drawer-navigation" aria-label={t("sb.generales")}>
         <h2 class="android-drawer-settings-title">{t("sb.configuracion")}</h2>
         {#each GRUPOS as grupo (grupo.id)}
@@ -173,11 +178,6 @@
           </section>
         {/each}
       </nav>
-
-      <div class="android-drawer-divider"></div>
-      <section class="android-drawer-drive" aria-label={t("ccards.drive")}>
-        <CloudCards ocultarD1 />
-      </section>
     </div>
   </div>
 {/if}
