@@ -313,7 +313,7 @@ export interface PlantillaDefinicion {
 }
 
 /** Definición por defecto según el tipo del instrumento. */
-export function defaultDefinicion(tipo: InstrumentoTipo = "escala"): PlantillaDefinicion {
+export function defaultDefinicion(tipo: InstrumentoTipo = "escala", lang: InstrumentLanguage = 'es'): PlantillaDefinicion {
   return {
     titulo: "",
     textoIntro: "",
@@ -322,7 +322,7 @@ export function defaultDefinicion(tipo: InstrumentoTipo = "escala"): PlantillaDe
     colFinal: "valoracion",
     orientacion: "auto",
     subject: "",
-    grid: gridPresetChecklist(),
+    grid: gridPresetChecklist(lang),
   };
 }
 
@@ -370,6 +370,116 @@ export function subjectDePlantilla(p: InstrumentoPlantilla): string {
 }
 
 /**
+ * Language of the PRINTED document, not of the app.
+ *
+ * Instrument headers are document text and stay out of the UI i18n on purpose
+ * (design rule: never translate PDF/Excel headers). What decides them is the
+ * SUBJECT: an English class is assessed on an English sheet even while the app
+ * runs in Spanish, because the student has to read it in English. Every other
+ * subject keeps Spanish.
+ */
+export type InstrumentLanguage = 'es' | 'en';
+
+/** The subject aliases that carry an English document (`SUBJECT_ALIASES`). */
+export function instrumentLanguage(subject: string | null | undefined): InstrumentLanguage {
+  return sameSubject(subject, 'Ingles') ? 'en' : 'es';
+}
+
+/** Fixed (non-data) wording of an instrument. */
+export interface InstrumentLabels {
+  /** Default document title when the template leaves it empty. */
+  instrument: string;
+  school: string;
+  subject: string;
+  gradeSection: string;
+  year: string;
+  date: string;
+  term: string;
+  indicator: string;
+  criteria: string;
+  perStudent: string;
+  student: string;
+  total: string;
+  /** Last column when `colFinal` is 'valoracion'. */
+  rating: string;
+  criterion: string;
+  /** Points column of the rubric matrix. */
+  score: string;
+  /** Row-number header. */
+  number: string;
+  /** Per-criterion total inside the grid (Spanish "TC"). */
+  criterionTotal: string;
+  levels: string[];
+  titles: Record<InstrumentoTipo, string>;
+  /** Intro paragraph offered by the built-in presets. */
+  intros: Record<InstrumentoTipo, string>;
+}
+
+const LABELS: Record<InstrumentLanguage, InstrumentLabels> = {
+  es: {
+    instrument: 'Instrumento de Evaluación',
+    school: 'Colegio',
+    subject: 'Asignatura',
+    gradeSection: 'Grado-Sección',
+    year: 'Año',
+    date: 'Fecha',
+    term: 'Corte evaluativo',
+    indicator: 'Indicador',
+    criteria: 'Criterios',
+    perStudent: 'Registro por estudiante',
+    student: 'Estudiante',
+    total: 'Total',
+    rating: 'Valoración',
+    criterion: 'Criterio',
+    score: 'Puntaje',
+    number: 'Nº',
+    criterionTotal: 'TC',
+    levels: ['Superior (4)', 'Alto (3)', 'Básico (2)', 'Bajo (1)'],
+    titles: { escala: 'Escala de Evaluación', cotejo: 'Lista de Cotejo', rubrica: 'Rúbrica' },
+    intros: {
+      escala: 'Instrumento para registrar el nivel alcanzado (AA/AS/AF/AI) en cada criterio.',
+      cotejo: 'Lista de cotejo para marcar el nivel alcanzado en cada criterio y su total.',
+      rubrica: 'Rúbrica para valorar cada criterio en cuatro niveles: Superior, Alto, Básico y Bajo.',
+    },
+  },
+  en: {
+    instrument: 'Assessment Instrument',
+    school: 'School',
+    subject: 'Subject',
+    gradeSection: 'Grade-Section',
+    year: 'School year',
+    date: 'Date',
+    term: 'Evaluation term',
+    indicator: 'Indicator',
+    criteria: 'Criteria',
+    perStudent: 'Per-student record',
+    student: 'Student',
+    total: 'Total',
+    rating: 'Rating',
+    criterion: 'Criterion',
+    score: 'Score',
+    number: 'No.',
+    criterionTotal: 'Pts',
+    levels: ['Superior (4)', 'High (3)', 'Basic (2)', 'Low (1)'],
+    titles: { escala: 'Rating Scale', cotejo: 'Checklist', rubrica: 'Rubric' },
+    intros: {
+      escala: 'Instrument to record the level reached (AA/AS/AF/AI) for each criterion.',
+      cotejo: 'Checklist to mark the level reached for each criterion and its total.',
+      rubrica: 'Rubric to rate each criterion at four levels: Superior, High, Basic and Low.',
+    },
+  },
+};
+
+export function instrumentLabels(lang: InstrumentLanguage): InstrumentLabels {
+  return LABELS[lang];
+}
+
+/** Labels for the subject being assessed (see `instrumentLanguage`). */
+export function labelsForSubject(subject: string | null | undefined): InstrumentLabels {
+  return LABELS[instrumentLanguage(subject)];
+}
+
+/**
  * Quita la columna NF de plantillas creadas con el preset VIEJO (19 columnas).
  * La Nota Final se retiró de los instrumentos (2026-10) y el preset viejo la
  * tenía como ÚLTIMA columna, así que basta borrar sus celdas y bajar `cols`.
@@ -396,14 +506,15 @@ function sinColumnaNF(grid: PlantillaGrid): PlantillaGrid {
  *  El ENCABEZADO (colegio/grado/corte/indicador) NO va en la cuadrícula: lo
  *  dibuja el generador con la convención estándar de informe/reporte. La
  *  cuadrícula pura es la tabla: Nº · Estudiante · criterios · Valoración. */
-export function gridPresetChecklist(): PlantillaGrid {
+export function gridPresetChecklist(lang: InstrumentLanguage = 'es'): PlantillaGrid {
+  const L = LABELS[lang];
   const celdas: Record<string, GridCelda> = {
     // Encabezados verticales (span las 2 filas de cabecera), como en la tabla
     // de NotasPage: Nº · Estudiante · [criterios] · TC por criterio · Total.
     // La Nota Final (NF) se retiró de los instrumentos (2026-10).
-    "0:0": { v: "Nº", rs: 2 },
-    "0:1": { v: "Estudiante", rs: 2 },
-    "0:17": { v: "Total", rs: 2 },
+    "0:0": { v: L.number, rs: 2 },
+    "0:1": { v: L.student, rs: 2 },
+    "0:17": { v: L.total, rs: 2 },
     // Fila 1: escala dedicada (AA/AS/AF/AI) bajo cada criterio.
     "2:0": { v: "{N}" },
     "2:1": { v: "{ESTUDIANTE}" },
@@ -417,7 +528,7 @@ export function gridPresetChecklist(): PlantillaGrid {
     const base = 2 + k * 5;
     celdas[`0:${base}`] = { v: `{CRIT_${k + 1}}`, cs: 4 };
     // TC abarca las 2 filas de cabecera (su texto ya es la abreviatura).
-    celdas[`0:${base + 4}`] = { v: "TC", rs: 2 };
+    celdas[`0:${base + 4}`] = { v: L.criterionTotal, rs: 2 };
     ESCALA.forEach((e, i) => { celdas[`1:${base + i}`] = { v: e }; });
     // Fila 2: letra del estudiante (merge de las 4 cols de escala) + puntos TC.
     celdas[`2:${base}`] = { v: `{LETRA_${k + 1}}`, cs: 4 };
