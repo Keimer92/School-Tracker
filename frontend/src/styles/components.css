@@ -290,6 +290,56 @@ button.primary:hover {
   color: var(--text-primary);
 }
 
+/* ---- Single-line desktop toolbar (`fila-unica`) ----
+   `filter-rows-three` wraps by design (three filters per row on a phone). On a
+   desktop window that wrap is what pushed the action buttons onto their own
+   line: flex line breaking uses each item's *hypothetical* (content) size, so
+   `flex-shrink` can never rescue a trailing item — when a period adds controls
+   (Asistencia "semanal" adds Mes + Semana) the row fills up and the group that
+   cannot shrink (`flex:0 0 auto`, the actions) is the one that drops.
+
+   `fila-unica` makes the row a real toolbar on desktop: one line, the filters
+   share the leftover space and ellipsize instead of wrapping, and the actions
+   keep their natural width. Below 1025px the wrapping rows-of-three layout is
+   untouched. The group rules need `!important` because `FilterGroup` sets its
+   `flex` as an inline style (`0 1 auto` on desktop), and an inline style always
+   beats a stylesheet. */
+@media (min-width: 1025px) {
+  .filter-rows-three.fila-unica {
+    flex-wrap: nowrap;
+  }
+
+  /* Basis `auto` (content), not `0`: the groups shrink proportionally, so a
+     short chip (Seccion, Sexo) stays compact and a long one (Colegio, Semana)
+     keeps the room its content needs. With `1 1 0` every group would get the
+     same width and the long values would ellipsize even when there is space. */
+  .filter-rows-three.fila-unica > .fg-group {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
+
+  /* The chips live inside the group (column flex), so their 33.333% basis and
+     120px floor must give way for the group to actually shrink. */
+  .filter-rows-three.fila-unica .filter-select {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  /* Popover anchors (Semana, Sin clases) default to width:100%; inside a
+     shrinking group they must be allowed to go below their content width. */
+  .filter-rows-three.fila-unica .pop-wrap {
+    min-width: 0;
+  }
+
+  /* A `<button>` sizes to its content (shrink-to-fit), so the popover trigger
+     would keep its full text width and overflow the shrunk group. `SelectChip`
+     avoids this with an inline `width:100%`; the trigger needs the same clamp. */
+  .filter-rows-three.fila-unica .pop-wrap > .filter-select {
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
 /* ============= Compact desktop toolbar density =============
    Between 1025px and FullHD the toolbars keep the same single-row arrangement
    as 1920x1080, with one denser tier so filters, labels and action buttons fit

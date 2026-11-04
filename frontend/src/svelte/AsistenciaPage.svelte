@@ -3060,7 +3060,7 @@ $effect(() => {
         actions={enInforme ? asisAccionesInforme : asisAcciones} />
     {:else}
       <FilterContainer isMobile style="padding:0.4rem">
-        <div class="filter-rows-three" style="gap:var(--filters-gap,0.4rem);width:100%;align-items:flex-end">
+        <div class="filter-rows-three fila-unica" style="gap:var(--filters-gap,0.4rem);width:100%;align-items:flex-end">
           <!-- El modo va PRIMERO porque es lo que define todo lo demás (en
                informe no hay borradores ni marcado). -->
           {#if !isAndroidMobile}
