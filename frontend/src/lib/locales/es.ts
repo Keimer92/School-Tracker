@@ -2180,7 +2180,7 @@ imprimir. Se guarda en Documentos/SchoolTrackerPro/Instrumentos.`,
   // "React 19", "TypeScript", "Keimer".
   'info.titulo': 'Acerca de la Aplicación',
   'info.subtitulo': 'Sistema de Gestión Académica Profesional',
-  'info.badge': 'v0.1.1 · Go + Wails v3 · Windows y Android',
+  'info.badge': 'v{version} · Go + Wails v3 · Windows y Android',
   'info.features.gestion.titulo': 'Gestión Académica',
   'info.features.gestion.desc':
     'Organiza años lectivos, colegios, grados, secciones y asignaturas. Crea y administra catálogos completos con relaciones entre grados y asignaturas por colegio.',
@@ -2199,7 +2199,7 @@ imprimir. Se guarda en Documentos/SchoolTrackerPro/Instrumentos.`,
   'info.features.multi.titulo': 'Multiplataforma',
   'info.features.multi.desc':
     'Funciona en Windows y Android. Los datos se guardan en SQLite dentro del equipo: no hace falta conexión constante a internet.',
-  'info.changelog.titulo': 'Últimas Actualizaciones (v0.1.1)',
+  'info.changelog.titulo': 'Últimas Actualizaciones (v{version})',
   'info.changelog.1':
     'Aplicación reescrita en Go con Wails v3: arranca más rápido y ya no depende de un runtime web.',
   'info.changelog.2':
@@ -2216,7 +2216,7 @@ imprimir. Se guarda en Documentos/SchoolTrackerPro/Instrumentos.`,
   'info.stack.sqlite': 'SQLite local',
   'info.stack.drive': 'Google Drive',
   'info.stack.d1': 'Cloudflare D1',
-  'info.credito': 'Desarrollado por Keimer - v0.1.1',
+  'info.credito': 'Desarrollado por Keimer - v{version}',
   'info.modal.cerrar': 'Cerrar',
 
 

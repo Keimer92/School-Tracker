@@ -185,7 +185,7 @@
 <style>
   .android-drawer-edge-swipe {
     position: fixed;
-    z-index: 10001;
+    z-index: 9999;
     inset: 0 auto 0 0;
     width: 64px;
     background: transparent;

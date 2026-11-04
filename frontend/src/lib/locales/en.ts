@@ -2154,7 +2154,7 @@ to print. It is saved in Documents/SchoolTrackerPro/Instruments.`,
   // "React 19", "TypeScript", "Keimer".
   'info.titulo': 'About the Application',
   'info.subtitulo': 'Professional Academic Management System',
-  'info.badge': 'v0.1.1 · Go + Wails v3 · Windows and Android',
+  'info.badge': 'v{version} · Go + Wails v3 · Windows and Android',
   'info.features.gestion.titulo': 'Academic Management',
   'info.features.gestion.desc':
     'Organize school years, schools, grades, sections and subjects. Create and manage full catalogs with grade/subject relationships per school.',
@@ -2173,7 +2173,7 @@ to print. It is saved in Documents/SchoolTrackerPro/Instruments.`,
   'info.features.multi.titulo': 'Cross-platform',
   'info.features.multi.desc':
     'Runs on Windows and Android. Data is stored locally in SQLite: no constant internet connection required.',
-  'info.changelog.titulo': 'Latest Updates (v0.1.1)',
+  'info.changelog.titulo': 'Latest Updates (v{version})',
   'info.changelog.1':
     'The app was rewritten in Go with Wails v3: it starts faster and no longer depends on a web runtime.',
   'info.changelog.2':
@@ -2190,7 +2190,7 @@ to print. It is saved in Documents/SchoolTrackerPro/Instruments.`,
   'info.stack.sqlite': 'Local SQLite',
   'info.stack.drive': 'Google Drive',
   'info.stack.d1': 'Cloudflare D1',
-  'info.credito': 'Made by Keimer - v0.1.1',
+  'info.credito': 'Made by Keimer - v{version}',
   'info.modal.cerrar': 'Close',
 
 

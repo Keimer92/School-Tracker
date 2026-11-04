@@ -13,6 +13,7 @@
   import appIcon from "../../assets/app-icon.png";
   import { portalToBody } from "../../lib/portalToBody";
   import { t } from "../../lib/i18n.svelte";
+  import { bridge } from "../../lib/bridge";
 
   const ACCENT = "#a78bfa";
 
@@ -31,6 +32,12 @@
   let selectedFeature = $state<(typeof FEATURES)[number] | null>(null);
 
   const isAndroid = /Android/i.test(navigator.userAgent);
+
+  // Real app version from the Go side (same value the updater compares and
+  // DebugPage shows). The locale strings use a `{version}` placeholder, so they
+  // can never drift from `const version` in main.go again.
+  let appVersion = $state("");
+  bridge.app.getVersion().then(v => { appVersion = v ?? ""; }).catch(() => { appVersion = ""; });
 </script>
 
 <div class="info-page" class:compacto={isAndroid}>
@@ -47,7 +54,7 @@
         <div class="info-hero-text">
           <h2 class="info-hero-title">School Tracker</h2>
           <p class="info-hero-sub">{t('info.subtitulo')}</p>
-          <span class="info-badge">{t('info.badge')}</span>
+          <span class="info-badge">{t('info.badge', { version: appVersion })}</span>
         </div>
       </div>
 
@@ -61,7 +68,7 @@
       </div>
 
       <div class="info-box">
-        <h4 class="info-box-titulo">{t('info.changelog.titulo')}</h4>
+        <h4 class="info-box-titulo">{t('info.changelog.titulo', { version: appVersion })}</h4>
         <ul class="info-lista">
           <li>{t('info.changelog.1')}</li>
           <li>{t('info.changelog.2')}</li>
@@ -85,7 +92,7 @@
         </div>
       </div>
 
-      <div class="info-credit">{t('info.credito')}</div>
+      <div class="info-credit">{t('info.credito', { version: appVersion })}</div>
     </div>
   </div>
 </div>
