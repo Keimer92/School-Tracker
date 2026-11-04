@@ -87,6 +87,7 @@
   };
   /** Sección de Configuración abierta (deep-link). */
   let ajustesSeccion = $state<string>('evaluaciones');
+  let solicitudSeccionAjustes = $state(0);
 
   /** Sección que se abre al entrar a Ajustes sin deep-link. */
   const SECCION_AJUSTES_POR_DEFECTO = 'evaluaciones';
@@ -353,8 +354,9 @@
   function toggleDrawer() { drawerOpen = !drawerOpen; }
   function openDrawer() { drawerOpen = true; }
   function closeDrawer() { drawerOpen = false; }
-  function openAdminAccounts() {
-    ajustesSeccion = "admin-accounts";
+  function openSettingsSection(section: string) {
+    ajustesSeccion = section;
+    solicitudSeccionAjustes += 1;
     setActiveTab("ajustes");
     if (isMobile || isNarrow) drawerOpen = false;
   }
@@ -721,16 +723,17 @@
       {activeTab}
       {d1Status}
       {isAndroid}
-      onOpenAdminAccounts={openAdminAccounts}
+      onOpenAdminAccounts={() => openSettingsSection("admin-accounts")}
       onTabChange={handleTabChange}
     />
     {#if isAndroid}
       <AndroidNavigationDrawer
         abierto={drawerOpen}
         {activeTab}
+        currentSection={ajustesSeccion}
         onAbrir={openDrawer}
         onCerrar={closeDrawer}
-        onTabChange={handleTabChange}
+        onOpenSettingsSection={openSettingsSection}
       />
     {/if}
   {:else}
@@ -757,6 +760,7 @@
     {asistenciaSubTabRequest}
     {notasSubTabRequest}
     {ajustesSeccion}
+    {solicitudSeccionAjustes}
     {esBarraSuperior}
     {themeMode}
     {setThemeMode}

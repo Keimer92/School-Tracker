@@ -12,6 +12,7 @@
   export let asistenciaSubTabRequest: string | null;
   export let notasSubTabRequest: string | null;
   export let ajustesSeccion: string;
+  export let solicitudSeccionAjustes: number = 0;
   /**
    * `true` cuando la navegación principal es la barra superior (móvil y
    * escritorio estrecho) y por lo tanto NO existe el acordeón de secciones del
@@ -65,6 +66,7 @@
       <ConfiguracionPage
         pageActive={activeTab === "ajustes"}
         bind:seccion={ajustesSeccion}
+        sectionRequest={solicitudSeccionAjustes}
         sinSidebar={esBarraSuperior}
         {themeMode}
         {setThemeMode}

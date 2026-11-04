@@ -37,9 +37,10 @@
   import GradoConfig from "./configuracion/catalogos/Grado.svelte";
   import SeccionConfig from "./configuracion/catalogos/Seccion.svelte";
   import type { Component } from "svelte";
-  let { pageActive = true, seccion = $bindable('evaluaciones'), sinSidebar = false, themeMode = 'sistema', setThemeMode = () => {} }: {
+  let { pageActive = true, seccion = $bindable('evaluaciones'), sectionRequest = 0, sinSidebar = false, themeMode = 'sistema', setThemeMode = () => {} }: {
     pageActive?: boolean;
     seccion?: string;
+    sectionRequest?: number;
     /** Ver `AppTabContent`: no hay acordeón de secciones en el `Sidebar`. */
     sinSidebar?: boolean;
     themeMode?: string;
@@ -107,7 +108,7 @@
 
   // Cloud role of the signed-in profile (localStorage). Re-read every time the
   // page becomes active, so a login/logout updates the rail without a reload.
-  let esAdmin = $state(false);
+  let esAdmin = $state(getPerfilLocal()?.rol === 'admin');
   $effect(() => {
     if (pageActive) esAdmin = getPerfilLocal()?.rol === 'admin';
   });
@@ -280,6 +281,16 @@
       abrirPorId(seccion);
     }
     void cargarTodosLosContadores(true);
+  });
+
+  let solicitudProcesada = 0;
+  $effect(() => {
+    const solicitud = sectionRequest;
+    if (!pageActive || solicitud === 0 || solicitud === solicitudProcesada) return;
+    const destino = SECCIONES.find((section) => section.id === seccion);
+    if (!destino) return;
+    solicitudProcesada = solicitud;
+    abrir(destino);
   });
 
   // Deep-link: cualquier página puede pedir una sección concreta.

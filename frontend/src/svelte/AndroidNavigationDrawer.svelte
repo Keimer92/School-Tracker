@@ -2,6 +2,14 @@
   import { registerBackHandler } from "../lib/androidBack";
   import { portalToBody } from "../lib/portalToBody";
   import { t } from "../lib/i18n.svelte";
+  import { getPerfilLocal, onCloudPerfilChange } from "../lib/cloudAuth";
+  import {
+    SETTINGS_SECTIONS,
+    SETTINGS_GROUPS,
+    SETTINGS_GROUP_LABEL_KEY,
+    visibleSettingsSections,
+    type SettingsGroup,
+  } from "../lib/settingsSections";
   import CloudCards from "./CloudCards.svelte";
   import appIcon from "../assets/app-icon.png";
 
@@ -10,19 +18,39 @@
   let {
     abierto,
     activeTab,
+    currentSection,
     onAbrir,
     onCerrar,
-    onTabChange,
+    onOpenSettingsSection,
   }: {
     abierto: boolean;
     activeTab: Tab;
+    currentSection: string;
     onAbrir: () => void;
     onCerrar: () => void;
-    onTabChange: (tab: Tab) => void;
+    onOpenSettingsSection: (section: string) => void;
   } = $props();
 
   let panel: HTMLElement | null = $state(null);
   let inicioGesto: { id: number; x: number; y: number; cerrar: boolean; capturador?: HTMLElement } | null = null;
+  let esAdmin = $state(getPerfilLocal()?.rol === "admin");
+
+  const SECCIONES = $derived(
+    visibleSettingsSections(SETTINGS_SECTIONS, { android: true, admin: esAdmin }).map((section) => ({
+      ...section,
+      label: t(section.labelKey),
+      iconSvg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${section.icon}</svg>`,
+    }))
+  );
+  const GRUPOS = $derived(
+    SETTINGS_GROUPS.map((group: SettingsGroup) => ({
+      id: group,
+      label: t(SETTINGS_GROUP_LABEL_KEY[group]),
+      sections: SECCIONES.filter((section) => section.group === group),
+    })).filter((group) => group.sections.length > 0)
+  );
+
+  $effect(() => onCloudPerfilChange(() => { esAdmin = getPerfilLocal()?.rol === "admin"; }));
 
   $effect(() => {
     if (!abierto) return;
@@ -122,17 +150,28 @@
       </header>
 
       <nav class="android-drawer-navigation" aria-label={t("sb.generales")}>
-        <button
-          type="button"
-          class="android-drawer-settings"
-          class:android-drawer-settings-active={activeTab === "ajustes"}
-          aria-current={activeTab === "ajustes" ? "page" : undefined}
-          onclick={() => onTabChange("ajustes")}
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.1" /><path d="M19.2 14.6a1.5 1.5 0 0 0 .3 1.7l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.5 1.5 0 0 0-1.7-.3 1.5 1.5 0 0 0-.9 1.4v.2a1.9 1.9 0 1 1-3.8 0v-.1a1.5 1.5 0 0 0-1-1.4 1.5 1.5 0 0 0-1.7.3l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.5 1.5 0 0 0 .3-1.7 1.5 1.5 0 0 0-1.4-.9h-.2a1.9 1.9 0 1 1 0-3.8h.1a1.5 1.5 0 0 0 1.4-1 1.5 1.5 0 0 0-.3-1.7l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.5 1.5 0 0 0 1.7.3h.1a1.5 1.5 0 0 0 .9-1.4v-.2a1.9 1.9 0 1 1 3.8 0v.1a1.5 1.5 0 0 0 .9 1.4 1.5 1.5 0 0 0 1.7-.3l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.5 1.5 0 0 0-.3 1.7v.1a1.5 1.5 0 0 0 1.4.9h.2a1.9 1.9 0 1 1 0 3.8h-.1a1.5 1.5 0 0 0-1.4.9z" /></svg>
-          <span>{t("sb.configuracion")}</span>
-          <svg class="android-drawer-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
-        </button>
+        <h2 class="android-drawer-settings-title">{t("sb.configuracion")}</h2>
+        {#each GRUPOS as grupo (grupo.id)}
+          <section class="android-drawer-settings-group" aria-label={grupo.label}>
+            <h3>{grupo.label}</h3>
+            {#each grupo.sections as section (section.id)}
+              <button
+                type="button"
+                class="android-drawer-settings"
+                class:android-drawer-settings-active={activeTab === "ajustes" && section.id === currentSection}
+                aria-current={activeTab === "ajustes" && section.id === currentSection ? "page" : undefined}
+                onclick={() => {
+                  onCerrar();
+                  onOpenSettingsSection(section.id);
+                }}
+              >
+                <span class="android-drawer-settings-icon">{@html section.iconSvg}</span>
+                <span>{section.label}</span>
+                <svg class="android-drawer-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+              </button>
+            {/each}
+          </section>
+        {/each}
       </nav>
 
       <div class="android-drawer-divider"></div>
@@ -215,28 +254,45 @@
   .android-drawer-close:hover { background: var(--bg-hover); color: var(--text-primary); }
   .android-drawer-close svg { width: 22px; height: 22px; }
   .android-drawer-navigation { padding-top: 20px; }
+  .android-drawer-settings-title {
+    margin: 0 8px 12px;
+    color: var(--text-primary);
+    font-size: 1.05rem;
+    font-weight: 650;
+  }
+  .android-drawer-settings-group { margin: 0 0 12px; }
+  .android-drawer-settings-group h3 {
+    margin: 0;
+    padding: 10px 10px 5px;
+    color: var(--text-secondary);
+    font-size: 0.7rem;
+    font-weight: 650;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
   .android-drawer-settings {
     display: flex;
     align-items: center;
     width: 100%;
-    min-height: 56px;
-    gap: 14px;
-    padding: 8px 12px;
+    min-height: 48px;
+    gap: 12px;
+    padding: 6px 10px;
     border: 1px solid transparent;
     border-radius: var(--radius);
     background: transparent;
     color: var(--text-primary);
     font: inherit;
-    font-size: 0.94rem;
+    font-size: 0.86rem;
     font-weight: 550;
     text-align: left;
     cursor: pointer;
   }
   .android-drawer-settings:hover { background: var(--bg-hover); }
   .android-drawer-settings-active { background: var(--primary-light); color: var(--primary-color); }
-  .android-drawer-settings > svg:first-child { flex: 0 0 24px; width: 24px; height: 24px; }
-  .android-drawer-settings span { flex: 1; }
-  .android-drawer-chevron { width: 18px; height: 18px; color: var(--text-muted); }
+  .android-drawer-settings-icon { display: flex; flex: 0 0 24px; width: 24px; height: 24px; color: var(--primary-color); }
+  .android-drawer-settings-icon :global(svg) { width: 22px; height: 22px; }
+  .android-drawer-settings > span:nth-child(2) { flex: 1; }
+  .android-drawer-chevron { flex: 0 0 18px; width: 18px; height: 18px; color: var(--text-muted); }
   .android-drawer-divider { height: 1px; margin: 14px 0 2px; background: var(--border); }
   .android-drawer-drive { padding-top: 10px; }
   .android-drawer-drive :global(.cloud-widget) { gap: 0; margin: 0; padding: 0; }
