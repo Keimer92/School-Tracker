@@ -22,11 +22,22 @@
   } = $props();
 
   let panel: HTMLElement | null = $state(null);
-  let inicioGesto: { id: number; x: number; y: number; cerrar: boolean; capturador: HTMLElement } | null = null;
+  let inicioGesto: { id: number; x: number; y: number; cerrar: boolean; capturador?: HTMLElement } | null = null;
 
   $effect(() => {
     if (!abierto) return;
-    return registerBackHandler(() => { onCerrar(); return true; });
+    const offBack = registerBackHandler(() => { onCerrar(); return true; });
+    window.addEventListener("pointerdown", iniciarCierre, true);
+    window.addEventListener("pointermove", alMoverGesto, true);
+    window.addEventListener("pointerup", terminarGesto, true);
+    window.addEventListener("pointercancel", terminarGesto, true);
+    return () => {
+      offBack();
+      window.removeEventListener("pointerdown", iniciarCierre, true);
+      window.removeEventListener("pointermove", alMoverGesto, true);
+      window.removeEventListener("pointerup", terminarGesto, true);
+      window.removeEventListener("pointercancel", terminarGesto, true);
+    };
   });
 
   function targetProtegido(target: EventTarget | null): boolean {
@@ -44,9 +55,7 @@
 
   function iniciarCierre(event: PointerEvent) {
     if (event.pointerType !== "touch" || !panel?.contains(event.target as Node)) return;
-    const capturador = event.currentTarget as HTMLElement;
-    capturador.setPointerCapture(event.pointerId);
-    inicioGesto = { id: event.pointerId, x: event.clientX, y: event.clientY, cerrar: true, capturador };
+    inicioGesto = { id: event.pointerId, x: event.clientX, y: event.clientY, cerrar: true };
   }
 
   function alMoverGesto(event: PointerEvent) {
@@ -68,7 +77,7 @@
 
   function terminarGesto(event: PointerEvent) {
     if (inicioGesto?.id !== event.pointerId) return;
-    if (inicioGesto.capturador.hasPointerCapture(event.pointerId)) {
+    if (inicioGesto.capturador?.hasPointerCapture(event.pointerId)) {
       inicioGesto.capturador.releasePointerCapture(event.pointerId);
     }
     inicioGesto = null;
@@ -100,10 +109,6 @@
       aria-modal="true"
       aria-label={t("sb.principal")}
       tabindex="-1"
-      onpointerdown={iniciarCierre}
-      onpointermove={alMoverGesto}
-      onpointerup={terminarGesto}
-      onpointercancel={terminarGesto}
     >
       <header class="android-drawer-header">
         <img src={appIcon} alt="" draggable="false" />
