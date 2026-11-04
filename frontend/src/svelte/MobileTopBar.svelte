@@ -9,9 +9,9 @@
    * cualquier cosa y el header quedaba tan lleno que la card de Drive tapaba el
    * texto "School Tracker".
    *
-   * Ahora es UNA sola fila: los iconos de las páginas quedan siempre a la vista
-   * y las cards de nube van al final, después de Configuración (que es donde se
-   * termina de leer la barra).
+   * Android mantiene cuatro destinos directos, el perfil en el quinto espacio,
+   * el estado D1 y el escudo. Configuración y Drive viven en el drawer lateral.
+   * En escritorio estrecho se conserva la fila completa de destinos y servicios.
    *
    * Se monta también cuando la ventana de escritorio se achica a media pantalla:
    * `styles/sidebar.css` cambia `.app-layout` a columna y le reserva
@@ -35,16 +35,20 @@
   import { touchShield } from "../lib/touchShield.svelte";
   import { fmtFechaHoraNica } from "../lib/fecha";
   import { iconoCloudflare, iconoDrive } from "../lib/iconosMarca";
+  import { getPerfilLocal, onCloudPerfilChange, type CloudPerfil } from "../lib/cloudAuth";
+  import { ADMIN_AVATARES, getAdminAvatar, onAdminAvatarChange } from "../lib/adminAvatars";
+  import AdminProfileSheet from "./AdminProfileSheet.svelte";
 
   type Tab = "dashboard" | "asistencia" | "notas" | "estudiantes" | "ajustes";
 
   interface Props {
     activeTab: Tab;
+    isAndroid?: boolean;
     d1Status?: string;
     onTabChange: (tab: Tab) => void;
   }
 
-  let { activeTab, d1Status = "idle", onTabChange }: Props = $props();
+  let { activeTab, isAndroid = false, d1Status = "idle", onTabChange }: Props = $props();
 
   /**
    * `$derived`, no `const`: las etiquetas usan `t()` y con `const` quedarían
@@ -56,7 +60,7 @@
     { id: "asistencia" as const, icono: "asistencia", etiqueta: t('sb.asistencia') },
     { id: "notas" as const, icono: "notas", etiqueta: t('sb.notas') },
     { id: "estudiantes" as const, icono: "estudiantes", etiqueta: t('sb.estudiantes') },
-    { id: "ajustes" as const, icono: "ajustes", etiqueta: t('sb.configuracion') },
+    ...(!isAndroid ? [{ id: "ajustes" as const, icono: "ajustes", etiqueta: t('sb.configuracion') }] : []),
   ]);
 
   /**
@@ -78,6 +82,15 @@
 
   let driveUp = $state<{ loaded: number; total: number; pct: number } | null>(null);
   let driveUltimo = $state<{ when: string | null; bytes: number | null }>({ when: null, bytes: null });
+  let perfil = $state<CloudPerfil | null>(getPerfilLocal());
+  let avatarId = $state<string | null>(null);
+  let profileSheetOpen = $state(false);
+  const avatarPerfil = $derived(ADMIN_AVATARES.find((avatar) => avatar.id === avatarId) ?? null);
+
+  function actualizarPerfil() {
+    perfil = getPerfilLocal();
+    avatarId = getAdminAvatar(perfil?.email);
+  }
 
   function fmtBytes(n: number): string {
     if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB';
@@ -91,10 +104,16 @@
     return fmtFechaHoraNica(d, getLocale());
   }
 
-  onMount(() => syncManager.subscribe((s) => {
-    driveUp = s.uploadProgress ?? null;
-    driveUltimo = { when: s.lastUpload ?? null, bytes: s.lastUploadBytes ?? null };
-  }));
+  onMount(() => {
+    actualizarPerfil();
+    const offDrive = syncManager.subscribe((s) => {
+      driveUp = s.uploadProgress ?? null;
+      driveUltimo = { when: s.lastUpload ?? null, bytes: s.lastUploadBytes ?? null };
+    });
+    const offProfile = onCloudPerfilChange(actualizarPerfil);
+    const offAvatar = onAdminAvatarChange(actualizarPerfil);
+    return () => { offDrive(); offProfile(); offAvatar(); };
+  });
 
   const abrirD1 = () => openCloudPanel('d1');
   const abrirDrive = () => openCloudPanel('drive');
@@ -116,6 +135,31 @@
         <span class="tb-txt">{p.etiqueta}</span>
       </button>
     {/each}
+    {#if isAndroid}
+      <button
+        type="button"
+        class="tb-btn tb-profile-btn"
+        class:act={activeTab === "ajustes"}
+        aria-label={t("sb.perfil")}
+        aria-current={activeTab === "ajustes" ? "page" : undefined}
+        aria-haspopup="dialog"
+        aria-expanded={profileSheetOpen}
+        title={t("sb.perfil")}
+        disabled={!perfil}
+        onclick={() => profileSheetOpen = true}
+      >
+        <span class="tb-ico tb-profile-avatar">
+          {#if avatarPerfil}
+            {@html avatarPerfil.svg}
+          {:else if perfil?.foto}
+            <img src={perfil.foto} alt="" referrerpolicy="no-referrer" />
+          {:else}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.3" /><path d="M5 20a7 7 0 0 1 14 0" /></svg>
+          {/if}
+        </span>
+        <span class="tb-txt">{t("sb.perfil")}</span>
+      </button>
+    {/if}
   </nav>
 
   <!--
@@ -144,6 +188,7 @@
       <span class="tb-ico-sm">{@html ICONO_PAGINA['nube'] ?? ''}</span>
     </button>
 
+    {#if !isAndroid}
     <!-- Drive: muestra el progreso de subida o la fecha del último respaldo -->
     <button
       type="button"
@@ -167,8 +212,12 @@
         <span class="tb-bar"><span style="width: {driveUp.pct}%;"></span></span>
       {/if}
     </button>
+    {/if}
   </div>
 </div>
+{#if isAndroid}
+  <AdminProfileSheet abierto={profileSheetOpen} onCerrar={() => profileSheetOpen = false} />
+{/if}
 
 <style>
   .topbar {
@@ -197,17 +246,8 @@
     z-index: 10000;
   }
 
-  .tb-logo {
-    width: 24px;
-    height: 24px;
-    border-radius: var(--radius-sm);
-    flex-shrink: 0;
-    margin-right: 2px;
-  }
-
-  /* Sin ícono de la app: los cinco botones son lo que hay que leer, y el logo
-     solo competía por ancho (la barra ya es un ícono de por sí). La identidad
-     sigue en el launcher y en el WelcomePage. */
+  /* Sin ícono de la app: los destinos y acciones son lo que hay que leer, y el
+     logo solo competiría por el ancho escaso de la barra. */
   .tb-paginas {
     display: flex;
     align-items: center;
@@ -262,6 +302,18 @@
     color: inherit;
   }
   .tb-ico :global(svg) { width: 20px; height: 20px; }
+  .tb-profile-avatar {
+    width: 28px;
+    height: 28px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--bg-tertiary);
+    color: var(--primary-color);
+  }
+  .tb-profile-avatar :global(svg) { width: 21px; height: 21px; }
+  .tb-profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .tb-profile-btn:disabled { opacity: 0.62; cursor: default; }
 
   /* Etiqueta corta: en un teléfono el ancho manda, y el nombre completo de
      "Configuración" no cabe al lado de cuatro iconos más. */

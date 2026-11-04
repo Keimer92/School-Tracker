@@ -22,6 +22,7 @@
   import Sidebar from "./svelte/Sidebar.svelte";
   import WelcomePage from "./svelte/WelcomePage.svelte";
   import MobileTopBar from "./svelte/MobileTopBar.svelte";
+  import AndroidNavigationDrawer from "./svelte/AndroidNavigationDrawer.svelte";
   import LockScreen from "./svelte/LockScreen.svelte";
   import TouchShield from "./svelte/TouchShield.svelte";
   import ConfirmDialog from "./svelte/ConfirmDialog.svelte";
@@ -350,6 +351,7 @@
   }
 
   function toggleDrawer() { drawerOpen = !drawerOpen; }
+  function openDrawer() { drawerOpen = true; }
   function closeDrawer() { drawerOpen = false; }
 
   function startResize(e: MouseEvent) {
@@ -700,22 +702,31 @@
 >
   {#if esBarraSuperior}
     <!--
-      Barra superior de navegación. Reemplaza al `AndroidDrawer` + el `Sidebar`
-      en modo drawer (2026-10): las páginas son un toque directo desde arriba y
-      las cards de nube quedan al final de la misma fila.
+      Barra superior de navegación. En Android conserva las cuatro páginas de
+      uso frecuente y el perfil; Configuración y Drive se abren desde el drawer
+      lateral. Las ventanas estrechas de escritorio conservan su navegación.
 
       Se monta también en el escritorio estrecho (769–1024px), no solo en el
       teléfono: el CSS ya reservó el hueco de la barra (ver `esBarraSuperior`).
 
-      El `Sidebar` NO se renderiza aquí por eso: sin hamburguesa ya no hay forma
-      de abrirlo, y dejarlo montado solo agregaría un panel fuera de pantalla con
-      los mismos destinos duplicados.
+      El sidebar de escritorio no se renderiza en este rango; Android usa el
+      componente de drawer dedicado, abierto por gesto desde el borde izquierdo.
     -->
     <MobileTopBar
       {activeTab}
       {d1Status}
+      {isAndroid}
       onTabChange={handleTabChange}
     />
+    {#if isAndroid}
+      <AndroidNavigationDrawer
+        abierto={drawerOpen}
+        {activeTab}
+        onAbrir={openDrawer}
+        onCerrar={closeDrawer}
+        onTabChange={handleTabChange}
+      />
+    {/if}
   {:else}
     <Sidebar
       {activeTab}

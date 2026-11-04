@@ -1,8 +1,9 @@
 <script lang="ts">
     import { onMount, onDestroy, tick, untrack } from "svelte";
   import { bridge } from "../lib/bridge";
-  import { t, type Clave } from "../lib/i18n.svelte";
+  import { t } from "../lib/i18n.svelte";
   import { getPerfilLocal, onCloudPerfilChange, type CloudPerfil } from "../lib/cloudAuth";
+  import { ADMIN_AVATARES, getAdminAvatar, onAdminAvatarChange, saveAdminAvatar } from "../lib/adminAvatars";
   import {
     SETTINGS_SECTIONS,
     SETTINGS_GROUP_LABEL_KEY,
@@ -137,31 +138,8 @@
   const SVG = (paths: string) =>
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="17" height="17" aria-hidden="true">${paths}</svg>`;
 
-  const ADMIN_AVATAR_DEFINITIONS: { id: string; label: Clave; art: string }[] = [
-    { id: "trailblazer", label: "sb.avatar.trailblazer", art: '<path d="M5 22c.7-4.5 3.2-6.8 7-6.8s6.3 2.3 7 6.8"/><path d="M6 11a6 6 0 0 1 12 0v2H6z"/><path d="M4 10.5 12 4l8 6.5"/><path d="M8.5 11h.01M15.5 11h.01"/>' },
-    { id: "navigator", label: "sb.avatar.navigator", art: '<path d="M4 9.5h16l-2-3H6z"/><path d="M6 10v2a6 6 0 0 0 12 0v-2"/><path d="M5 20h14M8 16.8l-1 3.2m9-3.2 1 3.2"/><path d="m9 6 3-2 3 2"/>' },
-    { id: "tracker", label: "sb.avatar.tracker", art: '<path d="M4 22c.6-4.5 3.3-7 8-7s7.4 2.5 8 7"/><path d="M5 13V9a7 7 0 0 1 14 0v4l-3-2-4 2-4-2z"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/>' },
-    { id: "sentinel", label: "sb.avatar.sentinel", art: '<path d="M5 22c.6-4.5 3-6.8 7-6.8s6.4 2.3 7 6.8"/><path d="M12 3 5.5 6v5.3c0 4 2.7 6.6 6.5 8.7 3.8-2.1 6.5-4.7 6.5-8.7V6z"/><path d="m9 11 2 2 4-4"/>' },
-  ];
-  const ADMIN_AVATARES = ADMIN_AVATAR_DEFINITIONS.map((avatar) => ({
-    ...avatar,
-    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${avatar.art}</svg>`,
-  }));
-  const ADMIN_AVATAR_KEY = "school-tracker-admin-avatar";
-  const avatarKeyFor = (email: string) => `${ADMIN_AVATAR_KEY}:${email.trim().toLowerCase()}`;
-  function readAdminAvatar(email: string | undefined): string | null {
-    if (!email) return null;
-    try {
-      const saved = localStorage.getItem(avatarKeyFor(email));
-      return ADMIN_AVATARES.some((avatar) => avatar.id === saved) ? saved : null;
-    } catch (error) {
-      console.error("Could not load the administrator avatar", error);
-      return null;
-    }
-  }
-
   let perfilAdmin = $state<CloudPerfil | null>(getPerfilLocal());
-  let adminAvatarId = $state<string | null>(readAdminAvatar(perfilAdmin?.email));
+  let adminAvatarId = $state<string | null>(getAdminAvatar(perfilAdmin?.email));
   let menuAdminAbierto = $state(false);
   let menuAdminEl: HTMLDivElement | null = $state(null);
   const esAdmin = $derived(perfilAdmin?.rol === "admin");
@@ -170,18 +148,13 @@
 
   function actualizarPerfilAdmin() {
     perfilAdmin = getPerfilLocal();
-    adminAvatarId = readAdminAvatar(perfilAdmin?.email);
+    adminAvatarId = getAdminAvatar(perfilAdmin?.email);
     if (perfilAdmin?.rol !== "admin") menuAdminAbierto = false;
   }
 
   function elegirAvatarAdmin(id: string) {
     if (!perfilAdmin?.email) return;
-    try {
-      localStorage.setItem(avatarKeyFor(perfilAdmin.email), id);
-      adminAvatarId = id;
-    } catch (error) {
-      console.error("Could not save the administrator avatar", error);
-    }
+    if (saveAdminAvatar(perfilAdmin.email, id)) adminAvatarId = id;
   }
 
   function abrirCuentasAdmin() {
@@ -190,6 +163,7 @@
   }
 
   $effect(() => onCloudPerfilChange(actualizarPerfilAdmin));
+  $effect(() => onAdminAvatarChange(() => { adminAvatarId = getAdminAvatar(perfilAdmin?.email); }));
   onMount(() => {
     const alPulsarFuera = (event: PointerEvent) => {
       if (menuAdminEl && !menuAdminEl.contains(event.target as Node)) menuAdminAbierto = false;
