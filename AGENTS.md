@@ -199,9 +199,18 @@ with an Excel workbook filled by teachers (no programming knowledge required).
     `git ls-files -s frontend` (must not be `160000`).
 14. **Wails v3 has no `application.Get()`**: keep the app in an
     `atomic.Pointer`; resolve the window via `app.Window.Current()`.
-15. **Version lives in FOUR files**: `main.go` (`const version`),
-    `build/windows/nsis/project.nsi`, `build/windows/info.json`,
-    `build/android/app/build.gradle` (`versionName` + `versionCode`).
+15. **Version lives in one place, and many mirrors must match**:
+    `main.go` (`const version`) is the source of truth (the UI, the
+    updater and the release manifest read it through `api.Version`). The
+    Compass **Version** card bumps it plus every mirror that ships a version:
+    `build/config.yml`, `frontend/package.json`,
+    `build/windows/nsis/project.nsi`, `build/windows/info.json` (both
+    four-part fields), `build/android/app/build.gradle` **and**
+    `build/android/custom/app/build.gradle` (`versionName` + `versionCode`,
+    incremented), and the iOS/macOS `Info*.plist`s. If you bump by hand, bump
+    all of them; if Compass does it, do not hand-edit afterwards.
+    The About page (`InfoPage.svelte`) reads the version at runtime through
+    `bridge.app.getVersion()` — never hardcode it in locale strings.
 16. **Updater artifact is the raw `.exe`**, never the NSIS installer; KV rejects
     values >25 MB.
 17. **App always starts on the Dashboard**; Android back goes to the Dashboard,
@@ -353,7 +362,8 @@ separate from this app).
 
 ## Release checklist
 
-1. Bump the version in the four places (gotcha 15).
+1. Bump the version with the Compass Version card (or all mirrors by hand if
+   Compass is not at hand; gotcha 15).
 2. `wails3 build`.
 3. Publish with
    `node scripts/publicar-release.mjs --version x.y.z --exe bin/school-tracker.exe`
