@@ -51,9 +51,32 @@
     if (o.id === valor) return;
     onchange(o.id);
   }
+
+  // Delegates taps that land on the container's padding/gap (dead zones
+  // between/around the segment buttons) to the segment under the pointer. This
+  // keeps the visual track-and-pill look while making the whole control
+  // responsive to touch on Android WebViews, where small gaps are easy to hit.
+  function elegirDesdeContenedor(e: MouseEvent) {
+    if (e.target !== e.currentTarget) return;
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    if (rect.width <= 0 || opciones.length === 0) return;
+    const x = e.clientX - rect.left;
+    const idx = Math.min(
+      opciones.length - 1,
+      Math.max(0, Math.floor((x / rect.width) * opciones.length)),
+    );
+    const o = opciones[idx];
+    if (o) elegir(o);
+  }
 </script>
 
-<div class="mt" class:mt-grande={grande} role="tablist" aria-label={etiquetaGrupo || undefined}>
+<div
+  class="mt"
+  class:mt-grande={grande}
+  role="tablist"
+  aria-label={etiquetaGrupo || undefined}
+  onclick={elegirDesdeContenedor}
+>
   {#each opciones as o (o.id)}
     {@const act = o.id === valor}
     <button
@@ -81,6 +104,7 @@
     height: var(--mt-h, 40px);
     font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', sans-serif;
     transition: background 0.15s ease, border-color 0.15s ease;
+    touch-action: manipulation;
   }
   .mt:hover {
     background: var(--bg-hover);
@@ -107,6 +131,7 @@
     transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease,
       border-color 0.15s ease;
     -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
     user-select: none;
     -webkit-user-select: none;
   }
@@ -132,21 +157,25 @@
 
   /* The compact desktop toolbar tier in components.css provides smaller
      `--mt-*` values, so this control matches the filter chips without local
-     media queries. The `grande` variant below is mobile-only and overrides
-     them explicitly. */
+     media queries. The `grande` variant below is the touch-friendly/mobile form
+     and overrides them explicitly. It sizes to its content (two labels) so it
+     can share a row with the search field in AndroidFilterBar without forcing
+     width: 100%, which created a circular sizing constraint and dead zones. */
   .mt.mt-grande {
     height: 40px;
-    width: 100%;
+    width: auto;
+    max-width: 100%;
+    flex: 0 1 auto;
     gap: 3px;
     padding: 3px;
     border-radius: var(--radius);
   }
   .mt.mt-grande .mt-opt {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     font-size: 0.82rem;
     font-weight: 600;
     letter-spacing: 0.2px;
-    padding: 0 0.5rem;
+    padding: 0 0.75rem;
     border-radius: var(--radius-sm);
   }
 </style>

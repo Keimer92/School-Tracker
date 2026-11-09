@@ -606,7 +606,21 @@
                   <span class="field-label">{t("welcome.wizard.diasColegio")}</span>
                   <span class="field-count">{DAY_KEYS.filter((k) => school.dias[k]).length}/{DAY_KEYS.length}</span>
                 </div>
-                <div class="segmented" role="group" aria-label={t("welcome.wizard.diasColegio")}>
+                <div
+                  class="segmented"
+                  role="group"
+                  aria-label={t("welcome.wizard.diasColegio")}
+                  onclick={(e) => {
+                    if (e.target !== e.currentTarget) return;
+                    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                    if (rect.width <= 0) return;
+                    const idx = Math.min(
+                      DAY_KEYS.length - 1,
+                      Math.max(0, Math.floor(((e.clientX - rect.left) / rect.width) * DAY_KEYS.length)),
+                    );
+                    toggleDay(index, DAY_KEYS[idx]);
+                  }}
+                >
                   {#each DAY_KEYS as day (day)}
                     <button
                       class="segment"
@@ -1193,6 +1207,7 @@
     border-radius: var(--radius-sm);
     border: 1px solid var(--border);
     background: var(--bg-tertiary);
+    touch-action: manipulation;
   }
   .segment {
     flex: 1 1 0;
@@ -1210,6 +1225,8 @@
     overflow: hidden;
     text-overflow: ellipsis;
     transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
   .segment:hover {
     color: var(--text-primary);

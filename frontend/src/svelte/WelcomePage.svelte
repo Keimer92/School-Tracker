@@ -1511,7 +1511,22 @@
 
       <!-- Formulario de Correo y Contrasena (Login / Registro) -->
       <div class="welcome-panel auth-panel">
-        <div class="auth-tabs" role="tablist">
+        <div
+          class="auth-tabs"
+          role="tablist"
+          onclick={(e) => {
+            if (e.target !== e.currentTarget) return;
+            const tabs = ['login', 'register', 'forgot'] as const;
+            const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+            if (rect.width <= 0) return;
+            const idx = Math.min(
+              tabs.length - 1,
+              Math.max(0, Math.floor(((e.clientX - rect.left) / rect.width) * tabs.length)),
+            );
+            nubeAuthTab = tabs[idx];
+            errorMsg = '';
+          }}
+        >
           <button
             type="button"
             role="tab"
@@ -2320,6 +2335,7 @@
     border-radius: var(--radius-sm);
     padding: 2px;
     gap: 2px;
+    touch-action: manipulation;
   }
 
   .auth-tab {
@@ -2335,6 +2351,8 @@
     cursor: pointer;
     transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
     text-align: center;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
 
   .auth-tab.active {

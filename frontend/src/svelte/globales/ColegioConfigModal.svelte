@@ -310,7 +310,20 @@
     </div>
 
     <!-- Segmented control -->
-    <div class="cc-tabs" role="tablist">
+    <div
+      class="cc-tabs"
+      role="tablist"
+      onclick={(e) => {
+        if (e.target !== e.currentTarget) return;
+        const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+        if (rect.width <= 0) return;
+        const idx = Math.min(
+          TABS.length - 1,
+          Math.max(0, Math.floor(((e.clientX - rect.left) / rect.width) * TABS.length)),
+        );
+        tab = TABS[idx].id;
+      }}
+    >
       {#each TABS as pestania}
         <button
           type="button"
@@ -519,6 +532,7 @@
     background: var(--bg-tertiary);
     border: 1px solid var(--border);
     border-radius: var(--radius);
+    touch-action: manipulation;
   }
   .cc-tab {
     flex: 1; min-width: 0;
@@ -527,6 +541,8 @@
     background: transparent; color: var(--text-secondary);
     font-family: inherit; font-size: 0.76rem; font-weight: 600; cursor: pointer;
     transition: background 0.15s ease, color 0.15s ease;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
   .cc-tab:hover { color: var(--text-primary); }
   .cc-tab.on {
