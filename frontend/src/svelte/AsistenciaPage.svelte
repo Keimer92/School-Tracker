@@ -32,7 +32,6 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   import BotonMod from "./BotonMod.svelte";
   import ModoToggle from "./ModoToggle.svelte";
   import FilterSelect from "./FilterSelect.svelte";
-  import SelectMac from "./SelectMac.svelte";
 
   // ── Iconografía (SVG inline, NUNCA emoji) ────────────────────────────────
   // Todos los iconos de la página salen de acá: trazo de 1.7, `currentColor`
@@ -2983,22 +2982,22 @@ $effect(() => {
             onChange={(v) => handleFilterChange((n: number) => selectedSeccion = n, Number(v))}
             options={secciones} />
         </div>
-      {/snippet}
-      {#snippet asisSexo()}
         <!--
-          Sexo lives in the action row (the fixed `lead` cell) instead of the
-          rail, so the action buttons sit next to the last filter rather than on
-          a bar of their own. `AndroidFilterBar` provides the `.tb-lead` cell.
+          Sexo is the LAST rail cell, right after Sección: it is a filter like
+          the rest, so it belongs in the rail. It used to be the fixed `lead`
+          cell of the action row, which put it on a row of its own below the
+          filters and made it look like it wrapped away from Sección.
         -->
-        <SelectMac
-          label=""
-          value={selectedSexo}
-          options={[
-            { id: '', nombre: t('asis.filtro.todos') },
-            { id: 'M', nombre: t('asis.filtros.masculino') },
-            { id: 'F', nombre: t('asis.filtros.femenino') },
-          ]}
-          onchange={(v) => handleFilterChange((s: string) => selectedSexo = s, String(v))} />
+        <div title={t('asis.filtro.sexo')} style="min-width:0">
+          <FilterSelect
+            value={selectedSexo}
+            onChange={(v) => handleFilterChange((s: string) => selectedSexo = s, String(v))}
+            options={[
+              { id: '', nombre: t('asis.filtro.todos') },
+              { id: 'M', nombre: t('asis.filtros.masculino') },
+              { id: 'F', nombre: t('asis.filtros.femenino') },
+            ]} />
+        </div>
       {/snippet}
       {#snippet asisAcciones()}
         <!--
@@ -3052,7 +3051,6 @@ $effect(() => {
         mode={asisModo}
         search={asisBusqueda}
         cells={asisCeldas}
-        lead={asisSexo}
         actions={enInforme ? asisAccionesInforme : asisAcciones} />
     {:else}
       <FilterContainer isMobile style="padding:0.4rem">
@@ -3162,22 +3160,30 @@ $effect(() => {
                 onchange={(v) => handleFilterChange((n: number) => selectedGrado = n, Number(v))}
                 options={grados.map(g => ({ value: g.id, label: g.nombre }))} />
             </FilterGroup>
-            <FilterGroup label={t('inf.filtro.seccion')} {isMobile}>
-              <SelectChip
-                value={selectedSeccion}
-                onchange={(v) => handleFilterChange((n: number) => selectedSeccion = n, Number(v))}
-                options={secciones.map(s => ({ value: s.id, label: s.nombre }))} />
-            </FilterGroup>
-            <FilterGroup label={t('asis.filtro.sexo')} {isMobile}>
-              <SelectChip
-                value={selectedSexo}
-                onchange={(v) => handleFilterChange((s: string) => selectedSexo = s, String(v))}
-                options={[
-                  { value: '', label: t('asis.filtro.todos') },
-                  { value: 'M', label: t('asis.filtros.masculino') },
-                  { value: 'F', label: t('asis.filtros.femenino') },
-                ]} />
-            </FilterGroup>
+            <!--
+              Sección + Sexo are ONE unit: the wrapper does not wrap, so the
+              pair moves to the next row together instead of Sexo falling to a
+              line of its own while Sección stays above. Same order as
+              EstudiantesPage, which is the reference for this bar.
+            -->
+            <div style="display:flex;gap:var(--filters-gap,0.4rem);align-items:flex-end;flex-wrap:nowrap;min-width:0">
+              <FilterGroup label={t('inf.filtro.seccion')} {isMobile}>
+                <SelectChip
+                  value={selectedSeccion}
+                  onchange={(v) => handleFilterChange((n: number) => selectedSeccion = n, Number(v))}
+                  options={secciones.map(s => ({ value: s.id, label: s.nombre }))} />
+              </FilterGroup>
+              <FilterGroup label={t('asis.filtro.sexo')} {isMobile}>
+                <SelectChip
+                  value={selectedSexo}
+                  onchange={(v) => handleFilterChange((s: string) => selectedSexo = s, String(v))}
+                  options={[
+                    { value: '', label: t('asis.filtro.todos') },
+                    { value: 'M', label: t('asis.filtros.masculino') },
+                    { value: 'F', label: t('asis.filtros.femenino') },
+                  ]} />
+              </FilterGroup>
+            </div>
           {#if enInforme}
             <!-- Informe: las acciones son de LECTURA (imprimir / exportar). En
                  Tomar asistencia la misma tira lleva Sin Clases, Limpiar,

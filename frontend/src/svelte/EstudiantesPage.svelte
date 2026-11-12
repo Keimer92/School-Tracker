@@ -1290,17 +1290,21 @@ function cambiarModo(id: string) {
         onChange={(v) => setFilter('seccionId', Number(v))}
         options={seccionesOpciones} />
     </div>
-  {/snippet}
-  {#snippet estLead()}
-    <SelectMac
-      label=""
-      value={filters.sexo}
-      options={[
-        { id: '', nombre: t('est.todos') },
-        { id: 'M', nombre: t('est.masculino') },
-        { id: 'F', nombre: t('est.femenino') },
-      ]}
-      onchange={(v) => setFilter('sexo', String(v))} />
+    <!--
+      Sexo is the LAST rail cell, right after Sección, exactly like Asistencia.
+      It used to be the fixed `lead` cell of the action row, which put it on a
+      row of its own below the filters.
+    -->
+    <div title={t('est.filtro.sexo')} style="min-width:0">
+      <FilterSelect
+        value={filters.sexo}
+        onChange={(v) => setFilter('sexo', String(v))}
+        options={[
+          { id: '', nombre: t('est.todos') },
+          { id: 'M', nombre: t('est.masculino') },
+          { id: 'F', nombre: t('est.femenino') },
+        ]} />
+    </div>
   {/snippet}
   {#snippet estAcciones()}
     {#if esRetirados}
@@ -1358,7 +1362,6 @@ function cambiarModo(id: string) {
     mode={estModo}
     search={estBusqueda}
     cells={estCeldas}
-    lead={estLead}
     actions={estAcciones}
     actionsSecond={esRetirados ? undefined : estAcciones2} />
 
@@ -1399,13 +1402,16 @@ function cambiarModo(id: string) {
           onchange={(v) => setFilter('gradoId', v)}
           options={gradoOpciones} />
     </FilterGroup>
-<FilterGroup label={t('est.filtro.seccion')} {isMobile}>
-  <SelectChip
-    value={filters.seccionId}
-    onchange={(v) => setFilter('seccionId', v)}
-    options={seccionOpciones} />
-</FilterGroup>
-    <FilterGroup label={t('est.filtro.sexo')} {isMobile}>
+    <!-- Sección + Sexo are one unit, like Asistencia: the pair moves together
+         and Sexo never wraps to a row of its own. -->
+    <div style="display:flex;gap:var(--filters-gap,0.4rem);align-items:flex-end;flex-wrap:nowrap;min-width:0">
+      <FilterGroup label={t('est.filtro.seccion')} {isMobile}>
+        <SelectChip
+          value={filters.seccionId}
+          onchange={(v) => setFilter('seccionId', v)}
+          options={seccionOpciones} />
+      </FilterGroup>
+      <FilterGroup label={t('est.filtro.sexo')} {isMobile}>
         <SelectChip
           value={filters.sexo}
           onchange={(v) => setFilter('sexo', v)}
@@ -1414,7 +1420,8 @@ function cambiarModo(id: string) {
             { value: 'M', label: t('est.masculino') },
             { value: 'F', label: t('est.femenino') },
           ]} />
-    </FilterGroup>
+      </FilterGroup>
+    </div>
     <!--
       Acciones de escritorio: van en la MISMA fila que los desplegables,
       justo despues del ultimo. Antes vivian en el encabezado de pagina
