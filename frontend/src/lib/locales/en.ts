@@ -246,6 +246,8 @@ export const en: Record<Clave, string> = {
   'asis.diaNoLaborable': '📅 Non-working day',
   'asis.diaNoLaborableDesc':
     'The selected school does not have attendance enabled for the days',
+  'asis.fueraPeriodo.titulo': 'Outside the school-year period',
+  'asis.fueraPeriodo.forzar': 'Record anyway',
   'asis.sinDiasHabiles.titulo': '📅 No working days',
   'asis.sinDiasHabiles.desc': 'No working days are configured for the selected period.',
   'asis.vacio.titulo': 'No results found',

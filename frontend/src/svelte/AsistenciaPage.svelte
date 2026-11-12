@@ -73,6 +73,8 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     circle: SVG('<circle cx="12" cy="12" r="7.4"/>', 14),
     /** Chevron hacia abajo (caret de los selectores). */
     chevronDown: SVG('<path d="m6.5 9.5 5.5 5.5 5.5-5.5"/>', 14),
+    /** Fuera del periodo lectivo (calendario). */
+    calendario: SVG('<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 9.8h17M8.2 3.2v3.4M15.8 3.2v3.4"/>', 22),
   };
 
   interface CategoryItem { id: number; nombre: string; activo?: boolean; }
@@ -126,6 +128,15 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 
   let colegioConfig: any = $state(null);
   let isFechaHabilitada = $state(true);
+  /**
+   * School-year periods keyed by year name, loaded from `app_settings` via
+   * `get_periodos_ano_lectivo`. The authoritative rule lives in Go/Java; this
+   * copy only decides whether the page should present the date as a day that
+   * asks for attendance.
+   */
+  let periodosAno = $state<Record<string, { inicio: string; fin: string }>>({});
+  /** Lets the teacher record a day outside the period on purpose. */
+  let forzarFueraPeriodo = $state(false);
   let estudiantes: EstudianteAsistencia[] = $state([]);
   let loading = $state(false);
   let saving = $state(false);
@@ -210,6 +221,8 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     const prev = wasVisible;
     wasVisible = nowVisible;
     if (!nowVisible || prev) return;
+    // The period may have been edited in Settings while this tab was hidden.
+    void cargarPeriodosAno();
     if (selectedAno && selectedColegio && selectedGrado && selectedSeccion) {
       refreshingSilent = true;
       untrack(() => {
@@ -1624,6 +1637,7 @@ $effect(() => {
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
     pageVisible = !document.hidden;
+    void cargarPeriodosAno();
 
     function triggerRefresh() {
       if (selectedAno && selectedColegio && selectedGrado && selectedSeccion) {
@@ -1660,6 +1674,47 @@ $effect(() => {
     else { grados = []; selectedGrado = 0; }
   });
 
+  /**
+   * True when the selected date falls OUTSIDE its school-year period. The page
+   * then stops presenting the roster as something to fill in: it shows the
+   * "outside the period" notice instead, exactly like a weekend/holiday.
+   */
+  const fueraDePeriodo = $derived.by(() => {
+    if (forzarFueraPeriodo) return false;
+    const fecha = selectedFecha;
+    if (!fecha || fecha.length < 10) return false;
+    const p = periodosAno[fecha.slice(0, 4)];
+    if (!p || (!p.inicio && !p.fin)) return false;
+    if (p.inicio && fecha < p.inicio) return true;
+    if (p.fin && fecha > p.fin) return true;
+    return false;
+  });
+
+  async function cargarPeriodosAno() {
+    try {
+      const rows = await bridge.invoke<{ nombre: string; inicio: string; fin: string }[]>("get_periodos_ano_lectivo");
+      const map: Record<string, { inicio: string; fin: string }> = {};
+      for (const row of rows) {
+        if (row.inicio || row.fin) map[row.nombre] = { inicio: row.inicio, fin: row.fin };
+      }
+      periodosAno = map;
+    } catch (error) {
+      console.error("No se pudo cargar el periodo del año lectivo:", error);
+    }
+  }
+
+  // A new date means a fresh decision: the manual override is not carried over.
+  $effect(() => {
+    void selectedFecha;
+    forzarFueraPeriodo = false;
+  });
+
+  /** The teacher can still record a day outside the period on purpose. */
+  function registrarFueraDePeriodo() {
+    forzarFueraPeriodo = true;
+    void fetchEstudiantes();
+  }
+
   $effect(() => {
     if (periodoEfectivo === "diario") {
       if (!selectedFecha || !colegioConfig) { isFechaHabilitada = true; return; }
@@ -1668,8 +1723,9 @@ $effect(() => {
       const habilitado = colegioConfig[dayNames[date.getDay()]] !== false;
       // Día sin clases (feriado / marca manual) se trata igual que día inhábil
       const sinClases = esDiaSinClases(selectedFecha);
-      isFechaHabilitada = habilitado && !sinClases;
-      if (!habilitado || sinClases) estudiantes = [];
+      // Fuera del periodo del año lectivo no se piden asistencias.
+      isFechaHabilitada = habilitado && !sinClases && !fueraDePeriodo;
+      if (!isFechaHabilitada) estudiantes = [];
     } else {
       isFechaHabilitada = true;
     }
@@ -2809,6 +2865,11 @@ $effect(() => {
     .dsc-icon{width:50px;height:50px;border-radius:var(--radius);background:color-mix(in srgb,var(--warning) 16%,transparent);
       border:1px solid color-mix(in srgb,var(--warning) 34%,transparent);display:flex;align-items:center;justify-content:center;color:var(--warning);flex-shrink:0}
     .dsc-icon :global(svg){width:22px;height:22px}
+    /* Fuera del periodo lectivo: mismo aviso, en el acento de marca. */
+    .dsc-banner.periodo{background:color-mix(in srgb,var(--primary-color) 10%,transparent);
+      border-color:color-mix(in srgb,var(--primary-color) 30%,transparent);flex-wrap:wrap}
+    .dsc-banner.periodo .dsc-icon{background:color-mix(in srgb,var(--primary-color) 14%,transparent);
+      border-color:color-mix(in srgb,var(--primary-color) 30%,transparent);color:var(--primary-color)}
     .dsc-badge{display:inline-block;padding:.22rem .6rem;border-radius:999px;font-size:.62rem;font-weight:700;letter-spacing:.04em;
       text-transform:uppercase;background:color-mix(in srgb,var(--warning) 15%,transparent);
       border:1px solid color-mix(in srgb,var(--warning) 36%,transparent);color:var(--warning);white-space:nowrap}
@@ -3421,6 +3482,21 @@ $effect(() => {
       <ScrollableTable>
         {#if loading}
           <div class="loading-state">{t('asis.cargando')}</div>
+        {:else if !isFechaHabilitada && fueraDePeriodo && periodoEfectivo === 'diario'}
+          <!--
+            Outside the school-year period the app stops asking for attendance:
+            same treatment as a weekend/holiday. The teacher can still record a
+            day on purpose (a missed class) with the button on the right.
+          -->
+          <div class="dsc-banner periodo">
+            <div class="dsc-icon">{@html ICONO.calendario}</div>
+            <div style="flex:1;min-width:0;text-align:left">
+              <h3 style="margin:0 0 .25rem;color:var(--primary-color);font-size:1.05rem">{t('asis.fueraPeriodo.titulo')}</h3>
+              <p style="margin:0;color:var(--text-secondary);font-size:.85rem">{t('dash.pending.fueraPeriodo')}</p>
+              <p style="margin:.25rem 0 0;color:var(--text-muted);font-size:.75rem;text-transform:capitalize">{fmtFecha(selectedFecha, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+            </div>
+            <button class="btn-mac btn-ghost" type="button" onclick={registrarFueraDePeriodo}>{t('asis.fueraPeriodo.forzar')}</button>
+          </div>
         {:else if !isFechaHabilitada && periodoEfectivo === 'diario' && esDiaSinClases(selectedFecha)}
           {@const cov = coberturaSinClases(selectedFecha)}
           <div class="dsc-banner">

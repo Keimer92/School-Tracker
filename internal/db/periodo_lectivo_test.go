@@ -95,6 +95,55 @@ func TestAnioLectivoEnPeriodoSoloUnLimite(t *testing.T) {
 	}
 }
 
+func TestPendientesAsistenciaRespetanPeriodo(t *testing.T) {
+	conn := openPeriodoDB(t)
+
+	// One student in the active year (2026), so the "who owes me attendance"
+	// query has something to report when the date IS a school day.
+	var anoID, colegioID, gradoID, seccionID int64
+	for _, q := range []struct {
+		sql  string
+		dest *int64
+	}{
+		{"SELECT id FROM ano_lectivo WHERE activo = 1", &anoID},
+		{"SELECT id FROM colegio ORDER BY id LIMIT 1", &colegioID},
+		{"SELECT id FROM grado ORDER BY id LIMIT 1", &gradoID},
+		{"SELECT id FROM seccion ORDER BY id LIMIT 1", &seccionID},
+	} {
+		if err := conn.QueryRow(q.sql).Scan(q.dest); err != nil {
+			t.Fatalf("%s: %v", q.sql, err)
+		}
+	}
+	if _, err := conn.Exec(
+		"INSERT INTO estudiante (nombre, codigo, sexo, ano_lectivo_id, grado_id, seccion_id, colegio_id, updated_at) "+
+			"VALUES ('Test Periodo', 'TP-1', 'M', ?, ?, ?, ?, datetime('now'))",
+		anoID, gradoID, seccionID, colegioID,
+	); err != nil {
+		t.Fatalf("insertando estudiante: %v", err)
+	}
+
+	// 2026-01-05 and 2026-06-01 are Mondays.
+	if err := db.GuardarPeriodoAnoLectivo(conn, "2026", "2026-02-01", "2026-12-18"); err != nil {
+		t.Fatalf("GuardarPeriodoAnoLectivo: %v", err)
+	}
+
+	outside, err := db.GetPendientesAsistenciaFiltrados(conn, nil, nil, nil, "2026-01-05")
+	if err != nil {
+		t.Fatalf("GetPendientesAsistenciaFiltrados (outside): %v", err)
+	}
+	if len(outside) != 0 {
+		t.Errorf("outside the period the app must not ask for attendance, got %+v", outside)
+	}
+
+	inside, err := db.GetPendientesAsistenciaFiltrados(conn, nil, nil, nil, "2026-06-01")
+	if err != nil {
+		t.Fatalf("GetPendientesAsistenciaFiltrados (inside): %v", err)
+	}
+	if len(inside) == 0 {
+		t.Error("inside the period the app must still report the missing attendance")
+	}
+}
+
 func TestGuardarPeriodoAnoLectivoValida(t *testing.T) {
 	conn := openPeriodoDB(t)
 

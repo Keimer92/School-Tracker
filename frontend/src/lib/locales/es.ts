@@ -255,6 +255,8 @@ export const es = {
   'asis.diaNoLaborable': '📅 Día no laborable',
   'asis.diaNoLaborableDesc':
     'El colegio seleccionado no tiene habilitada la toma de asistencia para los días',
+  'asis.fueraPeriodo.titulo': 'Fuera del periodo lectivo',
+  'asis.fueraPeriodo.forzar': 'Registrar igualmente',
   'asis.sinDiasHabiles.titulo': '📅 Sin días hábiles',
   'asis.sinDiasHabiles.desc':
     'No hay días hábiles configurados para el período seleccionado.',
