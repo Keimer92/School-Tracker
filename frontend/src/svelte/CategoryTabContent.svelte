@@ -22,12 +22,18 @@
 
   interface DeleteCheckResponse { hasStudents: boolean; hasGrades: boolean; hasNotes: boolean; hasAttendance: boolean; studentCount: number; noteCount: number; attendanceCount: number; }
 
-  let { config, onConfigClick, accentColor = 'var(--primary-color)', accentIcon = '', headerExtra }: {
+  let { config, onConfigClick, accentColor = 'var(--primary-color)', accentIcon = '', headerExtra, rowExtra }: {
     config: CategoryConfig;
     onConfigClick?: (item: CategoryItem) => void;
     accentColor?: string;
     accentIcon?: string;
     headerExtra?: import('svelte').Snippet;
+    /**
+     * Optional per-row content, rendered just before the action buttons. It lets
+     * one catalog (Año Lectivo) inject its own control into the row without
+     * forking this generic list. Catalogs that do not pass it are unchanged.
+     */
+    rowExtra?: import('svelte').Snippet<[CategoryItem]>;
   } = $props();
 
   const isAndroid = /Android/i.test(navigator.userAgent);
@@ -624,6 +630,7 @@
       {#each vista as item (item.id)}
         <div
           class="cat-item"
+          class:con-extra={!!rowExtra}
           class:arrastrando={draggedItem?.id === item.id}
           class:nuevo={item.esNuevo}
           ondragstart={(e) => handleDragStart(e, item)}
@@ -664,6 +671,9 @@
               <span class="cat-chip cat-chip-cualitativo">{t('cat.cualitativoChip')}</span>
             {/if}
           </span>
+          {#if rowExtra}
+            <div class="cat-item-extra">{@render rowExtra(item)}</div>
+          {/if}
           <div class="cat-item-acc">
             {#if config.endpoints.setActive && !config.hideDefault && !item.esNuevo && !(config.ocultarToggleSiUnico && items.length <= 1)}
               <span class="cat-toggle-slot">
@@ -957,6 +967,10 @@
   .cat-item:hover { border-color: var(--border-hover); }
   .cat-item.arrastrando { opacity: 0.4; }
   .cat-item.nuevo { border-style: dashed; border-color: var(--primary-color); }
+  /* Only rows that carry a `rowExtra` may wrap, so the other six catalogs keep
+     their exact one-line layout. */
+  .cat-item.con-extra { flex-wrap: wrap; }
+  .cat-item-extra { display: flex; align-items: center; flex: none; margin-left: auto; }
   .cat-item-izq { display: flex; align-items: center; gap: 0.35rem; flex: none; }
   .cat-agarre { display: inline-flex; color: var(--text-muted); opacity: 0.6; cursor: grab; user-select: none; }
   .cat-item-nombre {

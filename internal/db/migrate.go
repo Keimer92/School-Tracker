@@ -58,17 +58,6 @@ func migrate(conn *sql.DB) error {
 		return err
 	}
 
-	// ── ano_lectivo: periodo del año (inicio / fin) ───────────────────────
-	//
-	// Las columnas van en NULL cuando no hay periodo configurado: el año
-	// lectivo no restringe los meses lectivos (comportamiento previo).
-	if err := addColumnIfMissing(conn, "ano_lectivo", "fecha_inicio", "TEXT"); err != nil {
-		return err
-	}
-	if err := addColumnIfMissing(conn, "ano_lectivo", "fecha_fin", "TEXT"); err != nil {
-		return err
-	}
-
 	// ── indicador: instrumento / plantilla / año lectivo ───────────────────
 	if err := addColumnIfMissing(conn, "indicador", "instrumento", "TEXT NOT NULL DEFAULT 'general'"); err != nil {
 		return err

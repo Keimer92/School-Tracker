@@ -30,6 +30,11 @@ import java.util.Locale;
  *    lunes..domingo); si no hay fila, `COALESCE(col, 1) = 1` (laborable).
  *  - filtros de colegio / grado / seccion (listas vacias = todos).
  *  - el `ano_lectivo_id` activo.
+ *  - el PERIODO DEL ANO LECTIVO (`app_settings`, clave
+ *    `ano_lectivo_periodo:<nombre del ano>`): fuera de ese rango la fecha no es
+ *    lectiva y la alarma no avisa nada. Misma regla que el Go
+ *    (`AnioLectivoEnPeriodo`): sin fila o con las dos fechas vacias = sin
+ *    restriccion (fail-open).
  *  - exclusion de `dia_sin_clases`, a nivel colegio (grado_id y seccion_id NULL)
  *    Y a nivel grado+seccion, mediante `NOT EXISTS`.
  *  - `HAVING SUM(existe asistencia) < COUNT(*)` por (grado, seccion).
@@ -83,6 +88,12 @@ public final class AttendancePending {
             }
             List<Long> laborables = laborablesColegios(db, column, colArr);
             if (laborables.isEmpty()) {
+                return out.toString();
+            }
+            // Fuera del periodo lectivo (enero, diciembre, vacaciones) no se
+            // pide asistencia de nadie. Es el mismo filtro que aplica el Go en
+            // `GradosSeccionesSinAsistencia`.
+            if (!enPeriodoLectivo(db, fecha)) {
                 return out.toString();
             }
 
@@ -222,6 +233,64 @@ public final class AttendancePending {
             sb.append('?');
         }
         return sb.toString();
+    }
+
+    /**
+     * Periodo del ano lectivo (TRADUCCION de `AnioLectivoEnPeriodo` en Go).
+     *
+     * El periodo vive en `app_settings`, con una fila por ano lectivo:
+     * clave = `ano_lectivo_periodo:<nombre>` y valor = `{"inicio":"...","fin":"..."}`.
+     * Se busca por NOMBRE (el ano calendario de la fecha), nunca por id: los ids
+     * locales divergen entre dispositivos y el protocolo reconcilia `ano_lectivo`
+     * por nombre.
+     *
+     *  - sin fila, o con las dos fechas vacias -> dia lectivo (sin restriccion);
+     *  - solo `inicio` -> desde esa fecha; solo `fin` -> hasta esa fecha;
+     *  - las dos -> intervalo INCLUSIVO [inicio, fin].
+     *
+     * Las fechas son 'YYYY-MM-DD', asi que comparar como texto es equivalente a
+     * comparar cronologicamente.
+     */
+    private static boolean enPeriodoLectivo(SQLiteDatabase db, String fecha) {
+        if (fecha == null || fecha.length() < 4) {
+            return true;
+        }
+        String anio = fecha.substring(0, 4);
+        String raw = null;
+        Cursor cursor = db.rawQuery(
+                "SELECT s.value FROM ano_lectivo a "
+                        + "JOIN app_settings s ON s.key = 'ano_lectivo_periodo:' || a.nombre "
+                        + "WHERE a.nombre = ?",
+                new String[]{anio});
+        try {
+            if (cursor.moveToFirst()) {
+                raw = cursor.getString(0);
+            }
+        } finally {
+            cursor.close();
+        }
+        if (raw == null) {
+            return true;
+        }
+        try {
+            JSONObject p = new JSONObject(raw);
+            String inicio = p.optString("inicio", "").trim();
+            String fin = p.optString("fin", "").trim();
+            if (inicio.isEmpty() && fin.isEmpty()) {
+                return true;
+            }
+            if (!inicio.isEmpty() && fecha.compareTo(inicio) < 0) {
+                return false;
+            }
+            if (!fin.isEmpty() && fecha.compareTo(fin) > 0) {
+                return false;
+            }
+            return true;
+        } catch (Exception e) {
+            // Fail-open: una fila corrupta no puede silenciar la alarma.
+            Log.w(TAG, "Periodo lectivo ilegible para " + anio + ": " + e.getMessage());
+            return true;
+        }
     }
 
     /**

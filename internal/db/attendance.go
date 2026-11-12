@@ -113,8 +113,12 @@ type DashboardAttendanceGap struct {
 }
 
 type DashboardAttendanceReport struct {
-	HasWorkingDay bool                     `json:"hasWorkingDay"`
-	Gaps          []DashboardAttendanceGap `json:"gaps"`
+	HasWorkingDay bool `json:"hasWorkingDay"`
+	// EnPeriodoLectivo is false when the date falls outside the configured
+	// school-year period. The frontend uses it to tell "it is Sunday" apart
+	// from "we are outside the school-year period".
+	EnPeriodoLectivo bool                     `json:"enPeriodoLectivo"`
+	Gaps             []DashboardAttendanceGap `json:"gaps"`
 }
 
 // AsistenciaRecord = `AsistenciaRecord` (camelCase: `estudiante_id` →
@@ -822,8 +826,9 @@ func GradosSeccionesSinAsistencia(conn *sql.DB, colegios, grados, secciones []in
 	// asistencia de nadie. Es el filtro que evita que la app insista en
 	// meses que no son lectivos.
 	//
-	// `AnioLectivoEnPeriodo` lee el periodo del año lectivo ACTIVO. Si el año
-	// activo no tiene periodo configurado, no restringe nada.
+	// `AnioLectivoEnPeriodo` looks up the period of the date's CALENDAR YEAR
+	// (not the active one). A year without a configured period restricts
+	// nothing.
 	enPeriodo, err := AnioLectivoEnPeriodo(conn, fecha)
 	if err != nil {
 		return nil, err
@@ -930,9 +935,15 @@ func GetDashboardAttendanceReport(conn *sql.DB, fecha string, colegioID *int64) 
 		return DashboardAttendanceReport{}, err
 	}
 
+	enPeriodo, err := AnioLectivoEnPeriodo(conn, fecha)
+	if err != nil {
+		return DashboardAttendanceReport{}, err
+	}
+
 	report := DashboardAttendanceReport{
-		HasWorkingDay: len(workingSchools) > 0,
-		Gaps:          []DashboardAttendanceGap{},
+		HasWorkingDay:    len(workingSchools) > 0,
+		EnPeriodoLectivo: enPeriodo,
+		Gaps:             []DashboardAttendanceGap{},
 	}
 	for _, schoolID := range workingSchools {
 		var schoolName string

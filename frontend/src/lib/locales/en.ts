@@ -1083,6 +1083,20 @@ to print. It is saved in Documents/SchoolTrackerPro/Instruments.`,
     'Shows/hides the School Year dropdown in Grades, Attendance and Reports',
   'cfg.anio.ocultar': 'Hide dropdown',
   'cfg.anio.mostrar': 'Show dropdown',
+  'cfg.anio.periodo.titulo': 'School-year period',
+  'cfg.anio.periodo.boton': 'Set period',
+  'cfg.anio.periodo.desc':
+    'Outside this range the app does not ask for attendance (January, December, holidays).',
+  'cfg.anio.periodo.inicio': 'Start',
+  'cfg.anio.periodo.fin': 'End',
+  'cfg.anio.periodo.sinPeriodo': 'No period',
+  'cfg.anio.periodo.resumen': '{a} - {b}',
+  'cfg.anio.periodo.guardado': 'Period updated',
+  'cfg.anio.periodo.error': 'Could not save the period',
+  'cfg.anio.periodo.invalido':
+    'Check the dates: the start cannot be after the end.',
+  'cfg.anio.periodo.nota':
+    'Set the period for each year: outside those dates the app does not ask for attendance.',
 
   // Category titles (they use `config.table`, a domain value that stays untranslated)
   'cfg.cat.ano_lectivo': 'School Year',
@@ -1601,6 +1615,7 @@ to print. It is saved in Documents/SchoolTrackerPro/Instruments.`,
   'dash.pending.ir': 'Go',
   'dash.pending.sinEstudiantes': 'No students registered yet',
   'dash.pending.noSchoolDay': 'No school is scheduled to hold classes today.',
+  'dash.pending.fueraPeriodo': 'Today is not a school day: no attendance is requested.',
   'dash.pending.reportError': "Could not check today's attendance requirements.",
   'dash.act.verDetalle': 'View details',
   'dash.act.estudiantes': 'Students',

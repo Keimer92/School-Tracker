@@ -38,7 +38,7 @@ func TestSmoke(t *testing.T) {
 		args    map[string]any
 	}{
 		{"is_app_initialized", nil},
-		{"get_anos", nil},
+		{"get_anos", nil},{"get_periodos_ano_lectivo", nil},
 		{"get_colegios", nil},
 		{"get_grados", nil},
 		{"get_grados_by_colegio", map[string]any{"colegioId": 1, "anoLectivoId": 1}},

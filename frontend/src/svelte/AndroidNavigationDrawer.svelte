@@ -42,9 +42,10 @@
    * filter bar, so its first segment (Registrar / Activos) was unreachable.
    * The gesture now lives on `window` and never captures the pointer, so a tap
    * still reaches the control underneath; only a real horizontal drag opens
-   * the drawer.
+   * the drawer. Keep it wider than the ~24dp system back-gesture strip, or the
+   * OS would claim every swipe that starts at the very edge.
    */
-  const BORDE_PX = 28;
+  const BORDE_PX = 56;
 
   const SECCIONES = $derived(
     visibleSettingsSections(SETTINGS_SECTIONS, { android: true, admin: esAdmin }).map((section) => ({
@@ -81,17 +82,23 @@
 
   // Open gesture. No overlay and no `setPointerCapture`: capturing on
   // pointerdown is what used to eat the taps of the leftmost control.
+  //
+  // It listens to TOUCH events, not pointer events: the WebView cancels a
+  // pointer stream with `pointercancel` as soon as it decides the drag is a
+  // page scroll, so the drawer never opened. A non-passive `touchmove` lets us
+  // claim only the horizontal drag (`preventDefault`) while a plain tap keeps
+  // firing its `click` normally.
   $effect(() => {
     if (abierto) return;
-    window.addEventListener("pointerdown", iniciarApertura, true);
-    window.addEventListener("pointermove", alMoverGesto, true);
-    window.addEventListener("pointerup", terminarGesto, true);
-    window.addEventListener("pointercancel", terminarGesto, true);
+    window.addEventListener("touchstart", iniciarApertura, { capture: true, passive: true });
+    window.addEventListener("touchmove", moverApertura, { capture: true, passive: false });
+    window.addEventListener("touchend", terminarApertura, { capture: true, passive: true });
+    window.addEventListener("touchcancel", terminarApertura, { capture: true, passive: true });
     return () => {
-      window.removeEventListener("pointerdown", iniciarApertura, true);
-      window.removeEventListener("pointermove", alMoverGesto, true);
-      window.removeEventListener("pointerup", terminarGesto, true);
-      window.removeEventListener("pointercancel", terminarGesto, true);
+      window.removeEventListener("touchstart", iniciarApertura, { capture: true });
+      window.removeEventListener("touchmove", moverApertura, { capture: true });
+      window.removeEventListener("touchend", terminarApertura, { capture: true });
+      window.removeEventListener("touchcancel", terminarApertura, { capture: true });
     };
   });
 
@@ -100,17 +107,37 @@
       && !!target.closest('[role="dialog"], .modal-overlay, input, textarea, select, [contenteditable="true"]');
   }
 
-  /** Controls keep their taps even inside the edge zone. */
-  function targetInteractivo(target: EventTarget | null): boolean {
-    return target instanceof Element
-      && !!target.closest('button, a, [role="tab"], [role="button"]');
+  function iniciarApertura(event: TouchEvent) {
+    if (abierto || targetProtegido(event.target)) return;
+    const touch = event.changedTouches[0];
+    if (!touch || touch.clientX > BORDE_PX) return;
+    inicioGesto = { id: touch.identifier, x: touch.clientX, y: touch.clientY, cerrar: false };
   }
 
-  function iniciarApertura(event: PointerEvent) {
-    if (event.pointerType !== "touch") return;
-    if (abierto || targetProtegido(event.target) || targetInteractivo(event.target)) return;
-    if (event.clientX > BORDE_PX) return;
-    inicioGesto = { id: event.pointerId, x: event.clientX, y: event.clientY, cerrar: false };
+  function moverApertura(event: TouchEvent) {
+    if (!inicioGesto || inicioGesto.cerrar) return;
+    const touch = Array.from(event.changedTouches).find((t) => t.identifier === inicioGesto!.id);
+    if (!touch) return;
+    const dx = touch.clientX - inicioGesto.x;
+    const dy = touch.clientY - inicioGesto.y;
+    if (Math.abs(dy) > Math.abs(dx)) {
+      inicioGesto = null;
+      return;
+    }
+    if (dx < 8) return;
+    // Horizontal intent confirmed: take the gesture away from the scroller.
+    if (event.cancelable) event.preventDefault();
+    if (dx >= 54) {
+      inicioGesto = null;
+      onAbrir();
+    }
+  }
+
+  function terminarApertura(event: TouchEvent) {
+    if (!inicioGesto || inicioGesto.cerrar) return;
+    if (Array.from(event.changedTouches).some((t) => t.identifier === inicioGesto!.id)) {
+      inicioGesto = null;
+    }
   }
 
   function iniciarCierre(event: PointerEvent) {
@@ -119,17 +146,14 @@
   }
 
   function alMoverGesto(event: PointerEvent) {
-    if (!inicioGesto || inicioGesto.id !== event.pointerId) return;
+    if (!inicioGesto || !inicioGesto.cerrar || inicioGesto.id !== event.pointerId) return;
     const dx = event.clientX - inicioGesto.x;
     const dy = event.clientY - inicioGesto.y;
     if (Math.abs(dy) > Math.abs(dx) * 0.8) {
       inicioGesto = null;
       return;
     }
-    if (!inicioGesto.cerrar && dx >= 54) {
-      inicioGesto = null;
-      onAbrir();
-    } else if (inicioGesto.cerrar && dx <= -64) {
+    if (dx <= -64) {
       inicioGesto = null;
       onCerrar();
     }

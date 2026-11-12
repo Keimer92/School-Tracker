@@ -40,6 +40,7 @@ import FilterSelect from "./FilterSelect.svelte";
 
   interface AttendanceReport {
     hasWorkingDay: boolean;
+    enPeriodoLectivo: boolean;
     gaps: AttendanceGap[];
   }
 
@@ -82,6 +83,8 @@ import FilterSelect from "./FilterSelect.svelte";
     }
     if (attendanceReportError) {
       out.push({ texto: t('dash.pending.reportError'), color: 'var(--danger)', tab: 'asistencia' });
+    } else if (attendanceReport && attendanceReport.enPeriodoLectivo === false) {
+      out.push({ texto: t('dash.pending.fueraPeriodo'), color: 'var(--info)' });
     } else if (attendanceReport && !attendanceReport.hasWorkingDay) {
       out.push({ texto: t('dash.pending.noSchoolDay'), color: 'var(--info)' });
     } else if (attendanceReport) {

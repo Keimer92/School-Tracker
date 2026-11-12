@@ -1082,6 +1082,20 @@ imprimir. Se guarda en Documentos/SchoolTrackerPro/Instrumentos.`,
     'Muestra/oculta el dropdown de Año Lectivo en Notas, Asistencia y Reportes',
   'cfg.anio.ocultar': 'Ocultar dropdown',
   'cfg.anio.mostrar': 'Mostrar dropdown',
+  'cfg.anio.periodo.titulo': 'Periodo del año lectivo',
+  'cfg.anio.periodo.boton': 'Configurar periodo',
+  'cfg.anio.periodo.desc':
+    'Fuera de este rango no se piden asistencias (enero, diciembre, vacaciones).',
+  'cfg.anio.periodo.inicio': 'Inicio',
+  'cfg.anio.periodo.fin': 'Fin',
+  'cfg.anio.periodo.sinPeriodo': 'Sin periodo',
+  'cfg.anio.periodo.resumen': '{a} - {b}',
+  'cfg.anio.periodo.guardado': 'Periodo actualizado',
+  'cfg.anio.periodo.error': 'No se pudo guardar el periodo',
+  'cfg.anio.periodo.invalido':
+    'Revisa las fechas: el inicio no puede ser posterior al fin.',
+  'cfg.anio.periodo.nota':
+    'Configura el periodo en cada año: fuera de esas fechas la app no pide asistencias.',
 
   // Títulos de categoría (usan `config.table`, que es dominio y NO se traduce)
   'cfg.cat.ano_lectivo': 'Año Lectivo',
@@ -1601,6 +1615,7 @@ imprimir. Se guarda en Documentos/SchoolTrackerPro/Instrumentos.`,
   'dash.pending.ir': 'Ir',
   'dash.pending.sinEstudiantes': 'No hay estudiantes registrados todavía',
   'dash.pending.noSchoolDay': 'Ningún colegio tiene clases programadas para hoy.',
+  'dash.pending.fueraPeriodo': 'Hoy no es día lectivo: no se piden asistencias.',
   'dash.pending.reportError': 'No se pudo verificar la asistencia requerida para hoy.',
   'dash.act.verDetalle': 'Ver detalle',
   'dash.act.estudiantes': 'Estudiantes',

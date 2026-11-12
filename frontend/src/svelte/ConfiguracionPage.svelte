@@ -343,6 +343,10 @@
       {t('cfg.anio.p1')}<strong>{t('cfg.anio.p2')}</strong>{t('cfg.anio.p3')}
     </span>
   </div>
+  <div class="cfg-nota">
+    <span class="cfg-nota-ico" aria-hidden="true">{@html ICONO.calendario}</span>
+    <span class="cfg-nota-txt">{t('cfg.anio.periodo.nota')}</span>
+  </div>
   <div class="cfg-fila">
     <div class="cfg-fila-txt">
       <span class="cfg-fila-titulo">{t('cfg.anio.selector')}</span>
