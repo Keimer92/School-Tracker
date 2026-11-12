@@ -29,6 +29,7 @@
  */
 
 import { t } from './i18n.svelte';
+import { CLAVE_PISTA_INIT } from './appInitHint';
 
 /** Claves de localStorage que identifican a la persona que se va. */
 const CLAVES_A_LIMPIAR = [
@@ -37,6 +38,9 @@ const CLAVES_A_LIMPIAR = [
   'stp_account_profiles',
   'stp_cloud_idtoken',
   'periodic_sync_interval_seconds',
+  // La pista de arranque: sin esto el próximo arranque entraría DIRECTO al
+  // Dashboard en vez de mostrar el Welcome de la siguiente persona.
+  CLAVE_PISTA_INIT,
 ];
 
 export interface ResultadoTraspaso {

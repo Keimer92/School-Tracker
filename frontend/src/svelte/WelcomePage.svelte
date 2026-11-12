@@ -26,6 +26,7 @@
   import type { WizardSelections } from "./welcome/wizardCatalog";
   import { t, getLocale } from "../lib/i18n.svelte";
   import { fmtFechaHoraNica } from "../lib/fecha";
+  import { limpiarPistaInit } from "../lib/appInitHint";
 
   /** Misma fuente que usa cloudLogin.ts para no divergir. */
   const DEFAULT_WORKER = import.meta.env.VITE_D1_WORKER_URL
@@ -649,6 +650,9 @@
     // The local initialized flag may belong to a previous session. Clear it
     // after the authoritative restore so initialization reflects restored data.
     await bridge.invoke('clear_app_initialized');
+    // La PISTA local de arranque se borra también: si el restore no deja datos
+    // la app tiene que volver al Welcome en el próximo arranque.
+    limpiarPistaInit();
     return bridge.invoke<boolean>('is_app_initialized');
   }
 

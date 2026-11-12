@@ -8,7 +8,7 @@
   import { driveSyncService, ensureDriveSession, ensureDriveAccountEmail } from "./lib/driveSyncService";
   import { driveAutoBackup } from "./lib/driveAutoBackup";
   import { ensureWsSync, stopWsSync } from "./lib/wsSyncService";
-  import { loadAppSettings, saveAppSettings, getAppSettings, onAppSettingsChange } from "./lib/appSettings";
+  import { loadAppSettings, saveAppSettings, getAppSettings, onAppSettingsChange, hydrateFromLocalStorage } from "./lib/appSettings";
   import { aplicarColoresSexo } from "./lib/coloresSexo.svelte";
   import { applyAccentColor, applyUiOpacity, DEFAULT_ACCENT, DEFAULT_UI_OPACITY } from "./lib/theme";
   import { getLocalDateISOString } from "./lib/dateUtils";
@@ -149,6 +149,12 @@
     themeMode = mode;
     applyTheme(mode);
   }
+
+  // Hidrata los ajustes desde la caché de localStorage ANTES del primer
+  // render. Sin esto, el `applyTheme` del $effect aplicaría el acento por
+  // defecto (azul) y saltaría al elegido un instante después, porque
+  // `loadAppSettings()` todavía no volvió de la base.
+  hydrateFromLocalStorage();
 
   $effect(() => {
     applyTheme(themeMode);
@@ -500,14 +506,28 @@
       }
     }
 
-    // Check if app has been initialized (welcomed)
+    // Check if app has been initialized (welcomed).
+    //
+    // La PISTA local (`lib/appInitHint.ts`) ya dejó pintar el Dashboard en el
+    // primer render; acá la base lo CONFIRMA. Si la base dice que la app NO
+    // está inicializada (instalación nueva o base reiniciada), se cae al
+    // Welcome y se borra la pista para el próximo arranque.
     let init = false;
+    let initOk = true;
     try {
       init = await bridge.invoke('is_app_initialized');
     } catch (e) {
+      initOk = false;
       console.error('[Init] is_app_initialized falló', e);
     }
-    initialized = init;
+    if (init) {
+      marcarInitCompletada();
+      // Sin pista previa (arranque en frío) todavía no se había pintado nada.
+      if (initialized !== true) initialized = true;
+    } else if (initOk) {
+      limpiarPistaInit();
+      initialized = false;
+    }
 
     if (init) {
       // The app always starts on the dashboard, on desktop and Android.
@@ -675,6 +695,9 @@
     // Listen for welcome complete event (from WelcomePage)
     const welcomeListener = bridge.on('welcome-complete', async () => {
       initialized = true;
+      // La app quedó configurada: se guarda la pista para que el próximo
+      // arranque entre DIRECTO al Dashboard (sin esperar a la base).
+      marcarInitCompletada();
       driveSyncService.ensureAutoBackup();
       if (await isD1Configured()) {
         syncService.syncAllSilent(true, 'welcome-complete');

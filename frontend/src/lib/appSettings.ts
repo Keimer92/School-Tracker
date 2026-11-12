@@ -1,4 +1,5 @@
 import { bridge } from "./bridge";
+import { applyUiOpacity } from "./theme";
 
 // Tipado de configuraciones sincronizables
 export interface AppSettings {
@@ -236,6 +237,28 @@ export async function updateAppSettings(patch: Partial<AppSettings>): Promise<vo
  */
 export function getAppSettings(): AppSettings {
   return { ..._settings };
+}
+
+/**
+ * Aplica la caché de localStorage a la UI de forma INMEDIATA (sin esperar a
+ * la base).
+ *
+ * `loadAppSettings()` va a la base y tarda (en Android, abrir SQLite y correr
+ * las migraciones no es gratis). Como el arranque ahora entra DIRECTO al
+ * Dashboard, el primer render necesita el acento y la opacidad correctos: si
+ * se esperaran a la base, la app aparecería con el azul por defecto y saltaría
+ * al acento elegido un instante después.
+ *
+ * La caché de localStorage se escribe en cada guardado y en cada carga, así
+ * que es siempre la última versión conocida.
+ */
+export function hydrateFromLocalStorage(): void {
+  const fallback = readLocalStorageFallback();
+  _settings = { ...DEFAULTS, ...fallback };
+  // El ACENTO no se aplica acá: depende del tema (`data-theme`) que todavía
+  // no está puesto en el <html>. Lo aplica `applyTheme()`, que sí sabe en qué
+  // tema está. La opacidad sí es independiente del tema.
+  applyUiOpacity(_settings.uiOpacity ?? DEFAULTS.uiOpacity);
 }
 
 /**
