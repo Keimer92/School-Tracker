@@ -637,7 +637,7 @@ $effect(() => {
       actual = [];
     };
     fechasVisibles.forEach((fv, i) => {
-      if (esInicioSemana(fv.fecha, i)) cerrar();
+      if (esInicioSemana(fv.fecha, i > 0 ? fechasVisibles[i - 1].fecha : null)) cerrar();
       actual.push(fv.fecha);
     });
     cerrar();
@@ -961,16 +961,21 @@ $effect(() => {
    * los días sin clases, el borrador y la exportación: si el período cambia,
    * todo cambia con él.
    *
+   * También es el punto único donde se aplica el PERIODO DEL AÑO LECTIVO: los
+   * días fuera de él no son columnas, no cuentan como pendientes y no se
+   * exportan, en diario, semanal y mensual por igual.
+   *
    * En el informe el mes en curso termina HOY, no el último día del calendario:
    * anunciar días que aún no tienen asistencia registrada como si fueran datos
    * dejaría el reporte con columnas vacías al final. En Tomar asistencia el mes
    * sí es completo — ahí el futuro es donde se va a marcar.
    */
   function getFechasPeriodo(): string[] {
-    const fechas =
-      periodoEfectivo === "semanal" ? computeWeekDates(selectedFecha) :
-      periodoEfectivo === "mensual" ? computeMonthDates(mesSeleccionado, anoSeleccionado) :
-      [selectedFecha];
+    // The school-year period applies to EVERY view, not only the daily one:
+    // a week or a month that falls outside it has nothing to request, exactly
+    // like the dashboard, the pending queries and the Android alarm. The
+    // teacher can still bring the days back with the manual override.
+    const fechas = fechasCalendario().filter(enPeriodoLectivo);
     if (!enInforme || periodoEfectivo !== "mensual") return fechas;
     const hoy = getLocalDateISOString();
     const corte = fechas.findIndex(f => f > hoy);
@@ -1008,14 +1013,32 @@ $effect(() => {
   });
 
   /**
-   * Marca el primer día de cada semana en la vista mensual, para dibujar el
-   * separador vertical entre semanas. Se usa el primer día hábil del colegio
-   * (no siempre lunes) y la primera columna nunca lleva línea: aunque el mes
-   * empiece en ese día, una línea al borde izquierdo sobra.
+   * Primer día de la semana del colegio que contiene `iso`.
+   *
+   * La semana empieza en el primer día hábil del colegio (`primerDiaSemana`),
+   * no siempre en lunes: un colegio de martes a sábado tiene semanas que
+   * arrancan el martes.
    */
-  function esInicioSemana(iso: string, indice: number): boolean {
-    if (indice <= 0) return false;
-    return new Date(iso + 'T12:00:00').getDay() === primerDiaSemana;
+  function inicioSemanaColegio(iso: string): string {
+    const d = new Date(iso + 'T12:00:00');
+    const delta = (d.getDay() - primerDiaSemana + 7) % 7;
+    d.setDate(d.getDate() - delta);
+    return getLocalDateISOString(d);
+  }
+
+  /**
+   * ¿`iso` abre un bloque de semana nuevo después de `anterior`?
+   *
+   * ANTES se preguntaba `getDay() === primerDiaSemana`, y eso se rompe en cuanto
+   * falta el primer día de una semana en la lista: un feriado, un día que el
+   * colegio no trabaja o un día fuera del periodo del año lectivo. El bloque se
+   * fusionaba con la semana anterior y todas las etiquetas "S N" siguientes se
+   * corrían. Comparar a qué semana pertenece cada fecha sobrevive a cualquier
+   * hueco.
+   */
+  function esInicioSemana(iso: string, anterior: string | null): boolean {
+    if (!anterior) return false;
+    return inicioSemanaColegio(iso) !== inicioSemanaColegio(anterior);
   }
 
   // ── Días sin clases (feriados / sin actividad) por sección o colegio ──
@@ -1278,7 +1301,7 @@ $effect(() => {
     const out: { numero: number; fechas: string[] }[] = [];
     let actual: string[] = [];
     fechasVisibles.forEach((fv, i) => {
-      if (esInicioSemana(fv.fecha, i) && actual.length > 0) {
+      if (esInicioSemana(fv.fecha, i > 0 ? fechasVisibles[i - 1].fecha : null) && actual.length > 0) {
         out.push({ numero: out.length + 1, fechas: actual });
         actual = [];
       }
@@ -1306,8 +1329,9 @@ $effect(() => {
   let semanasMesBase = $derived.by(() => {
     const out: { numero: number; fechas: string[] }[] = [];
     let actual: string[] = [];
-    getFechasPeriodo().forEach((fecha, i) => {
-      if (esInicioSemana(fecha, i) && actual.length > 0) {
+    const fechas = getFechasPeriodo();
+    fechas.forEach((fecha, i) => {
+      if (esInicioSemana(fecha, i > 0 ? fechas[i - 1] : null) && actual.length > 0) {
         out.push({ numero: out.length + 1, fechas: actual });
         actual = [];
       }
@@ -1675,19 +1699,65 @@ $effect(() => {
   });
 
   /**
+   * True when `fecha` belongs to its school-year period.
+   *
+   * Same rule as the Go/Java side: no configured period restricts nothing,
+   * otherwise the interval is INCLUSIVE and compared as text ('YYYY-MM-DD'
+   * sorts chronologically). The manual override counts as "inside", so every
+   * consumer — daily, weekly, monthly, exports and the "sin clases" picker —
+   * honours it from a single place.
+   */
+  function enPeriodoLectivo(fecha: string): boolean {
+    if (forzarFueraPeriodo) return true;
+    if (!fecha || fecha.length < 10) return true;
+    const p = periodosAno[fecha.slice(0, 4)];
+    if (!p || (!p.inicio && !p.fin)) return true;
+    if (p.inicio && fecha < p.inicio) return false;
+    if (p.fin && fecha > p.fin) return false;
+    return true;
+  }
+
+  /**
    * True when the selected date falls OUTSIDE its school-year period. The page
    * then stops presenting the roster as something to fill in: it shows the
    * "outside the period" notice instead, exactly like a weekend/holiday.
    */
-  const fueraDePeriodo = $derived.by(() => {
-    if (forzarFueraPeriodo) return false;
-    const fecha = selectedFecha;
-    if (!fecha || fecha.length < 10) return false;
-    const p = periodosAno[fecha.slice(0, 4)];
-    if (!p || (!p.inicio && !p.fin)) return false;
-    if (p.inicio && fecha < p.inicio) return true;
-    if (p.fin && fecha > p.fin) return true;
-    return false;
+  const fueraDePeriodo = $derived(!enPeriodoLectivo(selectedFecha));
+
+  /**
+   * Calendar days of the visible period (day, week or month) BEFORE applying
+   * the school-year period. The raw list is what lets weekly/monthly tell
+   * "nothing to mark here" (every day outside the period) apart from "nothing
+   * loaded yet".
+   */
+  function fechasCalendario(): string[] {
+    return periodoEfectivo === "semanal" ? computeWeekDates(selectedFecha) :
+      periodoEfectivo === "mensual" ? computeMonthDates(mesSeleccionado, anoSeleccionado) :
+      [selectedFecha];
+  }
+
+  /**
+   * Every visible day of a week/month is outside the period. Daily mode has its
+   * own banner (`fueraDePeriodo`), so it is excluded here.
+   */
+  let periodoVacioVisible = $derived.by(() => {
+    if (periodoEfectivo === "diario") return false;
+    const fechas = fechasCalendario();
+    return fechas.length > 0 && fechas.every(f => !enPeriodoLectivo(f));
+  });
+
+  /** Human label of the visible week/month, for the "outside the period" banner. */
+  let etiquetaPeriodoVisible = $derived.by(() => {
+    const fechas = fechasCalendario();
+    if (fechas.length === 0) return "";
+    if (periodoEfectivo === "mensual") {
+      const mes = mesesOptions.find(m => m.value === mesSeleccionado)?.label ?? "";
+      return `${mes} ${anoSeleccionado}`.trim();
+    }
+    if (periodoEfectivo === "semanal") {
+      return `${fmtDM(fechas[0])} al ${fmtDM(fechas[fechas.length - 1])}`;
+    }
+    return fmtFecha(selectedFecha, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   });
 
   async function cargarPeriodosAno() {
@@ -1703,16 +1773,22 @@ $effect(() => {
     }
   }
 
-  // A new date means a fresh decision: the manual override is not carried over.
+  // Moving to another day/week/month (or another sub-tab) is a fresh decision:
+  // the manual override is never carried over to dates the teacher did not ask
+  // for.
   $effect(() => {
     void selectedFecha;
+    void mesSeleccionado;
+    void anoSeleccionado;
+    void periodoEfectivo;
     forzarFueraPeriodo = false;
   });
 
-  /** The teacher can still record a day outside the period on purpose. */
+  /** The teacher can still record a day/week/month outside the period on purpose. */
   function registrarFueraDePeriodo() {
     forzarFueraPeriodo = true;
-    void fetchEstudiantes();
+    if (periodoEfectivo === "diario") void fetchEstudiantes();
+    else void fetchEstudiantesMulti();
   }
 
   $effect(() => {
@@ -3612,7 +3688,7 @@ $effect(() => {
         </div>
       {/if}
 
-      {#if !isAndroidMobile && filteredEstudiantesMulti.length > 0}
+      {#if !isAndroidMobile && filteredEstudiantesMulti.length > 0 && !periodoVacioVisible}
         {@const totalMM = filteredEstudiantesMulti.filter(e => e.sexo === 'M').length}
         {@const totalFM = filteredEstudiantesMulti.filter(e => e.sexo === 'F').length}
         {@const pctMulti = totalPosibleMulti > 0 ? Math.round(getMultiStats('P').total / totalPosibleMulti * 100) : 0}
@@ -3659,7 +3735,22 @@ $effect(() => {
         {#if loading}
           <div class="loading-state">{t('asis.cargando')}</div>
         {:else}
-          {#if filteredEstudiantesMulti.length === 0}
+          {#if periodoVacioVisible}
+            <!--
+              Same rule as the daily view: a week/month that falls outside the
+              school-year period is not something to fill in. The teacher can
+              still bring it back with the button on the right.
+            -->
+            <div class="dsc-banner periodo">
+              <div class="dsc-icon">{@html ICONO.calendario}</div>
+              <div style="flex:1;min-width:0;text-align:left">
+                <h3 style="margin:0 0 .25rem;color:var(--primary-color);font-size:1.05rem">{t('asis.fueraPeriodo.titulo')}</h3>
+                <p style="margin:0;color:var(--text-secondary);font-size:.85rem">{t('asis.fueraPeriodo.descRango')}</p>
+                <p style="margin:.25rem 0 0;color:var(--text-muted);font-size:.75rem;text-transform:capitalize">{etiquetaPeriodoVisible}</p>
+              </div>
+              <button class="btn-mac btn-ghost" type="button" onclick={registrarFueraDePeriodo}>{t('asis.fueraPeriodo.forzar')}</button>
+            </div>
+          {:else if filteredEstudiantesMulti.length === 0}
             <div style="text-align:center;padding:5rem 2rem;border:1px dashed var(--border);border-radius:var(--radius-lg);margin:0 1rem">
               <div style="display:flex;align-items:center;justify-content:center;margin-bottom:1rem;color:var(--text-muted)">{@html (searchTerm ? ICONO.buscar : ICONO.estudiantes)}</div>
               <h4 style="color:var(--text-secondary);margin-bottom:0.5rem">{searchTerm ? t('asis.vacio.titulo') : t('asis.vacio.tituloAlt')}</h4>

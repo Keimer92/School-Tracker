@@ -257,6 +257,8 @@ export const es = {
     'El colegio seleccionado no tiene habilitada la toma de asistencia para los días',
   'asis.fueraPeriodo.titulo': 'Fuera del periodo lectivo',
   'asis.fueraPeriodo.forzar': 'Registrar igualmente',
+  'asis.fueraPeriodo.descRango':
+    'Estas fechas están fuera del año lectivo, así que no se piden asistencias.',
   'asis.sinDiasHabiles.titulo': '📅 Sin días hábiles',
   'asis.sinDiasHabiles.desc':
     'No hay días hábiles configurados para el período seleccionado.',
