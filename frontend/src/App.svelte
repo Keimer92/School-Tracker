@@ -14,6 +14,7 @@
   import { getLocalDateISOString } from "./lib/dateUtils";
   import { aplicarAlarmaAsistencia, avisarPendientesAlAbrir } from "./lib/attendanceAlarm";
   import type { AppSettings } from "./lib/appSettings";
+  import { leerPistaInit, marcarInitCompletada, limpiarPistaInit } from "./lib/appInitHint";
   import { t } from "./lib/i18n.svelte";
   import { registrarDeepLink } from "./lib/deepLink";
   import { conectarConKeyManual } from "./lib/d1KeyImport";
@@ -46,7 +47,18 @@
     return (DEFAULT_TABS as string[]).includes(v);
   }
 
-  let initialized = $state<boolean | null>(null);
+  /**
+   * Estado de arranque de la app:
+   *   - `null`  → todavía no se sabe si la app está configurada (splash).
+   *   - `true`  → está configurada: se muestra el Dashboard.
+   *   - `false` → hay que pasar por el Welcome.
+   *
+   * La PISTA local (`lib/appInitHint.ts`) permite entrar al Dashboard en el
+   * PRIMER render, sin esperar a que se abra la base SQLite (que tarda en
+   * abrir y migrar, sobre todo en Android). `is_app_initialized` confirma
+   * después; si contradijera la pista, se cae al Welcome.
+   */
+  let initialized = $state<boolean | null>(leerPistaInit() ? true : null);
   /** Cleanup del listener de enlaces profundos (ver onMount). */
   let offDeepLink: (() => void) | null = null;
   let isMobile = $state(false);

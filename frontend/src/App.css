@@ -17,6 +17,7 @@
      9. asistencia.css  — Página de Asistencia (móvil, observaciones)
     10. animations.css   — Keyframes y animaciones globales
     11. utilities.css    — Toast, scrollbar, impresión, rail buttons
+    12. loading.css      — Pantalla de arranque (splash)
    ========================================================================== */
 
 @import "./styles/base.css";
@@ -31,3 +32,4 @@
 @import "./styles/animations.css";
 @import "./styles/utilities.css";
 @import "./styles/scrollbar.css";
+@import "./styles/loading.css";
