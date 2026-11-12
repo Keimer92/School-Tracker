@@ -367,10 +367,47 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     const n = Number(anos.find(a => a.id === selectedAno)?.nombre);
     if (Number.isFinite(n) && n > 1900) anoSeleccionado = n;
   });
-  let mesesOptions = $derived(Array.from({ length: 12 }, (_, i) => {
-    const raw = new Date(2000, i, 1).toLocaleDateString(tagLocale(), { month: 'long' });
-    return { value: i + 1, label: raw.charAt(0).toUpperCase() + raw.slice(1) };
-  }));
+
+  /**
+   * Period of the calendar year being shown, keyed by NAME like the Go side.
+   * Empty when that year has no period: it restricts nothing (fail-open).
+   */
+  let periodoAnoVisible = $derived(periodosAno[String(anoSeleccionado)] ?? { inicio: '', fin: '' });
+
+  /** First and last day ('YYYY-MM-DD') of month `m` of the shown year. */
+  function rangoMesISO(m: number): { inicio: string; fin: string } {
+    const dos = (n: number) => String(n).padStart(2, '0');
+    const ultimo = new Date(anoSeleccionado, m, 0).getDate();
+    return {
+      inicio: `${anoSeleccionado}-${dos(m)}-01`,
+      fin: `${anoSeleccionado}-${dos(m)}-${dos(ultimo)}`,
+    };
+  }
+
+  /**
+   * True when the block [inicio, fin] touches the visible school-year period.
+   *
+   * Months and weeks fully outside the period are not offered: picking one
+   * would only show the "outside the period" notice, so the dropdown stops at
+   * the school calendar. A block that overlaps partially is kept — the grid
+   * itself hides the days that fall outside.
+   */
+  function rangoTocaPeriodo(inicio: string, fin: string): boolean {
+    const p = periodoAnoVisible;
+    if (!p.inicio && !p.fin) return true;
+    if (p.inicio && fin < p.inicio) return false;
+    if (p.fin && inicio > p.fin) return false;
+    return true;
+  }
+  let mesesOptions = $derived(
+    Array.from({ length: 12 }, (_, i) => {
+      const raw = new Date(2000, i, 1).toLocaleDateString(tagLocale(), { month: 'long' });
+      return { value: i + 1, label: raw.charAt(0).toUpperCase() + raw.slice(1) };
+    }).filter(m => {
+      const r = rangoMesISO(m.value);
+      return rangoTocaPeriodo(r.inicio, r.fin);
+    })
+  );
 
   // La lista filtrada (búsqueda) va ANTES de las estadísticas: las tarjetas se
   // calculan sobre ella, y TS exige que el `let` exista antes de leerse.
@@ -441,7 +478,12 @@ function fmtDM(iso: string): string {
       lu = sumaDiasISO(lu, 7);
       n++;
     }
-    return opts;
+    // Weeks fully outside the school-year period are not offered, and the rest
+    // are renumbered 1..n: the grid numbers its blocks over the visible period,
+    // so a month cut by the period must not start at "semana 3".
+    return opts
+      .filter(s => rangoTocaPeriodo(s.lunes, s.domingo))
+      .map((s, i) => ({ ...s, n: i + 1 }));
   });
 
   let popSemanaAbierta = $state(false);
@@ -451,22 +493,67 @@ function fmtDM(iso: string): string {
     semanasOpts.find(s => selectedFecha >= s.lunes && selectedFecha <= sumaDiasISO(s.lunes, 6))?.n ?? 1
   );
 
+  /**
+   * Keep the selected month inside the offer. The period (or a change of school
+   * year) can remove the month that was selected; snapping to the closest
+   * available one beats leaving the select blank.
+   */
+  $effect(() => {
+    if (mesesOptions.length === 0) return;
+    if (mesesOptions.some(m => m.value === mesSeleccionado)) return;
+    const anteriores = mesesOptions.filter(m => m.value < mesSeleccionado);
+    const anterior = anteriores.length > 0 ? anteriores[anteriores.length - 1] : mesesOptions[0];
+    mesSeleccionado = anterior.value;
+  });
+
+  /** Is there an offered month before/after the selected one? */
+  let hayMesAnterior = $derived.by(() => {
+    const i = mesesOptions.findIndex(m => m.value === mesSeleccionado);
+    return i > 0;
+  });
+  let hayMesSiguiente = $derived.by(() => {
+    const i = mesesOptions.findIndex(m => m.value === mesSeleccionado);
+    return i >= 0 && i < mesesOptions.length - 1;
+  });
+
+  /**
+   * First day of the week that starts at `lunes` and is inside the school-year
+   * period. The Monday itself may be outside (the period started mid-week), so
+   * anchoring the selection on it would land on a day with nothing to show.
+   */
+  function primerDiaSemanaEnPeriodo(lunes: string): string {
+    for (let i = 0; i < 7; i++) {
+      const dia = sumaDiasISO(lunes, i);
+      if (enPeriodoLectivo(dia)) return dia;
+    }
+    return lunes;
+  }
+
   function elegirSemana(s: SemanaOpt) {
-    selectedFecha = s.lunes;
+    selectedFecha = primerDiaSemanaEnPeriodo(s.lunes);
     popSemanaAbierta = false;
   }
 
-  /** Cambia el mes del popover y alinea la fecha a ese mes si quedó fuera. */
+  /**
+   * Moves the weekly popover to the previous/next OFFERED month.
+   *
+   * It used to add/subtract one month and roll the year over, which walked into
+   * months the school-year period excludes (and silently changed the calendar
+   * year, which now belongs to the school year). Now it moves inside the offer
+   * and does nothing at either end.
+   */
   function cambiarMesSem(d: number) {
-    let m = mesSeleccionado + d;
-    let a = anoSeleccionado;
-    if (m < 1) { m = 12; a--; }
-    if (m > 12) { m = 1; a++; }
-    mesSeleccionado = m;
-    anoSeleccionado = a;
+    const disponibles = mesesOptions.map(m => m.value);
+    if (disponibles.length === 0) return;
+    const idx = disponibles.indexOf(mesSeleccionado);
+    const destino = idx === -1
+      ? disponibles[0]
+      : disponibles[Math.min(Math.max(idx + d, 0), disponibles.length - 1)];
+    if (destino === mesSeleccionado) return;
+    mesSeleccionado = destino;
     const s0 = semanasOpts[0];
     if (s0 && !(selectedFecha >= s0.lunes && selectedFecha <= sumaDiasISO(s0.lunes, 6))) {
-      selectedFecha = s0.lunes;
+      selectedFecha = primerDiaSemanaEnPeriodo(s0.lunes);
     }
   }
 
@@ -482,7 +569,7 @@ function fmtDM(iso: string): string {
     const opts = semanasOpts;
     const objetivo = opts.find(s => s.n === Math.min(nSem, opts.length)) ?? opts[0];
     if (objetivo && !(selectedFecha >= objetivo.lunes && selectedFecha <= sumaDiasISO(objetivo.lunes, 6))) {
-      selectedFecha = objetivo.lunes;
+      selectedFecha = primerDiaSemanaEnPeriodo(objetivo.lunes);
     }
   }
 
@@ -1751,7 +1838,7 @@ $effect(() => {
     const fechas = fechasCalendario();
     if (fechas.length === 0) return "";
     if (periodoEfectivo === "mensual") {
-      const mes = mesesOptions.find(m => m.value === mesSeleccionado)?.label ?? "";
+      const mes = mesesOptions.find(m => m.value === mesSeleccionado)?.label ?? nombreMesSel;
       return `${mes} ${anoSeleccionado}`.trim();
     }
     if (periodoEfectivo === "semanal") {
@@ -2922,6 +3009,8 @@ $effect(() => {
     .pop-nav{width:26px;height:26px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--bg-tertiary);
       color:var(--text-secondary);font-size:.85rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .14s ease}
     .pop-nav:hover{background:var(--bg-hover);color:var(--text-primary);border-color:var(--border-hover)}
+    .pop-nav:disabled{opacity:.35;cursor:default;background:var(--bg-tertiary);color:var(--text-secondary);border-color:var(--border)}
+    .pop-nav:disabled svg{color:var(--text-secondary)}
     .pop-nav svg{width:18px;height:18px;display:block;flex:none;color:var(--text-primary)}
     .pop-mes-txt{font-weight:700;font-size:.8rem;color:var(--text-primary)}
     .pop-sems{display:flex;flex-direction:column;gap:3px;max-height:240px;overflow-y:auto}
@@ -3248,11 +3337,11 @@ $effect(() => {
                   {#if popSemanaAbierta}
                     <div class="pop-panel" tabindex="-1">
                       <div class="pop-mes">
-                        <button class="pop-nav" onclick={() => cambiarMesSem(-1)} title={t('inf.sem.mesAnterior')} aria-label={t('inf.sem.mesAnterior')}>
+                        <button class="pop-nav" onclick={() => cambiarMesSem(-1)} disabled={!hayMesAnterior} title={t('inf.sem.mesAnterior')} aria-label={t('inf.sem.mesAnterior')}>
                           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 4-8 8 8 8" /></svg>
                         </button>
                         <span class="pop-mes-txt">{nombreMesSel} {anoSeleccionado}</span>
-                        <button class="pop-nav" onclick={() => cambiarMesSem(1)} title={t('inf.sem.mesSiguiente')} aria-label={t('inf.sem.mesSiguiente')}>
+                        <button class="pop-nav" onclick={() => cambiarMesSem(1)} disabled={!hayMesSiguiente} title={t('inf.sem.mesSiguiente')} aria-label={t('inf.sem.mesSiguiente')}>
                           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 4 8 8-8 8" /></svg>
                         </button>
                       </div>
