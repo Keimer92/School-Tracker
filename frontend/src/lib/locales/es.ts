@@ -383,6 +383,8 @@ export const es = {
   'asis.sinClases.badgeSeccion': '🚪 Esta sección',
   'asis.sinClases.clickMarcar': 'Click para marcar este día sin clases',
   'asis.sinClases.clickReactivar': '— Click para reactivar clases',
+  'asis.sinClases.clickMarcarSemana': 'Click para marcar la semana sin clases',
+  'asis.sinClases.clickReactivarSemana': '— Click para reactivar las clases de la semana',
   'asis.sinClases.motivoVacio': 'Sin clases',
   'asis.sinClases.etiquetaSemana': 'la semana {n}',
   'asis.sinClases.motivoObligatorio': '⚠️ El motivo es obligatorio',

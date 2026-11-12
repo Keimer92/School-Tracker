@@ -372,6 +372,8 @@ export const en: Record<Clave, string> = {
   'asis.sinClases.badgeSeccion': '🚪 This section',
   'asis.sinClases.clickMarcar': 'Click to mark this day as no class',
   'asis.sinClases.clickReactivar': '— Click to restore classes',
+  'asis.sinClases.clickMarcarSemana': 'Click to mark the week as no classes',
+  'asis.sinClases.clickReactivarSemana': '— Click to restore the week classes',
   'asis.sinClases.motivoVacio': 'No classes',
   'asis.sinClases.etiquetaSemana': 'week {n}',
   'asis.sinClases.motivoObligatorio': '⚠️ The reason is required',

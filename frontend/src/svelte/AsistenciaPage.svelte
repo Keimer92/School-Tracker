@@ -1257,6 +1257,23 @@ $effect(() => {
     popSinClasesAbierta = true;
   }
 
+  /**
+   * Click en la celda de la SEMANA (mensual): si la semana ya está completa de
+   * "sin clases" la reactiva; si no, abre el panel con esa semana ya elegida.
+   *
+   * Es el mismo gesto que `clickHeaderFecha` un nivel arriba: el encabezado de
+   * la semana es la celda que representa el bloque entero, así que marcar desde
+   * ahí ahorra elegir la semana en el selector del panel.
+   */
+  function clickHeaderSemana(s: { numero: number; fechas: string[] }) {
+    if (semanaSinClasesTotal(s)) { void desactivarSinClases(s.fechas); return; }
+    colFechaObjetivo = null;
+    semanaSeleccionada = s.numero;
+    semanaHover = s.numero;
+    sinClasesDescripcion = '';
+    popSinClasesAbierta = true;
+  }
+
   function coberturaSinClases(fecha: string): DiaSinClase | undefined {
     return diasSinClases.find(d => d.fecha === fecha && (
       (d.grado_id === null && d.seccion_id === null) ||
@@ -1458,6 +1475,10 @@ $effect(() => {
   }
   function semanaSinClasesTotal(s: { numero: number; fechas: string[] }): boolean {
     return s.fechas.length > 0 && s.fechas.every(f => esDiaSinClases(f));
+  }
+  /** At least one day of the week is marked "sin clases" (full or partial). */
+  function semanaTieneSinClases(s: { numero: number; fechas: string[] }): boolean {
+    return s.fechas.some(f => esDiaSinClases(f));
   }
   /**
    * Motive of a day marked as "sin clases".
@@ -3454,7 +3475,13 @@ $effect(() => {
                popover) y ese pop-wrap mide 100% por defecto: por eso lleva
                width:auto, o se quedaba solo en la fila y empujaba los demas
                botones al borde. Con lex:0 0 auto el chip no se encoge: baja
-               entero a la linea siguiente cuando la fila se queda sin ancho. -->
+               entero a la linea siguiente cuando la fila se queda sin ancho.
+
+               En MENSUAL no se muestra: la celda de la semana del encabezado
+               ya abre este mismo panel con la semana elegida, asi que el chip
+               era un segundo camino al mismo sitio. En diario y semanal sigue
+               siendo el unico atajo para dejar el dia / la semana sin clases. -->
+          {#if periodoEfectivo !== 'mensual'}
           <div class="pop-wrap" bind:this={popSinClasesEl} style="flex:0 0 auto;width:auto">
             <BotonMod opts={{
               onclick: handleSinClasesClick,
@@ -3462,10 +3489,11 @@ $effect(() => {
               icono: sinClasesActivo ? '' : '',
               etiqueta: t('asis.sinClases.chip'),
               tono: sinClasesActivo ? 'ambar' : 'pizarra',
-              sub: sinClasesActivo ? t('asis.sinClases.todoPeriodo') : (periodoEfectivo === 'mensual' ? t('asis.sinClases.elegirSemana') : periodoEfectivo === 'semanal' ? t('asis.sinClases.semanaN', { n: semanaActiva }) : fmtDM(selectedFecha)),
-              title: periodoEfectivo === 'mensual' ? t('asis.sinClases.descSemana') : t('asis.sinClases.descPeriodo'),
+              sub: sinClasesActivo ? t('asis.sinClases.todoPeriodo') : (periodoEfectivo === 'semanal' ? t('asis.sinClases.semanaN', { n: semanaActiva }) : fmtDM(selectedFecha)),
+              title: t('asis.sinClases.descPeriodo'),
             }} />
           </div>
+          {/if}
           {#if !isAndroidMobile}
             <BotonMod bind:ref={popLimpiarBtnEl} opts={{
               onclick: () => { if (popLimpiarBtnEl) togglePopSel(popLimpiarBtnEl, 'limpiar'); },
@@ -3529,15 +3557,17 @@ $effect(() => {
             bind:value={sinClasesDescripcion}
             onkeydown={(e) => { if (e.key === 'Enter' && sinClasesDescripcion.trim()) activarSinClases(false); }} />
           <div style="display:flex;flex-direction:column;gap:3px;margin-top:.55rem">
-            {#if periodoEfectivo === 'mensual' && semanaSeleccionada && semanaSinClasesTotal(semanasMes.find(w => w.numero === semanaSeleccionada)!)}
+            {#if periodoEfectivo === 'mensual' && semanaSeleccionada && semanaTieneSinClases(semanasMes.find(w => w.numero === semanaSeleccionada)!)}
               <button type="button" class="pop-sem" style="justify-content:center;border-radius:var(--radius-sm);border-left:2px solid var(--success)" disabled={sinClasesGuardando}
                 onclick={() => { const s = semanasMes.find(w => w.numero === semanaSeleccionada); if (s) { cerrarPopSinClases(); desactivarSinClases(s.fechas); } }}>
                 {@html ICONO.reactivar} {t('asis.sinClases.reactivarSemana', { n: semanaSeleccionada })}
               </button>
+              {#if semanaSinClasesTotal(semanasMes.find(w => w.numero === semanaSeleccionada)!)}
               <button type="button" class="pop-sem" style="justify-content:center;border-radius:var(--radius-sm);border-left:2px solid var(--success)" disabled={sinClasesGuardando}
                 onclick={desactivarSinClasesTodosColegios}>
                 {@html ICONO.reactivar} {t('asis.sinClases.reactivarTodos')}
               </button>
+              {/if}
             {:else if periodoEfectivo !== 'mensual' && sinClasesActivo}
               <button type="button" class="pop-sem" style="justify-content:center;border-radius:var(--radius-sm);border-left:2px solid var(--success)" disabled={sinClasesGuardando}
                 onclick={desactivarSinClasesTodosColegios}>
@@ -4038,7 +4068,9 @@ $effect(() => {
                 {#each semanasMes as s (s.numero)}
                   <th colspan={s.fechas.length} class:sep-semana={esPrimeraColumnaDeSemana(s.fechas[0])}
                     class:semana-hl={semanaHover !== null && semanaHover === s.numero}
-                    title={`${t('asis.sinClases.semanaN', { n: s.numero })} · ${rangoSemana(s)}${semanaSinClasesTotal(s) ? ' · ' + t('asis.sinClases.chip') : ''}`}>
+                    class:fch-th={!enInforme}
+                    title={`${t('asis.sinClases.semanaN', { n: s.numero })} · ${rangoSemana(s)}${semanaSinClasesTotal(s) ? ' · ' + t('asis.sinClases.chip') : ''}${enInforme ? '' : ' · ' + (semanaSinClasesTotal(s) ? t('asis.sinClases.clickReactivarSemana') : t('asis.sinClases.clickMarcarSemana'))}`}
+                    onclick={enInforme ? undefined : () => clickHeaderSemana(s)}>
                     <div class="semana-badge">S{s.numero}</div>
                     <div class="semana-rango">{rangoSemana(s)}</div>
                   </th>
