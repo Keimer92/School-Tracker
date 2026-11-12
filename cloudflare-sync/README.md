@@ -10,7 +10,7 @@
 > This folder is kept for two reasons only:
 > 1. **Rollback** — `npx wrangler deploy` from here re-deploys the previous
 >    implementation (the alternative to reverting through Cloudflare versioning;
->    see `PLAN_SYNC_KIT.md`, swap of 2026-11-01).
+>    see `docs/PLAN_SYNC_KIT.md`, swap of 2026-11-01).
 > 2. **Files still in active use** — `fixtures/wire-session.json` (the golden
 >    recording replayed by `internal/wiretest`), `schema-base-nueva.sql` (D1 DDL
 >    reference), and `scripts/publicar-release.mjs` /

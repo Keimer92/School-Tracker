@@ -1,15 +1,17 @@
 # AGENTS.md — School Tracker (Go + Wails v3)
 
-Operational guide for agents. Migration history and phase notes live in
-[`PLAN_MIGRACION.md`](./PLAN_MIGRACION.md).
+Operational guide for agents. The migration to Go + Wails v3 is complete; the
+architecture that resulted is described right here. The cloud-sync protocol
+lives in the `sync-kit` repo (see "D1 sync invariants").
 
 > `D:\Mis Proyectos\Tauri\School Tracker` (Tauri 2 + Rust) is the **read-only
 > reference** for defaults and behavior. Never edit it.
 
 ## Non-negotiable rules
 
-- **macOS design system everywhere.** Tokens live in `frontend/public/style.css`
-  and `src/App.css` (block "Tokens · macOS"). Never hardcode colors, radii,
+- **macOS design system everywhere.** Tokens live in
+  `frontend/src/styles/variables.css` (the modular sheets are imported by
+  `src/app.css`). Never hardcode colors, radii,
   shadows or fonts; always support light and dark. Translucent surfaces use
   `backdrop-filter: var(--blur)` + `1px solid var(--border)`.
 - **No emojis as icons** — inline SVG (`fill="none"`, `stroke="currentColor"`,
@@ -64,7 +66,7 @@ internal/api                 command dispatcher (one registry)
 scripts/                     curriculum-criteria, publicar-release, parity, android helpers
 cloudflare-sync/             LEGACY worker + ops scripts (rollback only); live source is sync-kit
 build/                       Windows/macOS/Linux/Android/iOS assets
-frontend/public/style.css    design tokens
+frontend/src/styles/         design tokens (variables.css) + hojas modulares
 frontend/src/lib/            services, stores (.svelte.ts), i18n, exports
 frontend/src/components|svelte/
 ```
@@ -123,6 +125,10 @@ with an Excel workbook filled by teachers (no programming knowledge required).
   (Windows double-click helper), `docs/curriculum-criteria.md` (full format).
   Workbooks live in `curriculum-criteria/<Subject>/<Grade>.xlsx` and are
   **git-ignored**.
+- **Units/indicators JSON**: `frontend/src/lib/curriculum/<Subject>/<Grade>.json`,
+  extracted from the official mallas PDFs. The master prompt used for the
+  extraction is kept in `Prompt Generacion json para unidades e indicadores.md`
+  (root) — re-run it only when a new grade/subject has to be added.
 - **Flow**: `export --all` → teachers fill `Criterio 1..3` + `Pts 1..3` → merge
   with `import <xlsx>`, or leave `watch` (or the `.bat`) running so every save is
   imported. On startup `watch` applies workbooks whose `.xlsx` is newer than the
@@ -256,7 +262,9 @@ table is empty. `seed_test.go` verifies no row counts change.
 
 ### Where the sync code lives (fix it in the kit, not here)
 
-The Cloudflare D1 sync is a **shared kit**, not app code:
+The Cloudflare D1 sync is a **shared kit**, not app code. The plan that
+extracted it (phases, decisions, rollout) is kept in
+[`docs/PLAN_SYNC_KIT.md`](./docs/PLAN_SYNC_KIT.md).
 
 - **Engine** (`client/registry/collect/sync`) + **School Tracker manifest**
   (the 22 `TableSpec` + DDL) live in the kit at
@@ -388,6 +396,7 @@ Parity against the Rust original: `powershell -NoProfile -File scripts/paridad.p
 
 ## Migration status
 
-All phases complete except packaging details: the updater, QR and D1 deletion
-by code work; the NSIS installer is pending (`makensis` not installed on this
-machine). See `PLAN_MIGRACION.md`.
+The migration from Tauri (Rust) to Go + Wails v3 is **complete**. The only
+pending detail is packaging: the updater, the QR and the D1 deletion by code
+work; the NSIS installer is still pending (`makensis` not installed on this
+machine).

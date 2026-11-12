@@ -91,7 +91,7 @@ func (s *Service) Call(req Request) (any, error) {
 
 	if !ok {
 		return nil, fmt.Errorf(
-			"comando %q no implementado todavía (ver PLAN_MIGRACION.md, Fase 2)",
+			"comando %q no implementado todavía (registralo en internal/api)",
 			req.Command,
 		)
 	}

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="wails_blue">#3574D4</color>
+    <color name="wails_blue_dark">#2C5FB8</color>
+    <color name="wails_background">#1B2636</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="black">#FF000000</color>
+    <!--
+      Fondo de la ventana hasta que la WebView pinta la app.
+
+      Tiene que coincidir con el token bg-primary de la app (styles/variables.css),
+      si no hay un destello de color entre el splash nativo y la app. Hay una
+      variante en values-night/ para el tema oscuro: el tema de Android
+      (Theme.WailsApp) es DayNight, asi que sigue al del sistema, igual que el
+      "sistema" de la app.
+    -->
+    <color name="app_window_background">#f2f2f5</color>
+</resources>

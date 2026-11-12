@@ -5,10 +5,18 @@
         <item name="colorPrimary">@color/wails_blue</item>
         <item name="colorPrimaryVariant">@color/wails_blue_dark</item>
         <item name="colorOnPrimary">@android:color/white</item>
-        <!-- Status bar color. -->
-        <item name="android:statusBarColor">@color/wails_background</item>
-        <item name="android:navigationBarColor">@color/wails_background</item>
-        <!-- Window background -->
-        <item name="android:windowBackground">@color/wails_background</item>
+        <!--
+          Status bar y barra de navegacion con el fondo de la app: si se dejan
+          con el azul del template aparece una franja de color entre el splash
+          nativo y la app, y el contenido arranca "recortado" por el status bar.
+        -->
+        <item name="android:statusBarColor">@color/app_window_background</item>
+        <item name="android:navigationBarColor">@color/app_window_background</item>
+        <!--
+          Window background: es lo que se ve mientras la WebView carga. Usa el
+          mismo color que el token bg-primary de la app (hay una variante en
+          values-night/) para que el arranque sea continuo.
+        -->
+        <item name="android:windowBackground">@color/app_window_background</item>
     </style>
 </resources>

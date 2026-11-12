@@ -818,6 +818,20 @@ func GradosSeccionesSinAsistencia(conn *sql.DB, colegios, grados, secciones []in
 		return []GradoSeccionSinAsistencia{}, nil
 	}
 
+	// Fuera del periodo lectivo (enero, diciembre, vacaciones) NO se pide
+	// asistencia de nadie. Es el filtro que evita que la app insista en
+	// meses que no son lectivos.
+	//
+	// `AnioLectivoEnPeriodo` lee el periodo del año lectivo ACTIVO. Si el año
+	// activo no tiene periodo configurado, no restringe nada.
+	enPeriodo, err := AnioLectivoEnPeriodo(conn, fecha)
+	if err != nil {
+		return nil, err
+	}
+	if !enPeriodo {
+		return []GradoSeccionSinAsistencia{}, nil
+	}
+
 	// Colegios laborables el día de la fecha (los demás no se avisan).
 	colegiosLaborables, err := colegiosLaborables(conn, colegios, column)
 	if err != nil {

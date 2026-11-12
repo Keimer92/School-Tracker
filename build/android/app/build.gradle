@@ -16,8 +16,8 @@ android {
         applicationId "com.schooltracker.keimerlabs"
         minSdk 21
         targetSdk 35
-        versionCode 3
-        versionName "0.1.5"
+        versionCode 4
+        versionName "1.0.0"
 
         // Configure supported ABIs
         ndk {

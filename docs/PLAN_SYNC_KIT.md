@@ -4,9 +4,10 @@ Goal: split the D1 sync engine (client + worker + protocol) out of School Tracke
 so every one of our apps (Go + Wails v3 or Flutter) can run its **own worker, own
 D1 database and own schema manifest** against the same tested code.
 
-This plan supersedes nothing in `PLAN_MIGRACION.md`; it only touches the cloud
-layer (`internal/d1`, `cloudflare-sync`, the `d1_*` commands and cloud frontend
-services). `internal/drive` (Google Drive) is out of scope.
+This plan superseded nothing: the Tauri→Go+Wails migration it sat next to is
+finished. It only touches the cloud layer (`internal/d1`, `cloudflare-sync`, the
+`d1_*` commands and cloud frontend services). `internal/drive` (Google Drive)
+is out of scope.
 
 ## Current state (2026-10-31)
 

@@ -162,6 +162,17 @@ body {
   height: 100dvh;
   width: 100%;
   width: 100dvw;
+  /*
+    Fondo de la app desde el PRIMER paint. Sin esto, el navegador pintaba
+    blanco mientras el CSS y el JS cargaban: un destello blanco en cada
+    arranque, muy visible sobre el tema oscuro (y en Android, entre el splash
+    nativo y la app).
+
+    El token se resuelve en tiempo de cálculo, así que funciona aunque
+    `variables.css` se importe después: el `data-theme` lo pone el script
+    inline de `index.html` antes de que se monte la app.
+  */
+  background-color: var(--bg-primary);
   /* Variables para safe areas */
   --system-top: 0px;
   --system-bottom: 0px;

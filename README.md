@@ -12,7 +12,7 @@ frontend Svelte 5 y rediseñando la UI con estilo macOS.
 - BD local: **SQLite** vía `modernc.org/sqlite` (Go puro, sin CGO)
 - Nube: Google Drive (OAuth) + Cloudflare D1 (sync bilateral)
 - Exportes: `jspdf`, `jspdf-autotable`, `exceljs` (100 % en el frontend)
-- Estilo: CSS puro con design tokens (`frontend/public/style.css`)
+- Estilo: CSS puro con design tokens (`frontend/src/styles/variables.css`)
 
 ## Comandos
 
@@ -46,9 +46,10 @@ school-tracker/
 ├── internal/        # db, d1, drive, platform, backup, android, api
 ├── build/           # config de build por plataforma (incl. Android)
 └── frontend/
-    ├── public/style.css   # design system (tokens, light/dark)
     ├── bindings/          # generado (no versionar)
     └── src/               # Svelte 5 + TS
+        ├── styles/        # design system (tokens, light/dark)
+        └── lib/
 ```
 
 ## Funcionalidades destacadas (Android)
@@ -65,4 +66,4 @@ school-tracker/
 - El repo original (`D:\Mis Proyectos\Tauri\School Tracker`) es referencia de solo lectura.
 - No se hacen commits desde el agente; los gestiona el usuario.
 
-Ver `AGENTS.md` y `PLAN_MIGRACION.md` para el detalle por fases, GOTCHAs y reglas del proyecto.
+Ver `AGENTS.md` para el detalle de arquitectura, GOTCHAs y reglas del proyecto.

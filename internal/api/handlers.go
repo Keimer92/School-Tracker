@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"schooltracker/internal/db"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 // ---------------------------------------------------------------------------
@@ -125,6 +127,38 @@ func registerDomain(s *Service) {
 		if _, err := conn.Exec("DELETE FROM app_meta WHERE key = 'initialized'"); err != nil {
 			return nil, err
 		}
+		return nil, nil
+	})
+
+	// `set_window_background` sincroniza el color de fondo NATIVO de la
+	// ventana con el tema de la app.
+	//
+	// El fondo nativo es lo que se ve antes de que la WebView pinte la
+	// primera vez. Si no coincide con el tema, al arrancar se ve un destello
+	// del color contrario (blanco sobre tema oscuro). El frontend lo llama al
+	// aplicar el tema.
+	//
+	// En Android no hace nada: ahí el fondo nativo lo define el tema de la
+	// Activity (`res/values/themes.xml`), que ya tiene la variante
+	// `values-night/`.
+	s.Register("set_window_background", func(_ context.Context, args map[string]any) (any, error) {
+		var a struct {
+			R uint8 `json:"r"`
+			G uint8 `json:"g"`
+			B uint8 `json:"b"`
+		}
+		if err := Decode(args, &a); err != nil {
+			return nil, err
+		}
+		app := CurrentApp()
+		if app == nil {
+			return nil, nil
+		}
+		w := mainWindow(app)
+		if w == nil {
+			return nil, nil
+		}
+		w.SetBackgroundColour(application.NewRGB(a.R, a.G, a.B))
 		return nil, nil
 	})
 

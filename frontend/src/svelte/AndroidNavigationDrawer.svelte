@@ -32,8 +32,19 @@
   } = $props();
 
   let panel: HTMLElement | null = $state(null);
-  let inicioGesto: { id: number; x: number; y: number; cerrar: boolean; capturador?: HTMLElement } | null = null;
+  let inicioGesto: { id: number; x: number; y: number; cerrar: boolean } | null = null;
   let esAdmin = $state(getPerfilLocal()?.rol === "admin");
+
+  /**
+   * Width of the edge zone that starts the open gesture. It used to be a
+   * transparent 64px overlay, which swallowed every tap in that strip: the
+   * mode toggle of Notas/Estudiantes/Asistencia sits at the very left of the
+   * filter bar, so its first segment (Registrar / Activos) was unreachable.
+   * The gesture now lives on `window` and never captures the pointer, so a tap
+   * still reaches the control underneath; only a real horizontal drag opens
+   * the drawer.
+   */
+  const BORDE_PX = 28;
 
   const SECCIONES = $derived(
     visibleSettingsSections(SETTINGS_SECTIONS, { android: true, admin: esAdmin }).map((section) => ({
@@ -68,17 +79,38 @@
     };
   });
 
+  // Open gesture. No overlay and no `setPointerCapture`: capturing on
+  // pointerdown is what used to eat the taps of the leftmost control.
+  $effect(() => {
+    if (abierto) return;
+    window.addEventListener("pointerdown", iniciarApertura, true);
+    window.addEventListener("pointermove", alMoverGesto, true);
+    window.addEventListener("pointerup", terminarGesto, true);
+    window.addEventListener("pointercancel", terminarGesto, true);
+    return () => {
+      window.removeEventListener("pointerdown", iniciarApertura, true);
+      window.removeEventListener("pointermove", alMoverGesto, true);
+      window.removeEventListener("pointerup", terminarGesto, true);
+      window.removeEventListener("pointercancel", terminarGesto, true);
+    };
+  });
+
   function targetProtegido(target: EventTarget | null): boolean {
     return target instanceof Element
       && !!target.closest('[role="dialog"], .modal-overlay, input, textarea, select, [contenteditable="true"]');
   }
 
+  /** Controls keep their taps even inside the edge zone. */
+  function targetInteractivo(target: EventTarget | null): boolean {
+    return target instanceof Element
+      && !!target.closest('button, a, [role="tab"], [role="button"]');
+  }
+
   function iniciarApertura(event: PointerEvent) {
     if (event.pointerType !== "touch") return;
-    if (abierto || targetProtegido(event.target)) return;
-    const capturador = event.currentTarget as HTMLElement;
-    capturador.setPointerCapture(event.pointerId);
-    inicioGesto = { id: event.pointerId, x: event.clientX, y: event.clientY, cerrar: false, capturador };
+    if (abierto || targetProtegido(event.target) || targetInteractivo(event.target)) return;
+    if (event.clientX > BORDE_PX) return;
+    inicioGesto = { id: event.pointerId, x: event.clientX, y: event.clientY, cerrar: false };
   }
 
   function iniciarCierre(event: PointerEvent) {
@@ -105,22 +137,13 @@
 
   function terminarGesto(event: PointerEvent) {
     if (inicioGesto?.id !== event.pointerId) return;
-    if (inicioGesto.capturador?.hasPointerCapture(event.pointerId)) {
-      inicioGesto.capturador.releasePointerCapture(event.pointerId);
-    }
     inicioGesto = null;
   }
 </script>
 
 {#if !abierto}
-  <div
-    class="android-drawer-edge-swipe"
-    aria-hidden="true"
-    onpointerdown={iniciarApertura}
-    onpointermove={alMoverGesto}
-    onpointerup={terminarGesto}
-    onpointercancel={terminarGesto}
-  ></div>
+  <!-- Pure affordance: the gesture is on `window`, so this never blocks a tap. -->
+  <div class="android-drawer-edge-swipe" aria-hidden="true"></div>
 {/if}
 
 {#if abierto}
@@ -187,9 +210,10 @@
     position: fixed;
     z-index: 9999;
     inset: 0 auto 0 0;
-    width: 64px;
-    background: transparent;
-    touch-action: pan-y;
+    width: 10px;
+    /* Decoration only: `pointer-events: none` keeps the leftmost controls
+       (mode toggle, first filter) tappable. */
+    pointer-events: none;
     -webkit-tap-highlight-color: transparent;
   }
   .android-drawer-edge-swipe::after {

@@ -139,6 +139,12 @@ public class MainActivity extends AppCompatActivity {
         webView = findViewById(R.id.webview);
         bridge.setWebView(webView);
 
+        // El WebView arranca BLANCO por defecto: hasta que la pagina carga se
+        // ve un rectangulo blanco en medio del splash. Se le pone el mismo
+        // color que el fondo de la ventana (`@color/app_window_background`,
+        // que tiene su variante `values-night/`), asi el arranque es continuo.
+        webView.setBackgroundColor(getResources().getColor(R.color.app_window_background));
+
         // Configure WebView settings
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);

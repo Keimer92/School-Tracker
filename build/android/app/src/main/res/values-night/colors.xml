@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Variante NOCHE del fondo de la ventana.
+
+  El tema de Android (Theme.WailsApp) es DayNight, asi que este recurso se usa
+  cuando el sistema esta en modo oscuro. El valor tiene que coincidir con el
+  token bg-primary del tema oscuro de la app (styles/variables.css): si no, hay
+  un destello de color entre el splash nativo y la app.
+-->
+<resources>
+    <color name="app_window_background">#1c1c1e</color>
+</resources>

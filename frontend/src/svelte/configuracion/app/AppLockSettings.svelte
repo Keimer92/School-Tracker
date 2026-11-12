@@ -1,5 +1,6 @@
 <script lang="ts">
   import { appLock, GRACE_OPCIONES, NEVER_GRACE } from "../../../lib/appLock.svelte";
+  import { touchShield, SHIELD_OPCIONES, NEVER_SHIELD } from "../../../lib/touchShield.svelte";
   import { bridge } from "../../../lib/bridge";
   import { portalToBody } from "../../../lib/portalToBody";
   import { t } from "../../../lib/i18n.svelte";
@@ -42,6 +43,28 @@
     const etiqueta = opcionesRetardo.find((o) => Number(o.id) === seg)?.nombre ?? "";
     await bridge.emit("show-toast", {
       message: t("applock.retardoAjustado", { t: etiqueta }),
+      type: "success",
+    });
+  }
+
+  const opcionesEscudo = $derived(
+    SHIELD_OPCIONES.map((seg) => ({
+      id: seg,
+      nombre:
+        seg === NEVER_SHIELD
+          ? t("applock.nunca")
+          : seg >= 60
+            ? t("applock.minutos", { n: seg / 60 })
+            : t("applock.segundos", { n: seg }),
+    })),
+  );
+
+  async function cambiarRetardoEscudo(valor: string) {
+    const seg = Number(valor);
+    if (!touchShield.setDelay(seg)) return;
+    const etiqueta = opcionesEscudo.find((o) => Number(o.id) === seg)?.nombre ?? "";
+    await bridge.emit("show-toast", {
+      message: t("shield.retardoAjustado", { t: etiqueta }),
       type: "success",
     });
   }
@@ -170,6 +193,23 @@
       <button class="btn-mac btn-ghost" type="button" onclick={() => { mode = "pattern"; openModal("create"); }}>{t("applock.usarPatron")}</button>
     </div>
   {/if}
+
+  <!--
+    Touch shield: independent from the app lock. It is the "slide to unlock"
+    overlay that blocks accidental taps, so its delay lives here next to the
+    other lock timing instead of in a section of its own.
+  -->
+  <div class="lock-separator"></div>
+  <div class="lock-delay">
+    <span class="lock-delay-label">{t("shield.tras")}</span>
+    <SelectMac
+      label=""
+      value={String(touchShield.delaySeconds)}
+      options={opcionesEscudo}
+      onchange={cambiarRetardoEscudo}
+    />
+    <p class="lock-delay-hint">{t("shield.trasDesc")}</p>
+  </div>
 </SettingsCard>
 
 {#if modalOpen}
@@ -249,6 +289,7 @@
 
 <style>
   .lock-status { margin: 0 0 0.75rem; color: var(--text-secondary); font-size: 0.84rem; }
+  .lock-separator { height: 1px; margin: 1rem 0; background: var(--border); }
   .lock-delay { display: flex; flex-direction: column; gap: 0.4rem; margin-bottom: 0.85rem; }
   .lock-delay-label {
     font-size: 0.6rem;

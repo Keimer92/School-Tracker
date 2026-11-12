@@ -1,13 +1,41 @@
 <!doctype html>
-<!-- `lang` is the pre-hydration value: `i18n.svelte.ts` overwrites it with the
-     active locale as soon as the app starts, so it must match the fallback
-     locale (Spanish), not the build language of the source code. -->
+<!-- `lang` es el valor previo a la hidratación: `i18n.svelte.ts` lo sobrescribe
+     con el idioma activo en cuanto arranca la app, así que debe coincidir con el
+     idioma de respaldo (español), no con el de compilación. -->
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/app-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>School Tracker</title>
+    <!--
+      Tema aplicado ANTES de que se monte la app.
+
+      Sin esto, el navegador pintaba primero el `background` por defecto (blanco)
+      y recién después el JS ponía `data-theme` en el <html>: un destello blanco
+      en cada arranque, muy visible sobre el fondo oscuro de la app.
+
+      Se replica acá la misma resolución que hace `applyTheme()` en App.svelte
+      (`sistema` → el del sistema; `claro`/`oscuro` → explícito; los nombres
+      viejos se mapean a los actuales).
+    -->
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem("app-theme") || "sistema";
+          var legacy = {
+            mint: "oscuro", carmesi: "oscuro", amarillo: "oscuro",
+            rosado: "oscuro", azul: "oscuro", oscuro: "oscuro", claro: "claro",
+          };
+          var mode = legacy[raw] || raw;
+          var dark = mode === "oscuro" ||
+            (mode === "sistema" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+        } catch (e) {
+          // Sin localStorage (modo privado): se deja el tema por defecto.
+        }
+      })();
+    </script>
   </head>
 
   <body>

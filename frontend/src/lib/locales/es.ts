@@ -2554,6 +2554,9 @@ imprimir. Se guarda en Documentos/SchoolTrackerPro/Instrumentos.`,
   'shield.titulo': 'Pantalla protegida',
   'shield.sub': 'Los toques están bloqueados para evitar cambios accidentales.',
   'shield.boton': 'Bloquear toques',
+  'shield.tras': 'Activar escudo tras',
+  'shield.trasDesc': 'Tiempo sin tocar la pantalla antes de que aparezca el escudo de deslizar. Con "Nunca" solo se activa desde el botón del escudo.',
+  'shield.retardoAjustado': 'Escudo tras {t}',
   'shield.deslizar': 'Desliza para desbloquear',
 
   // ── Admin panel: cloud account management (D1) ──

@@ -100,7 +100,11 @@ Uso de Python (Si la IA tiene Code Interpreter): Si usas ChatGPT Plus o Claude, 
 
 ¿Por qué esto funciona para tu código?
 
-Este prompt genera exactamente la estructura que espera tu función handleImportarMalla en EvaluacionesPage.svelte:
+Este prompt genera exactamente la estructura que espera la app:
+
+El JSON resultante se guarda en `frontend/src/lib/curriculum/<Asignatura>/<Grado>.json`
+(por ejemplo `English/1st-Grade.json`) y lo lee `EvaluacionesPage.svelte` con
+un `import.meta.glob` sobre `../lib/curriculum/*/*.json`.
 
 Usa gradeKey (1st Grade).
 
@@ -109,4 +113,7 @@ Filtra por corte (1-4).
 Mapea unidadNumero y descripcion.
 
 Mantiene el orden para que el cursor de la base de datos no se pierda.
+
+Los criterios los agrega después el maestro en los workbooks `.xlsx` y los
+fusiona `scripts/curriculum-criteria.mjs` (ver `docs/curriculum-criteria.md`).
 

@@ -61,12 +61,30 @@
   let initialized = $state<boolean | null>(leerPistaInit() ? true : null);
   /** Cleanup del listener de enlaces profundos (ver onMount). */
   let offDeepLink: (() => void) | null = null;
-  let isMobile = $state(false);
-  let isAndroid = $state(false);
+  /**
+   * La plataforma se detecta de forma SÍNCRONA al crear el componente, no en
+   * `onMount`: el primer render ya tiene que saber si es Android, porque de
+   * eso depende que el LockScreen esté montado ANTES de que se pinte el
+   * contenido. Si se detectara después, el Dashboard se vería un instante sin
+   * la pantalla de bloqueo encima.
+   */
+  const ES_ANDROID = /Android/i.test(navigator.userAgent);
+  let isMobile = $state(window.innerWidth <= 768 || ES_ANDROID);
+  let isAndroid = $state(ES_ANDROID);
   // Ventana de escritorio estrecha (769–1024px): el sidebar pasa a `position:fixed`
   // por el media query del CSS, así que la columna del grid debe colapsar igual
   // que en móvil para que el contenido principal ocupe todo el ancho.
-  let isNarrow = $state(false);
+  let isNarrow = $state(!ES_ANDROID && window.innerWidth > 768 && window.innerWidth <= 1024);
+  /**
+   * Bloqueo de la app (PIN/patrón).
+   *
+   * `appLock.init()` lee el `localStorage` de forma SINCRONA (no tiene awaits),
+   * así que se llama aquí, en la creación del componente, y NO en `onMount`:
+   * el LockScreen tiene que estar montado en el PRIMER render. Con el arranque
+   * directo al Dashboard, hacerlo en `onMount` dejaba ver el contenido de la
+   * app un instante sin la pantalla de bloqueo encima.
+   */
+  if (ES_ANDROID) void appLock.init();
   let activeTab = $state<Tab>("dashboard");
   /**
    * Timestamp of the last back press while already on the dashboard.
@@ -129,7 +147,7 @@
     claro: "claro",
   };
 
-  function resolveTheme(mode: string): string {
+  function resolveTheme(mode: string): "light" | "dark" {
     const normalized = oldThemeMap[mode] || mode;
     if (normalized === "sistema") {
       return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
@@ -143,6 +161,23 @@
     applyAccentColor(getAppSettings().accentColor || DEFAULT_ACCENT);
     applyUiOpacity(getAppSettings().uiOpacity ?? DEFAULT_UI_OPACITY);
     localStorage.setItem("app-theme", mode);
+    sincronizarFondoNativo(resolved);
+  }
+
+  /**
+   * El fondo de la ventana NATIVA (el que se ve antes de que la WebView
+   * pinte) se pone del mismo color que el tema: si no, al arrancar se ve un
+   * destello del color contrario (blanco sobre tema oscuro).
+   *
+   * En Android no hace nada (allá lo define el tema de la Activity), y en
+   * escritorio el comando es un no-op si la ventana todavía no existe.
+   */
+  function sincronizarFondoNativo(resolved: "dark" | "light") {
+    if (isAndroid) return;
+    const [r, g, b] = resolved === "dark" ? [28, 28, 30] : [242, 242, 245];
+    void bridge.invoke("set_window_background", { r, g, b }).catch(() => {
+      // Sin ventana todavía (arranque en frío): el color se pone sola.
+    });
   }
 
   function setThemeMode(mode: string) {
@@ -432,10 +467,6 @@
    * garantiza que la app entre igual y registre la causa.
    */
   onMount(() => {
-    // Bloqueo de la app (PIN/patrón): inicializa el estado y bloquea si está activo.
-    if (/Android/i.test(navigator.userAgent)) {
-      void appLock.init();
-    }
     // Enlaces profundos: schooltracker://conectar?key=<schoolKey>&worker=<url>
     //
     // Si la app ya esta inicializada, el enlace solo cambia el namespace de la
@@ -528,8 +559,12 @@
       limpiarPistaInit();
       initialized = false;
     }
+    // Si la consulta a la base falló se sigue la PISTA (la app quedó
+    // configurada en la sesión anterior): meterla en el Welcome sin motivo
+    // sería peor que arrancar con el Dashboard.
+    const configurada = init || (!initOk && initialized === true);
 
-    if (init) {
+    if (configurada) {
       // The app always starts on the dashboard, on desktop and Android.
       // The previously active tab is deliberately NOT restored: reopening the
       // app used to land on whatever page was left open, which made the app
@@ -731,10 +766,15 @@
 </script>
 
 {#if initialized === null}
+<!--
+  Splash de arranque. Solo aparece en el PRIMER arranque (instalación nueva,
+  sin la pista local) o si la base tarda en abrir: con la pista, la app entra
+  directo al Dashboard y esta pantalla no llega a verse.
+-->
 <div class="app-loading-screen">
   <div class="app-loading-card">
+    <img class="app-loading-logo" src={appIcon} alt="" aria-hidden="true" />
     <div class="loader-spinner"></div>
-    <p class="loader-text">School Tracker</p>
   </div>
 </div>
 {:else if initialized}
