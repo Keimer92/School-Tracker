@@ -6049,7 +6049,13 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       border-bottom: 1px solid var(--table-row-even); color: var(--text-primary);
     }
     .tabla-distribuir tbody tr:last-child td { border-bottom: none; }
-    .tabla-distribuir tbody tr:hover td { background: var(--bg-hover); }
+    /* La fila resaltada sigue al input con foco, no al puntero: al navegar con
+       las flechas el mouse se queda donde se hizo clic y, sin esto, el resaltado
+       se quedaba atrás. Con un input enfocado se anula el hover de las demás
+       filas para que solo una quede marcada. */
+    .tabla-distribuir tbody tr:hover td,
+    .tabla-distribuir tbody tr:focus-within td { background: var(--bg-hover); }
+    .tabla-distribuir:focus-within tbody tr:hover:not(:focus-within) td { background: transparent; }
     .tabla-distribuir .col-idx { width: 40px; text-align: left; padding-left: 0.9rem; color: var(--text-muted); font-size: 0.75rem; }
     .tabla-distribuir .td-est {
       min-width: 200px; max-width: 340px; text-align: left; padding-left: 0.9rem;
@@ -6062,7 +6068,9 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       border-left: 1px solid color-mix(in srgb, var(--danger) 20%, transparent);
       border-right: 1px solid color-mix(in srgb, var(--danger) 20%, transparent);
     }
-    .tabla-distribuir tbody tr:hover .td-actual { background: color-mix(in srgb, var(--danger) 12%, var(--bg-hover)); }
+    .tabla-distribuir tbody tr:hover .td-actual,
+    .tabla-distribuir tbody tr:focus-within .td-actual { background: color-mix(in srgb, var(--danger) 12%, var(--bg-hover)); }
+    .tabla-distribuir:focus-within tbody tr:hover:not(:focus-within) .td-actual { background: color-mix(in srgb, var(--danger) 7%, transparent); }
     .tabla-distribuir .td-res { min-width: 96px; }
     .tabla-distribuir .td-goal { min-width: 200px; padding: 0.35rem 0.7rem; }
     .dist-strong { font-weight: 700; }
