@@ -59,9 +59,15 @@ type DeleteCheckResponse struct {
 	HasGrades       bool  `json:"hasGrades"`
 	HasNotes        bool  `json:"hasNotes"`
 	HasAttendance   bool  `json:"hasAttendance"`
+	// HasLinks marca asignaciones a colegios (colegio_asignatura /
+	// colegio_grado). No bloquean el borrado: la cascada las limpia con sus
+	// tombstones. Se informan en la confirmación para que el usuario sepa que
+	// la asignatura o el grado desaparecerá también de esos colegios.
+	HasLinks        bool  `json:"hasLinks"`
 	StudentCount    int64 `json:"studentCount"`
 	NoteCount       int64 `json:"noteCount"`
 	AttendanceCount int64 `json:"attendanceCount"`
+	LinkCount       int64 `json:"linkCount"`
 }
 
 // ---------------------------------------------------------------------------
@@ -673,6 +679,8 @@ func CheckCategoryDependencies(conn *sql.DB, tabla string, id int64) (DeleteChec
 			"SELECT COUNT(*) FROM nota WHERE asignatura_id = ?", id)
 		res.HasGrades = countRows(conn,
 			"SELECT COUNT(*) FROM grado_asignatura WHERE asignatura_id = ?", id) > 0
+		res.LinkCount = countRows(conn,
+			"SELECT COUNT(*) FROM colegio_asignatura WHERE asignatura_id = ?", id)
 
 	case "grado":
 		res.StudentCount = countRows(conn,
@@ -683,6 +691,8 @@ func CheckCategoryDependencies(conn *sql.DB, tabla string, id int64) (DeleteChec
 			"SELECT COUNT(*) FROM nota WHERE estudiante_id IN (SELECT id FROM estudiante WHERE grado_id = ?)", id)
 		res.HasGrades = countRows(conn,
 			"SELECT COUNT(*) FROM grado_asignatura WHERE grado_id = ?", id) > 0
+		res.LinkCount = countRows(conn,
+			"SELECT COUNT(*) FROM colegio_grado WHERE grado_id = ?", id)
 
 	case "seccion":
 		res.StudentCount = countRows(conn,
@@ -699,6 +709,7 @@ func CheckCategoryDependencies(conn *sql.DB, tabla string, id int64) (DeleteChec
 	res.HasStudents = res.StudentCount > 0
 	res.HasNotes = res.NoteCount > 0
 	res.HasAttendance = res.AttendanceCount > 0
+	res.HasLinks = res.LinkCount > 0
 
 	return res, nil
 }
@@ -864,6 +875,10 @@ func deleteCategoryForceTx(tx *sql.Tx, tabla string, id int64) error {
 		if _, err := tx.Exec("DELETE FROM grado_asignatura WHERE grado_id = ?", id); err != nil {
 			return err
 		}
+		// Sin tombstone en el protocolo: se limpia solo en local.
+		if _, err := tx.Exec("DELETE FROM dia_sin_clases WHERE grado_id = ?", id); err != nil {
+			return err
+		}
 
 	case "seccion":
 		if err := deleteNotasDeEstudiantes(tx, "seccion_id", id); err != nil {
@@ -873,6 +888,16 @@ func deleteCategoryForceTx(tx *sql.Tx, tabla string, id int64) error {
 			return err
 		}
 		if err := deleteEstudiantes(tx, "seccion_id", id); err != nil {
+			return err
+		}
+		// Configuración que apunta a la sección. Ninguna de las dos tablas
+		// tiene tombstone en el protocolo, así que se borran solo en local
+		// (igual que la purga de huérfanos de migrate.go): si otra base las
+		// vuelve a subir, quedan huérfanas y la purga las quita.
+		if _, err := tx.Exec("DELETE FROM dia_sin_clases WHERE seccion_id = ?", id); err != nil {
+			return err
+		}
+		if _, err := tx.Exec("DELETE FROM indicador_colegio_seccion_activo WHERE seccion_id = ?", id); err != nil {
 			return err
 		}
 	}

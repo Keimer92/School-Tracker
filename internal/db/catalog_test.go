@@ -422,6 +422,12 @@ func TestCatalogCheckDependencies(t *testing.T) {
 	if !resAsig.HasGrades {
 		t.Fatalf("hasGrades de asignatura debería ser true (hay grado_asignatura)")
 	}
+	// La semilla asigna las asignaturas a los colegios existentes: eso no
+	// bloquea el borrado, pero se informa (hasLinks) para que la confirmación
+	// avise de que la asignatura saldrá de esos colegios.
+	if !resAsig.HasLinks || resAsig.LinkCount == 0 {
+		t.Fatalf("hasLinks/linkCount de asignatura quedaron mal: %+v", resAsig)
+	}
 
 	// ── corte_evaluativo: cuenta notas por corte ─────────────────────────
 	resCorte := mustCallCatalog(t, svc, "check_category_dependencies", map[string]any{
@@ -615,4 +621,76 @@ func TestCatalogDeleteForce(t *testing.T) {
 	}
 
 	_ = colegioID // (el colegio sigue existiendo: sólo se borró el grado)
+}
+
+// Borrar una SECCIÓN no debe dejar huérfanas las tablas de configuración que
+// la apuntan (`dia_sin_clases` e `indicador_colegio_seccion_activo`). Esas dos
+// tablas no tienen tombstone en el protocolo, así que la limpieza es local.
+func TestCatalogDeleteForceSeccion(t *testing.T) {
+	svc, conn := setupCatalog(t)
+
+	seccionID := queryID(t, conn, "SELECT id FROM seccion LIMIT 1")
+	colegioID := queryID(t, conn, "SELECT id FROM colegio LIMIT 1")
+	gradoID := queryID(t, conn, "SELECT id FROM grado LIMIT 1")
+	asignaturaID := queryID(t, conn, "SELECT id FROM asignatura LIMIT 1")
+	corteID := queryID(t, conn, "SELECT id FROM corte_evaluativo LIMIT 1")
+
+	indID := execID(t, conn, `
+		INSERT INTO indicador (grado_id, asignatura_id, corte_evaluativo_id, ano_lectivo_id, orden, descripcion)
+		VALUES (?, ?, ?, (SELECT id FROM ano_lectivo WHERE activo = 1), 1, 'Indicador de prueba')`,
+		gradoID, asignaturaID, corteID)
+
+	if _, err := conn.Exec(`
+		INSERT INTO dia_sin_clases (colegio_id, grado_id, seccion_id, fecha, descripcion)
+		VALUES (?, ?, ?, '2026-03-02', 'Día de prueba')`,
+		colegioID, gradoID, seccionID,
+	); err != nil {
+		t.Fatalf("insertando dia_sin_clases: %v", err)
+	}
+	if _, err := conn.Exec(`
+		INSERT INTO indicador_colegio_seccion_activo (colegio_id, seccion_id, indicador_id, activo)
+		VALUES (?, ?, ?, 1)`,
+		colegioID, seccionID, indID,
+	); err != nil {
+		t.Fatalf("insertando indicador_colegio_seccion_activo: %v", err)
+	}
+
+	mustCallCatalog(t, svc, "delete_category_force", map[string]any{
+		"table": "seccion",
+		"id":    seccionID,
+	})
+
+	var n int
+	for _, caso := range []struct {
+		nombre string
+		query  string
+	}{
+		{"la sección", "SELECT COUNT(*) FROM seccion WHERE id = ?"},
+		{"los días sin clases", "SELECT COUNT(*) FROM dia_sin_clases WHERE seccion_id = ?"},
+		{"las activaciones por sección", "SELECT COUNT(*) FROM indicador_colegio_seccion_activo WHERE seccion_id = ?"},
+	} {
+		if err := conn.QueryRow(caso.query, seccionID).Scan(&n); err != nil {
+			t.Fatalf("contando %s: %v", caso.nombre, err)
+		}
+		if n != 0 {
+			t.Fatalf("delete_category_force dejó %d filas de %s", n, caso.nombre)
+		}
+	}
+
+	if err := conn.QueryRow(
+		"SELECT COUNT(*) FROM sync_pending_deletions WHERE tabla = 'seccion' AND registro_id = ?", seccionID,
+	).Scan(&n); err != nil {
+		t.Fatalf("contando tombstones: %v", err)
+	}
+	if n != 1 {
+		t.Fatalf("falta el tombstone de la sección: %d", n)
+	}
+
+	// El indicador sigue existiendo: sólo se borró su activación por sección.
+	if err := conn.QueryRow("SELECT COUNT(*) FROM indicador WHERE id = ?", indID).Scan(&n); err != nil {
+		t.Fatalf("contando el indicador: %v", err)
+	}
+	if n != 1 {
+		t.Fatalf("se borró el indicador por error: %d", n)
+	}
 }
