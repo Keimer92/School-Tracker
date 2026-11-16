@@ -640,7 +640,7 @@ export const en: Record<Clave, string> = {
   'notas.dist.movil.optCompare': 'Compare',
   'notas.dist.movil.targets': '{n} with a target grade',
   'notas.dist.movil.empty': 'No student matches the search',
-  'notas.dist.objetivoMin': 'Lowest distributable: {n}%. A lower value does not change the grade.',
+  'notas.dist.objetivoRango': 'Valid range: {min}%–100%. A value outside it does not change the grade.',
   'notas.dist.exito': 'Grades distributed for {n} student(s)',
   'notas.inst.titulo': '📋 Assessment instruments',
   'notas.inst.generando': '⏳ Generating…',

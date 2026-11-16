@@ -658,7 +658,7 @@ export const es = {
   'notas.dist.movil.optCompare': 'Comparar',
   'notas.dist.movil.targets': '{n} con nota objetivo',
   'notas.dist.movil.empty': 'Ningún estudiante coincide con la búsqueda',
-  'notas.dist.objetivoMin': 'Mínimo distribuible: {n}%. Un valor menor no cambia la nota.',
+  'notas.dist.objetivoRango': 'Rango válido: {min}%–100%. Un valor fuera de ese rango no cambia la nota.',
   'notas.dist.exito': 'Notas distribuidas para {n} estudiante(s)',
   'notas.inst.titulo': '📋 Instrumentos de evaluación',
   'notas.inst.generando': '⏳ Generando…',

@@ -5135,7 +5135,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                       if (next) distribuirInputs.get(next.estudianteId)?.focus();
                     }} />
                   {#if distribuirErrores[est.estudianteId]}
-                    <span class="distmov-err" role="img" aria-label={t('notas.dist.objetivoMin', { n: minObjetivoCuantitativo })} title={t('notas.dist.objetivoMin', { n: minObjetivoCuantitativo })}>
+                    <span class="distmov-err" role="img" aria-label={t('notas.dist.objetivoRango', { min: minObjetivoCuantitativo })} title={t('notas.dist.objetivoRango', { min: minObjetivoCuantitativo })}>
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5" /><path d="M12 16.5h.01" /></svg>
                     </span>
                   {/if}
@@ -5344,7 +5344,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                             onchange={(e) => onObjetivoChange(est.estudianteId, (e.target as HTMLInputElement).value, e.target as HTMLInputElement)}
                             onkeydown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const dir = e.key === 'ArrowUp' ? -1 : 1; const next = filteredNotas[idx + dir]; if (next) distribuirInputs.get(next.estudianteId)?.focus(); } }} />
                           {#if distribuirErrores[est.estudianteId]}
-                            <span class="objetivo-error" role="img" aria-label={t('notas.dist.objetivoMin', { n: minObjetivoCuantitativo })} title={t('notas.dist.objetivoMin', { n: minObjetivoCuantitativo })}>
+                            <span class="objetivo-error" role="img" aria-label={t('notas.dist.objetivoRango', { min: minObjetivoCuantitativo })} title={t('notas.dist.objetivoRango', { min: minObjetivoCuantitativo })}>
                               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5" /><path d="M12 16.5h.01" /></svg>
                             </span>
                           {/if}
