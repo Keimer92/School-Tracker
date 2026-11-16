@@ -20,6 +20,7 @@ import { primerColegio } from "../lib/catalogo";
   import { listarInstrumentoPlantillas, parseDefinicion, subjectDePlantilla, templateFitsSubject, type InstrumentoPlantilla, type PlantillaDefinicion } from "../lib/instrumentoPlantilla";
   import { presetsForSubject, presetById, INDICADOR_PLANTILLA_AUTO } from "../lib/instrumentoPresets";
   import { registerBackHandler } from "../lib/androidBack";
+  import { loadCurriculum, unitByOrden } from "../lib/curriculumUnits";
   // OJO al importar `t`: en este archivo ya hubo dos `const t = ev.target`
   // (renombrados a `nodo`). Si vuelve a aparecer una variable llamada `t`
   // en un scope donde se llama `t('clave')`, el error de runtime apunta a la
@@ -82,7 +83,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 
   interface CategoryItem { id: number; nombre: string; activo?: boolean; cualitativo?: boolean; }
   interface Criterio { id: number; orden: number; descripcion: string; puntajeMaximo: number; }
-  interface Indicador { id: number; orden: number; descripcion: string; activo: boolean; instrumento?: string; plantillaId?: number; unidadNumero?: number; criterios: Criterio[]; }
+  interface Indicador { id: number; orden: number; descripcion: string; activo: boolean; instrumento?: string; plantillaId?: number; unidadNumero?: number; corteEvaluativoId?: number; criterios: Criterio[]; }
   interface Estudiante { id: number; nombre: string; gradoId: number; seccionId: number; grado: string; seccion: string; sexo: string; }
   /** `sexo` se copia del estudiante para poder teñir el nombre en la grilla. */
   interface NotaEstudiante { estudianteId: number; estudianteNombre: string; sexo: string; notas: Record<number, number>; }
@@ -1804,6 +1805,27 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   }
 
   /**
+   * Completa `unidadNumero` con la unidad del currículo oficial cuando la fila
+   * del indicador no la trae: la sincronización de Evaluaciones escribe ese
+   * campo, y si no se corrió para el corte la columna queda en NULL y el chip
+   * de unidad no se pinta. Es solo lectura; no escribe en la base.
+   */
+  async function completarUnidadesCurriculo(data: Indicador[], gradoId: number, asignaturaId: number, corteId: number): Promise<Indicador[]> {
+    if (!data.some(i => !i.unidadNumero || i.unidadNumero <= 0)) return data;
+    const gradeName = grados.find(g => g.id === gradoId)?.nombre || '';
+    const subjectName = asignaturas.find(a => a.id === asignaturaId)?.nombre || '';
+    const corteNum = cortes.findIndex(c => c.id === corteId) + 1;
+    if (!gradeName || !subjectName || corteNum <= 0) return data;
+    const units = unitByOrden(await loadCurriculum(gradeName, subjectName), corteNum);
+    if (units.size === 0) return data;
+    return data.map(ind => {
+      if (ind.unidadNumero && ind.unidadNumero > 0) return ind;
+      const unidad = units.get(ind.orden);
+      return unidad ? { ...ind, unidadNumero: unidad } : ind;
+    });
+  }
+
+  /**
    * @param escribir `false` devuelve los indicadores SIN asignarlos a `indicadores`.
    *   Lo usa `loadNotas` para que las columnas nuevas y las filas nuevas caigan en
    *   el mismo lote de render (ver el comentario ahí). Con `true` se comporta como
@@ -1815,8 +1837,9 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     const { corte, asignatura, grado } = filtersRef;
     try {
       const data = await bridge.invoke<Indicador[]>("get_evaluation_config", { gradoId: grado, asignaturaId: asignatura, corteEvaluativoId: corte, anoLectivoId: filtersRef.ano });
-      if (escribir) indicadores = data;
-      return data;
+      const conUnidades = await completarUnidadesCurriculo(data, grado, asignatura, corte);
+      if (escribir) indicadores = conUnidades;
+      return conUnidades;
     } catch (error) {
       console.error("Error fetching evaluation config:", error);
       if (!silent) await bridge.emit("show-toast", { message: t('notas.error.cargaConfig', { msg: String(error) }), type: 'error' });
@@ -4036,7 +4059,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                             {#if !isMissing && label}<i style="color:{noteColor}">{label}</i>{/if}
                           {/if}
                           {#if ind.unidadNumero && ind.unidadNumero > 0}
-                            <span style="display: inline-flex; align-items: center; padding: 0.075rem 0.45rem; border-radius: 999px; background: color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 16%, transparent); border: 1px solid color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 40%, transparent); color: {colorUnidadNotas(ind.unidadNumero)}; font-size: 0.7rem; font-weight: 700; white-space: nowrap;">U{ind.unidadNumero}</span>
+                            <span style="display: inline-flex; flex: 0 0 auto; align-items: center; padding: 0.075rem 0.45rem; border-radius: 999px; background: color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 16%, transparent); border: 1px solid color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 40%, transparent); color: {colorUnidadNotas(ind.unidadNumero)}; font-size: 0.7rem; font-weight: 700; white-space: nowrap;">U{ind.unidadNumero}</span>
                           {/if}
                         </span>
                       {/each}
@@ -4483,7 +4506,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                 <span class="ind-tab-dot" style="background: {ind.activo ? r.color : 'var(--text-muted)'}"></span>
                 <span>{ind.orden}</span>
                 {#if ind.unidadNumero && ind.unidadNumero > 0}
-                  <span style="display: inline-flex; align-items: center; padding: 0.075rem 0.45rem; border-radius: 999px; background: color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 16%, transparent); border: 1px solid color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 40%, transparent); color: {colorUnidadNotas(ind.unidadNumero)}; font-size: 0.65rem; font-weight: 700; white-space: nowrap;">U{ind.unidadNumero}</span>
+                  <span style="display: inline-flex; flex: 0 0 auto; align-items: center; padding: 0.075rem 0.45rem; border-radius: 999px; background: color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 16%, transparent); border: 1px solid color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 40%, transparent); color: {colorUnidadNotas(ind.unidadNumero)}; font-size: 0.65rem; font-weight: 700; white-space: nowrap;">U{ind.unidadNumero}</span>
                 {/if}
                 {#if !isQualitative}
                   <span class="ind-tab-sep" aria-hidden="true">·</span>
@@ -4511,7 +4534,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                         style="color: {ind.activo ? 'var(--text-secondary)' : 'var(--text-muted)'}; font-weight: bold; font-size: 0.8rem; cursor: pointer;">
                         {t('notas.indicador', { n: ind.orden })}
                         {#if ind.unidadNumero && ind.unidadNumero > 0}
-                          <span style="display: inline-flex; align-items: center; padding: 0.075rem 0.45rem; border-radius: 999px; background: color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 16%, transparent); border: 1px solid color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 40%, transparent); color: {colorUnidadNotas(ind.unidadNumero)}; font-size: 0.65rem; font-weight: 700; white-space: nowrap; margin-left: 0.3rem;">U{ind.unidadNumero}</span>
+                          <span style="display: inline-flex; flex: 0 0 auto; align-items: center; padding: 0.075rem 0.45rem; border-radius: 999px; background: color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 16%, transparent); border: 1px solid color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 40%, transparent); color: {colorUnidadNotas(ind.unidadNumero)}; font-size: 0.65rem; font-weight: 700; white-space: nowrap; margin-left: 0.3rem;">U{ind.unidadNumero}</span>
                         {/if}
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="12" height="12" aria-hidden="true" style="vertical-align:-2px;opacity:.7"><circle cx="12" cy="12" r="3.1"/><path d="M19.2 14.4a1.5 1.5 0 0 0 .3 1.7l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.5 1.5 0 0 0-2.6 1.1v.2a1.9 1.9 0 1 1-3.8 0v-.1a1.5 1.5 0 0 0-2.6-1.2l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.5 1.5 0 0 0-1.1-2.6h-.2a1.9 1.9 0 1 1 0-3.8h.1a1.5 1.5 0 0 0 1.2-2.6l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.5 1.5 0 0 0 2.6-1.1v-.2a1.9 1.9 0 1 1 3.8 0v.1a1.5 1.5 0 0 0 2.6 1.2l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.5 1.5 0 0 0 1.1 2.6h.2a1.9 1.9 0 1 1 0 3.8h-.1a1.5 1.5 0 0 0-1.4 1z"/></svg>
                         {#if !ind.activo}<span style="font-size: 0.6rem; color: var(--text-muted);">{' '}{t('notas.noSuma')}</span>{/if}
@@ -4642,12 +4665,13 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                       onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirPopover('indicador', ind.id, 0, e as unknown as MouseEvent); } }}
                       title={ind.activo ? (ind.descripcion || t('notas.indicador', { n: ind.orden })) : `${ind.descripcion || t('notas.indicador', { n: ind.orden })} · ${t('notas.indicadorInactivo')}`}
                       style="background: {ind.activo ? 'rgba(var(--primary-rgb), 0.15)' : 'color-mix(in srgb, var(--text-muted) 8%, transparent)'}; padding: 0.2rem; border-radius:var(--radius-sm); border: 1px solid {ind.activo ? 'rgba(var(--primary-rgb), 0.4)' : 'color-mix(in srgb, var(--text-muted) 30%, transparent)'}; color: {ind.activo ? 'var(--text-secondary)' : 'var(--text-muted)'}; cursor: pointer; {ind.activo ? '' : 'border-style: dashed;'} transition: all 0.15s ease;">
-                      <div style="font-weight: bold; font-size: 0.7rem;">{t('notas.col.ind', { n: ind.orden })}{ind.activo ? '' : ' ·'} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="11" height="11" aria-hidden="true" style="vertical-align:-1px;opacity:.7"><circle cx="12" cy="12" r="3.1"/><path d="M19.2 14.4a1.5 1.5 0 0 0 .3 1.7l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.5 1.5 0 0 0-2.6 1.1v.2a1.9 1.9 0 1 1-3.8 0v-.1a1.5 1.5 0 0 0-2.6-1.2l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.5 1.5 0 0 0-1.1-2.6h-.2a1.9 1.9 0 1 1 0-3.8h.1a1.5 1.5 0 0 0 1.2-2.6l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.5 1.5 0 0 0 2.6-1.1v-.2a1.9 1.9 0 1 1 3.8 0v.1a1.5 1.5 0 0 0 2.6 1.2l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.5 1.5 0 0 0 1.1 2.6h.2a1.9 1.9 0 1 1 0 3.8h-.1a1.5 1.5 0 0 0-1.4 1z"/></svg></div>
-                      {#if ind.unidadNumero && ind.unidadNumero > 0}
-                        <div style="margin-top: 0.15rem;">
-                          <span style="display: inline-flex; align-items: center; padding: 0.075rem 0.45rem; border-radius: 999px; background: color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 16%, transparent); border: 1px solid color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 40%, transparent); color: {colorUnidadNotas(ind.unidadNumero)}; font-size: 0.75rem; font-weight: 700; white-space: nowrap;">U{ind.unidadNumero}</span>
-                        </div>
-                      {/if}
+                      <div style="display: flex; align-items: center; justify-content: center; gap: 0.3rem; font-weight: bold; font-size: 0.7rem; white-space: nowrap;">
+                        <span>{t('notas.col.ind', { n: ind.orden })}{ind.activo ? '' : ' ·'}</span>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="11" height="11" aria-hidden="true" style="flex: 0 0 auto; opacity:.7"><circle cx="12" cy="12" r="3.1"/><path d="M19.2 14.4a1.5 1.5 0 0 0 .3 1.7l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.5 1.5 0 0 0-2.6 1.1v.2a1.9 1.9 0 1 1-3.8 0v-.1a1.5 1.5 0 0 0-2.6-1.2l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.5 1.5 0 0 0-1.1-2.6h-.2a1.9 1.9 0 1 1 0-3.8h.1a1.5 1.5 0 0 0 1.2-2.6l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.5 1.5 0 0 0 2.6-1.1v-.2a1.9 1.9 0 1 1 3.8 0v.1a1.5 1.5 0 0 0 2.6 1.2l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.5 1.5 0 0 0 1.1 2.6h.2a1.9 1.9 0 1 1 0 3.8h-.1a1.5 1.5 0 0 0-1.4 1z"/></svg>
+                        {#if ind.unidadNumero && ind.unidadNumero > 0}
+                          <span style="display: inline-flex; flex: 0 0 auto; align-items: center; padding: 0.075rem 0.4rem; border-radius: 999px; background: color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 16%, transparent); border: 1px solid color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 40%, transparent); color: {colorUnidadNotas(ind.unidadNumero)}; font-size: 0.62rem; font-weight: 700; white-space: nowrap;">U{ind.unidadNumero}</span>
+                        {/if}
+                      </div>
                     </div>
                   </th>
                 {/each}
