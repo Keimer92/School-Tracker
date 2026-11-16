@@ -1697,8 +1697,13 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         const k = e.key.toUpperCase();
         const mapK: Record<string, string> = { 'A': 'AA', 'S': 'AS', 'F': 'AF', 'I': 'AI' };
         const notaK = mapK[k];
-        // En 1er/2do grado la tecla I no hace nada: AI está prohibido.
-        if (notaK && notaEsPermitida(notaK)) {
+        if (notaK && !notaEsPermitida(notaK)) {
+          // 1er/2do grado: AI está prohibido. Se consume la tecla para que no
+          // llegue al input y borre la nota que ya había en la celda.
+          e.preventDefault();
+          return;
+        }
+        if (notaK) {
           e.preventDefault();
           commitCellEdit(estudianteId, criterioIndex);
           pushHistory({ ...notasCualitativas });
