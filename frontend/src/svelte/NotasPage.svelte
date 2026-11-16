@@ -953,10 +953,29 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     return (grado?.cualitativo === true) || (asignatura?.cualitativo === true);
   });
 
-  let allowedQualitativeGrades = $derived(isQualitative
-    ? ['AA', 'AS', 'AF']
-    : ['AA', 'AS', 'AF', 'AI']
+  /**
+   * 1er y 2do grado son los únicos con `grado.cualitativo = 1` en el catálogo
+   * original. Por exigencia del sistema educativo, en esos dos grados NUNCA se
+   * puede ingresar la nota AI: el piso es AF. La regla se deriva del GRADO (no
+   * de la asignatura) para que se aplique aunque la asignatura no esté marcada
+   * como cualitativa.
+   */
+  let esGradoInicial = $derived(
+    grados.find(g => g.id === selectedGrado)?.cualitativo === true
   );
+
+  /** Letras que se pueden INGRESAR (teclado, mouse, pegado, reparto, notas masivas). */
+  let allowedQualitativeGrades = $derived(
+    esGradoInicial || isQualitative
+      ? ['AA', 'AS', 'AF']
+      : ['AA', 'AS', 'AF', 'AI']
+  );
+
+  /** Guardia única para TODAS las vías de ingreso de notas. */
+  function notaEsPermitida(value: string): boolean {
+    const v = (value || '').trim().toUpperCase();
+    return v === '' || allowedQualitativeGrades.includes(v);
+  }
 
   let allCriterios = $derived(indicadoresSeccion.flatMap(ind => ind.criterios));
   let criterioIndexMap = $derived(new Map(allCriterios.map((c, i) => [c.id, i])));
@@ -1213,7 +1232,12 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     return { total, max, esc, qual, color: qual ? getGradeColor(qual) : 'var(--text-secondary)' };
   }
 
-  const GRADES: string[] = ['AA', 'AS', 'AF', 'AI'];
+  /**
+   * Letras candidatas para el reparto automático y para interpretar metas.
+   * En 1er/2do grado no incluye AI (ver `esGradoInicial`), así que el reparto
+   * nunca puede escribir una nota prohibida.
+   */
+  let GRADES = $derived(allowedQualitativeGrades);
 
   function valorCriterio(c: Criterio, g: string): number {
     return Math.round(c.puntajeMaximo * (notaMapping[g] || 0));
@@ -1290,6 +1314,9 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 
   /** Escribe la letra de un criterio respetando "solo llenar vacíos" si no se sobrescribe. */
   function aplicarNotaCriterio(estudianteId: number, criterio: Criterio, grade: string) {
+    // Doble guardia: el reparto ya solo genera letras permitidas, pero esto
+    // evita que una nota prohibida se cuele si cambia el origen de los combos.
+    if (!notaEsPermitida(grade)) return;
     const key = `${estudianteId}-${criterio.id}`;
     if (distribuirOverwrite) notasCualitativas[key] = grade;
     else if (!notasCualitativas[key]) notasCualitativas[key] = grade;
@@ -1558,6 +1585,8 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     const normalizedValue = value.toUpperCase();
     if (normalizedValue.length > 2) return;
     if (normalizedValue !== '' && !/^[A-Z]*$/.test(normalizedValue)) return;
+    // 1er/2do grado: AI está prohibido por el sistema educativo.
+    if (!notaEsPermitida(normalizedValue)) return;
     const key = `${estudianteId}-${criterioId}`;
     notasCualitativas[key] = normalizedValue;
     const idx = criterioIndexMap.get(criterioId);
@@ -1668,7 +1697,8 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         const k = e.key.toUpperCase();
         const mapK: Record<string, string> = { 'A': 'AA', 'S': 'AS', 'F': 'AF', 'I': 'AI' };
         const notaK = mapK[k];
-        if (notaK) {
+        // En 1er/2do grado la tecla I no hace nada: AI está prohibido.
+        if (notaK && notaEsPermitida(notaK)) {
           e.preventDefault();
           commitCellEdit(estudianteId, criterioIndex);
           pushHistory({ ...notasCualitativas });
@@ -4758,7 +4788,10 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                               return;
                             }
                             const secondChar = val.charAt(1);
-                            const isValidSecondChar = secondChar === '' || ['A', 'S', 'F', 'I'].includes(secondChar);
+                            // En 1er/2do grado la I se rechaza igual que cualquier
+                            // letra que no forme una nota permitida (AI prohibido).
+                            const segundasPermitidas = allowedQualitativeGrades.map(g => g.charAt(1));
+                            const isValidSecondChar = secondChar === '' || segundasPermitidas.includes(secondChar);
                             if (!isValidSecondChar) {
                               (e.target as HTMLInputElement).value = val.charAt(0);
                               notasCualitativas[key] = val.charAt(0);
@@ -4777,7 +4810,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                           }}
                           onblur={(e) => {
                             const val = (e.target as HTMLInputElement).value.toUpperCase();
-                            const isValid = val === '' || ['AA', 'AS', 'AF', 'AI'].includes(val);
+                            const isValid = notaEsPermitida(val);
                             if (!isValid) {
                               (e.target as HTMLInputElement).value = '';
                               notasCualitativas[key] = '';

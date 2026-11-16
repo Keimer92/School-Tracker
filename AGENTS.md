@@ -270,6 +270,29 @@ seed the evaluation terms. User catalogs come from the wizard
 (`seed_selected_data`); the scale/multipliers come from migrations when the
 table is empty. `seed_test.go` verifies no row counts change.
 
+### Grade-entry rule: no `AI` in 1st/2nd grade
+
+`grado.cualitativo = 1` marks 1st and 2nd grade only. The education system
+requires that **`AI` can never be entered in those two grades**: the lowest
+allowed grade is `AF`. This is an entry rule in `NotasPage.svelte`, derived
+from the *selected grade* (`esGradoInicial`), not from the subject's
+`cualitativo` flag, so it also holds when the subject is not qualitative.
+
+Enforced at every entry path — do not bypass any of these when adding a new
+one:
+
+- `allowedQualitativeGrades` → `['AA', 'AS', 'AF']` for those grades. It feeds
+  the mobile cards, the massive-grade popover and the distribution targets.
+- `notaEsPermitida()` → the single guard used by `handleNotaChange`, the
+  desktop cells' `oninput`/`onblur`, the keyboard shortcut (`I` → `AI` is simply
+  ignored) and `aplicarNotaCriterio` (automatic distribution).
+- `GRADES` is derived from `allowedQualitativeGrades`, so `elegirCombos()` and
+  the distribution preview never *generate* `AI` either.
+
+`AI` is still a valid scale value and the report half may still show it when
+reading old or cloud-synced data; this rule only forbids **entering** it. Route
+every new grade-entry path through `notaEsPermitida()`.
+
 ## D1 sync invariants
 
 ### Where the sync code lives (fix it in the kit, not here)
