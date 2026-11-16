@@ -122,7 +122,11 @@ dependency checks and startup sync of workbooks saved earlier).
   `asignaturas` / `grados` / `secciones` to `SETTINGS_SECTIONS`. Deleting a
   catalog row always goes through `src/lib/catalogDelete.ts`
   (`check_category_dependencies` → confirm → `delete_category_force`), never
-  through the plain `delete_*` commands.
+  through the plain `delete_*` commands. The grade and section switches there
+  are a **reflection of the data** (`get_colegio_uso` over `estudiante_activo`),
+  not a preference: `colegio_grado.activo` is a legacy column no page reads.
+  Grades are filtered by the school's `tipo` (1–6 / 7–11), so the wizard never
+  mixes both levels in one school.
 
 ## Curriculum criteria workbooks
 

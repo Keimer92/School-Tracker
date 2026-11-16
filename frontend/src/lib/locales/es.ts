@@ -161,9 +161,10 @@ export const es = {
   'welcome.wizard.primaria': 'Primaria',
   'welcome.wizard.secundaria': 'Secundaria',
   'welcome.wizard.gradosColegio': 'Grados',
+  'welcome.wizard.nivelColegio': 'Nivel',
   'welcome.wizard.diasColegio': 'Días de clase',
   'welcome.wizard.asignaturasColegio': 'Asignaturas que imparte',
-  'welcome.wizard.todosGrados': '1º-11º',
+  'welcome.wizard.todosGrados': 'Todos',
   'welcome.wizard.aplicarATodos': 'Aplicar a todos',
   'welcome.wizard.resumenColegio': '{grados} · {dias} · {asignaturas}',
   'welcome.wizard.resumenNota':

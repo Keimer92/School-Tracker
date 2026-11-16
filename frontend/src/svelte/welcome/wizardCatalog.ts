@@ -28,17 +28,23 @@ export interface ClassDays {
   domingo: boolean;
 }
 
-/** One school as edited in the wizard (no type yet: it is derived). */
+/**
+ * One school as edited in the wizard.
+ *
+ * `tipo` is chosen explicitly (like in `ColegioConfigModal`) and `grados` is
+ * always a subset of that level: a school never mixes Primary and Secondary,
+ * because the config modal only lists the grades of its level.
+ */
 export interface SchoolDraft {
   nombre: string;
+  tipo: SchoolLevel;
   grados: string[];
   dias: ClassDays;
   asignaturas: string[];
 }
 
-export interface WizardSchool extends SchoolDraft {
-  tipo: SchoolLevel;
-}
+/** Same shape as the draft; kept for the payload type. */
+export type WizardSchool = SchoolDraft;
 
 /** Payload sent to `seed_selected_data`; the field names match the Go structs. */
 export interface WizardSelections {
@@ -93,9 +99,20 @@ export const PRIMARY_GRADES = GRADES.filter((g) => g.level === 'Primaria').map((
 export const SECONDARY_GRADES = GRADES.filter((g) => g.level === 'Secundaria').map((g) => g.nombre);
 export const ALL_GRADES = GRADES.map((g) => g.nombre);
 
+/**
+ * Section suggestions. Only the initial value: `WelcomeWizard` replaces it
+ * with `get_seed_options` on mount, so the Go defaults stay the source of
+ * truth.
+ */
 export const SECTION_SUGGESTIONS = ['A', 'B', 'C', 'D'];
 
-/** Default subject catalog, in the same two groups the backend uses. */
+/**
+ * Default subject catalog, in the same two groups the backend uses.
+ *
+ * Only the initial value: `WelcomeWizard` replaces it with `get_seed_options`
+ * on mount, so adding or renaming a default subject in Go flows here without
+ * touching this file.
+ */
 export const SUBJECT_CATALOG: SubjectSeed[] = [
   { nombre: 'Ingles', cualitativo: false },
   { nombre: 'Matematicas', cualitativo: false },
@@ -116,14 +133,14 @@ export function weekdayDays(): ClassDays {
   return { lunes: true, martes: true, miercoles: true, jueves: true, viernes: true, sabado: false, domingo: false };
 }
 
-/** A new school starts with Primary 1-6, Mon-Fri and every chosen subject. */
-export function newSchool(nombre: string, subjects: string[]): SchoolDraft {
-  return { nombre, grados: [...PRIMARY_GRADES], dias: weekdayDays(), asignaturas: [...subjects] };
+/** Grades of a level, in catalog order. */
+export function gradesForLevel(level: SchoolLevel): string[] {
+  return level === 'Secundaria' ? [...SECONDARY_GRADES] : [...PRIMARY_GRADES];
 }
 
-/** Any grade from 7th on makes the school Secondary (same rule as the backend). */
-export function schoolTypeFromGrades(grados: string[]): SchoolLevel {
-  return grados.some((g) => SECONDARY_GRADES.includes(g)) ? 'Secundaria' : 'Primaria';
+/** A new school starts with every grade of its level, Mon-Fri and every chosen subject. */
+export function newSchool(nombre: string, subjects: string[], tipo: SchoolLevel = 'Primaria'): SchoolDraft {
+  return { nombre, tipo, grados: gradesForLevel(tipo), dias: weekdayDays(), asignaturas: [...subjects] };
 }
 
 export function toggleInList(list: string[], value: string): string[] {
@@ -167,7 +184,7 @@ export function buildSelections(
     asignaturas: subjects.map((s) => ({ nombre: s.nombre, cualitativo: s.cualitativo })),
     colegios: schools.map((s) => ({
       nombre: s.nombre.trim(),
-      tipo: schoolTypeFromGrades(s.grados),
+      tipo: s.tipo,
       dias: { ...s.dias, sabado: false, domingo: false },
       grados: orderGrades(s.grados),
       asignaturas: subjectNames.filter((n) => s.asignaturas.includes(n)),

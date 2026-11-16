@@ -153,9 +153,10 @@ export const en: Record<Clave, string> = {
   'welcome.wizard.primaria': 'Primary',
   'welcome.wizard.secundaria': 'Secondary',
   'welcome.wizard.gradosColegio': 'Grades',
+  'welcome.wizard.nivelColegio': 'Level',
   'welcome.wizard.diasColegio': 'Class days',
   'welcome.wizard.asignaturasColegio': 'Subjects taught',
-  'welcome.wizard.todosGrados': '1st-11th',
+  'welcome.wizard.todosGrados': 'All',
   'welcome.wizard.aplicarATodos': 'Apply to all',
   'welcome.wizard.resumenColegio': '{grados} · {dias} · {asignaturas}',
   'welcome.wizard.resumenNota':

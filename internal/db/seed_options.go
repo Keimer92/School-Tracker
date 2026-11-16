@@ -303,6 +303,10 @@ func SeedSelectedData(conn *sql.DB, sel SeedSelections) error {
 		//
 		//         A school that sends `grados` gets exactly that list; one that
 		//         does not keeps the legacy tipo-based derivation.
+		//
+		//         `colegio_grado` is informational: no page lists a school's
+		//         grades from it (`get_grados_by_colegio` counts students), so
+		//         this relation only feeds sync and `get_grados_config_by_colegio`.
 		for _, c := range sel.Colegios {
 			if len(c.Grados) > 0 {
 				if err := seedColegioGradosListaTx(tx, c.Nombre, c.Grados); err != nil {

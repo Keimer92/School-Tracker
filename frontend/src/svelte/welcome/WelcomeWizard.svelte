@@ -6,24 +6,24 @@
    * own grades, class days and subjects) and a summary. It is a pure view: the
    * parent persists the selections and drives `saving` / `errorMsg`.
    */
+  import { onMount } from "svelte";
   import { t } from "../../lib/i18n.svelte";
+  import { bridge } from "../../lib/bridge";
   import { ICONS } from "./icons";
   import {
-    ALL_GRADES,
     DAY_KEYS,
     GRADES,
-    PRIMARY_GRADES,
-    SECONDARY_GRADES,
     SECTION_SUGGESTIONS,
     SUBJECT_CATALOG,
     buildSelections,
     gradeRangeLabel,
+    gradesForLevel,
     newSchool,
-    schoolTypeFromGrades,
     toggleInList,
     type ClassDays,
     type DayKey,
     type SchoolDraft,
+    type SchoolLevel,
     type SubjectSeed,
     type WizardSelections,
   } from "./wizardCatalog";
@@ -56,6 +56,12 @@
   let schoolInput = $state("");
   /** Subjects that existed when the school cards were last synced. */
   let syncedSubjects: string[] = [];
+  /**
+   * Catalog defaults come from Go (`get_seed_options`); the bundled lists are
+   * only the initial value so the first paint is never empty.
+   */
+  let seedSubjects = $state<SubjectSeed[]>([...SUBJECT_CATALOG]);
+  let seedSections = $state<string[]>([...SECTION_SUGGESTIONS]);
 
   let headingEl = $state<HTMLHeadingElement | null>(null);
 
@@ -76,14 +82,27 @@
     viernes: t("welcome.wizard.diaViernes"),
   });
 
-  const allSubjects = $derived<SubjectSeed[]>([...SUBJECT_CATALOG, ...customSubjects]);
+  const allSubjects = $derived<SubjectSeed[]>([...seedSubjects, ...customSubjects]);
   const selectedSubjects = $derived(allSubjects.filter((s) => chosenSubjects.includes(s.nombre)));
   const subjectGroups = $derived([
     { title: t("welcome.wizard.grupoCuantitativas"), list: allSubjects.filter((s) => !s.cualitativo) },
     { title: t("welcome.wizard.grupoCualitativas"), list: allSubjects.filter((s) => s.cualitativo) },
   ]);
-  const primaryGrades = GRADES.filter((g) => g.level === "Primaria");
-  const secondaryGrades = GRADES.filter((g) => g.level === "Secundaria");
+  const schoolGrades = (school: SchoolDraft) => GRADES.filter((g) => g.level === school.tipo);
+
+  // ── Default catalogs (single source: Go) ────────────────────────────────
+  onMount(async () => {
+    try {
+      const opts = await bridge.invoke<{
+        asignaturas: SubjectSeed[];
+        secciones: { nombre: string }[];
+      }>("get_seed_options");
+      if (opts.asignaturas?.length) seedSubjects = opts.asignaturas;
+      if (opts.secciones?.length) seedSections = opts.secciones.map((s) => s.nombre);
+    } catch {
+      /* the bundled defaults stay in place */
+    }
+  });
 
   // ── Validation ──────────────────────────────────────────────────────────
   const canAddYear = $derived(
@@ -243,6 +262,18 @@
     updateSchool(index, { grados: sameSet(schools[index].grados, grades) ? [] : [...grades] });
   }
 
+  /**
+   * Switching level keeps the grades of the new level that were already
+   * chosen; if none survive, the whole level is selected.
+   */
+  function setSchoolLevel(index: number, level: SchoolLevel) {
+    const school = schools[index];
+    if (school.tipo === level) return;
+    const names = gradesForLevel(level);
+    const kept = school.grados.filter((g) => names.includes(g));
+    updateSchool(index, { tipo: level, grados: kept.length > 0 ? kept : names });
+  }
+
   function toggleGrade(index: number, grade: string) {
     updateSchool(index, { grados: toggleInList(schools[index].grados, grade) });
   }
@@ -264,6 +295,7 @@
         ? s
         : {
             ...s,
+            tipo: source.tipo,
             grados: [...source.grados],
             dias: { ...source.dias },
             asignaturas: [...source.asignaturas],
@@ -280,7 +312,7 @@
   }
 
   function levelLabel(school: SchoolDraft): string {
-    return schoolTypeFromGrades(school.grados) === "Secundaria"
+    return school.tipo === "Secundaria"
       ? t("welcome.wizard.secundaria")
       : t("welcome.wizard.primaria");
   }
@@ -465,7 +497,7 @@
           <span class="group-title">{t("welcome.wizard.sugerencias")}</span>
         </div>
         <div class="tile-grid suggestions">
-          {#each SECTION_SUGGESTIONS as section (section)}
+          {#each seedSections as section (section)}
             <button
               class="tile tile-center"
               class:on={sections.includes(section)}
@@ -559,36 +591,36 @@
 
               <div class="field">
                 <div class="field-head">
-                  <span class="field-label">{t("welcome.wizard.gradosColegio")}</span>
-                  <span class="field-count">{school.grados.length}/{ALL_GRADES.length}</span>
+                  <span class="field-label">{t("welcome.wizard.nivelColegio")}</span>
                 </div>
-                <div class="shortcuts">
-                  <button class="mini-btn" class:on={sameSet(school.grados, PRIMARY_GRADES)} onclick={() => setGrades(index, PRIMARY_GRADES)}>
-                    {t("welcome.wizard.primaria")}
-                  </button>
-                  <button class="mini-btn" class:on={sameSet(school.grados, SECONDARY_GRADES)} onclick={() => setGrades(index, SECONDARY_GRADES)}>
-                    {t("welcome.wizard.secundaria")}
-                  </button>
-                  <button class="mini-btn" class:on={sameSet(school.grados, ALL_GRADES)} onclick={() => setGrades(index, ALL_GRADES)}>
-                    {t("welcome.wizard.todosGrados")}
-                  </button>
-                </div>
-                <div class="sub-label">{t("welcome.wizard.primaria")}</div>
-                <div class="grade-grid">
-                  {#each primaryGrades as grade (grade.nombre)}
+                <div class="segmented" role="group" aria-label={t("welcome.wizard.nivelColegio")}>
+                  {#each ["Primaria", "Secundaria"] as level (level)}
                     <button
-                      class="tile tile-center tile-compact"
-                      class:on={school.grados.includes(grade.nombre)}
-                      aria-pressed={school.grados.includes(grade.nombre)}
-                      title={grade.nombre}
-                      onclick={() => toggleGrade(index, grade.nombre)}>
-                      {grade.short}
+                      class="segment"
+                      class:on={school.tipo === level}
+                      aria-pressed={school.tipo === level}
+                      onclick={() => setSchoolLevel(index, level as SchoolLevel)}>
+                      {level === "Primaria" ? t("welcome.wizard.primaria") : t("welcome.wizard.secundaria")}
                     </button>
                   {/each}
                 </div>
-                <div class="sub-label">{t("welcome.wizard.secundaria")}</div>
+              </div>
+
+              <div class="field">
+                <div class="field-head">
+                  <span class="field-label">{t("welcome.wizard.gradosColegio")}</span>
+                  <span class="field-count">{school.grados.length}/{gradesForLevel(school.tipo).length}</span>
+                </div>
+                <div class="shortcuts">
+                  <button
+                    class="mini-btn"
+                    class:on={sameSet(school.grados, gradesForLevel(school.tipo))}
+                    onclick={() => setGrades(index, gradesForLevel(school.tipo))}>
+                    {t("welcome.wizard.todosGrados")}
+                  </button>
+                </div>
                 <div class="grade-grid">
-                  {#each secondaryGrades as grade (grade.nombre)}
+                  {#each schoolGrades(school) as grade (grade.nombre)}
                     <button
                       class="tile tile-center tile-compact"
                       class:on={school.grados.includes(grade.nombre)}
@@ -899,12 +931,6 @@
   .shortcuts .mini-btn {
     margin-left: 0;
     height: 24px;
-  }
-  .sub-label {
-    font-size: 0.68rem;
-    font-weight: 600;
-    color: var(--text-secondary);
-    margin: 0.3rem 0 0.25rem;
   }
   .field {
     display: flex;
