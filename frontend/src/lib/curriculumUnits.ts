@@ -42,7 +42,7 @@ export function loadCurriculum(gradeName: string, subjectName: string): Promise<
   const normalized = subjectName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const folder = normalized.includes("english") || normalized.includes("ingles") ? "English" : subjectName.trim();
   const n = numeroGrado(gradeName);
-  const load = n > 0 ? loaders[`./curriculum/${folder}/${n}${sufijoGrado(n)} Grade.json`] : undefined;
+  const load = n > 0 ? loaders[`./curriculum/${folder}/${n}${sufijoGrado(n)}-Grade.json`] : undefined;
   const promise = load ? (load() as Promise<CurriculumGrade>) : Promise.resolve(null);
   cache.set(key, promise);
   return promise;
