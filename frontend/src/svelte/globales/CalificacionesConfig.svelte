@@ -9,7 +9,9 @@
    *
    * Estética: macOS. Cada escala es una tarjeta con borde suave, el swatch del
    * color configurado (dato del usuario), la sigla, el nombre, el mínimo y el
-   * multiplicador asociado (solo lectura: lo edita MultiplicadoresConfig).
+   * multiplicador asociado, que se edita aquí mismo: la card de
+   * `MultiplicadoresConfig` se retiró porque era el mismo dato partido en dos
+   * pantallas.
    */
   import { bridge } from "../../lib/bridge";
   import { onDataChange } from "../../lib/autoSync";
@@ -24,10 +26,12 @@
   let gradeConfigs = $state<GradeConfig[]>([]);
   let original = $state("");
   let saving = $state(false);
-  // Multiplicadores: SOLO LECTURA (los edita `MultiplicadoresConfig`).
+  /** Ponderación por criterio de cada escala; se edita en la misma tarjeta. */
   let multiplicadores = $state<MultiplicadorRef[]>([]);
+  let originalMult = $state("");
 
-  let hasUnsaved = $derived(original !== JSON.stringify(gradeConfigs));
+  let multDirty = $derived(originalMult !== JSON.stringify(multiplicadores));
+  let hasUnsaved = $derived(original !== JSON.stringify(gradeConfigs) || multDirty);
 
   const isAndroid = /Android/i.test(navigator.userAgent);
 
@@ -40,6 +44,7 @@
       gradeConfigs = gc.sort((a, b) => GRADE_ORDER.indexOf(a.id) - GRADE_ORDER.indexOf(b.id));
       original = JSON.stringify(gradeConfigs);
       multiplicadores = mult;
+      originalMult = JSON.stringify(multiplicadores);
     } catch (e) {
       console.error("[Calificaciones] Error cargando:", e);
     }
@@ -58,18 +63,34 @@
     gradeConfigs = gradeConfigs.sort((a, b) => GRADE_ORDER.indexOf(a.id) - GRADE_ORDER.indexOf(b.id));
   }
 
+  /** Clamped to 0..1, the range the weighting factor accepts. */
+  function updateMultiplicador(id: string, valor: number) {
+    const v = Math.max(0, Math.min(1, Number.isFinite(valor) ? valor : 0));
+    multiplicadores = multiplicadores.map(m => m.id === id ? { ...m, multiplicador: v } : m);
+  }
+
   async function save() {
     if (!hasUnsaved) {
       await bridge.emit("show-toast", { message: t('cc_calificaciones.sinCambios'), type: "info" });
       return;
     }
+    const multChanged = multDirty;
     saving = true;
     try {
       for (const gc of gradeConfigs) {
         await bridge.invoke("update_grade_config", { id: gc.id, nombre: gc.nombre, color: gc.color, minimo: gc.minimo, oldId: gc.id });
       }
+      const prevMult: MultiplicadorRef[] = JSON.parse(originalMult || "[]");
+      for (const m of multiplicadores) {
+        const before = prevMult.find(p => p.id === m.id);
+        if (!before || before.multiplicador !== m.multiplicador) {
+          await bridge.invoke("update_multiplicador", { id: m.id, multiplicador: m.multiplicador });
+        }
+      }
       original = JSON.stringify(gradeConfigs);
+      originalMult = JSON.stringify(multiplicadores);
       onDataChange("configuracion_calificacion", { immediate: true });
+      if (multChanged) onDataChange("multiplicador_calificacion", { immediate: true });
       await bridge.emit("grade-configs-updated");
       await bridge.emit("show-toast", { message: t('cc_calificaciones.toast.guardado'), type: "success" });
     } catch (error) {
@@ -138,9 +159,19 @@
 
             <div class="cc-field">
               <span class="cc-field-label">{t('cc_calificaciones.campo.multiplicador')}</span>
-              <span class="cc-chip" class:cc-chip-off={mult === undefined}>
-                {mult === undefined ? '—' : mult.toFixed(2)}
-              </span>
+              {#if mult === undefined}
+                <span class="cc-chip cc-chip-off">—</span>
+              {:else}
+                <input
+                  type="number"
+                  class="cc-chip-input"
+                  step="0.01"
+                  min="0"
+                  max="1"
+                  value={mult}
+                  oninput={(e) => updateMultiplicador(grade.id, parseFloat(e.currentTarget.value))}
+                  aria-label={t('cc_calificaciones.campo.multiplicador')} />
+              {/if}
             </div>
 
             <div class="cc-field cc-field-color">
@@ -297,6 +328,19 @@
     color: var(--text-primary);
   }
   .cc-chip-off { color: var(--text-muted); font-weight: 500; }
+  /* Mismo aspecto que el chip, pero editable: la píldora es solo presentación. */
+  .cc-chip-input {
+    width: 64px; padding: 0.3rem 0.55rem;
+    border-radius: 999px; text-align: center;
+    background: var(--input-bg); border: 1px solid var(--input-border);
+    color: var(--text-primary); font-family: inherit;
+    font-size: 0.75rem; font-weight: 600; outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .cc-chip-input:focus {
+    border-color: var(--input-focus-border);
+    box-shadow: 0 0 0 3.5px var(--primary-light);
+  }
 
   .cc-color { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
   .cc-color-btn {

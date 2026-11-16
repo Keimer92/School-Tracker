@@ -28,7 +28,6 @@
   import EvaluacionesConfig from "./configuracion/academico/Evaluaciones.svelte";
   import NotasConfig from "./configuracion/academico/Notas.svelte";
   import PlantillasAcademicas from "./configuracion/academico/Plantillas.svelte";
-  import MultiplicadoresAcademicos from "./configuracion/academico/Multiplicadores.svelte";
   import AnoLectivoConfig from "./configuracion/catalogos/AnoLectivo.svelte";
   import CorteEvaluativoConfig from "./configuracion/catalogos/CorteEvaluativo.svelte";
   import ColegioConfig from "./configuracion/catalogos/Colegio.svelte";
@@ -127,7 +126,6 @@
     evaluaciones: EvaluacionesConfig,
     notas: NotasConfig,
     plantillas: PlantillasAcademicas,
-    multiplicadores: MultiplicadoresAcademicos,
     'ano-lectivo': AnoLectivoConfig,
     corte: CorteEvaluativoConfig,
     colegios: ColegioConfig,

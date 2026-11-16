@@ -89,14 +89,6 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     color: '#38bdf8',
   },
   {
-    id: 'multiplicadores',
-    labelKey: 'cfg.sec.multiplicadores',
-    group: 'Académico',
-    icon: '<path d="M6 6l12 12M18 6 6 18"/>',
-    color: '#a78bfa',
-    counter: 'get_multiplicadores',
-  },
-  {
     id: 'ano-lectivo',
     labelKey: 'cfg.sec.ano-lectivo',
     group: 'Académico',
