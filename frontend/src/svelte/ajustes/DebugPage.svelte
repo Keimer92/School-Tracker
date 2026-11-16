@@ -1,15 +1,19 @@
 <script lang="ts">
-  /**
-   * DebugPage — gestion de datos de la app.
-   *
-   * Solo tres acciones y la informacion del sistema: exportar, importar y
-   * purgar. Se quitaron los botones que ya no servian:
-   *   · "Seleccionar Carpeta"  -> solo mostraba un toast, no cambiaba nada.
-   *   · "Base de Datos" x2     -> duplicaban Exportar/Importar exactamente.
-   *   · "Configuracion" x2     -> mostraban "Funcionalidad no implementada".
-   *   · "Reiniciar Local"      -> la purga ya reinicia la base local, asi que
-   *                              quedaban dos botones para lo mismo.
-   */
+/**
+ * DebugPage — gestion de datos de la app.
+ *
+ * Cuatro tarjetas y un pie:
+ *   1. Copia de seguridad: un solo respaldo manual (`crearRespaldo` resuelve
+ *      escritorio vs Android), el respaldo automático y la restauración.
+ *   2. Google Drive: estado del respaldo; los tokens viven en "Detalles
+ *      técnicos" (<details>).
+ *   3. Actualizaciones.
+ *   4. Avanzado (<details>): reparar notas, reiniciar la app y purgar el
+ *      perfil. Lo destructivo no compite por atención con lo de todos los días.
+ *
+ * El pie lleva versión y ruta de la base; la versión ya se muestra en "Acerca
+ * de", así que no hay tarjeta de sistema.
+ */
 import { bridge } from "../../lib/bridge";
 import { untrack } from "svelte";
 import { portalToBody } from "../../lib/portalToBody";
@@ -20,7 +24,10 @@ import { consultarActualizacion, descargarYInstalar, ignorarVersion, soporteActu
 import { iconoDrive } from "../../lib/iconosMarca";
 
   const isAndroid = /Android/i.test(navigator.userAgent);
-  const ACCENT = "var(--danger)";
+
+  /** Locale strings carry a leading glyph; the UI draws SVG, so drop it here. */
+  const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2300}-\u{23FF}\u{21BB}\u{FE0F}\u{200D}]/gu;
+  const sinEmoji = (texto: string) => texto.replace(EMOJI_RE, "").replace(/[ \t]{2,}/g, " ").trim();
 
   /* ------------------------------------------------------------------ *
    * Iconos SVG (nada de emojis): glifos de trazo, caja 24×24, heredan
@@ -32,13 +39,8 @@ import { iconoDrive } from "../../lib/iconosMarca";
   const ICONO: Record<string, string> = {
     bug: SVG('<rect x="8.5" y="6.5" width="7" height="13" rx="3.5"/><path d="M8.5 12H4.5M19.5 12h-4M9.8 8 7.5 5.7M14.2 8l2.3-2.3M9.8 16l-2.3 2.3M14.2 16l2.3 2.3"/>', 22),
     exportar: SVG('<path d="M12 15.5V4"/><path d="m7.5 8.5 4.5-4.5 4.5 4.5"/><path d="M4.5 15.5v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/>'),
-    importar: SVG('<path d="M12 4v11.5"/><path d="m7.5 11 4.5 4.5 4.5-4.5"/><path d="M4.5 15.5v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/>'),
     reloj: SVG('<circle cx="12" cy="12" r="8.4"/><path d="M12 7.4V12l3 1.8"/>'),
-    reparar: SVG('<path d="M14.5 3.5a4.6 4.6 0 0 0-5.8 5.9L3.6 14.5a2 2 0 0 0 0 2.8l3.1 3.1a2 2 0 0 0 2.8 0l5.1-5.1a4.6 4.6 0 0 0 5.9-5.8l-3 3-2.9-.6-.6-2.9z"/>'),
-    purgar: SVG('<path d="M4.5 7.5h15"/><path d="M9 7.5V5.4a1.4 1.4 0 0 1 1.4-1.4h3.2A1.4 1.4 0 0 1 15 5.4v2.1"/><path d="M6.5 7.5 7.4 19a1.6 1.6 0 0 0 1.6 1.5h6a1.6 1.6 0 0 0 1.6-1.5l.9-11.5"/><path d="M10.4 11v6M13.6 11v6"/>'),
-    paquete: SVG('<path d="M20.5 7.8 12 3.5 3.5 7.8v8.4L12 20.5l8.5-4.3z"/><path d="m3.5 7.8 8.5 4.3 8.5-4.3"/><path d="M12 20.5v-8.4"/>'),
     actualizar: SVG('<path d="M20 11.5a8 8 0 1 0-.6 4.5"/><path d="M20.5 5.5v5h-5"/>'),
-    sistema: SVG('<path d="M4 3.5v16.5h16"/><path d="M8.5 16.5v-5M12.5 16.5V7.5M16.5 16.5v-8"/>'),
     llave: SVG('<circle cx="8.2" cy="15.8" r="3.7"/><path d="m10.9 13.1 7.6-7.6"/><path d="m16 8 2 2"/><path d="m14 10 2 2"/>'),
     chevron: SVG('<path d="m9 6 6 6-6 6"/>', 16),
   };
@@ -67,17 +69,12 @@ let downloadingUpdate = $state(false);
 let downloadPct = $state(0);
 let downloadText = $state("");
 let updateError = $state("");
-let showUpdateModal = $state(false);
 
 const checkForUpdate = async () => {
   checkingUpdate = true;
   updateError = "";
   try {
-    const info = await consultarActualizacion(getLocale());
-    updateInfo = info;
-    if (info) {
-      showUpdateModal = true;
-    }
+    updateInfo = await consultarActualizacion(getLocale());
   } catch (e) {
     updateError = String(e);
   } finally {
@@ -109,7 +106,6 @@ const handleIgnoreUpdate = () => {
   if (updateInfo) {
     ignorarVersion(updateInfo.version);
   }
-  showUpdateModal = false;
   updateInfo = null;
 };
 
@@ -311,12 +307,12 @@ const handleIgnoreUpdate = () => {
   ]);
 
   bridge.invoke<string>("get_db_path").then(p => dbPath = p).catch(() => dbPath = "");
-// Version que ve el usuario: la usa tanto el bloque SISTEMA como el comparador
-// de actualizaciones (updateService llama a getVersion() por su lado).
+// Version que ve el usuario en el pie; el updater llama a getVersion() aparte.
 bridge.app.getVersion().then(v => appVersion = v).catch(() => appVersion = "");
 
-// Auto-check para actualizaciones al montar (una vez, silencioso).
-void checkForUpdate();
+// Sin comprobación automática al montar: la página se remonta cada vez que se
+// entra a la sección y cada montaje hacía una llamada de red. El botón
+// "Comprobar" es la única entrada.
 
   // Carga la config guardada (via el mismo canal que el resto de app_settings).
   (async () => {
@@ -358,7 +354,7 @@ void checkForUpdate();
     console.debug(`[LocalBackup] agendado en ${Math.round(faltan / 1000)}s (periodo ${Math.round(periodo / 1000)}s, corrida previa: ${hayCorridaPrevia})`);
     ultimoTimer = setTimeout(async () => {
       ultimoTimer = null;
-      await hacerBackupAhora();
+      await crearRespaldo();
       ultimaCorridaMs = Date.now();
       agendarBackupEscritorio();
     }, faltan);
@@ -416,13 +412,41 @@ void checkForUpdate();
     } finally { isReparandoNotas = false; }
   }
 
-  async function hacerBackupAhora() {
+  /**
+   * El único botón manual de respaldo.
+   *
+   * Escritorio: `run_local_backup` copia a Documents/School Tracker/Backups y
+   * rota los 5 últimos. Android: ese comando no existe allí (`BackupDir`
+   * devuelve "no implementado"), así que el camino real es exportar por
+   * MediaStore a Descargas/School Tracker/Backups — la misma carpeta donde
+   * escribe la alarma automática.
+   */
+  async function crearRespaldo() {
     if (runningBackup) return;
     runningBackup = true;
     try {
+      if (isAndroid) {
+        // `copyFile` con `BaseDirectory.Download` falla en Android: la app no
+        // tiene escritura en la carpeta publica de Descargas (scoped storage).
+        // `.db` y no `.sqlite`: es lo que espera el import (el filtro del
+        // dialogo y `ImportDBFromFile` solo aceptan `.db`), asi que un
+        // respaldo con otra extension no se podria reimportar nunca.
+        const dbFile = await bridge.invoke<string>("get_db_path");
+        const ruta = await bridge.invoke<string>("guardar_en_descargas", {
+          path: dbFile,
+          mime: "application/vnd.sqlite3",
+          carpeta: CARPETA_BACKUPS,
+          nombre: backupFileName("db"),
+        });
+        await bridge.emit("show-toast", {
+          message: ruta ? t('dbg.toast.guardadaEn', { ruta }) : t('dbg.toast.noGuardadoDescargas'),
+          type: ruta ? "success" : "error",
+        });
+        return;
+      }
       // Mismo límite que el respaldo de cierre (db::MAX_BACKUPS_LOCALES): si el
-    // botón usara otro número, la carpeta dependería de qué disparador generó
-    // el último backup, que es justo lo que no debe pasar.
+      // botón usara otro número, la carpeta dependería de qué disparador generó
+      // el último backup, que es justo lo que no debe pasar.
       const ruta = await bridge.invoke<string>("run_local_backup", { keep: 5 });
       await bridge.emit("show-toast", {
         message: ruta
@@ -441,43 +465,6 @@ void checkForUpdate();
     const fecha = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
     const hora = `${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}`;
     return `Backup_SchoolTracker_${fecha}_${hora}.${ext}`;
-  }
-
-  async function handleExportDB() {
-    try {
-      const dbFile = await bridge.invoke<string>("get_db_path");
-      if (isAndroid) {
-        // `copyFile` con `BaseDirectory.Download` falla en Android: la app no
-        // tiene escritura en la carpeta publica de Descargas (scoped storage).
-        // La ruta correcta es escribir en el sandbox y dejar que
-        // `guardar_en_descargas` la copie a Descargas via MediaStore.
-        // `.db` y no `.sqlite`: es lo que espera el import (el filtro del
-        // dialogo y `ImportDBFromFile` solo aceptan `.db`), asi que un
-        // respaldo con otra extension no se podria reimportar nunca.
-        const nombre = backupFileName("db");
-        const ruta = await bridge.invoke<string>("guardar_en_descargas", {
-          path: dbFile,
-          mime: "application/vnd.sqlite3",
-          carpeta: CARPETA_BACKUPS,
-          nombre,
-        });
-        if (!ruta) {
-          await bridge.emit("show-toast", { message: t('dbg.toast.noGuardadoDescargas'), type: "error" });
-        } else {
-          await bridge.emit("show-toast", { message: t('dbg.toast.guardadaEn', { ruta }), type: "success" });
-        }
-        return;
-      }
-      // Escritorio: se escribe directo en Documents/School Tracker/Backups, sin
-      // dialogo (mismo destino que los backups automaticos).
-      const base = (await bridge.path.documentDir()) + "/" + CARPETA_BACKUPS;
-      await bridge.fs.mkdir(base, { recursive: true });
-      const sep = base.includes("\\") ? "\\" : "/";
-      const nombre = backupFileName("db");
-      const destino = base + sep + nombre;
-      await bridge.fs.copyFile(dbFile, destino);
-      await bridge.emit("show-toast", { message: t('dbg.toast.guardadaEn', { ruta: destino }), type: "success" });
-    } catch (error) { await bridge.emit("show-toast", { message: t('dbg.toast.errorExportar', { e: String(error) }), type: "error" }); }
   }
 
   async function handleImportDB() {
@@ -563,21 +550,22 @@ void checkForUpdate();
 </script>
 
 <div class="dbg-page" class:compacto={isAndroid}>
-  <div class="category-card dbg-card" style="border-left: 3px solid {ACCENT};">
+  <div class="category-card dbg-card">
     <div class="category-header dbg-header">
       <div class="dbg-head-ico" aria-hidden="true">{@html ICONO.bug}</div>
       <h3>{t('dbg.titulo')}</h3>
     </div>
 
     <div class="dbg-body">
-      <!-- EXPORTAR -->
+      <!-- COPIA DE SEGURIDAD (exportar + automático + importar) -->
       <div class="dbg-box">
-        <div class="dbg-box-head"><span class="dbg-box-ico" aria-hidden="true">{@html ICONO.exportar}</span><h5>{t('dbg.exportar.titulo')}</h5></div>
-        <p class="dbg-desc">{@html t('dbg.exportar.desc', { carpeta: CARPETA_BACKUPS, carpeta2: isAndroid ? t('dbg.exportar.descargas') : t('dbg.exportar.docs') })}</p>
-        <button onclick={handleExportDB} class="dbg-btn dbg-btn-verde">{t('dbg.exportar.btn')}</button>
+        <div class="dbg-box-head"><span class="dbg-box-ico" aria-hidden="true">{@html ICONO.exportar}</span><h5>{t('dbg.copia.titulo')}</h5></div>
+        <p class="dbg-desc">{@html t('dbg.copia.desc', { carpeta: CARPETA_BACKUPS, destino: isAndroid ? t('dbg.copia.descargas') : t('dbg.copia.docs') })}</p>
+        <button onclick={crearRespaldo} disabled={runningBackup} class="dbg-btn dbg-btn-verde">
+          {runningBackup ? t('dbg.copia.creando') : t('dbg.copia.btn')}
+        </button>
 
-        <!-- Backup automático: botón completo, no un ícono suelto (en un ⏱ de
-             30px no se descubría). Al tocarlo abre el popover de intervalos. -->
+        <!-- Backup automático: fila completa con su estado; abre los intervalos. -->
         <button
           class="dbg-auto"
           class:on={backupActivo}
@@ -593,7 +581,7 @@ void checkForUpdate();
           <span class="dbg-auto-chev" aria-hidden="true">{@html ICONO.chevron}</span>
         </button>
 
-        <!-- Popover: respaldo automático -->
+        <!-- Popover: intervalos del respaldo automático -->
         {#if showBackupPopover}
           <div class="dbg-pop" use:portalToBody>
             <div class="dbg-pop-card">
@@ -618,53 +606,61 @@ void checkForUpdate();
                   </button>
                 {/each}
               </div>
-              <button onclick={hacerBackupAhora} disabled={runningBackup} class="dbg-btn dbg-btn-ghost" style="margin-top:0.6rem;">
-                {runningBackup ? t('dbg.pop.generando') : t('dbg.pop.backupAhora')}
-              </button>
             </div>
           </div>
         {/if}
-      </div>
 
-
-      <!-- IMPORTAR -->
-      <div class="dbg-box">
-        <div class="dbg-box-head"><span class="dbg-box-ico" aria-hidden="true">{@html ICONO.importar}</span><h5>{t('dbg.importar.titulo')}</h5></div>
-        <p class="dbg-desc">{t('dbg.importar.desc')}</p>
-        <button onclick={handleImportDB} disabled={isImporting} class="dbg-btn dbg-btn-rojo">
-          {isImporting ? t('dbg.importar.importando') : t('dbg.importar.btn')}
+        <div class="dbg-sep"></div>
+        <button onclick={handleImportDB} disabled={isImporting} class="dbg-btn dbg-btn-ghost">
+          {isImporting ? sinEmoji(t('dbg.importar.importando')) : sinEmoji(t('dbg.importar.btn'))}
         </button>
         <div class="dbg-hint">{t('dbg.importar.hint')}</div>
       </div>
 
-      <!-- REPARAR NOTAS -->
+      <!-- GOOGLE DRIVE -->
       <div class="dbg-box">
-        <div class="dbg-box-head"><span class="dbg-box-ico" aria-hidden="true">{@html ICONO.reparar}</span><h5>{t('dbg.reparar.titulo')}</h5></div>
-        <p class="dbg-desc">{t('dbg.reparar.desc')}</p>
-        <button onclick={handleRepararNotas} disabled={isReparandoNotas} class="dbg-btn dbg-btn-rojo">
-          {isReparandoNotas ? t('dbg.reparar.trabajando') : t('dbg.reparar.btn')}
-        </button>
-        <div class="dbg-hint">{t('dbg.reparar.hint')}</div>
-      </div>
+        <div class="dbg-box-head"><span class="dbg-box-ico" aria-hidden="true">{@html iconoDrive(20)}</span><h5>{t('dbg.drive.titulo')}</h5></div>
+        {#if !abEstado}
+          <p class="dbg-desc">{t('dbg.drive.cargando')}</p>
+        {:else}
+          <p class="dbg-linea">
+            <strong style="color:{abEstado.enabled ? 'var(--success)' : 'var(--danger)'};">{abEstado.enabled ? t('dbg.drive.activo') : t('dbg.drive.desactivado')}</strong>
+            {#if !abEstado.enabled}<span class="dbg-muted">· {t('dbg.drive.noSube')}</span>{/if}
+          </p>
+          <p class="dbg-linea dbg-muted">{t('dbg.drive.ultimo')}: {marcaTiempo(abEstado.lastSuccessAt)}</p>
+          <p class="dbg-linea dbg-muted">{t('dbg.drive.proxima')}: {cuentaRegresiva(abEstado.nextRunAt)}</p>
+          <button onclick={forzarRespaldoDrive} class="dbg-btn dbg-btn-verde" disabled={abSubiendo}>
+            {abSubiendo ? t('dbg.drive.subiendo') : sinEmoji(t('dbg.drive.forzar'))}
+          </button>
+          {#if abMensaje}
+            <p class="dbg-hint">{abMensaje}</p>
+          {/if}
 
-      <!-- PURGAR -->
-      <div class="dbg-box dbg-box-peligro">
-        <div class="dbg-box-head"><span class="dbg-box-ico dbg-box-ico-peligro" aria-hidden="true">{@html ICONO.purgar}</span><h5 class="dbg-peligro-titulo">{t('dbg.purgar.titulo')}</h5></div>
-        <p class="dbg-desc">{@html t('dbg.purgar.desc')}</p>
-        <button onclick={handleWipeProfileData} disabled={isWipingProfile} class="dbg-btn-peligro">
-          {isWipingProfile ? t('dbg.purgar.purgando') : t('dbg.purgar.btn')}
-        </button>
-        <div class="dbg-hint">{t('dbg.purgar.hint')}</div>
-      </div>
-
-      <!-- TRANSFER DEVICE -->
-      <div class="dbg-box dbg-box-peligro">
-        <div class="dbg-box-head"><span class="dbg-box-ico dbg-box-ico-peligro" aria-hidden="true">{@html ICONO.paquete}</span><h5 class="dbg-peligro-titulo">{t('dpg.traspaso.titulo')}</h5></div>
-        <p class="dbg-desc">{t('dpg.traspaso.p1')}</p>
-        <p class="dbg-desc">{t('dpg.traspaso.p2')}</p>
-        <button onclick={traspasarDispositivo} disabled={handoverBusy} class="dbg-btn-peligro">
-          {handoverBusy ? handoverEtapa : t('dpg.traspaso.btn')}
-        </button>
+          <!-- Diagnóstico técnico: no estorba, pero sigue a un clic. -->
+          <details class="dbg-detalles">
+            <summary>{t('dbg.detalles')}</summary>
+            <dl class="dbg-info">
+              <div><dt>{t('dbg.sesionDrive.estado')}</dt><dd style="color:{sesionDrive.tono};font-weight:700;">{sesionDrive.texto}</dd></div>
+              <div><dt>{t('dbg.sesionDrive.cuenta')}</dt><dd>{sesionDrive.email}</dd></div>
+              <div><dt>{t('dbg.sesionDrive.escritura')}</dt><dd>{sesionDrive.escritura}</dd></div>
+              <div><dt>{t('dbg.sesionDrive.accessToken')}</dt><dd>{sesionDrive.access}</dd></div>
+              <div><dt>{t('dbg.sesionDrive.refreshToken')}</dt><dd>{sesionDrive.refresh}</dd></div>
+              <div><dt>{t('dbg.sesionDrive.expira')}</dt><dd>{sesionDrive.expira}</dd></div>
+              <div><dt>{t('dbg.drive.intervalo')}</dt><dd>{t('dbg.drive.cada', { n: abEstado.currentIntervalMin, j: abEstado.jitterMin })}</dd></div>
+              <div><dt>{t('dbg.drive.subidas')}</dt><dd>{abEstado.totalUploads}</dd></div>
+              {#if abEstado.lastErrorAt}
+                <div><dt>{t('dbg.drive.ultimoError')}</dt><dd style="color:var(--danger);">{marcaTiempo(abEstado.lastErrorAt)} · {t('dbg.drive.seguidos', { n: abEstado.consecutiveFails })}</dd></div>
+              {/if}
+              {#if abEstado.onlyWifi}
+                <div><dt>{t('dbg.drive.soloRed')}</dt><dd>{t('dbg.drive.si')}</dd></div>
+              {/if}
+            </dl>
+            <p class="dbg-hint">{t('dbg.sesionDrive.pista')}</p>
+            {#if abEstado.totalUploads === 0 && abEstado.lastSuccessAt}
+              <p class="dbg-hint">{t('dbg.guardiaVacia')}</p>
+            {/if}
+          </details>
+        {/if}
       </div>
 
       <!-- ACTUALIZACIONES -->
@@ -710,80 +706,47 @@ void checkForUpdate();
         {/if}
       </div>
 
-      <!-- SISTEMA -->
-      <div class="dbg-box">
-        <div class="dbg-box-head"><span class="dbg-box-ico" aria-hidden="true">{@html ICONO.sistema}</span><h5>{t('dbg.info.titulo')}</h5></div>
-        <dl class="dbg-info">
-          <div><dt>{t('dbg.info.version')}</dt><dd>{appVersion || '—'}</dd></div>
-          <div><dt>{t('dbg.info.ruta')}</dt><dd class="dbg-path">{dbPath || t('dbg.info.cargando')}</dd></div>
-          <div><dt>{t('dbg.info.plataforma')}</dt><dd>{isAndroid ? "Android" : t('dbg.info.escritorio')}</dd></div>
-        </dl>
-      </div>
+      <!-- AVANZADO: soporte y acciones de riesgo, detrás de un clic. -->
+      <details class="dbg-box dbg-avanzado">
+        <summary class="dbg-avz-head">
+          <span class="dbg-box-ico" aria-hidden="true">{@html ICONO.llave}</span>
+          <span class="dbg-avz-titulo">{t('dbg.avanzado.titulo')}</span>
+          <span class="dbg-avz-chev" aria-hidden="true">{@html ICONO.chevron}</span>
+        </summary>
 
-      <!-- DIAGNÓSTICO DE SESIÓN DE GOOGLE DRIVE -->
-      <div class="dbg-box">
-        <div class="dbg-box-head"><span class="dbg-box-ico" aria-hidden="true">{@html ICONO.llave}</span><h5>{t('dbg.sesionDrive.titulo')}</h5></div>
-        <p class="dbg-desc">{t('dbg.sesionDrive.desc')}</p>
-        <dl class="dbg-info">
-          <div>
-            <dt>{t('dbg.sesionDrive.estado')}</dt>
-            <dd style="color:{sesionDrive.tono};font-weight:700;">{sesionDrive.texto}</dd>
-          </div>
-          <div><dt>{t('dbg.sesionDrive.accessToken')}</dt><dd>{sesionDrive.access}</dd></div>
-          <div><dt>{t('dbg.sesionDrive.refreshToken')}</dt><dd>{sesionDrive.refresh}</dd></div>
-          <div><dt>{t('dbg.sesionDrive.expira')}</dt><dd>{sesionDrive.expira}</dd></div>
-          <div><dt>{t('dbg.sesionDrive.cuenta')}</dt><dd>{sesionDrive.email}</dd></div>
-          <div><dt>{t('dbg.sesionDrive.escritura')}</dt><dd>{sesionDrive.escritura}</dd></div>
-        </dl>
-        <!--
-          Estado del GUARDA "no pisar un respaldo bueno con una base vacía".
-          Es el dato que explica por qué un respaldo no se está haciendo sin que
-          haya error visible: con la base vacía el push se saltea a propósito.
-        -->
-        <p class="dbg-desc" style="margin-top:0.5rem;">
-          {abEstado?.totalUploads === 0 && abEstado?.lastSuccessAt
-            ? t('dbg.guardiaVacia')
-            : ''}
-        </p>
-        <p class="dbg-desc" style="margin-top:0.5rem;">{t('dbg.sesionDrive.pista')}</p>
-      </div>
-
-      <!-- RESPALDO AUTOMATICO A GOOGLE DRIVE -->
-      <div class="dbg-box">
-        <div class="dbg-box-head"><span class="dbg-box-ico" aria-hidden="true">{@html iconoDrive(20)}</span><h5>{t('dbg.drive.titulo')}</h5></div>
-        {#if !abEstado}
-          <p class="dbg-desc">{t('dbg.drive.cargando')}</p>
-        {:else}
-          <dl class="dbg-info">
-            <div>
-              <dt>{t('dbg.drive.planificador')}</dt>
-              <dd>
-                {abEstado.enabled ? t('dbg.drive.activo') : t('dbg.drive.desactivado')}
-                {#if !abEstado.enabled}<span style="color:var(--danger);"> {t('dbg.drive.noSube')}</span>{/if}
-              </dd>
-            </div>
-            <div><dt>{t('dbg.drive.proxima')}</dt><dd>{cuentaRegresiva(abEstado.nextRunAt)}</dd></div>
-            <div><dt>{t('dbg.drive.intervalo')}</dt><dd>{t('dbg.drive.cada', { n: abEstado.currentIntervalMin, j: abEstado.jitterMin })}</dd></div>
-            <div><dt>{t('dbg.drive.ultimo')}</dt><dd>{marcaTiempo(abEstado.lastSuccessAt)}</dd></div>
-            <div><dt>{t('dbg.drive.subidas')}</dt><dd>{abEstado.totalUploads}</dd></div>
-            {#if abEstado.lastErrorAt}
-              <div><dt>{t('dbg.drive.ultimoError')}</dt><dd style="color:var(--danger);">{marcaTiempo(abEstado.lastErrorAt)} · {t('dbg.drive.seguidos', { n: abEstado.consecutiveFails })}</dd></div>
-            {/if}
-            {#if abEstado.onlyWifi}
-              <div><dt>{t('dbg.drive.soloRed')}</dt><dd>{t('dbg.drive.si')}</dd></div>
-            {/if}
-          </dl>
-          <p class="dbg-desc">
-            {t('dbg.drive.nota')}
-          </p>
-          <button onclick={forzarRespaldoDrive} class="dbg-btn dbg-btn-verde" disabled={abSubiendo}>
-            {abSubiendo ? t('dbg.drive.subiendo') : t('dbg.drive.forzar')}
+        <section class="dbg-sub">
+          <h6>{t('dbg.reparar.titulo')}</h6>
+          <p class="dbg-desc">{t('dbg.reparar.desc')}</p>
+          <button onclick={handleRepararNotas} disabled={isReparandoNotas} class="dbg-btn dbg-btn-ghost">
+            {isReparandoNotas ? t('dbg.reparar.trabajando') : t('dbg.reparar.btn')}
           </button>
-          {#if abMensaje}
-            <p class="dbg-desc" style="margin-top:0.5rem;">{abMensaje}</p>
-          {/if}
-        {/if}
-      </div>
+          <div class="dbg-hint">{t('dbg.reparar.hint')}</div>
+        </section>
+
+        <section class="dbg-sub">
+          <h6>{t('dpg.traspaso.titulo')}</h6>
+          <p class="dbg-desc">{t('dpg.traspaso.p1')}</p>
+          <button onclick={traspasarDispositivo} disabled={handoverBusy} class="dbg-btn dbg-btn-peligro">
+            {handoverBusy ? handoverEtapa : sinEmoji(t('dpg.traspaso.btn'))}
+          </button>
+        </section>
+
+        <section class="dbg-sub dbg-sub-peligro">
+          <h6 class="dbg-peligro-titulo">{t('dbg.purgar.titulo')}</h6>
+          <p class="dbg-desc">{@html t('dbg.purgar.desc')}</p>
+          <button onclick={handleWipeProfileData} disabled={isWipingProfile} class="dbg-btn-peligro">
+            {isWipingProfile ? sinEmoji(t('dbg.purgar.purgando')) : sinEmoji(t('dbg.purgar.btn'))}
+          </button>
+          <div class="dbg-hint">{t('dbg.purgar.hint')}</div>
+        </section>
+      </details>
+
+      <!-- SISTEMA: una sola línea; la versión ya vive en "Acerca de". -->
+      <p class="dbg-foot">
+        <span>{appVersion ? `v${appVersion}` : '—'}</span>
+        <span class="dbg-foot-sep" aria-hidden="true">·</span>
+        <span class="dbg-path" title={dbPath}>{dbPath || t('dbg.info.cargando')}</span>
+      </p>
     </div>
   </div>
 </div>
@@ -839,10 +802,6 @@ void checkForUpdate();
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
   .dbg-box:hover { border-color: var(--card-hover-border); }
-  .dbg-box-peligro {
-    background: color-mix(in srgb, var(--danger) 6%, var(--card-bg));
-    border-color: color-mix(in srgb, var(--danger) 25%, transparent);
-  }
   .dbg-box-head { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.5rem; }
   .dbg-box-head h5 { margin: 0; color: var(--text-primary); font-size: 13px; font-weight: 600; }
   .dbg-box-ico {
@@ -852,7 +811,60 @@ void checkForUpdate();
     color: var(--primary-color);
     display: flex; align-items: center; justify-content: center;
   }
-  .dbg-box-ico-peligro { color: var(--danger); }
+
+  /* Línea de estado: un dato por renglón, sin tabla. */
+  .dbg-linea { margin: 0 0 0.3rem; font-size: 0.84rem; color: var(--text-primary); }
+  .dbg-muted { color: var(--text-muted); }
+  .dbg-sep {
+    height: 1px; margin: 1rem 0 0.85rem;
+    background: var(--border);
+  }
+
+  /* Detalles técnicos: plegados por defecto. */
+  .dbg-detalles { margin-top: 0.9rem; }
+  .dbg-detalles > summary {
+    cursor: pointer; list-style: none;
+    font-size: 0.78rem; font-weight: 600; color: var(--text-muted);
+  }
+  .dbg-detalles > summary::-webkit-details-marker { display: none; }
+  .dbg-detalles > summary:hover { color: var(--text-primary); }
+  .dbg-detalles[open] > summary { margin-bottom: 0.7rem; }
+
+  /* Card "Avanzado": la propia tarjeta es el <details>. */
+  .dbg-avanzado > summary { list-style: none; margin: 0; }
+  .dbg-avanzado > summary::-webkit-details-marker { display: none; }
+  .dbg-avanzado[open] > summary { margin-bottom: 1rem; }
+  .dbg-avz-head { display: flex; align-items: center; gap: 0.6rem; cursor: pointer; }
+  .dbg-avz-titulo { flex: 1; font-size: 13px; font-weight: 600; color: var(--text-primary); }
+  .dbg-avz-chev {
+    display: flex; align-items: center; color: var(--text-muted);
+    transition: transform 0.15s ease;
+  }
+  .dbg-avanzado[open] .dbg-avz-chev { transform: rotate(90deg); }
+
+  .dbg-sub { padding: 0.9rem 0; border-top: 1px solid var(--border); }
+  .dbg-sub:first-of-type { border-top: none; padding-top: 0; }
+  .dbg-sub:last-of-type { padding-bottom: 0; }
+  .dbg-sub h6 {
+    margin: 0 0 0.35rem;
+    font-size: 0.88rem; font-weight: 600; color: var(--text-primary);
+  }
+  .dbg-sub-peligro {
+    margin: 0 -0.4rem; padding: 0.9rem 0.4rem;
+    background: color-mix(in srgb, var(--danger) 5%, transparent);
+    border-radius: var(--radius-sm);
+    border-top: none;
+  }
+
+  /* Pie: versión + ruta de la base, una sola línea. */
+  .dbg-foot {
+    grid-column: 1 / -1;
+    margin: 0; padding: 0 0.2rem;
+    display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.4rem;
+    font-size: 0.75rem; color: var(--text-muted);
+  }
+  .dbg-foot-sep { opacity: 0.6; }
+  .dbg-foot .dbg-path { font-size: inherit; }
 
   /* Botón de backup automático: fila completa y con texto, para que se vea
      que existe y cuál es el estado actual. */
@@ -949,10 +961,6 @@ void checkForUpdate();
 
    .dbg-peligro-titulo { color: var(--danger) !important; }
   .dbg-desc { margin: 0 0 0.9rem; color: var(--text-secondary); font-size: 0.82rem; line-height: 1.5; }
-  .dbg-desc code {
-    font-family: monospace; font-size: 0.95em;
-    background: var(--bg-tertiary); padding: 0.05rem 0.3rem; border-radius: 4px;
-  }
 
   .dbg-btn, .dbg-btn-peligro {
     width: 100%; padding: 0.65rem 1rem; cursor: pointer;
@@ -963,9 +971,6 @@ void checkForUpdate();
   /* Acción principal: el acento del sistema. */
   .dbg-btn-verde { background: var(--primary-color); border: none; color: #fff; }
   .dbg-btn-verde:hover:not(:disabled) { background: var(--primary-hover); }
-  /* Acción que borra datos: el rojo del sistema. */
-  .dbg-btn-rojo { background: var(--danger); border: none; color: #fff; }
-  .dbg-btn-rojo:hover:not(:disabled) { filter: brightness(1.08); }
   .dbg-btn-peligro {
     background: color-mix(in srgb, var(--danger) 12%, transparent);
     border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
@@ -999,12 +1004,7 @@ void checkForUpdate();
     background: var(--card-bg);
     border: 1px solid var(--card-border);
   }
-  /* `.dbg-box-peligro` va DESPUÉS de `.dbg-box`: sin repetirlo aquí, el
-     selector de tres clases de arriba lo pisaría y el tinte rojo se perdía. */
-  .dbg-page.compacto .dbg-box-peligro {
-    background: color-mix(in srgb, var(--danger) 6%, var(--card-bg));
-    border-color: color-mix(in srgb, var(--danger) 25%, transparent);
-  }
   .dbg-page.compacto .dbg-box-head { gap: 0.7rem; margin-bottom: 0.5rem; }
   .dbg-page.compacto .dbg-box-head h5 { font-size: 0.95rem; }
+  .dbg-page.compacto .dbg-avz-titulo { font-size: 0.95rem; }
 </style>
