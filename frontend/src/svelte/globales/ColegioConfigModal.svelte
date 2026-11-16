@@ -1,10 +1,16 @@
 <script lang="ts">
   /**
-   * ColegioConfigModal — configuracion unificada de un colegio, en 4 pestañas:
+   * ColegioConfigModal — configuracion unificada de un colegio, en 5 pestañas:
    *   Tipo        Primaria / Secundaria (define que grados ofrece)
    *   Días        dias de clase (lunes a viernes)
-   *   Asignaturas que ofrece el colegio
-   *   Grados      activar/desactivar y marcar cualitativo por colegio
+   *   Asignaturas que ofrece el colegio (+ catalogo global)
+   *   Grados      activos en el colegio (+ catalogo global)
+   *   Secciones   catalogo global (las secciones no son por colegio)
+   *
+   * Los catalogos de asignatura, grado y seccion son GLOBALES: se comparten
+   * entre colegios. Este modal es su unico punto de gestion desde que se
+   * retiraron las paginas de catalogo del rail de Ajustes, asi que ademas de
+   * asignar/activar permite crear, renombrar y eliminar entradas.
    *
    * Extraido de GlobalesPage.svelte, que NO estaba montado en ningun sitio: la
    * UI real de catalogos vive en ConfiguracionPage -> CategoryTabContent, y ahi
@@ -22,16 +28,20 @@
   import { bridge } from "../../lib/bridge";
   import { onDataChange } from "../../lib/autoSync";
   import { t } from "../../lib/i18n.svelte";
+  import { deleteCatalogItem } from "../../lib/catalogDelete";
   import ModalBase from "../modales/ModalBase.svelte";
 
   export interface ColegioItem { id: number; nombre: string; cualitativo?: boolean; }
   interface AsignaturaItem { id: number; nombre: string; cualitativo?: boolean; }
+  interface SeccionItem { id: number; nombre: string; cualitativo?: boolean; }
   interface ColegioDiasAsistencia {
     colegioId: number; lunes: boolean; martes: boolean; miercoles: boolean;
     jueves: boolean; viernes: boolean; sabado: boolean; domingo: boolean;
   }
   interface ColegioGrado { id: number; nombre: string; activo: boolean; cualitativo: boolean; }
   type Dia = keyof Omit<ColegioDiasAsistencia, "colegioId">;
+  /** Catalogos globales que se gestionan desde este modal. */
+  type TabCatalogo = "asignatura" | "grado" | "seccion";
 
   let { colegio = null, onClose }: { colegio?: ColegioItem | null; onClose?: () => void } = $props();
 
@@ -44,8 +54,13 @@
     { id: "dias", label: t('ccm.tab.dias') },
     { id: "asignaturas", label: t('ccm.tab.asignaturas') },
     { id: "grados", label: t('ccm.tab.grados') },
+    { id: "secciones", label: t('ccm.tab.secciones') },
   ] as const);
   type TabId = typeof TABS[number]["id"];
+
+  /** Los locales llevan un glifo delante; la UI dibuja SVG, así que se quita. */
+  const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2300}-\u{23FF}\u{21BB}\u{FE0F}\u{200D}]/gu;
+  const sinEmoji = (texto: string) => texto.replace(EMOJI_RE, "").replace(/[ \t]{2,}/g, " ").trim();
 
   let tab = $state<TabId>("tipo");
   let nombreEdit = $state("");
@@ -60,7 +75,14 @@
   let gradosCualOriginal = $state<Record<number, boolean>>({});
   let asignaturasCualOriginal = $state<Record<number, boolean>>({});
   let catalogoGrados = $state<Record<number, { nombre: string; cualitativo: boolean }>>({});
+  let secciones = $state<SeccionItem[]>([]);
+  let seccionesCualOriginal = $state<Record<number, boolean>>({});
   let saving = $state(false);
+
+  // ── Alta / renombrado de catálogos globales ───────────────────────────
+  let nuevoNombre = $state<Record<TabCatalogo, string>>({ asignatura: "", grado: "", seccion: "" });
+  let editando = $state<{ tabla: TabCatalogo; id: number; valor: string } | null>(null);
+  let catalogoBusy = $state(false);
 
   let diasDirty = $derived(dias !== null && JSON.stringify(dias) !== diasOriginal);
   let asignaturasDirty = $derived(
@@ -72,7 +94,17 @@
     colegio !== null &&
     grados.some(g => gradosActivoOriginal[g.id] !== g.activo || gradosCualOriginal[g.id] !== g.cualitativo)
   );
-  let hayCambios = $derived(diasDirty || asignaturasDirty || gradosDirty);
+  let seccionesDirty = $derived(
+    colegio !== null && secciones.some(s => seccionesCualOriginal[s.id] !== !!s.cualitativo)
+  );
+  let hayCambios = $derived(diasDirty || asignaturasDirty || gradosDirty || seccionesDirty);
+
+  /** Títulos de los catálogos, para los toasts y diálogos de borrado. */
+  const TITULOS_CATALOGO = $derived<Record<TabCatalogo, string>>({
+    asignatura: t('cfg.cat.asignatura'),
+    grado: t('cfg.cat.grado'),
+    seccion: t('cfg.cat.seccion'),
+  });
 
   // Carga al abrir (o al cambiar de colegio). El efecto solo lee `colegio`, asi
   // que escribir el resto del estado NO lo invalida (no hace falta untrack).
@@ -81,6 +113,8 @@
     if (!c) return;
     tab = "tipo";
     nombreEdit = c.nombre;
+    editando = null;
+    nuevoNombre = { asignatura: "", grado: "", seccion: "" };
     bridge.invoke("get_colegio_dias_asistencia", { colegioId: c.id })
       .then((cfg) => {
         // Sabado/domingo se fuerzan a false: no forman parte del selector.
@@ -91,42 +125,202 @@
     bridge.invoke<ColegioItem[]>("get_colegios")
       .then(cols => { tipo = (cols.find(x => x.id === c.id) as any)?.tipo || "Primaria"; })
       .catch(() => {});
-    Promise.all([
-      bridge.invoke<AsignaturaItem[]>("get_asignaturas"),
-      bridge.invoke<AsignaturaItem[]>("get_subjects_by_colegio", { colegioId: c.id }),
-    ])
-      .then(([todas, asignadas]) => {
-        todasAsignaturas = todas;
-        asignadasIds = asignadas.map(s => s.id);
-        asignadasOriginal = JSON.stringify(asignadasIds);
-        const mapa: Record<number, boolean> = {};
-        for (const s of todas) mapa[s.id] = !!s.cualitativo;
-        asignaturasCualOriginal = mapa;
-      })
-      .catch(e => console.error("[ColegioConfig] asignaturas:", e));
-
-    // El CUALITATIVO de un grado es GLOBAL (`grado.cualitativo`), no por colegio:
-    // es lo que leen NotasPage, ReportesPage, EvaluacionesPage y los PDF. Por eso
-    // se trae el catalogo y se pisa el valor que devuelven las columnas
-    // `colegio_grado` (que nadie leia y por eso se desincronizaba).
-    Promise.all([
-      bridge.invoke<ColegioGrado[]>("get_grados_config_by_colegio", { colegioId: c.id }),
-      bridge.invoke<{ id: number; nombre: string; cualitativo: boolean }[]>("get_grados"),
-    ])
-      .then(([porColegio, catalogo]) => {
-        const mapa: Record<number, { nombre: string; cualitativo: boolean }> = {};
-        for (const g of catalogo) mapa[g.id] = { nombre: g.nombre, cualitativo: !!g.cualitativo };
-        catalogoGrados = mapa;
-        const lista = porColegio.map(g => ({ ...g, cualitativo: mapa[g.id]?.cualitativo ?? false }));
-        grados = lista;
-        const act: Record<number, boolean> = {};
-        const cua: Record<number, boolean> = {};
-        for (const g of lista) { act[g.id] = g.activo; cua[g.id] = g.cualitativo; }
-        gradosActivoOriginal = act;
-        gradosCualOriginal = cua;
-      })
-      .catch(e => console.error("[ColegioConfig] grados:", e));
+    cargarAsignaturas(c.id);
+    cargarGrados(c.id);
+    cargarSecciones();
   });
+
+  /** Asignaturas del catálogo global + cuáles están asignadas a este colegio. */
+  async function cargarAsignaturas(colegioId: number) {
+    try {
+      const [todas, asignadas] = await Promise.all([
+        bridge.invoke<AsignaturaItem[]>("get_asignaturas"),
+        bridge.invoke<AsignaturaItem[]>("get_subjects_by_colegio", { colegioId }),
+      ]);
+      todasAsignaturas = todas;
+      asignadasIds = asignadas.map(s => s.id);
+      asignadasOriginal = JSON.stringify(asignadasIds);
+      const mapa: Record<number, boolean> = {};
+      for (const s of todas) mapa[s.id] = !!s.cualitativo;
+      asignaturasCualOriginal = mapa;
+    } catch (e) { console.error("[ColegioConfig] asignaturas:", e); }
+  }
+
+  /**
+   * Grados del catálogo GLOBAL, marcados con el `activo` de este colegio.
+   *
+   * El `cualitativo` de un grado es global (`grado.cualitativo`), no por
+   * colegio: es lo que leen NotasPage, ReportesPage, EvaluacionesPage y los
+   * PDF. Por eso se pisa el valor que devuelven las columnas `colegio_grado`
+   * (que nadie leía y por eso se desincronizaba).
+   *
+   * Se listan TODOS los grados (no solo los de `colegio_grado`) para poder
+   * agregar uno nuevo al colegio: activarlo crea su fila en `colegio_grado`.
+   */
+  async function cargarGrados(colegioId: number) {
+    try {
+      const [porColegio, catalogo] = await Promise.all([
+        bridge.invoke<ColegioGrado[]>("get_grados_config_by_colegio", { colegioId }),
+        bridge.invoke<{ id: number; nombre: string; cualitativo: boolean }[]>("get_grados"),
+      ]);
+      const activoPorColegio = new Map(porColegio.map(g => [g.id, g.activo]));
+      const mapa: Record<number, { nombre: string; cualitativo: boolean }> = {};
+      for (const g of catalogo) mapa[g.id] = { nombre: g.nombre, cualitativo: !!g.cualitativo };
+      catalogoGrados = mapa;
+      const lista: ColegioGrado[] = catalogo
+        .map(g => ({
+          id: g.id,
+          nombre: g.nombre,
+          activo: activoPorColegio.get(g.id) ?? false,
+          cualitativo: !!g.cualitativo,
+        }))
+        .sort((a, b) => numeroGrado(a.nombre) - numeroGrado(b.nombre) || a.nombre.localeCompare(b.nombre));
+      grados = lista;
+      const act: Record<number, boolean> = {};
+      const cua: Record<number, boolean> = {};
+      for (const g of lista) { act[g.id] = g.activo; cua[g.id] = g.cualitativo; }
+      gradosActivoOriginal = act;
+      gradosCualOriginal = cua;
+    } catch (e) { console.error("[ColegioConfig] grados:", e); }
+  }
+
+  /** Secciones del catálogo global (no dependen del colegio). */
+  async function cargarSecciones() {
+    try {
+      const lista = await bridge.invoke<SeccionItem[]>("get_secciones");
+      secciones = lista;
+      const cua: Record<number, boolean> = {};
+      for (const s of lista) cua[s.id] = !!s.cualitativo;
+      seccionesCualOriginal = cua;
+    } catch (e) { console.error("[ColegioConfig] secciones:", e); }
+  }
+
+  /** "7mo grado" -> 7. Ordena igual que `GradosConfigPorColegio` en Go. */
+  function numeroGrado(nombre: string): number {
+    const n = parseInt(nombre, 10);
+    return Number.isFinite(n) ? n : 999;
+  }
+
+  /** Cualitativo actual de un ítem (lo exige `update_*` para no borrarlo). */
+  function cualitativoDe(tabla: TabCatalogo, id: number): boolean {
+    if (tabla === "asignatura") return !!todasAsignaturas.find(s => s.id === id)?.cualitativo;
+    if (tabla === "grado") return !!catalogoGrados[id]?.cualitativo;
+    return !!secciones.find(s => s.id === id)?.cualitativo;
+  }
+
+  /**
+   * Crea una entrada en el catálogo global.
+   *
+   * El catálogo se comparte entre colegios, pero si la entrada se crea desde
+   * la configuración de un colegio se deja ya asignada/activa en él: es lo que
+   * el usuario espera al pulsar "Agregar" ahí.
+   */
+  async function crearCatalogo(tabla: TabCatalogo) {
+    const nombre = nuevoNombre[tabla].trim();
+    if (!colegio || !nombre || catalogoBusy) return;
+    catalogoBusy = true;
+    try {
+      const id = await bridge.invoke<number>(`add_${tabla}`, { nombre });
+      if (tabla === "asignatura") {
+        await bridge.invoke("assign_subject_to_colegio", { colegioId: colegio.id, asignaturaId: id });
+        todasAsignaturas = [...todasAsignaturas, { id, nombre, cualitativo: false }];
+        asignadasIds = [...asignadasIds, id];
+        asignadasOriginal = JSON.stringify(asignadasIds);
+        asignaturasCualOriginal = { ...asignaturasCualOriginal, [id]: false };
+        onDataChange("colegio_asignatura");
+        await bridge.emit("subjects-updated");
+      } else if (tabla === "grado") {
+        await bridge.invoke("set_colegio_grado", { colegioId: colegio.id, gradoId: id, activo: true, cualitativo: false });
+        const nuevo: ColegioGrado = { id, nombre, activo: true, cualitativo: false };
+        grados = [...grados, nuevo].sort(
+          (a, b) => numeroGrado(a.nombre) - numeroGrado(b.nombre) || a.nombre.localeCompare(b.nombre),
+        );
+        catalogoGrados = { ...catalogoGrados, [id]: { nombre, cualitativo: false } };
+        gradosActivoOriginal = { ...gradosActivoOriginal, [id]: true };
+        gradosCualOriginal = { ...gradosCualOriginal, [id]: false };
+        onDataChange("colegio_grado");
+      } else {
+        secciones = [...secciones, { id, nombre, cualitativo: false }];
+        seccionesCualOriginal = { ...seccionesCualOriginal, [id]: false };
+      }
+      nuevoNombre = { ...nuevoNombre, [tabla]: "" };
+      onDataChange(tabla, { immediate: true });
+      await bridge.emit("catalog-updated");
+      await bridge.emit("show-toast", { message: t('ccm.toast.creado', { x: nombre }), type: "success" });
+    } catch (e) {
+      await bridge.emit("show-toast", { message: t('ccm.toast.errorCrear', { e: String(e) }), type: "error" });
+    } finally { catalogoBusy = false; }
+  }
+
+  /** Pasa una fila a modo edición (el nombre se cambia en el sitio). */
+  function empezarEdicion(tabla: TabCatalogo, id: number, valor: string) {
+    editando = { tabla, id, valor };
+  }
+
+  /** Enfoca y selecciona el input de renombrado al montarse. */
+  function enfocarAlMontar(node: HTMLInputElement) {
+    queueMicrotask(() => { node.focus(); node.select(); });
+  }
+
+  async function guardarEdicion() {
+    const ed = editando;
+    if (!ed) return;
+    const nombre = ed.valor.trim();
+    if (!nombre) return;
+    try {
+      await bridge.invoke(`update_${ed.tabla}`, { id: ed.id, nombre, cualitativo: cualitativoDe(ed.tabla, ed.id) });
+      editando = null;
+      if (ed.tabla === "asignatura") {
+        todasAsignaturas = todasAsignaturas.map(s => s.id === ed.id ? { ...s, nombre } : s);
+      } else if (ed.tabla === "grado") {
+        grados = grados.map(g => g.id === ed.id ? { ...g, nombre } : g);
+        catalogoGrados = { ...catalogoGrados, [ed.id]: { ...catalogoGrados[ed.id], nombre } };
+      } else {
+        secciones = secciones.map(s => s.id === ed.id ? { ...s, nombre } : s);
+      }
+      onDataChange(ed.tabla, { immediate: true });
+      await bridge.emit("catalog-updated");
+      await bridge.emit("show-toast", { message: t('ccm.toast.nombreActualizado'), type: "success" });
+    } catch (e) {
+      await bridge.emit("show-toast", { message: t('ccm.toast.errorRenombrar', { e: String(e) }), type: "error" });
+    }
+  }
+
+  /** Borra una entrada del catálogo global (con comprobación de dependencias). */
+  async function borrarCatalogo(tabla: TabCatalogo, id: number, nombre: string) {
+    if (catalogoBusy) return;
+    catalogoBusy = true;
+    try {
+      const borrado = await deleteCatalogItem({ table: tabla, id, nombre, titulo: TITULOS_CATALOGO[tabla] });
+      if (!borrado) return;
+      if (tabla === "asignatura") {
+        todasAsignaturas = todasAsignaturas.filter(s => s.id !== id);
+        asignadasIds = asignadasIds.filter(x => x !== id);
+        asignadasOriginal = JSON.stringify(asignadasIds);
+        delete asignaturasCualOriginal[id];
+        asignaturasCualOriginal = { ...asignaturasCualOriginal };
+        onDataChange("colegio_asignatura");
+        await bridge.emit("subjects-updated");
+      } else if (tabla === "grado") {
+        grados = grados.filter(g => g.id !== id);
+        delete gradosActivoOriginal[id];
+        delete gradosCualOriginal[id];
+        delete catalogoGrados[id];
+        gradosActivoOriginal = { ...gradosActivoOriginal };
+        gradosCualOriginal = { ...gradosCualOriginal };
+        catalogoGrados = { ...catalogoGrados };
+        onDataChange("colegio_grado");
+      } else {
+        secciones = secciones.filter(s => s.id !== id);
+        delete seccionesCualOriginal[id];
+        seccionesCualOriginal = { ...seccionesCualOriginal };
+      }
+      onDataChange(tabla, { immediate: true });
+      await bridge.emit("catalog-updated");
+    } catch (e) {
+      await bridge.emit("show-toast", { message: t('ccm.toast.errorBorrar', { e: String(e) }), type: "error" });
+    } finally { catalogoBusy = false; }
+  }
 
   /** Cierra el modal; si hay cambios sin guardar, pregunta. */
   export function cerrar() {
@@ -210,14 +404,20 @@
     if (!await bridge.dialog.ask(t('ccm.ask.aplicarGrados', { nombre: colegio.nombre }), { title: t('ccm.ask.confirmarTitulo'), kind: "info", okLabel: t('comun.guardar'), cancelLabel: t('comun.cancelar') })) return;
     saving = true;
     try {
-      const act: Record<number, boolean> = {};
-      const cua: Record<number, boolean> = {};
+      const act: Record<number, boolean> = { ...gradosActivoOriginal };
+      const cua: Record<number, boolean> = { ...gradosCualOriginal };
       let tocoCualitativo = false;
       for (const g of grados) {
+        const cambioActivo = gradosActivoOriginal[g.id] !== g.activo;
+        const cambioCual = gradosCualOriginal[g.id] !== g.cualitativo;
+        // Solo se escriben las filas que cambiaron: `set_colegio_grado` hace
+        // upsert y no conviene crear filas en `colegio_grado` (ni sincronizar)
+        // para grados que el usuario no tocó.
+        if (!cambioActivo && !cambioCual) continue;
         // `activo` vive en colegio_grado (por colegio); `cualitativo` se espeja
         // desde el global para que la columna duplicada no quede obsoleta.
         await bridge.invoke("set_colegio_grado", { colegioId: colegio.id, gradoId: g.id, activo: g.activo, cualitativo: g.cualitativo });
-        if (gradosCualOriginal[g.id] !== g.cualitativo) {
+        if (cambioCual) {
           const cat = catalogoGrados[g.id];
           await bridge.invoke("update_grado", { id: g.id, nombre: cat?.nombre ?? g.nombre, cualitativo: g.cualitativo });
           tocoCualitativo = true;
@@ -235,21 +435,24 @@
     finally { saving = false; }
   }
 
-  async function eliminarGrado(g: ColegioGrado) {
-    if (!colegio) return;
-    if (!await bridge.dialog.ask(t('ccm.ask.eliminarGradoMsg', { grado: g.nombre, colegio: colegio.nombre }), { title: t('ccm.ask.eliminarGradoTitulo'), kind: "warning", okLabel: t('comun.eliminar'), cancelLabel: t('comun.cancelar') })) return;
+  async function guardarSecciones() {
+    if (!colegio || !seccionesDirty) return;
+    if (!await bridge.dialog.ask(t('ccm.ask.aplicarSecciones'), { title: t('ccm.ask.confirmarTitulo'), kind: "info", okLabel: t('comun.guardar'), cancelLabel: t('comun.cancelar') })) return;
+    saving = true;
     try {
-      await bridge.invoke("delete_colegio_grado", { colegioId: colegio.id, gradoId: g.id });
-      grados = grados.filter(x => x.id !== g.id);
-      // Se actualizan las dos bases de comparacion (activo y cualitativo).
-      delete gradosActivoOriginal[g.id];
-      delete gradosCualOriginal[g.id];
-      gradosActivoOriginal = { ...gradosActivoOriginal };
-      gradosCualOriginal = { ...gradosCualOriginal };
-      onDataChange("colegio_grado");
+      const mapa: Record<number, boolean> = {};
+      for (const s of secciones) {
+        if (seccionesCualOriginal[s.id] !== !!s.cualitativo) {
+          await bridge.invoke("update_seccion", { id: s.id, nombre: s.nombre, cualitativo: !!s.cualitativo });
+        }
+        mapa[s.id] = !!s.cualitativo;
+      }
+      seccionesCualOriginal = mapa;
+      onDataChange("seccion", { immediate: true });
+      await bridge.emit("show-toast", { message: t('ccm.toast.seccionesGuardadas'), type: "success" });
       await bridge.emit("catalog-updated");
-      await bridge.emit("show-toast", { message: t('ccm.toast.gradoEliminado'), type: "success" });
-    } catch (e) { await bridge.emit("show-toast", { message: t('ccm.toast.errorEliminarGrado', { e: String(e) }), type: "error" }); }
+    } catch (e) { await bridge.emit("show-toast", { message: t('ccm.toast.errorSecciones', { e: String(e) }), type: "error" }); }
+    finally { saving = false; }
   }
 
   async function guardarTipo() {
@@ -332,7 +535,7 @@
           class="cc-tab"
           class:on={tab === pestania.id}
           onclick={() => tab = pestania.id}
-        >{pestania.label}</button>
+        >{sinEmoji(pestania.label)}</button>
       {/each}
     </div>
 

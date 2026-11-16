@@ -1145,6 +1145,8 @@ imprimir. Se guarda en Documentos/SchoolTrackerPro/Instrumentos.`,
   'cat.dep.asistencia': '• {n} registros de asistencia',
   'cat.delTitulo': 'Confirmar eliminación',
   'cat.delMensaje': '¿Está seguro de eliminar "{x}"?\n\nEsta acción no se puede deshacer.',
+  'cat.delMensajeVinculos':
+    '¿Está seguro de eliminar "{x}"?\n\nTambién se quitará de los colegios donde está asignado.\n\nEsta acción no se puede deshacer.',
   'cat.eliminar': 'Eliminar',
   'cat.eliminadoToast': '✅ {x} eliminado',
   'cat.errorEliminar': '❌ Error al eliminar: {msg}',

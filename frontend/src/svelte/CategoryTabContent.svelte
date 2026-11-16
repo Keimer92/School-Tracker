@@ -18,9 +18,8 @@
   import { registerBackHandler } from "../lib/androidBack";
   // OJO: `t()` de i18n. Nunca declarar una variable local llamada `t` aquí.
   import { t } from "../lib/i18n.svelte";
+  import { deleteCatalogItem } from "../lib/catalogDelete";
   import ModalBase from "./modales/ModalBase.svelte";
-
-  interface DeleteCheckResponse { hasStudents: boolean; hasGrades: boolean; hasNotes: boolean; hasAttendance: boolean; studentCount: number; noteCount: number; attendanceCount: number; }
 
   let { config, onConfigClick, accentColor = 'var(--primary-color)', accentIcon = '', headerExtra, rowExtra }: {
     config: CategoryConfig;
@@ -439,34 +438,23 @@
     } finally { saving = false; }
   }
 
-  // ---- ELIMINAR: confirmación NATIVA (ask/message del sistema) ----
+  // ---- ELIMINAR: comprobación de dependencias + confirmación NATIVA ----
+  // El flujo vive en `lib/catalogDelete` porque el modal del colegio también
+  // lo usa. Aquí solo se refresca la lista cuando el borrado se confirma.
   async function handleDelete(item: CategoryItem) {
     if (!item.id) return;
     try {
-      const check: DeleteCheckResponse = await bridge.invoke("check_category_dependencies", { table: config.table, id: item.id });
-      const hasDeps = check.hasStudents || check.hasNotes || check.hasAttendance || check.hasGrades;
-      if (hasDeps) {
-        const warnings: string[] = [];
-        if (check.hasGrades) warnings.push(t('cat.dep.curriculo'));
-        if (check.hasStudents) warnings.push(t('cat.dep.estudiantes', { n: check.studentCount }));
-        if (check.hasNotes) warnings.push(t('cat.dep.notas', { n: check.noteCount }));
-        if (check.hasAttendance) warnings.push(t('cat.dep.asistencia', { n: check.attendanceCount }));
-        await bridge.dialog.message(
-          t('cat.bloqueadoMensaje', { x: item.nombre, lista: warnings.join("\n") }),
-          { title: t('cat.bloqueadoTitulo'), kind: "warning", okLabel: t('cat.bloqueadoOk') },
-        );
-        return;
-      }
-      const ok = await bridge.dialog.ask(t('cat.delMensaje', { x: item.nombre }), {
-        title: t('cat.delTitulo'), kind: "warning", okLabel: t('cat.eliminar'), cancelLabel: t('comun.cancelar'),
-      });
-      if (!ok) return;
       isDeleting = true;
-      await bridge.invoke("delete_category_force", { table: config.table, id: item.id });
+      const borrado = await deleteCatalogItem({
+        table: config.table,
+        id: item.id,
+        nombre: item.nombre,
+        titulo,
+      });
+      if (!borrado) return;
       items = items.filter(i => i.id !== item.id);
       original = original.filter(i => i.id !== item.id);
       selectedIds = new Set([...selectedIds].filter(id => id !== item.id));
-      await bridge.emit("show-toast", { message: t('cat.eliminadoToast', { x: titulo }), type: "success" });
       onDataChange(config.table);
       await bridge.emit("catalog-updated");
     } catch (error) {

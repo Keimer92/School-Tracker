@@ -1146,6 +1146,8 @@ to print. It is saved in Documents/SchoolTrackerPro/Instruments.`,
   'cat.dep.asistencia': '• {n} attendance records',
   'cat.delTitulo': 'Confirm deletion',
   'cat.delMensaje': 'Are you sure you want to delete "{x}"?\n\nThis action cannot be undone.',
+  'cat.delMensajeVinculos':
+    'Are you sure you want to delete "{x}"?\n\nIt will also be removed from the schools where it is assigned.\n\nThis action cannot be undone.',
   'cat.eliminar': 'Delete',
   'cat.eliminadoToast': '✅ {x} deleted',
   'cat.errorEliminar': '❌ Delete error: {msg}',
