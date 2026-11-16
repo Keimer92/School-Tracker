@@ -231,3 +231,80 @@ func TestGetGradosConfigByColegioInexistente(t *testing.T) {
 		t.Errorf("se esperaba una lista vacía, hay %d grados: %s", len(got), raw)
 	}
 }
+
+// TestUsoPorColegio verifica `get_colegio_uso`: cuántos estudiantes ACTIVOS
+// tiene cada grado y cada sección en un colegio. Es lo que alimenta los
+// interruptores del modal de configuración del colegio.
+func TestUsoPorColegio(t *testing.T) {
+	svc, conn := svcConBD(t)
+	colegioID := idDe(t, conn, "SELECT id FROM colegio ORDER BY id LIMIT 1")
+
+	insertarEstudiante(t, conn, "Ana", "U-1", "1er grado", "A")
+	insertarEstudiante(t, conn, "Luis", "U-2", "1er grado", "A")
+	insertarEstudiante(t, conn, "Eva", "U-3", "2do grado", "A")
+
+	raw, err := json.Marshal(call(t, svc, "get_colegio_uso", map[string]any{"colegioId": colegioID}))
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	var got struct {
+		Grados []struct {
+			Nombre  string
+			Alumnos int64
+		}
+		Secciones []struct {
+			Nombre  string
+			Alumnos int64
+		}
+	}
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+
+	grados := map[string]int64{}
+	for _, g := range got.Grados {
+		grados[g.Nombre] = g.Alumnos
+	}
+	// Se devuelve el catálogo completo (11 grados): el modal filtra por tipo.
+	if len(grados) != 11 {
+		t.Errorf("se esperaban los 11 grados del catálogo, hay %d: %s", len(grados), raw)
+	}
+	if grados["1er grado"] != 2 {
+		t.Errorf("1er grado = %d estudiantes, se esperaban 2", grados["1er grado"])
+	}
+	if grados["2do grado"] != 1 {
+		t.Errorf("2do grado = %d estudiantes, se esperaba 1", grados["2do grado"])
+	}
+	if grados["3er grado"] != 0 {
+		t.Errorf("3er grado = %d estudiantes, se esperaba 0", grados["3er grado"])
+	}
+
+	secciones := map[string]int64{}
+	for _, s := range got.Secciones {
+		secciones[s.Nombre] = s.Alumnos
+	}
+	if secciones["A"] != 3 {
+		t.Errorf("sección A = %d estudiantes, se esperaban 3", secciones["A"])
+	}
+	if secciones["B"] != 0 {
+		t.Errorf("sección B = %d estudiantes, se esperaba 0", secciones["B"])
+	}
+
+	// Un colegio sin estudiantes: todos los grados y secciones en cero, sin error.
+	raw, err = json.Marshal(call(t, svc, "get_colegio_uso", map[string]any{"colegioId": 999999}))
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	var vacio struct {
+		Grados    []struct{ Alumnos int64 }
+		Secciones []struct{ Alumnos int64 }
+	}
+	if err := json.Unmarshal(raw, &vacio); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	for _, g := range vacio.Grados {
+		if g.Alumnos != 0 {
+			t.Errorf("colegio inexistente: un grado trae %d estudiantes: %s", g.Alumnos, raw)
+		}
+	}
+}

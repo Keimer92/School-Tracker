@@ -30,19 +30,29 @@
   import { t } from "../../lib/i18n.svelte";
   import { deleteCatalogItem } from "../../lib/catalogDelete";
   import ModalBase from "../modales/ModalBase.svelte";
+  import SelectMac from "../SelectMac.svelte";
   import GradoConfigModal from "./GradoConfigModal.svelte";
 
   export interface ColegioItem { id: number; nombre: string; cualitativo?: boolean; }
-  interface AsignaturaItem { id: number; nombre: string; cualitativo?: boolean; }
-  interface SeccionItem { id: number; nombre: string; cualitativo?: boolean; }
+  /** Fila de cualquiera de los catálogos globales (asignatura, grado, sección). */
+  interface CatalogoItem { id: number; nombre: string; cualitativo?: boolean; }
   interface ColegioDiasAsistencia {
     colegioId: number; lunes: boolean; martes: boolean; miercoles: boolean;
     jueves: boolean; viernes: boolean; sabado: boolean; domingo: boolean;
   }
-  interface ColegioGrado { id: number; nombre: string; activo: boolean; cualitativo: boolean; }
+  /** `get_colegio_uso`: cuántos estudiantes activos tiene cada grado/sección. */
+  interface UsoColegio {
+    grados: { id: number; nombre: string; alumnos: number }[];
+    secciones: { id: number; nombre: string; alumnos: number }[];
+  }
   type Dia = keyof Omit<ColegioDiasAsistencia, "colegioId">;
-  /** Catalogos globales que se gestionan desde este modal. */
-  type TabCatalogo = "asignatura" | "grado" | "seccion";
+  /**
+   * Catálogos globales que se pueden crear, renombrar y borrar desde el modal.
+   *
+   * Los grados NO están aquí: se cargan solos según el tipo del colegio
+   * (Primaria 1º–6º, Secundaria 7º–11º) y no se inventan ni se borran.
+   */
+  type TabCatalogo = "asignatura" | "seccion";
 
   let { colegio = null, onClose }: { colegio?: ColegioItem | null; onClose?: () => void } = $props();
 
@@ -68,16 +78,26 @@
   let tipo = $state("Primaria");
   let dias = $state<ColegioDiasAsistencia | null>(null);
   let diasOriginal = $state("");
-  let todasAsignaturas = $state<AsignaturaItem[]>([]);
+
+  // Asignaturas: el catálogo global completo + cuáles ofrece este colegio.
+  let todasAsignaturas = $state<CatalogoItem[]>([]);
   let asignadasIds = $state<number[]>([]);
   let asignadasOriginal = $state("");
-  let grados = $state<ColegioGrado[]>([]);
-  let gradosActivoOriginal = $state<Record<number, boolean>>({});
-  let gradosCualOriginal = $state<Record<number, boolean>>({});
   let asignaturasCualOriginal = $state<Record<number, boolean>>({});
-  let catalogoGrados = $state<Record<number, { nombre: string; cualitativo: boolean }>>({});
-  let secciones = $state<SeccionItem[]>([]);
+
+  // Grados: catálogo global completo; la lista visible se filtra por `tipo`.
+  let catalogoGrados = $state<CatalogoItem[]>([]);
+  let gradosCualOriginal = $state<Record<number, boolean>>({});
+
+  // Secciones: catálogo global (no se asignan por colegio).
+  let secciones = $state<CatalogoItem[]>([]);
   let seccionesCualOriginal = $state<Record<number, boolean>>({});
+
+  // Uso real: estudiantes activos por grado y por sección en ESTE colegio.
+  // Es lo que enciende los interruptores (no hay preferencia guardada).
+  let alumnosGrado = $state<Record<number, number>>({});
+  let alumnosSeccion = $state<Record<number, number>>({});
+
   let saving = $state(false);
   /**
    * Grado cuyo currículo (qué asignaturas dicta) se está editando. Abre
@@ -85,13 +105,18 @@
    * Grados, que ya no existe, y `grado_asignatura` no tiene otro punto de
    * edición en la app.
    */
-  let gradoConfig = $state<ColegioGrado | null>(null);
+  let gradoConfig = $state<CatalogoItem | null>(null);
 
   // ── Alta / renombrado de catálogos globales ───────────────────────────
-  let nuevoNombre = $state<Record<TabCatalogo, string>>({ asignatura: "", grado: "", seccion: "" });
+  let nuevoNombre = $state<Record<TabCatalogo, string>>({ asignatura: "", seccion: "" });
   let editando = $state<{ tabla: TabCatalogo; id: number } | null>(null);
   let editandoValor = $state("");
   let catalogoBusy = $state(false);
+  /** El alta de asignatura se muestra al elegir "Nueva" en el selector. */
+  let creandoAsignatura = $state(false);
+
+  /** Opción sintética del selector de asignaturas. */
+  const OPCION_NUEVA = "__nueva";
 
   let diasDirty = $derived(dias !== null && JSON.stringify(dias) !== diasOriginal);
   let asignaturasDirty = $derived(
@@ -100,18 +125,34 @@
       todasAsignaturas.some(s => asignaturasCualOriginal[s.id] !== !!s.cualitativo))
   );
   let gradosDirty = $derived(
-    colegio !== null &&
-    grados.some(g => gradosActivoOriginal[g.id] !== g.activo || gradosCualOriginal[g.id] !== g.cualitativo)
+    colegio !== null && catalogoGrados.some(g => gradosCualOriginal[g.id] !== !!g.cualitativo)
   );
   let seccionesDirty = $derived(
     colegio !== null && secciones.some(s => seccionesCualOriginal[s.id] !== !!s.cualitativo)
   );
   let hayCambios = $derived(diasDirty || asignaturasDirty || gradosDirty || seccionesDirty);
 
-  /** Títulos de los catálogos, para los toasts y diálogos de borrado. */
+  /** Grados que corresponden al tipo del colegio, con su uso real. */
+  let grados = $derived(
+    catalogoGrados
+      .filter(g => esDelTipo(g.nombre))
+      .map(g => ({ ...g, alumnos: alumnosGrado[g.id] ?? 0 }))
+  );
+
+  /** Asignaturas que el colegio ofrece (las demás viven en el selector). */
+  let asignadas = $derived(todasAsignaturas.filter(s => asignadasIds.includes(s.id)));
+
+  /** Opciones del selector: las que faltan por asignar + "Nueva asignatura". */
+  let opcionesAsignatura = $derived([
+    ...todasAsignaturas
+      .filter(s => !asignadasIds.includes(s.id))
+      .map(s => ({ id: s.id as number | string, nombre: s.nombre })),
+    { id: OPCION_NUEVA, nombre: t('ccm.cat.nuevaAsignatura') },
+  ]);
+
+  /** Títulos de los catálogos, para los diálogos y toasts de borrado. */
   const TITULOS_CATALOGO = $derived<Record<TabCatalogo, string>>({
     asignatura: t('cfg.cat.asignatura'),
-    grado: t('cfg.cat.grado'),
     seccion: t('cfg.cat.seccion'),
   });
 
@@ -123,7 +164,8 @@
     tab = "tipo";
     nombreEdit = c.nombre;
     editando = null;
-    nuevoNombre = { asignatura: "", grado: "", seccion: "" };
+    creandoAsignatura = false;
+    nuevoNombre = { asignatura: "", seccion: "" };
     bridge.invoke("get_colegio_dias_asistencia", { colegioId: c.id })
       .then((cfg) => {
         // Sabado/domingo se fuerzan a false: no forman parte del selector.
@@ -131,20 +173,27 @@
         diasOriginal = JSON.stringify(dias);
       })
       .catch(e => console.error("[ColegioConfig] días:", e));
-    bridge.invoke<ColegioItem[]>("get_colegios")
-      .then(cols => { tipo = (cols.find(x => x.id === c.id) as any)?.tipo || "Primaria"; })
-      .catch(() => {});
+    void cargarTipo(c.id);
     cargarAsignaturas(c.id);
-    cargarGrados(c.id);
+    cargarGrados();
     cargarSecciones();
+    cargarUso(c.id);
   });
 
-  /** Asignaturas del catálogo global + cuáles están asignadas a este colegio. */
+  /** Tipo del colegio: decide qué grados se listan. */
+  async function cargarTipo(colegioId: number) {
+    try {
+      const cols = await bridge.invoke<ColegioItem[]>("get_colegios");
+      tipo = (cols.find(x => x.id === colegioId) as any)?.tipo || "Primaria";
+    } catch { /* se queda con Primaria */ }
+  }
+
+  /** Asignaturas del catálogo global + cuáles ofrece este colegio. */
   async function cargarAsignaturas(colegioId: number) {
     try {
       const [todas, asignadas] = await Promise.all([
-        bridge.invoke<AsignaturaItem[]>("get_asignaturas"),
-        bridge.invoke<AsignaturaItem[]>("get_subjects_by_colegio", { colegioId }),
+        bridge.invoke<CatalogoItem[]>("get_asignaturas"),
+        bridge.invoke<CatalogoItem[]>("get_subjects_by_colegio", { colegioId }),
       ]);
       todasAsignaturas = todas;
       asignadasIds = asignadas.map(s => s.id);
@@ -156,39 +205,18 @@
   }
 
   /**
-   * Grados del catálogo GLOBAL, marcados con el `activo` de este colegio.
+   * Catálogo global de grados.
    *
    * El `cualitativo` de un grado es global (`grado.cualitativo`), no por
    * colegio: es lo que leen NotasPage, ReportesPage, EvaluacionesPage y los
-   * PDF. Por eso se pisa el valor que devuelven las columnas `colegio_grado`
-   * (que nadie leía y por eso se desincronizaba).
-   *
-   * Se listan TODOS los grados (no solo los de `colegio_grado`) para poder
-   * agregar uno nuevo al colegio: activarlo crea su fila en `colegio_grado`.
+   * PDF. La lista visible se filtra por `tipo` (ver `grados`).
    */
-  async function cargarGrados(colegioId: number) {
+  async function cargarGrados() {
     try {
-      const [porColegio, catalogo] = await Promise.all([
-        bridge.invoke<ColegioGrado[]>("get_grados_config_by_colegio", { colegioId }),
-        bridge.invoke<{ id: number; nombre: string; cualitativo: boolean }[]>("get_grados"),
-      ]);
-      const activoPorColegio = new Map(porColegio.map(g => [g.id, g.activo]));
-      const mapa: Record<number, { nombre: string; cualitativo: boolean }> = {};
-      for (const g of catalogo) mapa[g.id] = { nombre: g.nombre, cualitativo: !!g.cualitativo };
-      catalogoGrados = mapa;
-      const lista: ColegioGrado[] = catalogo
-        .map(g => ({
-          id: g.id,
-          nombre: g.nombre,
-          activo: activoPorColegio.get(g.id) ?? false,
-          cualitativo: !!g.cualitativo,
-        }))
-        .sort((a, b) => numeroGrado(a.nombre) - numeroGrado(b.nombre) || a.nombre.localeCompare(b.nombre));
-      grados = lista;
-      const act: Record<number, boolean> = {};
+      const catalogo = await bridge.invoke<CatalogoItem[]>("get_grados");
+      catalogoGrados = catalogo;
       const cua: Record<number, boolean> = {};
-      for (const g of lista) { act[g.id] = g.activo; cua[g.id] = g.cualitativo; }
-      gradosActivoOriginal = act;
+      for (const g of catalogo) cua[g.id] = !!g.cualitativo;
       gradosCualOriginal = cua;
     } catch (e) { console.error("[ColegioConfig] grados:", e); }
   }
@@ -196,7 +224,7 @@
   /** Secciones del catálogo global (no dependen del colegio). */
   async function cargarSecciones() {
     try {
-      const lista = await bridge.invoke<SeccionItem[]>("get_secciones");
+      const lista = await bridge.invoke<CatalogoItem[]>("get_secciones");
       secciones = lista;
       const cua: Record<number, boolean> = {};
       for (const s of lista) cua[s.id] = !!s.cualitativo;
@@ -204,25 +232,50 @@
     } catch (e) { console.error("[ColegioConfig] secciones:", e); }
   }
 
-  /** "7mo grado" -> 7. Ordena igual que `GradosConfigPorColegio` en Go. */
+  /**
+   * Estudiantes activos por grado y por sección en este colegio.
+   *
+   * Los interruptores de grado y sección no son una preferencia: se encienden
+   * solo donde hay datos. Así el modal muestra la realidad del colegio (p. ej.
+   * Manuela Ignacio tiene 3º y 5º con estudiantes, y las secciones C y D).
+   */
+  async function cargarUso(colegioId: number) {
+    try {
+      const uso = await bridge.invoke<UsoColegio>("get_colegio_uso", { colegioId });
+      const gradosMapa: Record<number, number> = {};
+      for (const g of uso.grados) gradosMapa[g.id] = g.alumnos;
+      const seccionesMapa: Record<number, number> = {};
+      for (const s of uso.secciones) seccionesMapa[s.id] = s.alumnos;
+      alumnosGrado = gradosMapa;
+      alumnosSeccion = seccionesMapa;
+    } catch (e) { console.error("[ColegioConfig] uso:", e); }
+  }
+
+  /** "7mo grado" -> 7. */
   function numeroGrado(nombre: string): number {
     const n = parseInt(nombre, 10);
     return Number.isFinite(n) ? n : 999;
   }
 
+  /** ¿Este grado pertenece al nivel del colegio? Primaria 1º–6º, Secundaria 7º–11º. */
+  function esDelTipo(nombre: string): boolean {
+    const n = numeroGrado(nombre);
+    return tipo === "Secundaria" ? n >= 7 && n <= 11 : n >= 1 && n <= 6;
+  }
+
   /** Cualitativo actual de un ítem (lo exige `update_*` para no borrarlo). */
   function cualitativoDe(tabla: TabCatalogo, id: number): boolean {
     if (tabla === "asignatura") return !!todasAsignaturas.find(s => s.id === id)?.cualitativo;
-    if (tabla === "grado") return !!catalogoGrados[id]?.cualitativo;
     return !!secciones.find(s => s.id === id)?.cualitativo;
   }
 
   /**
    * Crea una entrada en el catálogo global.
    *
-   * El catálogo se comparte entre colegios, pero si la entrada se crea desde
-   * la configuración de un colegio se deja ya asignada/activa en él: es lo que
-   * el usuario espera al pulsar "Agregar" ahí.
+   * El catálogo se comparte entre colegios: una asignatura creada aquí queda
+   * disponible para que cualquier otro colegio la agregue. Si se crea desde la
+   * configuración de un colegio, se deja ya asignada en él (es lo que el
+   * usuario espera al pulsar "Nueva asignatura" ahí).
    */
   async function crearCatalogo(tabla: TabCatalogo) {
     const nombre = nuevoNombre[tabla].trim();
@@ -236,18 +289,9 @@
         asignadasIds = [...asignadasIds, id];
         asignadasOriginal = JSON.stringify(asignadasIds);
         asignaturasCualOriginal = { ...asignaturasCualOriginal, [id]: false };
+        creandoAsignatura = false;
         onDataChange("colegio_asignatura");
         await bridge.emit("subjects-updated");
-      } else if (tabla === "grado") {
-        await bridge.invoke("set_colegio_grado", { colegioId: colegio.id, gradoId: id, activo: true, cualitativo: false });
-        const nuevo: ColegioGrado = { id, nombre, activo: true, cualitativo: false };
-        grados = [...grados, nuevo].sort(
-          (a, b) => numeroGrado(a.nombre) - numeroGrado(b.nombre) || a.nombre.localeCompare(b.nombre),
-        );
-        catalogoGrados = { ...catalogoGrados, [id]: { nombre, cualitativo: false } };
-        gradosActivoOriginal = { ...gradosActivoOriginal, [id]: true };
-        gradosCualOriginal = { ...gradosCualOriginal, [id]: false };
-        onDataChange("colegio_grado");
       } else {
         secciones = [...secciones, { id, nombre, cualitativo: false }];
         seccionesCualOriginal = { ...seccionesCualOriginal, [id]: false };
@@ -259,6 +303,19 @@
     } catch (e) {
       await bridge.emit("show-toast", { message: t('ccm.toast.errorCrear', { e: String(e) }), type: "error" });
     } finally { catalogoBusy = false; }
+  }
+
+  /** Asigna al colegio una asignatura del catálogo global (desde el selector). */
+  function asignarAsignatura(id: number) {
+    if (!id || asignadasIds.includes(id)) return;
+    asignadasIds = [...asignadasIds, id];
+  }
+
+  /** Elección en el selector de asignaturas: una existente o "Nueva". */
+  function elegirAsignatura(valor: string) {
+    if (valor === OPCION_NUEVA) { creandoAsignatura = true; return; }
+    const id = Number(valor);
+    if (Number.isFinite(id)) asignarAsignatura(id);
   }
 
   /** Pasa una fila a modo edición (el nombre se cambia en el sitio). */
@@ -282,9 +339,6 @@
       editando = null;
       if (ed.tabla === "asignatura") {
         todasAsignaturas = todasAsignaturas.map(s => s.id === ed.id ? { ...s, nombre } : s);
-      } else if (ed.tabla === "grado") {
-        grados = grados.map(g => g.id === ed.id ? { ...g, nombre } : g);
-        catalogoGrados = { ...catalogoGrados, [ed.id]: { ...catalogoGrados[ed.id], nombre } };
       } else {
         secciones = secciones.map(s => s.id === ed.id ? { ...s, nombre } : s);
       }
@@ -311,15 +365,6 @@
         asignaturasCualOriginal = { ...asignaturasCualOriginal };
         onDataChange("colegio_asignatura");
         await bridge.emit("subjects-updated");
-      } else if (tabla === "grado") {
-        grados = grados.filter(g => g.id !== id);
-        delete gradosActivoOriginal[id];
-        delete gradosCualOriginal[id];
-        delete catalogoGrados[id];
-        gradosActivoOriginal = { ...gradosActivoOriginal };
-        gradosCualOriginal = { ...gradosCualOriginal };
-        catalogoGrados = { ...catalogoGrados };
-        onDataChange("colegio_grado");
       } else {
         secciones = secciones.filter(s => s.id !== id);
         delete seccionesCualOriginal[id];
@@ -351,11 +396,11 @@
   function toggleAsignatura(id: number) {
     asignadasIds = asignadasIds.includes(id) ? asignadasIds.filter(x => x !== id) : [...asignadasIds, id];
   }
-  function toggleGradoActivo(g: ColegioGrado) {
-    grados = grados.map(x => x.id === g.id ? { ...x, activo: !x.activo } : x);
+  function toggleGradoCualitativo(g: CatalogoItem) {
+    catalogoGrados = catalogoGrados.map(x => x.id === g.id ? { ...x, cualitativo: !x.cualitativo } : x);
   }
-  function toggleGradoCualitativo(g: ColegioGrado) {
-    grados = grados.map(x => x.id === g.id ? { ...x, cualitativo: !x.cualitativo } : x);
+  function toggleSeccionCualitativo(s: CatalogoItem) {
+    secciones = secciones.map(x => x.id === s.id ? { ...x, cualitativo: !x.cualitativo } : x);
   }
 
   async function guardarDias() {
@@ -372,7 +417,7 @@
     finally { saving = false; }
   }
 
-  function toggleAsignaturaCualitativo(s: AsignaturaItem) {
+  function toggleAsignaturaCualitativo(s: CatalogoItem) {
     todasAsignaturas = todasAsignaturas.map(x => x.id === s.id ? { ...x, cualitativo: !x.cualitativo } : x);
   }
 
@@ -409,36 +454,26 @@
     finally { saving = false; }
   }
 
+  /**
+   * Guarda el `cualitativo` de los grados (global).
+   *
+   * No hay nada que guardar en `colegio_grado`: los interruptores de grado son
+   * el reflejo de los estudiantes activos, no una preferencia editable.
+   */
   async function guardarGrados() {
     if (!colegio || !gradosDirty) return;
     if (!await bridge.dialog.ask(t('ccm.ask.aplicarGrados', { nombre: colegio.nombre }), { title: t('ccm.ask.confirmarTitulo'), kind: "info", okLabel: t('comun.guardar'), cancelLabel: t('comun.cancelar') })) return;
     saving = true;
     try {
-      const act: Record<number, boolean> = { ...gradosActivoOriginal };
-      const cua: Record<number, boolean> = { ...gradosCualOriginal };
-      let tocoCualitativo = false;
-      for (const g of grados) {
-        const cambioActivo = gradosActivoOriginal[g.id] !== g.activo;
-        const cambioCual = gradosCualOriginal[g.id] !== g.cualitativo;
-        // Solo se escriben las filas que cambiaron: `set_colegio_grado` hace
-        // upsert y no conviene crear filas en `colegio_grado` (ni sincronizar)
-        // para grados que el usuario no tocó.
-        if (!cambioActivo && !cambioCual) continue;
-        // `activo` vive en colegio_grado (por colegio); `cualitativo` se espeja
-        // desde el global para que la columna duplicada no quede obsoleta.
-        await bridge.invoke("set_colegio_grado", { colegioId: colegio.id, gradoId: g.id, activo: g.activo, cualitativo: g.cualitativo });
-        if (cambioCual) {
-          const cat = catalogoGrados[g.id];
-          await bridge.invoke("update_grado", { id: g.id, nombre: cat?.nombre ?? g.nombre, cualitativo: g.cualitativo });
-          tocoCualitativo = true;
+      const cua: Record<number, boolean> = {};
+      for (const g of catalogoGrados) {
+        if (gradosCualOriginal[g.id] !== !!g.cualitativo) {
+          await bridge.invoke("update_grado", { id: g.id, nombre: g.nombre, cualitativo: !!g.cualitativo });
         }
-        act[g.id] = g.activo;
-        cua[g.id] = g.cualitativo;
+        cua[g.id] = !!g.cualitativo;
       }
-      gradosActivoOriginal = act;
       gradosCualOriginal = cua;
-      onDataChange("colegio_grado");
-      if (tocoCualitativo) onDataChange("grado", { immediate: true });
+      onDataChange("grado", { immediate: true });
       await bridge.emit("show-toast", { message: t('ccm.toast.gradosGuardados'), type: "success" });
       await bridge.emit("catalog-updated");
     } catch (e) { await bridge.emit("show-toast", { message: t('ccm.toast.errorGrados', { e: String(e) }), type: "error" }); }
@@ -706,35 +741,42 @@
       <!-- ASIGNATURAS -->
       {:else if tab === "asignaturas"}
         <div class="cc-col">
-          <p class="cc-desc">{t('ccm.cat.aviso')}</p>
-          <div class="cc-bulk">
-            <button type="button" class="cc-bulk-btn cc-bulk-on" onclick={() => asignadasIds = todasAsignaturas.map(s => s.id)}>{t('ccm.asig.marcarTodas')}</button>
-            <button type="button" class="cc-bulk-btn cc-bulk-off" onclick={() => asignadasIds = []}>{t('ccm.asig.desmarcarTodas')}</button>
-          </div>
+          <p class="cc-desc">{t('ccm.asig.desc')}</p>
           <div class="cc-lista">
-            {#each todasAsignaturas as sub (sub.id)}
-              {@const on = asignadasIds.includes(sub.id)}
-              <div class="cc-item" class:on={on}>
+            {#each asignadas as sub (sub.id)}
+              <div class="cc-item">
                 {#if editando?.tabla === "asignatura" && editando.id === sub.id}
                   {@render editorNombre()}
                 {:else}
                   <!-- Dos controles independientes: la fila es `div` (no `button`)
                        porque anidar botones seria HTML invalido. -->
-                  <button type="button" class="cc-main" onclick={() => toggleAsignatura(sub.id)} title={on ? t('ccm.asig.titleQuitar') : t('ccm.asig.titleAgregar')}>
-                    <span class="mac-switch mac-switch-sm" class:on={on} aria-hidden="true">
+                  <button type="button" class="cc-main" onclick={() => toggleAsignatura(sub.id)} title={t('ccm.asig.titleQuitar')}>
+                    <span class="mac-switch mac-switch-sm on" aria-hidden="true">
                       <span class="mac-knob"></span>
                     </span>
-                    <span class="cc-label" class:on={on}>{sub.nombre}</span>
+                    <span class="cc-label on">{sub.nombre}</span>
                   </button>
                   {@render estrella(!!sub.cualitativo, () => toggleAsignaturaCualitativo(sub))}
                   {@render accionesCatalogo("asignatura", sub.id, sub.nombre)}
                 {/if}
               </div>
             {:else}
-              <p class="cc-vacio">{t('ccm.cat.vacio')}</p>
+              <p class="cc-vacio">{t('ccm.asig.vacio')}</p>
             {/each}
           </div>
-          {@render altaCatalogo("asignatura", t('ccm.cat.nuevaAsignatura'))}
+
+          <!-- Selector: asignaturas del catálogo global que este colegio aún no
+               dicta. La última opción crea una nueva para todo el catálogo. -->
+          <SelectMac
+            label={t('ccm.asig.agregar')}
+            value=""
+            options={opcionesAsignatura}
+            placeholder={t('ccm.asig.elegir')}
+            onchange={elegirAsignatura}
+          />
+          {#if creandoAsignatura}
+            {@render altaCatalogo("asignatura", t('ccm.cat.nuevaAsignatura'))}
+          {/if}
           {#if asignaturasDirty}
             <button class="cc-btn-primario cc-btn-full" onclick={guardarAsignaturas} disabled={saving}>
               {saving ? t('ccm.guardando') : t('ccm.btn.guardarAsig')}
@@ -742,49 +784,40 @@
           {/if}
         </div>
 
-      <!-- GRADOS -->
+      <!-- GRADOS (se cargan según el tipo; el interruptor refleja los datos) -->
       {:else if tab === "grados"}
         <div class="cc-col">
           <p class="cc-desc">{t('ccm.grados.desc')}</p>
           <div class="cc-lista">
             {#each grados as g (g.id)}
-              <div class="cc-item" class:inactivo={!g.activo}>
-                {#if editando?.tabla === "grado" && editando.id === g.id}
-                  {@render editorNombre()}
-                {:else}
-                  <button
-                    type="button"
-                    class="cc-main"
-                    title={g.activo ? t('ccm.grados.titleDesactivar') : t('ccm.grados.titleActivar')}
-                    onclick={() => toggleGradoActivo(g)}
-                  >
-                    <span class="mac-switch mac-switch-sm" class:on={g.activo} aria-hidden="true">
-                      <span class="mac-knob"></span>
-                    </span>
-                    <span class="cc-label" class:on={g.activo}>{g.nombre}</span>
-                  </button>
-                  {@render estrella(g.cualitativo, () => toggleGradoCualitativo(g))}
-                  <!-- Currículo del grado: qué asignaturas dicta. -->
-                  <button
-                    type="button"
-                    class="cc-edit"
-                    onclick={() => gradoConfig = g}
-                    title={t('ccm.grados.titleMaterias')}
-                    aria-label={t('ccm.grados.titleMaterias')}
-                  >
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M4.5 19.2A2.7 2.7 0 0 1 7.2 16.5h12.3" />
-                      <path d="M7.2 3.5h12.3v17H7.2a2.7 2.7 0 0 1-2.7-2.7V6.2a2.7 2.7 0 0 1 2.7-2.7z" />
-                    </svg>
-                  </button>
-                  {@render accionesCatalogo("grado", g.id, g.nombre)}
-                {/if}
+              {@const enUso = g.alumnos > 0}
+              <div class="cc-item" class:on={enUso} class:inactivo={!enUso}>
+                <div class="cc-main cc-main-uso" title={enUso ? t('ccm.uso.conAlumnos', { n: g.alumnos }) : t('ccm.uso.sinAlumnos')}>
+                  <span class="mac-switch mac-switch-sm" class:on={enUso} aria-hidden="true">
+                    <span class="mac-knob"></span>
+                  </span>
+                  <span class="cc-label" class:on={enUso}>{g.nombre}</span>
+                  <span class="cc-count">{g.alumnos}</span>
+                </div>
+                {@render estrella(!!g.cualitativo, () => toggleGradoCualitativo(g))}
+                <!-- Currículo del grado: qué asignaturas dicta. -->
+                <button
+                  type="button"
+                  class="cc-edit"
+                  onclick={() => gradoConfig = g}
+                  title={t('ccm.grados.titleMaterias')}
+                  aria-label={t('ccm.grados.titleMaterias')}
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4.5 19.2A2.7 2.7 0 0 1 7.2 16.5h12.3" />
+                    <path d="M7.2 3.5h12.3v17H7.2a2.7 2.7 0 0 1-2.7-2.7V6.2a2.7 2.7 0 0 1 2.7-2.7z" />
+                  </svg>
+                </button>
               </div>
             {:else}
               <p class="cc-vacio">{t('ccm.grados.vacio')}</p>
             {/each}
           </div>
-          {@render altaCatalogo("grado", t('ccm.cat.nuevoGrado'))}
           {#if gradosDirty}
             <button class="cc-btn-primario cc-btn-full" onclick={guardarGrados} disabled={saving}>
               {saving ? t('ccm.guardando') : t('ccm.btn.guardarGrados')}
@@ -798,12 +831,20 @@
           <p class="cc-desc">{t('ccm.secciones.desc')}</p>
           <div class="cc-lista">
             {#each secciones as s (s.id)}
-              <div class="cc-item" class:on={!!s.cualitativo}>
+              {@const alumnos = alumnosSeccion[s.id] ?? 0}
+              {@const enUso = alumnos > 0}
+              <div class="cc-item" class:on={enUso} class:inactivo={!enUso}>
                 {#if editando?.tabla === "seccion" && editando.id === s.id}
                   {@render editorNombre()}
                 {:else}
-                  <span class="cc-label on">{s.nombre}</span>
-                  {@render estrella(!!s.cualitativo, () => secciones = secciones.map(x => x.id === s.id ? { ...x, cualitativo: !x.cualitativo } : x))}
+                  <div class="cc-main cc-main-uso" title={enUso ? t('ccm.uso.conAlumnos', { n: alumnos }) : t('ccm.uso.sinAlumnos')}>
+                    <span class="mac-switch mac-switch-sm" class:on={enUso} aria-hidden="true">
+                      <span class="mac-knob"></span>
+                    </span>
+                    <span class="cc-label" class:on={enUso}>{s.nombre}</span>
+                    <span class="cc-count">{alumnos}</span>
+                  </div>
+                  {@render estrella(!!s.cualitativo, () => toggleSeccionCualitativo(s))}
                   {@render accionesCatalogo("seccion", s.id, s.nombre)}
                 {/if}
               </div>
@@ -998,6 +1039,17 @@
     background: none; border: none; padding: 0; cursor: pointer; text-align: left;
     font-family: inherit;
   }
+  /* Fila de solo lectura: el interruptor refleja los datos, no se pulsa. */
+  .cc-main-uso { cursor: default; }
+  /* Contador de estudiantes de la fila (grados y secciones). */
+  .cc-count {
+    flex: none; min-width: 24px; padding: 1px 6px;
+    border-radius: 999px; text-align: center;
+    font-size: 0.7rem; font-weight: 600; font-variant-numeric: tabular-nums;
+    color: var(--text-secondary); background: var(--bg-secondary);
+    border: 1px solid var(--border);
+  }
+  .cc-item.on .cc-count { color: var(--text-primary); border-color: var(--border-hover); }
   .cc-label {
     flex: 1; min-width: 0; font-size: 0.85rem; font-weight: 500; color: var(--text-secondary);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
