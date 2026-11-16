@@ -2935,10 +2935,19 @@ $effect(() => {
     /* Las celdas que cruzan las dos filas (#, Estudiante, P/A/J) se quedan arriba. */
     .custom-table thead th.cab-cruce{position:sticky;top:0;z-index:12;background:var(--bg-secondary)!important;font-size:.7rem;text-align:center;color:var(--text-muted)}
     /* Píldora de semana: ahora ocupa toda la celda del bloque, así que puede
-       ir bastante más grande. Antes iba apretada dentro de una celda de fecha. */
-    .semana-badge{display:inline-flex;align-items:center;justify-content:center;font-size:.72rem;font-weight:700;
+       ir bastante más grande. Antes iba apretada dentro de una celda de fecha.
+       En la vista mensual es además el BOTÓN que marca/desmarca la semana. */
+    .semana-badge{display:inline-flex;align-items:center;justify-content:center;font-family:inherit;font-size:.72rem;font-weight:700;
       letter-spacing:.04em;color:var(--primary-color);background:color-mix(in srgb,var(--primary-color) 16%,transparent);
-      border:1px solid color-mix(in srgb,var(--primary-color) 34%,transparent);border-radius:999px;padding:1px 9px;line-height:1.4}
+      border:1px solid color-mix(in srgb,var(--primary-color) 34%,transparent);border-radius:999px;padding:1px 9px;line-height:1.4;
+      -webkit-appearance:none;appearance:none;transition:filter .14s ease}
+    .semana-badge.fch-chip{cursor:pointer}
+    .semana-badge.fch-chip:hover{filter:brightness(1.25)}
+    .semana-badge.fch-chip:active{transform:translateY(1px)}
+    .semana-badge:disabled{opacity:1;cursor:default}
+    /* Semana ya marcada sin clases: mismo ámbar que el resto de los avisos. */
+    .semana-badge.marcada{color:var(--warning);background:color-mix(in srgb,var(--warning) 16%,transparent);
+      border-color:color-mix(in srgb,var(--warning) 42%,transparent)}
     .semana-rango{display:block;font-size:.6rem;font-weight:600;color:var(--text-muted);letter-spacing:.02px;
       margin-top:1px;white-space:nowrap}
     /* Semana señalada desde el modal de Sin Clases */
@@ -3477,11 +3486,12 @@ $effect(() => {
                botones al borde. Con lex:0 0 auto el chip no se encoge: baja
                entero a la linea siguiente cuando la fila se queda sin ancho.
 
-               En MENSUAL no se muestra: la celda de la semana del encabezado
-               ya abre este mismo panel con la semana elegida, asi que el chip
-               era un segundo camino al mismo sitio. En diario y semanal sigue
-               siendo el unico atajo para dejar el dia / la semana sin clases. -->
-          {#if periodoEfectivo !== 'mensual'}
+               En MENSUAL y SEMANAL no se muestra: en mensual la celda de la
+               semana del encabezado abre este mismo panel con la semana
+               elegida, y en semanal cada cabecera de fecha ya marca o desmarca
+               su día. El chip queda solo para DIARIO, donde no hay encabezado
+               de tabla que tocar. -->
+          {#if periodoEfectivo === 'diario'}
           <div class="pop-wrap" bind:this={popSinClasesEl} style="flex:0 0 auto;width:auto">
             <BotonMod opts={{
               onclick: handleSinClasesClick,
@@ -3489,7 +3499,7 @@ $effect(() => {
               icono: sinClasesActivo ? '' : '',
               etiqueta: t('asis.sinClases.chip'),
               tono: sinClasesActivo ? 'ambar' : 'pizarra',
-              sub: sinClasesActivo ? t('asis.sinClases.todoPeriodo') : (periodoEfectivo === 'semanal' ? t('asis.sinClases.semanaN', { n: semanaActiva }) : fmtDM(selectedFecha)),
+              sub: sinClasesActivo ? t('asis.sinClases.todoPeriodo') : fmtDM(selectedFecha),
               title: t('asis.sinClases.descPeriodo'),
             }} />
           </div>
@@ -4066,12 +4076,17 @@ $effect(() => {
                 <th class="cab-cruce" rowspan="2" style="width:30px">#</th>
                 <th class="cab-cruce" rowspan="2" style="text-align:left;min-width:200px">{t('asis.col.estudiante')}</th>
                 {#each semanasMes as s (s.numero)}
+                  {@const marcada = semanaSinClasesTotal(s)}
                   <th colspan={s.fechas.length} class:sep-semana={esPrimeraColumnaDeSemana(s.fechas[0])}
                     class:semana-hl={semanaHover !== null && semanaHover === s.numero}
-                    class:fch-th={!enInforme}
-                    title={`${t('asis.sinClases.semanaN', { n: s.numero })} · ${rangoSemana(s)}${semanaSinClasesTotal(s) ? ' · ' + t('asis.sinClases.chip') : ''}${enInforme ? '' : ' · ' + (semanaSinClasesTotal(s) ? t('asis.sinClases.clickReactivarSemana') : t('asis.sinClases.clickMarcarSemana'))}`}
-                    onclick={enInforme ? undefined : () => clickHeaderSemana(s)}>
-                    <div class="semana-badge">S{s.numero}</div>
+                    title={`${t('asis.sinClases.semanaN', { n: s.numero })} · ${rangoSemana(s)}${marcada ? ' · ' + t('asis.sinClases.chip') : ''}`}>
+                    <!-- El CHIP es el botón: la celda entera ya no captura el
+                         click, así seleccionar texto del rango no dispara la
+                         marca por accidente. -->
+                    <button type="button" class="semana-badge" class:fch-chip={!enInforme} class:marcada
+                      disabled={enInforme}
+                      title={enInforme ? undefined : (marcada ? t('asis.sinClases.clickReactivarSemana') : t('asis.sinClases.clickMarcarSemana'))}
+                      onclick={enInforme ? undefined : () => clickHeaderSemana(s)}>S{s.numero}</button>
                     <div class="semana-rango">{rangoSemana(s)}</div>
                   </th>
                 {/each}
