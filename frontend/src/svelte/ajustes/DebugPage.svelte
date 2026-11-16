@@ -18,10 +18,8 @@ import { bridge } from "../../lib/bridge";
 import { untrack } from "svelte";
 import { portalToBody } from "../../lib/portalToBody";
 import { t, getLocale } from "../../lib/i18n.svelte";
-import { fmtFechaHoraNica } from "../../lib/fecha";
 import { onDataChange } from "../../lib/autoSync";
 import { consultarActualizacion, descargarYInstalar, ignorarVersion, soporteActualizacion, type InfoActualizacion } from "../../lib/updateService";
-import { iconoDrive } from "../../lib/iconosMarca";
 
   const isAndroid = /Android/i.test(navigator.userAgent);
 
@@ -157,138 +155,6 @@ const handleIgnoreUpdate = () => {
       if (handoverEtapa !== t('dpg.traspaso.listoReiniciando')) handoverBusy = false;
     }
   }
-
-  // ── Estado del respaldo automático a Google Drive ──
-  // Existía como scheduler sin ninguna UI: era imposible saber si estaba
-  // corriendo, armando el temporizador o saltándose por throttle. Este panel
-  // lo hace observable. Se refresca cada 5 s porque `getState()` es síncrono y
-  // solo lee un objeto en memoria (no toca la red).
-  type AbEstado = import("../../lib/driveAutoBackup").AutoBackupState;
-  let abEstado = $state<AbEstado | null>(null);
-  let abSubiendo = $state(false);
-  let abMensaje = $state("");
-  let ahora = $state(Date.now());
-
-  const leerEstadoDrive = async () => {
-    try {
-      const { driveAutoBackup } = await import("../../lib/driveAutoBackup");
-      abEstado = { ...driveAutoBackup.getState() };
-    } catch (e) {
-      console.warn("[DebugPage] no se pudo leer el estado de Drive:", e);
-    }
-  };
-
-  /** Cuenta regresiva formateada: "12 min" / "1 h 05 min" / "ahora". */
-  const cuentaRegresiva = (proximo: number | null | undefined) => {
-    if (!proximo) return t('dbg.cron.sinProgramar');
-    const min = Math.max(0, Math.round((proximo - ahora) / 60000));
-    if (min <= 0) return t('dbg.cron.cualquierMomento');
-    if (min < 60) return t('dbg.cron.enMin', { min });
-    return t('dbg.cron.enH', { h: Math.floor(min / 60), mm: String(min % 60).padStart(2, "0") });
-  };
-
-  const marcaTiempo = (ms: number | null | undefined) =>
-    ms ? fmtFechaHoraNica(ms, getLocale()) : t('dbg.cron.nunca');
-
-  /**
-   * Estado REAL de la sesión de Google Drive.
-   *
-   * Existe porque la UI decía "conectado" mirando solo que el `accessToken`
-   * estuviera lleno, y ese string sobrevive una hora después de expirar: la app
-   * se veía conectada mientras la API devolvía 401 en cada llamada. Con esta
-   * caja se ve de un vistazo si hay sesión de verdad, y sobre todo si el
-   * `refreshToken` sigue existiendo — que es lo que determina si hay que
-   * re-loguear o no.
-   *
-   * El dato clave para el caso "se me desconectó solo": si `refreshToken` sigue
-   * presente pero el `accessToken` venció, NO hace falta iniciar sesión: se
-   * renueva solo. Si `refreshToken` NO está, Google lo revocó y sí hay que
-   * entrar de nuevo (típico cuando la pantalla de consentimiento quedó en
-   * estado "Testing", que las revoca a los 7 días).
-   *
-   * Todo se lee de `localStorage`, sin red: es seguro mostrarlo siempre.
-   */
-  const sesionDrive = $derived.by(() => {
-    const leer = () => {
-      try {
-        const s = JSON.parse(localStorage.getItem("schooltracker-google-drive-settings") || "{}");
-        return s as {
-          accessToken?: string | null; refreshToken?: string | null;
-          tokenExpiry?: number | null; googleUserEmail?: string | null;
-        };
-      } catch { return {}; }
-    };
-    const s = leer();
-    const acceso = !!s.accessToken;
-    const refresco = !!s.refreshToken;
-    const expira = typeof s.tokenExpiry === "number" ? s.tokenExpiry : 0;
-
-    // El "escritura" dice quién puede escribir hoy: el nombre del archivo lleva
-    // el tag de la cuenta, así que sin email los respaldos se guardan como
-    // "default" y dejan de encontrarse los anteriores.
-    const email = s.googleUserEmail || t('dbg.sesionDrive.sinEmail');
-    const escritura = s.googleUserEmail ? t('dbg.sesionDrive.ok') : t('dbg.sesionDrive.tagDefault');
-
-    // Sin refresh token la sesión funciona pero MUERE sola en ~1 h: es el caso
-    // típico de Android, donde el sign-in nativo no puede pedir
-    // `access_type=offline` y Google no reemite el token si la cuenta ya
-    // había autorizado la app.
-    let texto: string; let tono: string;
-    if (!acceso && !refresco) { texto = t('dbg.sesionDrive.sinSesion'); tono = "var(--text-muted)"; }
-    else if (!acceso) { texto = t('dbg.sesionDrive.renovar'); tono = "var(--warning)"; }
-    else if (refresco) {
-      texto = expira > Date.now() + 120000 ? t('dbg.sesionDrive.viva') : t('dbg.sesionDrive.vencida');
-      tono = expira > Date.now() + 120000 ? "var(--success)" : "var(--warning)";
-    } else {
-      texto = t('dbg.sesionDrive.sinRenovar');
-      tono = "var(--warning)";
-    }
-
-    return {
-      texto, tono, email, escritura,
-      access: acceso ? `${t('dbg.sesionDrive.hay')} (${s.accessToken!.slice(0, 12)}…)` : t('dbg.sesionDrive.noHay'),
-      refresh: refresco ? t('dbg.sesionDrive.hay') : t('dbg.sesionDrive.noHay'),
-      expira: expira
-        ? `${marcaTiempo(expira)}${expira <= Date.now() ? ` · ${t('dbg.sesionDrive.vencido')}` : ` · ${cuentaRegresiva(expira)}`}`
-        : t('dbg.sesionDrive.sinExpiry'),
-    };
-  });
-
-  const forzarRespaldoDrive = async () => {
-    abSubiendo = true;
-    abMensaje = "";
-    try {
-      const { driveAutoBackup } = await import("../../lib/driveAutoBackup");
-      // `runOnce` respeta el toggle `enabled` y el throttle de 15 min, así que
-      // el botón avisa en vez de fingir que subió.
-      const res = await driveAutoBackup.runOnce("manual");
-      abMensaje = res.ran
-        ? t('dbg.res.subido')
-        : t('dbg.res.noSubio', { motivo: res.reason ?? t('dbg.res.sinMotivo') }) +
-            (res.reason === "no_changes"
-              ? t('dbg.res.noChanges')
-              : res.reason === "throttled"
-                ? t('dbg.res.throttled')
-                : res.reason === "disabled"
-                  ? t('dbg.res.disabled')
-                  : "");
-    } catch (e) {
-      abMensaje = t('dbg.res.error', { e: String((e as Error)?.message ?? e) });
-    } finally {
-      abSubiendo = false;
-      await leerEstadoDrive();
-    }
-  };
-
-  $effect(() => {
-    void leerEstadoDrive();
-    const t1 = setInterval(() => void leerEstadoDrive(), 5000);
-    const t2 = setInterval(() => (ahora = Date.now()), 10000);
-    return () => {
-      clearInterval(t1);
-      clearInterval(t2);
-    };
-  });
 
   // ── Backup automático local ──
   let backupActivo = $state(false);
@@ -617,52 +483,6 @@ bridge.app.getVersion().then(v => appVersion = v).catch(() => appVersion = "");
         <div class="dbg-hint">{t('dbg.importar.hint')}</div>
       </div>
 
-      <!-- GOOGLE DRIVE -->
-      <div class="dbg-box">
-        <div class="dbg-box-head"><span class="dbg-box-ico" aria-hidden="true">{@html iconoDrive(20)}</span><h5>{t('dbg.drive.titulo')}</h5></div>
-        {#if !abEstado}
-          <p class="dbg-desc">{t('dbg.drive.cargando')}</p>
-        {:else}
-          <p class="dbg-linea">
-            <strong style="color:{abEstado.enabled ? 'var(--success)' : 'var(--danger)'};">{abEstado.enabled ? t('dbg.drive.activo') : t('dbg.drive.desactivado')}</strong>
-            {#if !abEstado.enabled}<span class="dbg-muted">· {t('dbg.drive.noSube')}</span>{/if}
-          </p>
-          <p class="dbg-linea dbg-muted">{t('dbg.drive.ultimo')}: {marcaTiempo(abEstado.lastSuccessAt)}</p>
-          <p class="dbg-linea dbg-muted">{t('dbg.drive.proxima')}: {cuentaRegresiva(abEstado.nextRunAt)}</p>
-          <button onclick={forzarRespaldoDrive} class="dbg-btn dbg-btn-verde" disabled={abSubiendo}>
-            {abSubiendo ? t('dbg.drive.subiendo') : sinEmoji(t('dbg.drive.forzar'))}
-          </button>
-          {#if abMensaje}
-            <p class="dbg-hint">{abMensaje}</p>
-          {/if}
-
-          <!-- Diagnóstico técnico: no estorba, pero sigue a un clic. -->
-          <details class="dbg-detalles">
-            <summary>{t('dbg.detalles')}</summary>
-            <dl class="dbg-info">
-              <div><dt>{t('dbg.sesionDrive.estado')}</dt><dd style="color:{sesionDrive.tono};font-weight:700;">{sesionDrive.texto}</dd></div>
-              <div><dt>{t('dbg.sesionDrive.cuenta')}</dt><dd>{sesionDrive.email}</dd></div>
-              <div><dt>{t('dbg.sesionDrive.escritura')}</dt><dd>{sesionDrive.escritura}</dd></div>
-              <div><dt>{t('dbg.sesionDrive.accessToken')}</dt><dd>{sesionDrive.access}</dd></div>
-              <div><dt>{t('dbg.sesionDrive.refreshToken')}</dt><dd>{sesionDrive.refresh}</dd></div>
-              <div><dt>{t('dbg.sesionDrive.expira')}</dt><dd>{sesionDrive.expira}</dd></div>
-              <div><dt>{t('dbg.drive.intervalo')}</dt><dd>{t('dbg.drive.cada', { n: abEstado.currentIntervalMin, j: abEstado.jitterMin })}</dd></div>
-              <div><dt>{t('dbg.drive.subidas')}</dt><dd>{abEstado.totalUploads}</dd></div>
-              {#if abEstado.lastErrorAt}
-                <div><dt>{t('dbg.drive.ultimoError')}</dt><dd style="color:var(--danger);">{marcaTiempo(abEstado.lastErrorAt)} · {t('dbg.drive.seguidos', { n: abEstado.consecutiveFails })}</dd></div>
-              {/if}
-              {#if abEstado.onlyWifi}
-                <div><dt>{t('dbg.drive.soloRed')}</dt><dd>{t('dbg.drive.si')}</dd></div>
-              {/if}
-            </dl>
-            <p class="dbg-hint">{t('dbg.sesionDrive.pista')}</p>
-            {#if abEstado.totalUploads === 0 && abEstado.lastSuccessAt}
-              <p class="dbg-hint">{t('dbg.guardiaVacia')}</p>
-            {/if}
-          </details>
-        {/if}
-      </div>
-
       <!-- ACTUALIZACIONES -->
       <div class="dbg-box">
         <div class="dbg-box-head"><span class="dbg-box-ico" aria-hidden="true">{@html ICONO.actualizar}</span><h5>{t('dbg.update.titulo')}</h5></div>
@@ -812,23 +632,10 @@ bridge.app.getVersion().then(v => appVersion = v).catch(() => appVersion = "");
     display: flex; align-items: center; justify-content: center;
   }
 
-  /* Línea de estado: un dato por renglón, sin tabla. */
-  .dbg-linea { margin: 0 0 0.3rem; font-size: 0.84rem; color: var(--text-primary); }
-  .dbg-muted { color: var(--text-muted); }
   .dbg-sep {
     height: 1px; margin: 1rem 0 0.85rem;
     background: var(--border);
   }
-
-  /* Detalles técnicos: plegados por defecto. */
-  .dbg-detalles { margin-top: 0.9rem; }
-  .dbg-detalles > summary {
-    cursor: pointer; list-style: none;
-    font-size: 0.78rem; font-weight: 600; color: var(--text-muted);
-  }
-  .dbg-detalles > summary::-webkit-details-marker { display: none; }
-  .dbg-detalles > summary:hover { color: var(--text-primary); }
-  .dbg-detalles[open] > summary { margin-bottom: 0.7rem; }
 
   /* Card "Avanzado": la propia tarjeta es el <details>. */
   .dbg-avanzado > summary { list-style: none; margin: 0; }
@@ -981,13 +788,6 @@ bridge.app.getVersion().then(v => appVersion = v).catch(() => appVersion = "");
 
   .dbg-hint { font-size: 0.78rem; color: var(--text-muted); margin-top: 0.6rem; word-break: break-word; }
 
-  .dbg-info { margin: 0; display: flex; flex-direction: column; gap: 0.7rem; }
-  .dbg-info > div { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
-  .dbg-info dt {
-    font-size: 11px; color: var(--text-muted);
-    text-transform: uppercase; letter-spacing: 0.03em; font-weight: 600;
-  }
-  .dbg-info dd { margin: 0; color: var(--text-primary); font-weight: 600; }
   .dbg-path { font-size: 0.8rem; word-break: break-all; font-weight: 400 !important; }
 
   @media (max-width: 640px) {
