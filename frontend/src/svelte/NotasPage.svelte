@@ -1383,7 +1383,12 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     const upper = target.trim().toUpperCase();
     if (isQualitative) {
       const letters = allCriterios.map(c => notasCualitativas[`${est.estudianteId}-${c.id}`] || '');
-      const gradeActual = calcularNotaCualitativaFinal(letters) || getGradeFromScore(calcularPctActual(est.estudianteId))?.id || '';
+      // Same rule as the grades table: a parcial is not a grade. Until every
+      // active criterion is filled the corte column stays empty instead of
+      // falling back to the 0 % score, which always reads as AI.
+      const gradeActual = estaCompleto(est.estudianteId)
+        ? (calcularNotaCualitativaFinal(letters) || '')
+        : '';
       const gradeNext = allowedQualitativeGrades.includes(upper) ? (previewQualitativeGrade(upper) || '') : '';
       return { target, upper, actual: gradeActual, gradeActual, next: gradeNext, gradeNext };
     }
@@ -5197,7 +5202,12 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                     <td class="td-actual" title={t('notas.dist.notaFinalActual', { nombre: corteActualNombre })}>
                       {#if isQualitative}
                         {@const qualValues = allCriterios.map(c => notasCualitativas[`${est.estudianteId}-${c.id}`] || '')}
-                        {@const gradeActual = calcularNotaCualitativaFinal(qualValues) || getGradeFromScore(calcularPctActual(est.estudianteId))?.id || ''}
+                        <!-- Igual que en la tabla de notas: sin todos los criterios
+                             activos calificados no hay nota final, así que la
+                             columna queda vacía en vez de caer al 0 % (AI). -->
+                        {@const gradeActual = estaCompleto(est.estudianteId)
+                          ? (calcularNotaCualitativaFinal(qualValues) || '')
+                          : ''}
                         <span class="dist-strong" style="color:{gradeActual ? getGradeColor(gradeActual) : 'var(--text-secondary)'}">{gradeActual || '—'}</span>
                       {:else}
                         {@const pctActual = calcularPctActual(est.estudianteId)}
