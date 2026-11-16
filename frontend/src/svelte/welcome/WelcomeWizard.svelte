@@ -733,12 +733,17 @@
       <span>{t("welcome.wizard.anterior")}</span>
     </button>
     {#if step < TOTAL_STEPS}
-      <button class="btn-mac btn-primary" onclick={goNext} disabled={!canAdvance || saving}>
+      <button
+        class="btn-mac"
+        class:btn-primary={!canAdvance}
+        class:btn-success={canAdvance}
+        onclick={goNext}
+        disabled={!canAdvance || saving}>
         <span>{t("welcome.wizard.siguiente")}</span>
         {@render ic("chevronRight", 15)}
       </button>
     {:else}
-      <button class="btn-mac btn-primary" onclick={submit} disabled={saving}>
+      <button class="btn-mac btn-success" onclick={submit} disabled={saving}>
         <span>{saving ? t("welcome.wizard.guardando") : t("welcome.wizard.comenzar")}</span>
         {@render ic("chevronRight", 15)}
       </button>
@@ -1257,12 +1262,11 @@
   .segment:hover {
     color: var(--text-primary);
   }
+  /* Nivel de cada colegio y días de clase: mismo azul que los tiles activos. */
   .segment.on {
-    background: var(--bg-elevated);
-    color: var(--text-primary);
-    box-shadow: var(--shadow-sm);
-    backdrop-filter: var(--blur);
-    -webkit-backdrop-filter: var(--blur);
+    background: var(--primary-light);
+    color: var(--primary-color);
+    box-shadow: inset 0 0 0 1px var(--primary-color);
   }
   .segment:active {
     transform: translateY(1px);
