@@ -300,8 +300,8 @@
   $effect(() => {
     if (!isAndroidMobile || !pageActive) return;
     // Un modal abierto tiene prioridad (pila LIFO): el back lo cierra a el, no la sección.
-    if (colegioConfig || gradoConfig) {
-      return registerBackHandler(() => { colegioConfig = null; gradoConfig = null; return true; });
+    if (colegioConfig) {
+      return registerBackHandler(() => { colegioConfig = null; return true; });
     }
     if (!activa || directSection) return;
     return registerBackHandler(() => { cerrar(); return true; });

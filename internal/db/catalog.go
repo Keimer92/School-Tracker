@@ -875,6 +875,23 @@ func deleteCategoryForceTx(tx *sql.Tx, tabla string, id int64) error {
 		if _, err := tx.Exec("DELETE FROM grado_asignatura WHERE grado_id = ?", id); err != nil {
 			return err
 		}
+		// colegio_grado: sin esto quedarían filas apuntando a un grado que ya no
+		// existe (la purga de `cleanupOrphanRelations` solo miraba `colegio_id`).
+		colegioIDs, err := queryInt64ColumnTx(tx, "SELECT colegio_id FROM colegio_grado WHERE grado_id = ?", id)
+		if err != nil {
+			return err
+		}
+		for _, colegioID := range colegioIDs {
+			if _, err := tx.Exec(
+				"INSERT INTO sync_pending_deletions_colegio_grado (colegio_id, grado_id) VALUES (?, ?)",
+				colegioID, id,
+			); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.Exec("DELETE FROM colegio_grado WHERE grado_id = ?", id); err != nil {
+			return err
+		}
 		// Sin tombstone en el protocolo: se limpia solo en local.
 		if _, err := tx.Exec("DELETE FROM dia_sin_clases WHERE grado_id = ?", id); err != nil {
 			return err

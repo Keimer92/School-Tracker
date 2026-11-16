@@ -462,7 +462,7 @@ func parseGradeNumber(nombre string) (int, bool) {
 // cleanupOrphanRelations borra relaciones que apuntan a catálogos borrados.
 func cleanupOrphanRelations(conn *sql.DB) error {
 	stmts := []string{
-		"DELETE FROM colegio_grado WHERE colegio_id NOT IN (SELECT id FROM colegio)",
+		"DELETE FROM colegio_grado WHERE colegio_id NOT IN (SELECT id FROM colegio) OR grado_id NOT IN (SELECT id FROM grado)",
 		"DELETE FROM colegio_asignatura WHERE colegio_id NOT IN (SELECT id FROM colegio) OR asignatura_id NOT IN (SELECT id FROM asignatura)",
 		"DELETE FROM grado_asignatura WHERE grado_id NOT IN (SELECT id FROM grado) OR asignatura_id NOT IN (SELECT id FROM asignatura)",
 		"DELETE FROM indicador_colegio_seccion_activo WHERE indicador_id NOT IN (SELECT id FROM indicador) OR seccion_id NOT IN (SELECT id FROM seccion) OR colegio_id NOT IN (SELECT id FROM colegio)",

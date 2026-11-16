@@ -620,6 +620,24 @@ func TestCatalogDeleteForce(t *testing.T) {
 		t.Fatalf("delete_category_force no borró las asistencias en cascada: %d", n)
 	}
 
+	// `colegio_grado` no puede quedar apuntando a un grado que ya no existe, y
+	// la relación se borra con su tombstone (la purga de huérfanas no cubre
+	// este caso: solo miraba `colegio_id`).
+	if err := conn.QueryRow("SELECT COUNT(*) FROM colegio_grado WHERE grado_id = ?", gradoID).Scan(&n); err != nil {
+		t.Fatalf("contando colegio_grado: %v", err)
+	}
+	if n != 0 {
+		t.Fatalf("delete_category_force dejó %d filas huérfanas en colegio_grado", n)
+	}
+	if err := conn.QueryRow(
+		"SELECT COUNT(*) FROM sync_pending_deletions_colegio_grado WHERE grado_id = ?", gradoID,
+	).Scan(&n); err != nil {
+		t.Fatalf("contando el tombstone de colegio_grado: %v", err)
+	}
+	if n == 0 {
+		t.Fatalf("falta el tombstone en sync_pending_deletions_colegio_grado")
+	}
+
 	_ = colegioID // (el colegio sigue existiendo: sólo se borró el grado)
 }
 

@@ -115,6 +115,14 @@ dependency checks and startup sync of workbooks saved earlier).
 - **Deep links**: `schooltracker://conectar?key=&worker=`. Android emits
   `schooltracker:deeplink` after page load; desktop reads argv
   (`get_pending_deep_link`). Entry point: `src/lib/deepLink.ts`.
+- **Catalogs are global and live in the school modal.** `asignatura`, `grado`
+  and `seccion` are shared by every school, and they have **no settings page of
+  their own**: `ColegioConfigModal` (⚙️ on each Colegio row) is the only place
+  to create, rename, delete, assign and activate them. Do not re-add
+  `asignaturas` / `grados` / `secciones` to `SETTINGS_SECTIONS`. Deleting a
+  catalog row always goes through `src/lib/catalogDelete.ts`
+  (`check_category_dependencies` → confirm → `delete_category_force`), never
+  through the plain `delete_*` commands.
 
 ## Curriculum criteria workbooks
 
