@@ -36,6 +36,10 @@ echo  Workbooks saved while this window was closed are applied when
 echo  you open this file again.
 echo.
 echo  Keep this window open while you edit. Press Ctrl+C to stop.
+echo.
+echo  The app bundles the curriculum JSON when it is built, so the
+echo  installed app only shows new criteria after: wails3 build
+echo  (wails3 task dev picks them up instantly).
 echo ============================================================
 echo.
 

@@ -469,7 +469,46 @@ async function importWorkbook(file, opts) {
   }
   fs.writeFileSync(full, serializedAfter, "utf8");
   console.log("Done. Run the frontend build or reload the dev server to pick up the new JSON.");
+  warnIfBuildIsStale();
   return true;
+}
+
+/**
+ * The curriculum JSON is bundled into the binary at build time, so a JSON newer
+ * than the last build never reaches the installed app. Say it once per run
+ * instead of letting the criteria look "lost".
+ */
+const BUILD_ARTIFACTS = [
+  "bin/school-tracker.exe",
+  "bin/school-tracker",
+  "build/bin/school-tracker.exe",
+  "build/bin/school-tracker",
+];
+let buildNoteShown = false;
+
+function warnIfBuildIsStale() {
+  if (buildNoteShown) return;
+  const binary = BUILD_ARTIFACTS.map((p) => path.join(REPO_ROOT, p)).find((p) => fs.existsSync(p));
+  if (!binary) return; // never built here: nothing to compare against
+  const builtAt = fs.statSync(binary).mtimeMs;
+  const jsonAt = newestCurriculumMtime();
+  if (jsonAt <= builtAt) return;
+  buildNoteShown = true;
+  console.log(`\nNote: the curriculum JSON is newer than ${path.relative(REPO_ROOT, binary)}.`);
+  console.log("      The installed app keeps the criteria it was built with until you run: wails3 build");
+}
+
+function newestCurriculumMtime() {
+  let newest = 0;
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.toLowerCase().endsWith(".json")) newest = Math.max(newest, fs.statSync(full).mtimeMs);
+    }
+  };
+  if (fs.existsSync(CURRICULUM_ROOT)) walk(CURRICULUM_ROOT);
+  return newest;
 }
 
 // ---------------------------------------------------------------------------
