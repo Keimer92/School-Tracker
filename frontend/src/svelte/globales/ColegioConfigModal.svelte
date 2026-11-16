@@ -30,6 +30,7 @@
   import { t } from "../../lib/i18n.svelte";
   import { deleteCatalogItem } from "../../lib/catalogDelete";
   import ModalBase from "../modales/ModalBase.svelte";
+  import GradoConfigModal from "./GradoConfigModal.svelte";
 
   export interface ColegioItem { id: number; nombre: string; cualitativo?: boolean; }
   interface AsignaturaItem { id: number; nombre: string; cualitativo?: boolean; }
@@ -78,6 +79,13 @@
   let secciones = $state<SeccionItem[]>([]);
   let seccionesCualOriginal = $state<Record<number, boolean>>({});
   let saving = $state(false);
+  /**
+   * Grado cuyo currículo (qué asignaturas dicta) se está editando. Abre
+   * `GradoConfigModal` encima de este: antes se llegaba por la página de
+   * Grados, que ya no existe, y `grado_asignatura` no tiene otro punto de
+   * edición en la app.
+   */
+  let gradoConfig = $state<ColegioGrado | null>(null);
 
   // ── Alta / renombrado de catálogos globales ───────────────────────────
   let nuevoNombre = $state<Record<TabCatalogo, string>>({ asignatura: "", grado: "", seccion: "" });
@@ -756,6 +764,19 @@
                     <span class="cc-label" class:on={g.activo}>{g.nombre}</span>
                   </button>
                   {@render estrella(g.cualitativo, () => toggleGradoCualitativo(g))}
+                  <!-- Currículo del grado: qué asignaturas dicta. -->
+                  <button
+                    type="button"
+                    class="cc-edit"
+                    onclick={() => gradoConfig = g}
+                    title={t('ccm.grados.titleMaterias')}
+                    aria-label={t('ccm.grados.titleMaterias')}
+                  >
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M4.5 19.2A2.7 2.7 0 0 1 7.2 16.5h12.3" />
+                      <path d="M7.2 3.5h12.3v17H7.2a2.7 2.7 0 0 1-2.7-2.7V6.2a2.7 2.7 0 0 1 2.7-2.7z" />
+                    </svg>
+                  </button>
                   {@render accionesCatalogo("grado", g.id, g.nombre)}
                 {/if}
               </div>
@@ -800,6 +821,10 @@
       {/if}
     </div>
   </ModalBase>
+
+  <!-- Currículo de un grado (asignaturas que dicta). Se abre encima de este
+       modal; `ModalBase` lo portea al body, así que el apilado es correcto. -->
+  <GradoConfigModal grado={gradoConfig} onClose={() => gradoConfig = null} />
 {/if}
 
 <style>

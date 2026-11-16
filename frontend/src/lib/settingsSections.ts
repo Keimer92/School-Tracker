@@ -38,8 +38,12 @@ export interface SettingsSection {
   color: string;
   /** Command that returns the catalog rows, for the item badge. */
   counter?: string;
-  /** Index into the catalog configs of `ConfiguracionPage`. */
-  catalog?: number;
+  /**
+   * Table key of the catalog config in `ConfiguracionPage`. It used to be an
+   * index into its `CATEGORIES` array, which broke silently whenever an entry
+   * was removed; the table name is stable.
+   */
+  catalog?: 'ano_lectivo' | 'corte_evaluativo' | 'colegio';
   androidOnly?: boolean;
   desktopOnly?: boolean;
   adminOnly?: boolean;
@@ -99,7 +103,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     icon: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 9.8h17M8.2 3.2v3.4M15.8 3.2v3.4"/>',
     color: '#818cf8',
     counter: 'get_anos',
-    catalog: 0,
+    catalog: 'ano_lectivo',
   },
   {
     id: 'corte',
@@ -108,16 +112,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     icon: '<circle cx="6.5" cy="6.5" r="2.8"/><circle cx="6.5" cy="17.5" r="2.8"/><path d="M20 4.5 8.8 15.4M20 19.5 8.8 8.6"/>',
     color: '#f472b6',
     counter: 'get_cortes',
-    catalog: 1,
-  },
-  {
-    id: 'asignaturas',
-    labelKey: 'cfg.sec.asignaturas',
-    group: 'Académico',
-    icon: '<path d="M4.5 19.2A2.7 2.7 0 0 1 7.2 16.5h12.3"/><path d="M7.2 3.5h12.3v17H7.2a2.7 2.7 0 0 1-2.7-2.7V6.2a2.7 2.7 0 0 1 2.7-2.7z"/>',
-    color: '#60a5fa',
-    counter: 'get_asignaturas',
-    catalog: 2,
+    catalog: 'corte_evaluativo',
   },
   {
     id: 'colegios',
@@ -126,25 +121,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     icon: '<path d="M3.5 10.6 12 4l8.5 6.6"/><path d="M5.6 9.4V19h12.8V9.4"/><path d="M9.8 19v-5.2h4.4V19"/>',
     color: '#34d399',
     counter: 'get_colegios',
-    catalog: 3,
-  },
-  {
-    id: 'grados',
-    labelKey: 'cfg.sec.grados',
-    group: 'Académico',
-    icon: '<path d="M4 3.5v16.5h16"/><path d="M8.5 16.5v-5M12.5 16.5V7.5M16.5 16.5v-8"/>',
-    color: '#fb923c',
-    counter: 'get_grados',
-    catalog: 4,
-  },
-  {
-    id: 'secciones',
-    labelKey: 'cfg.sec.secciones',
-    group: 'Académico',
-    icon: '<path d="M20.4 13.1 12.9 20.6a2 2 0 0 1-2.8 0l-5.7-5.7a2 2 0 0 1-.6-1.5l.3-7a2 2 0 0 1 1.9-1.9l7-.3a2 2 0 0 1 1.5.6l5.9 5.5a2 2 0 0 1 0 2.8z"/><path d="M7.6 7.6h.01"/>',
-    color: '#a78bfa',
-    counter: 'get_secciones',
-    catalog: 5,
+    catalog: 'colegio',
   },
   {
     id: 'debug',

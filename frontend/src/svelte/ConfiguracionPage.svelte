@@ -8,7 +8,6 @@
   import { getAppSettings, saveAppSettings, loadAppSettings, onAppSettingsChange } from "../lib/appSettings";
   import type { CategoryConfig, CategoryItem } from "./CategoryTabContent.svelte";
   import ColegioConfigModal from "./globales/ColegioConfigModal.svelte";
-  import GradoConfigModal from "./globales/GradoConfigModal.svelte";
   import DebugPage from "./ajustes/DebugPage.svelte";
   import InfoPage from "./ajustes/InfoPage.svelte";
   import AdminAccounts from "./ajustes/AdminAccounts.svelte";
@@ -32,10 +31,7 @@
   import MultiplicadoresAcademicos from "./configuracion/academico/Multiplicadores.svelte";
   import AnoLectivoConfig from "./configuracion/catalogos/AnoLectivo.svelte";
   import CorteEvaluativoConfig from "./configuracion/catalogos/CorteEvaluativo.svelte";
-  import AsignaturaConfig from "./configuracion/catalogos/Asignatura.svelte";
   import ColegioConfig from "./configuracion/catalogos/Colegio.svelte";
-  import GradoConfig from "./configuracion/catalogos/Grado.svelte";
-  import SeccionConfig from "./configuracion/catalogos/Seccion.svelte";
   import type { Component } from "svelte";
   let { pageActive = true, seccion = $bindable('evaluaciones'), sectionRequest = 0, directSection = false, sinSidebar = false, themeMode = 'sistema', setThemeMode = () => {} }: {
     pageActive?: boolean;
@@ -72,14 +68,15 @@
     // queda obligado a ser el MAYOR año calendario (ver handleSetActive).
     { title: "Año Lectivo", table: "ano_lectivo", endpoints: { get: "get_anos", add: "add_ano", update: "update_ano", delete: "delete_ano", setActive: "set_active_ano" }, ocultarToggleSiUnico: true, soloElMayor: true },
     { title: "Corte Evaluativo", table: "corte_evaluativo", endpoints: { get: "get_cortes", add: "add_corte", update: "update_corte", delete: "delete_corte", setActive: "set_active_corte" }, noAdd: true },
-    { title: "Asignatura", table: "asignatura", endpoints: { get: "get_asignaturas", add: "add_asignatura", update: "update_asignatura", delete: "delete_asignatura" } },
     // Colegio SIN `setActive`: ya no existe un colegio "predeterminado".
     // Asistencia se autoelige por días hábiles (`get_recommended_colegio`, que
     // ya desempata alfabéticamente) y el resto de páginas toman el primero
     // alfabético. Por eso `colegio.activo` quedasiempre en 0.
+    //
+    // Asignaturas, grados y secciones ya NO son secciones propias: su catálogo
+    // (global) se gestiona desde el ⚙️ de cada colegio, en
+    // `ColegioConfigModal`, que además asigna/activa por colegio.
     { title: "Colegio", table: "colegio", endpoints: { get: "get_colegios", add: "add_colegio", update: "update_colegio", delete: "delete_colegio", updateOrder: "update_colegio_order" } },
-    { title: "Grado", table: "grado", endpoints: { get: "get_grados", add: "add_grado", update: "update_grado", delete: "delete_grado" }, noAdd: true },
-    { title: "Sección", table: "seccion", endpoints: { get: "get_secciones", add: "add_seccion", update: "update_seccion", delete: "delete_seccion" } },
   ];
 
   /* ------------------------------------------------------------------ *
@@ -133,10 +130,7 @@
     multiplicadores: MultiplicadoresAcademicos,
     'ano-lectivo': AnoLectivoConfig,
     corte: CorteEvaluativoConfig,
-    asignaturas: AsignaturaConfig,
     colegios: ColegioConfig,
-    grados: GradoConfig,
-    secciones: SeccionConfig,
     debug: DebugPage,
     'admin-accounts': AdminAccounts,
     info: InfoPage,
@@ -160,7 +154,7 @@
       color: s.color,
       grupo: s.group,
       modulo: MODULOS[s.id],
-      cat: s.catalog === undefined ? undefined : CATEGORIES[s.catalog],
+      cat: s.catalog === undefined ? undefined : CATEGORIES.find((c) => c.table === s.catalog),
       contador: s.counter,
     }))
   );
@@ -174,9 +168,8 @@
   let activaId = $state<string | null>(modoLista ? null : SECCION_POR_DEFECTO);
   const activa = $derived(activaId ? SECCIONES.find(s => s.id === activaId) ?? null : null);
 
-  // Modales de configuracion de catalogo (⚙️ de Colegio y de Grado).
+  // Modal de configuracion del catalogo (⚙️ de cada Colegio).
   let colegioConfig = $state<{ id: number; nombre: string; cualitativo?: boolean } | null>(null);
-  let gradoConfig = $state<{ id: number; nombre: string; cualitativo?: boolean } | null>(null);
   let contadores = $state<Record<string, number>>({});
   const contadoresCargados = new Set<string>();
 
@@ -372,7 +365,6 @@
       accentColor={activa.color}
       onConfigClick={(item: CategoryItem) => {
         if (activa?.id === 'colegios') colegioConfig = item;
-        if (activa?.id === 'grados') gradoConfig = item;
       }}
       headerExtra={activa.id === 'ano-lectivo' ? anoLectivoHeader : undefined}
     />
@@ -455,11 +447,10 @@
   </div>
 {/if}
 
-<!-- Modales de configuración de catálogo. Se montan FUERA del condicional de
-     plataforma para que funcionen igual en Android y escritorio. Cada uno se
-     auto-oculta cuando su prop es `null`. -->
+<!-- Modal de configuración del catálogo. Se monta FUERA del condicional de
+     plataforma para que funcione igual en Android y escritorio; se auto-oculta
+     cuando su prop es `null`. -->
 <ColegioConfigModal colegio={colegioConfig} onClose={() => colegioConfig = null} />
-<GradoConfigModal grado={gradoConfig} onClose={() => gradoConfig = null} />
 
 <style>
   /* =====================================================================
