@@ -566,6 +566,7 @@ export const en: Record<Clave, string> = {
   'notas.tooltip.total': '{a} of {b} pts',
   'notas.tooltip.acumulado': '{a} of {b} pts',
   'notas.tooltip.raton': 'Left click: AA · Right click: AS · Middle click: AF (keys A, S, F, I)',
+  'notas.tooltip.teclado': 'Type A, S, F or I (or AA, AS, AF, AI)',
   'notas.btn.instrumentosTitulo': 'Assessment instruments',
   'notas.btn.instrumentosSub': 'PDF and XLSX for {a} of {b} active',
   'notas.btn.distribuirSub': 'Automatic distribution of {n} active',
@@ -1101,6 +1102,16 @@ to print. It is saved in Documents/SchoolTrackerPro/Instruments.`,
     'Check the dates: the start cannot be after the end.',
   'cfg.anio.periodo.nota':
     'Set the period for each year: outside those dates the app does not ask for attendance.',
+
+  // Grade-entry mode for the desktop Notas table.
+  'cfg.notasInput.titulo': 'Grade entry',
+  'cfg.notasInput.desc': 'Choose how grades are entered in the Grades table (desktop).',
+  'cfg.notasInput.mouse': 'Mouse',
+  'cfg.notasInput.teclado': 'Keyboard',
+  'cfg.notasInput.hintMouse':
+    'Left click: AA · right click: AS · middle click: AF. You can also type A, S, F or I.',
+  'cfg.notasInput.hintTeclado':
+    'Click the cell and type A, S, F or I (or AA, AS, AF, AI). The mouse only places the cursor.',
 
   // Category titles (they use `config.table`, a domain value that stays untranslated)
   'cfg.cat.ano_lectivo': 'School Year',

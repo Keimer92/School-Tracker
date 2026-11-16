@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { t } from "../../../lib/i18n.svelte";
   import AppAppearance from "./AppAppearance.svelte";
   import AppColors from "./AppColors.svelte";
@@ -7,9 +8,12 @@
   import BrowserPicker from "../../BrowserPicker.svelte";
   import SettingsCard from "../SettingsCard.svelte";
 
-  let { themeMode = "sistema", setThemeMode = () => {} }: {
+  let { themeMode = "sistema", setThemeMode = () => {}, extraCard }: {
     themeMode?: string;
     setThemeMode?: (mode: string) => void;
+    /** Optional card appended to the grid (the Notas input-mode toggle lives in
+     *  ConfiguracionPage.svelte and is rendered here inside the General page). */
+    extraCard?: Snippet;
   } = $props();
 </script>
 
@@ -55,6 +59,12 @@
     <div class="cfg-col-full">
       <AppTransparency />
     </div>
+
+    {#if extraCard}
+      <div class="cfg-col-full">
+        {@render extraCard()}
+      </div>
+    {/if}
   </div>
 </div>
 

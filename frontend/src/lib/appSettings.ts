@@ -15,6 +15,8 @@ export interface AppSettings {
   sexoFColor: string;
   /** Global surface opacity (0–100). 100 keeps the original design. */
   uiOpacity: number;
+  /** Desktop Notas grade entry: mouse buttons (current) or typing A/S/F/I. */
+  notasInputMode: 'mouse' | 'teclado';
 }
 
 const DEFAULTS: AppSettings = {
@@ -27,6 +29,7 @@ const DEFAULTS: AppSettings = {
   sexoMColor: "#0a84ff",
   sexoFColor: "#ff375f",
   uiOpacity: 100,
+  notasInputMode: 'mouse',
 };
 
 // Estado en memoria
@@ -52,6 +55,8 @@ function readLocalStorageFallback(): Partial<AppSettings> {
     if (sf) result.sexoFColor = sf;
     const op = localStorage.getItem("stp_ui_opacity");
     if (op !== null && Number.isFinite(Number(op))) result.uiOpacity = Number(op);
+    const nim = localStorage.getItem("stp_notas_input_mode");
+    if (nim === "mouse" || nim === "teclado") result.notasInputMode = nim;
     const nf = localStorage.getItem("stp_attendance_notif_settings");
     if (nf) {
       const parsed = JSON.parse(nf);
@@ -82,6 +87,7 @@ function writeLocalStorageFallback(s: AppSettings) {
     localStorage.setItem("stp_sexo_m_color", s.sexoMColor);
     localStorage.setItem("stp_sexo_f_color", s.sexoFColor);
     localStorage.setItem("stp_ui_opacity", String(s.uiOpacity));
+    localStorage.setItem("stp_notas_input_mode", s.notasInputMode ?? 'mouse');
     const colegios = Object.entries(s.notifCfg)
       .filter(([, c]) => c.activo)
       .map(([id, c]) => ({ id: Number(id), inicio: c.inicio, fin: c.fin, intervaloMin: c.intervaloMin }));

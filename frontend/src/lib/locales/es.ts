@@ -580,6 +580,7 @@ export const es = {
   'notas.tooltip.total': '{a} de {b} pts',
   'notas.tooltip.acumulado': '{a} de {b} pts',
   'notas.tooltip.raton': 'Clic izq: AA · Clic der: AS · Botón central: AF (teclas A, S, F, I)',
+  'notas.tooltip.teclado': 'Escribí A, S, F o I (o AA, AS, AF, AI)',
   'notas.btn.instrumentosTitulo': 'Instrumentos de evaluación',
   'notas.btn.instrumentosSub': 'PDF y XLSX de los {a} de {b} activos',
   'notas.btn.distribuirSub': 'Reparto automático de {n} activos',
@@ -1100,6 +1101,16 @@ imprimir. Se guarda en Documentos/SchoolTrackerPro/Instrumentos.`,
     'Revisa las fechas: el inicio no puede ser posterior al fin.',
   'cfg.anio.periodo.nota':
     'Configura el periodo en cada año: fuera de esas fechas la app no pide asistencias.',
+
+  // Modo de ingreso de notas en la tabla de Notas (escritorio).
+  'cfg.notasInput.titulo': 'Ingreso de notas',
+  'cfg.notasInput.desc': 'Elegí cómo cargar las calificaciones en la tabla de Notas (escritorio).',
+  'cfg.notasInput.mouse': 'Mouse',
+  'cfg.notasInput.teclado': 'Teclado',
+  'cfg.notasInput.hintMouse':
+    'Clic izquierdo: AA · derecho: AS · central: AF. También podés escribir A, S, F o I.',
+  'cfg.notasInput.hintTeclado':
+    'Hacé clic en la celda y escribí A, S, F o I (o AA, AS, AF, AI). El mouse solo coloca el cursor.',
 
   // Títulos de categoría (usan `config.table`, que es dominio y NO se traduce)
   'cfg.cat.ano_lectivo': 'Año Lectivo',

@@ -20,6 +20,7 @@
     type SettingsGroup,
   } from "../lib/settingsSections";
   import AppGeneral from "./configuracion/app/AppGeneral.svelte";
+  import SettingsCard from "./configuracion/SettingsCard.svelte";
   import AppAppearance from "./configuracion/app/AppAppearance.svelte";
   import AppColors from "./configuracion/app/AppColors.svelte";
   import AppLanguage from "./configuracion/app/AppLanguage.svelte";
@@ -307,12 +308,22 @@
 
   // Estado del toggle "Mostrar selector de Año Lectivo" en otras páginas.
   let showAnoDropdown = $state(true);
+  // Modo de ingreso de notas en la tabla de Notas de escritorio: con el mouse
+  // (clic izq/der/central) o escribiendo A/S/F/I. Vive en General.
+  let notasInputMode = $state<'mouse' | 'teclado'>('mouse');
 
   onMount(() => {
     // El toggle del selector de año vive en AjustesGlobales, pero lo muestra
     // este shell (sección Año Lectivo): hay que suscribirse a los ajustes.
-    loadAppSettings().then(s => { showAnoDropdown = s.showAnoDropdown; });
-    const unsub = onAppSettingsChange(s => { showAnoDropdown = s.showAnoDropdown; });
+    // Lo mismo para el modo de ingreso de notas (sección General).
+    loadAppSettings().then(s => {
+      showAnoDropdown = s.showAnoDropdown;
+      notasInputMode = s.notasInputMode ?? 'mouse';
+    });
+    const unsub = onAppSettingsChange(s => {
+      showAnoDropdown = s.showAnoDropdown;
+      notasInputMode = s.notasInputMode ?? 'mouse';
+    });
     // Keep the admin-only sections in sync with cloud login/logout mid-session.
     const offPerfil = onCloudPerfilChange(() => { esAdmin = getPerfilLocal()?.rol === 'admin'; });
     // Contadores de TODAS las secciones de una vez, para que el número del rail
@@ -324,6 +335,12 @@
   function toggleAnoDropdown() {
     showAnoDropdown = !showAnoDropdown;
     void saveAppSettings({ ...getAppSettings(), showAnoDropdown });
+  }
+
+  function setNotasInputMode(modo: 'mouse' | 'teclado') {
+    if (modo === notasInputMode) return;
+    notasInputMode = modo;
+    void saveAppSettings({ ...getAppSettings(), notasInputMode: modo });
   }
 </script>
 
@@ -350,12 +367,50 @@
   </div>
 {/snippet}
 
+<!-- Modo de ingreso de notas (sección General). Se define acá y se pasa a
+     AppGeneral como tarjeta extra: la UI vive en este archivo, pero aparece
+     dentro de General. -->
+{#snippet notasInputCard()}
+  <SettingsCard
+    title={t('cfg.notasInput.titulo')}
+    description={t('cfg.notasInput.desc')}
+    accent="var(--warning)"
+    icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="5.5"/><path d="M12 2.5v6"/><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M6.5 14h.01M17 14h.01M9.5 14h5"/></svg>'
+  >
+    <div class="notas-input-modes" role="group" aria-label={t('cfg.notasInput.titulo')}>
+      <button
+        type="button"
+        class="notas-input-mode"
+        class:activo={notasInputMode === 'mouse'}
+        aria-pressed={notasInputMode === 'mouse'}
+        onclick={() => setNotasInputMode('mouse')}
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="17" height="17" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="5.5"/><path d="M12 2.5v6"/></svg>
+        <span>{t('cfg.notasInput.mouse')}</span>
+      </button>
+      <button
+        type="button"
+        class="notas-input-mode"
+        class:activo={notasInputMode === 'teclado'}
+        aria-pressed={notasInputMode === 'teclado'}
+        onclick={() => setNotasInputMode('teclado')}
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="17" height="17" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M6.5 14h.01M17 14h.01M9.5 14h5"/></svg>
+        <span>{t('cfg.notasInput.teclado')}</span>
+      </button>
+    </div>
+    <p class="notas-input-hint">
+      {t(notasInputMode === 'mouse' ? 'cfg.notasInput.hintMouse' : 'cfg.notasInput.hintTeclado')}
+    </p>
+  </SettingsCard>
+{/snippet}
+
 {#snippet contenidoSeccion()}
   {#if !activa}
     <!-- `activa` es null en la lista raíz: acá no se renderiza nada. El guard
          además le permite a TS estrechar el tipo dentro del snippet. -->
   {:else if activa.modulo === AppGeneral}
-    <AppGeneral {themeMode} {setThemeMode} />
+    <AppGeneral {themeMode} {setThemeMode} extraCard={notasInputCard} />
   {:else if activa.cat}
     {@const ModuloCatalogo = activa.modulo}
     <ModuloCatalogo
@@ -572,5 +627,46 @@
   .cfg-fila-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .cfg-fila-titulo { font-size: 0.8rem; color: var(--text-primary); font-weight: 600; }
   .cfg-fila-desc { font-size: 0.7rem; color: var(--text-muted); }
+
+  /* ------------------------------------------- modo de ingreso de notas */
+  .notas-input-modes {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .notas-input-mode {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-width: 120px;
+    flex: 1 1 120px;
+    padding: 0.6rem 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+  }
+  .notas-input-mode:hover {
+    border-color: var(--card-hover-border);
+    color: var(--text-primary);
+  }
+  .notas-input-mode.activo {
+    border-color: var(--primary-color);
+    background: color-mix(in srgb, var(--primary-color) 14%, transparent);
+    color: var(--primary-color);
+  }
+  .notas-input-hint {
+    margin: 0.7rem 0 0;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    line-height: 1.4;
+  }
 
 </style>

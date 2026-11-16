@@ -108,6 +108,10 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 
   let selectedAno = $state(0);
   let showAnoDropdown = $state(localStorage.getItem('stp_show_ano_dropdown') !== 'false');
+  /** Desktop grade entry: mouse buttons (default) or typing A/S/F/I. From General. */
+  let notasInputMode = $state<'mouse' | 'teclado'>(
+    localStorage.getItem('stp_notas_input_mode') === 'teclado' ? 'teclado' : 'mouse'
+  );
   let selectedCorte = $state(0);
   let selectedColegio = $state(0);
   let selectedAsignatura = $state(Number(localStorage.getItem('notas-last-asignatura')) || 0);
@@ -1593,6 +1597,8 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
    * Toggle: clicking the grade that is already set clears the cell.
    */
   function handleMouseNotaClick(e: MouseEvent, estudianteId: number, criterioId: number, criterioIndex: number) {
+    // En modo teclado el clic NO asigna nota: solo coloca el cursor para escribir.
+    if (notasInputMode !== 'mouse') return;
     const mapBoton: Record<number, string> = { 0: 'AA', 2: 'AS', 1: 'AF' };
     const targetNota = mapBoton[e.button];
     if (!targetNota) return;
@@ -2547,10 +2553,12 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     loadAppSettings().then(s => {
       highlightColor = s.highlightColor;
       showAnoDropdown = s.showAnoDropdown;
+      notasInputMode = s.notasInputMode ?? 'mouse';
     });
     const unsubSettings = onAppSettingsChange(s => {
       highlightColor = s.highlightColor;
       showAnoDropdown = s.showAnoDropdown;
+      notasInputMode = s.notasInputMode ?? 'mouse';
     });
 
     const checkMobile = () => {
@@ -2863,8 +2871,14 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     window.addEventListener('resize', checkMobile);
     window.addEventListener('schooltracker-sync', () => { repSilentRefresh = true; repRefreshTrigger++; });
     // Cargar configuraciones syncronizables
-    loadAppSettings().then(s => { showAnoDropdown = s.showAnoDropdown; });
-    const unsubSettings = onAppSettingsChange(s => { showAnoDropdown = s.showAnoDropdown; });
+    loadAppSettings().then(s => {
+      showAnoDropdown = s.showAnoDropdown;
+      notasInputMode = s.notasInputMode ?? 'mouse';
+    });
+    const unsubSettings = onAppSettingsChange(s => {
+      showAnoDropdown = s.showAnoDropdown;
+      notasInputMode = s.notasInputMode ?? 'mouse';
+    });
 
     const unsubGradeConfigs = bridge.on("grade-configs-updated", async () => {
       try { gradeConfigs = await bridge.invoke<{ id: string; nombre: string; color: string; minimo: number }[]>("get_grade_configs"); } catch (e) { console.error("Error refreshing grade configs:", e); }
@@ -4728,7 +4742,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                           onmousedown={(e) => handleMouseNotaClick(e, est.estudianteId, crit.id, criterioIndex)}
                           onauxclick={(e) => e.preventDefault()}
                           oncontextmenu={(e) => e.preventDefault()}
-                          title={t('notas.tooltip.raton')}
+                          title={notasInputMode === 'mouse' ? t('notas.tooltip.raton') : t('notas.tooltip.teclado')}
                           oninput={(e) => {
                             hasUnsavedRef = true;
                             let rawVal = (e.target as HTMLInputElement).value.toUpperCase();
