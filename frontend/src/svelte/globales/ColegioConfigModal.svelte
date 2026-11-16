@@ -81,7 +81,8 @@
 
   // ── Alta / renombrado de catálogos globales ───────────────────────────
   let nuevoNombre = $state<Record<TabCatalogo, string>>({ asignatura: "", grado: "", seccion: "" });
-  let editando = $state<{ tabla: TabCatalogo; id: number; valor: string } | null>(null);
+  let editando = $state<{ tabla: TabCatalogo; id: number } | null>(null);
+  let editandoValor = $state("");
   let catalogoBusy = $state(false);
 
   let diasDirty = $derived(dias !== null && JSON.stringify(dias) !== diasOriginal);
@@ -254,7 +255,8 @@
 
   /** Pasa una fila a modo edición (el nombre se cambia en el sitio). */
   function empezarEdicion(tabla: TabCatalogo, id: number, valor: string) {
-    editando = { tabla, id, valor };
+    editando = { tabla, id };
+    editandoValor = valor;
   }
 
   /** Enfoca y selecciona el input de renombrado al montarse. */
@@ -265,7 +267,7 @@
   async function guardarEdicion() {
     const ed = editando;
     if (!ed) return;
-    const nombre = ed.valor.trim();
+    const nombre = editandoValor.trim();
     if (!nombre) return;
     try {
       await bridge.invoke(`update_${ed.tabla}`, { id: ed.id, nombre, cualitativo: cualitativoDe(ed.tabla, ed.id) });
@@ -483,6 +485,94 @@
 </script>
 
 {#if colegio}
+  <!-- ── Piezas compartidas por las tres pestañas de catálogo ──────────────
+       Se declaran como snippets porque la fila (switch + estrella + lápiz +
+       papelera) se repite igual en asignaturas, grados y secciones. -->
+
+  {#snippet estrella(on: boolean, accion: () => void)}
+    <button
+      type="button"
+      class="cc-cual"
+      class:on={on}
+      title={on ? t('ccm.asig.titleQuitarCual') : t('ccm.asig.titleMarcarCual')}
+      onclick={accion}
+      aria-label={on ? t('ccm.asig.titleQuitarCual') : t('ccm.asig.titleMarcarCual')}
+    >
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.2l5.9-.9L12 3z" />
+      </svg>
+    </button>
+  {/snippet}
+
+  {#snippet accionesCatalogo(tabla: TabCatalogo, id: number, nombre: string)}
+    <button
+      type="button"
+      class="cc-edit"
+      onclick={() => empezarEdicion(tabla, id, nombre)}
+      title={t('ccm.cat.titleEditar')}
+      aria-label={t('ccm.cat.titleEditar')}
+    >
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 20h9" />
+        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+      </svg>
+    </button>
+    <button
+      type="button"
+      class="cc-del"
+      onclick={() => borrarCatalogo(tabla, id, nombre)}
+      disabled={catalogoBusy}
+      title={t('cat.eliminar')}
+      aria-label={t('cat.eliminar')}
+    >
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 6h18" />
+        <path d="M8 6V4h8v2" />
+        <path d="M6 6l1 14a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-14" />
+        <path d="M10 11v6M14 11v6" />
+      </svg>
+    </button>
+  {/snippet}
+
+  {#snippet editorNombre()}
+    <input
+      class="cc-input cc-input-inline"
+      bind:value={editandoValor}
+      use:enfocarAlMontar
+      onkeydown={(e) => {
+        if (e.key === "Enter") { e.preventDefault(); guardarEdicion(); }
+        else if (e.key === "Escape") { editando = null; }
+      }}
+    />
+    <button type="button" class="cc-ok" onclick={guardarEdicion} title={t('comun.guardar')} aria-label={t('comun.guardar')}>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 12.5 9 17.5 20 6.5" />
+      </svg>
+    </button>
+    <button type="button" class="cc-edit" onclick={() => editando = null} title={t('comun.cancelar')} aria-label={t('comun.cancelar')}>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M6 6l12 12M18 6 6 18" />
+      </svg>
+    </button>
+  {/snippet}
+
+  {#snippet altaCatalogo(tabla: TabCatalogo, placeholder: string)}
+    <div class="cc-add">
+      <input
+        class="cc-input"
+        bind:value={nuevoNombre[tabla]}
+        placeholder={placeholder}
+        onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); crearCatalogo(tabla); } }}
+      />
+      <button
+        type="button"
+        class="cc-btn-sec"
+        onclick={() => crearCatalogo(tabla)}
+        disabled={catalogoBusy || !nuevoNombre[tabla].trim()}
+      >{t('ccm.cat.agregar')}</button>
+    </div>
+  {/snippet}
+
   <ModalBase
     abierto={true}
     titulo={colegio.nombre}
@@ -608,6 +698,7 @@
       <!-- ASIGNATURAS -->
       {:else if tab === "asignaturas"}
         <div class="cc-col">
+          <p class="cc-desc">{t('ccm.cat.aviso')}</p>
           <div class="cc-bulk">
             <button type="button" class="cc-bulk-btn cc-bulk-on" onclick={() => asignadasIds = todasAsignaturas.map(s => s.id)}>{t('ccm.asig.marcarTodas')}</button>
             <button type="button" class="cc-bulk-btn cc-bulk-off" onclick={() => asignadasIds = []}>{t('ccm.asig.desmarcarTodas')}</button>
@@ -616,29 +707,26 @@
             {#each todasAsignaturas as sub (sub.id)}
               {@const on = asignadasIds.includes(sub.id)}
               <div class="cc-item" class:on={on}>
-                <!-- Dos controles independientes: la fila es `div` (no `button`)
-                     porque anidar botones seria HTML invalido. -->
-                <button type="button" class="cc-main" onclick={() => toggleAsignatura(sub.id)} title={on ? t('ccm.asig.titleQuitar') : t('ccm.asig.titleAgregar')}>
-                  <span class="mac-switch mac-switch-sm" class:on={on} aria-hidden="true">
-                    <span class="mac-knob"></span>
-                  </span>
-                  <span class="cc-label" class:on={on}>{sub.nombre}</span>
-                </button>
-                <button
-                  type="button"
-                  class="cc-cual"
-                  class:on={!!sub.cualitativo}
-                  title={sub.cualitativo ? t('ccm.asig.titleQuitarCual') : t('ccm.asig.titleMarcarCual')}
-                  onclick={() => toggleAsignaturaCualitativo(sub)}
-                  aria-label={sub.cualitativo ? t('ccm.asig.titleQuitarCual') : t('ccm.asig.titleMarcarCual')}
-                >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.2l5.9-.9L12 3z" />
-                  </svg>
-                </button>
+                {#if editando?.tabla === "asignatura" && editando.id === sub.id}
+                  {@render editorNombre()}
+                {:else}
+                  <!-- Dos controles independientes: la fila es `div` (no `button`)
+                       porque anidar botones seria HTML invalido. -->
+                  <button type="button" class="cc-main" onclick={() => toggleAsignatura(sub.id)} title={on ? t('ccm.asig.titleQuitar') : t('ccm.asig.titleAgregar')}>
+                    <span class="mac-switch mac-switch-sm" class:on={on} aria-hidden="true">
+                      <span class="mac-knob"></span>
+                    </span>
+                    <span class="cc-label" class:on={on}>{sub.nombre}</span>
+                  </button>
+                  {@render estrella(!!sub.cualitativo, () => toggleAsignaturaCualitativo(sub))}
+                  {@render accionesCatalogo("asignatura", sub.id, sub.nombre)}
+                {/if}
               </div>
+            {:else}
+              <p class="cc-vacio">{t('ccm.cat.vacio')}</p>
             {/each}
           </div>
+          {@render altaCatalogo("asignatura", t('ccm.cat.nuevaAsignatura'))}
           {#if asignaturasDirty}
             <button class="cc-btn-primario cc-btn-full" onclick={guardarAsignaturas} disabled={saving}>
               {saving ? t('ccm.guardando') : t('ccm.btn.guardarAsig')}
@@ -653,45 +741,59 @@
           <div class="cc-lista">
             {#each grados as g (g.id)}
               <div class="cc-item" class:inactivo={!g.activo}>
-                <button
-                  type="button"
-                  class="cc-main"
-                  title={g.activo ? t('ccm.grados.titleDesactivar') : t('ccm.grados.titleActivar')}
-                  onclick={() => toggleGradoActivo(g)}
-                >
-                  <span class="mac-switch mac-switch-sm" class:on={g.activo} aria-hidden="true">
-                    <span class="mac-knob"></span>
-                  </span>
-                  <span class="cc-label" class:on={g.activo}>{g.nombre}</span>
-                </button>
-                <button
-                  type="button"
-                  class="cc-cual"
-                  class:on={g.cualitativo}
-                  title={g.cualitativo ? t('ccm.asig.titleQuitarCual') : t('ccm.asig.titleMarcarCual')}
-                  onclick={() => toggleGradoCualitativo(g)}
-                  aria-label={g.cualitativo ? t('ccm.asig.titleQuitarCual') : t('ccm.asig.titleMarcarCual')}
-                >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.2l5.9-.9L12 3z" />
-                  </svg>
-                </button>
-                <button type="button" onclick={() => eliminarGrado(g)} title={t('ccm.grados.titleEliminar')} class="cc-del" aria-label={t('ccm.grados.titleEliminar')}>
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M3 6h18" />
-                    <path d="M8 6V4h8v2" />
-                    <path d="M6 6l1 14a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-14" />
-                    <path d="M10 11v6M14 11v6" />
-                  </svg>
-                </button>
+                {#if editando?.tabla === "grado" && editando.id === g.id}
+                  {@render editorNombre()}
+                {:else}
+                  <button
+                    type="button"
+                    class="cc-main"
+                    title={g.activo ? t('ccm.grados.titleDesactivar') : t('ccm.grados.titleActivar')}
+                    onclick={() => toggleGradoActivo(g)}
+                  >
+                    <span class="mac-switch mac-switch-sm" class:on={g.activo} aria-hidden="true">
+                      <span class="mac-knob"></span>
+                    </span>
+                    <span class="cc-label" class:on={g.activo}>{g.nombre}</span>
+                  </button>
+                  {@render estrella(g.cualitativo, () => toggleGradoCualitativo(g))}
+                  {@render accionesCatalogo("grado", g.id, g.nombre)}
+                {/if}
               </div>
             {:else}
               <p class="cc-vacio">{t('ccm.grados.vacio')}</p>
             {/each}
           </div>
+          {@render altaCatalogo("grado", t('ccm.cat.nuevoGrado'))}
           {#if gradosDirty}
             <button class="cc-btn-primario cc-btn-full" onclick={guardarGrados} disabled={saving}>
               {saving ? t('ccm.guardando') : t('ccm.btn.guardarGrados')}
+            </button>
+          {/if}
+        </div>
+
+      <!-- SECCIONES (globales: no se asignan por colegio) -->
+      {:else if tab === "secciones"}
+        <div class="cc-col">
+          <p class="cc-desc">{t('ccm.secciones.desc')}</p>
+          <div class="cc-lista">
+            {#each secciones as s (s.id)}
+              <div class="cc-item" class:on={!!s.cualitativo}>
+                {#if editando?.tabla === "seccion" && editando.id === s.id}
+                  {@render editorNombre()}
+                {:else}
+                  <span class="cc-label on">{s.nombre}</span>
+                  {@render estrella(!!s.cualitativo, () => secciones = secciones.map(x => x.id === s.id ? { ...x, cualitativo: !x.cualitativo } : x))}
+                  {@render accionesCatalogo("seccion", s.id, s.nombre)}
+                {/if}
+              </div>
+            {:else}
+              <p class="cc-vacio">{t('ccm.cat.vacio')}</p>
+            {/each}
+          </div>
+          {@render altaCatalogo("seccion", t('ccm.cat.nuevaSeccion'))}
+          {#if seccionesDirty}
+            <button class="cc-btn-primario cc-btn-full" onclick={guardarSecciones} disabled={saving}>
+              {saving ? t('ccm.guardando') : t('ccm.btn.guardarSecciones')}
             </button>
           {/if}
         </div>
@@ -746,6 +848,7 @@
     transition: background 0.15s ease, color 0.15s ease;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .cc-tab:hover { color: var(--text-primary); }
   .cc-tab.on {
@@ -897,7 +1000,28 @@
     color: var(--danger); cursor: pointer;
     transition: background 0.15s ease, border-color 0.15s ease;
   }
-  .cc-del:hover { background: var(--bg-hover); border-color: var(--danger); }
+  .cc-del:hover:not(:disabled) { background: var(--bg-hover); border-color: var(--danger); }
+  .cc-del:disabled { opacity: 0.5; cursor: default; }
+
+  /* Renombrar / confirmar dentro de la fila */
+  .cc-edit,
+  .cc-ok {
+    flex: none;
+    width: 30px; height: 26px; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border); background: var(--bg-tertiary);
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  .cc-edit { color: var(--text-muted); }
+  .cc-edit:hover { background: var(--bg-hover); border-color: var(--border-hover); color: var(--text-primary); }
+  .cc-ok { color: var(--primary-color); border-color: var(--primary-color); }
+  .cc-ok:hover { background: var(--bg-hover); }
+  .cc-input-inline { flex: 1; min-width: 0; padding: 0.3rem 0.5rem; font-size: 0.83rem; }
+
+  /* Alta de una entrada del catálogo global */
+  .cc-add { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.15rem; }
 
   /* Switch macOS decorativo */
   .mac-switch {
