@@ -356,6 +356,8 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   });
 
   let distribuirTargets: Record<number, string> = $state({});
+  /** Students whose typed target was below the lowest reachable percentage. */
+  let distribuirErrores: Record<number, boolean> = $state({});
   let distribuirOverwrite = $state(true);
   /** true (por defecto) = C1, C2 y C3 se distribuyen. false = C3 queda fijo en AA. */
   let distribuirC3 = $state(true);
@@ -1305,6 +1307,75 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     return Math.round((predictedTotal / maxTotal) * 100);
   }
 
+  /**
+   * Lowest percentage the current weights can actually distribute. The floor
+   * is the all-AI total (40 % with the default 7/7/6 indicators) and the first
+   * target above it the estimator can honour is 44 %, so 0–43 collapse to the
+   * same all-AI distribution and typing them changes nothing. Only for
+   * quantitative subjects; 0 disables the check.
+   */
+  let minObjetivoCuantitativo = $derived.by(() => {
+    if (isQualitative || activeIndicadores.length === 0) return 0;
+    const piso = calcularPctPreview(0, '0');
+    for (let pct = piso + 1; pct <= 100; pct++) {
+      if (calcularPctPreview(0, String(pct)) === pct) return pct;
+    }
+    return 0;
+  });
+
+  const objetivoTimers = new Map<number, ReturnType<typeof setTimeout>>();
+
+  function marcarErrorObjetivo(estudianteId: number, activo: boolean) {
+    if (!!distribuirErrores[estudianteId] === activo) return;
+    distribuirErrores[estudianteId] = activo;
+    distribuirErrores = distribuirErrores;
+  }
+
+  /** Empties a target outside the distributable range and flags the error icon. */
+  function validarObjetivo(estudianteId: number, raw: string, el?: HTMLInputElement | null) {
+    const n = Number(raw);
+    if (raw.trim() === '' || Number.isNaN(n)) {
+      marcarErrorObjetivo(estudianteId, false);
+      return;
+    }
+    if (n < minObjetivoCuantitativo || n > 100) {
+      distribuirTargets[estudianteId] = '';
+      distribuirTargets = distribuirTargets;
+      if (el) el.value = '';
+      marcarErrorObjetivo(estudianteId, true);
+      return;
+    }
+    marcarErrorObjetivo(estudianteId, false);
+  }
+
+  /**
+   * Typing is validated after a short pause: checking on every keystroke would
+   * clear the field on the "4" of "44" and make the minimum unreachable.
+   */
+  function onObjetivoInput(estudianteId: number, raw: string, el: HTMLInputElement) {
+    distribuirTargets[estudianteId] = raw;
+    distribuirTargets = distribuirTargets;
+    marcarErrorObjetivo(estudianteId, false);
+    const prev = objetivoTimers.get(estudianteId);
+    if (prev) clearTimeout(prev);
+    objetivoTimers.set(estudianteId, setTimeout(() => {
+      objetivoTimers.delete(estudianteId);
+      validarObjetivo(estudianteId, raw, el);
+    }, 600));
+  }
+
+  /** Enter/blur commits the value, so the check runs without waiting. */
+  function onObjetivoChange(estudianteId: number, raw: string, el: HTMLInputElement) {
+    const prev = objetivoTimers.get(estudianteId);
+    if (prev) {
+      clearTimeout(prev);
+      objetivoTimers.delete(estudianteId);
+    }
+    // An empty field that we cleared ourselves keeps its error sign.
+    if (raw.trim() === '' && distribuirErrores[estudianteId]) return;
+    validarObjetivo(estudianteId, raw, el);
+  }
+
   function distribuirNotas() {
     if (activeIndicadores.length === 0 || filteredNotas.length === 0) return;
     const { indInfos, maxTotal } = construirIndInfos();
@@ -1328,6 +1399,8 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       // Cuantitativo: se busca el combo de letras más cercano al % objetivo
       const targetPct = parseFloat(targetStr);
       if (isNaN(targetPct) || targetPct < 0) continue;
+      // Un objetivo fuera del rango distribuible no es una nota válida.
+      if (!isQualitative && (targetPct < minObjetivoCuantitativo || targetPct > 100)) continue;
       const targetRaw = Math.round((Math.min(targetPct, 100) / 100) * maxTotal);
       const { elegidos } = elegirCombos(indInfos, maxTotal, targetRaw, distribuirC3);
       for (const { ind: ii, combo } of elegidos) {
@@ -1343,6 +1416,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     }
     showDistribuirModal = false;
     distribuirTargets = {};
+    distribuirErrores = {};
   }
 
   function calcularNotaCualitativaFinal(notasQual: string[]): string {
@@ -4803,7 +4877,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 
         <button
           role="menuitem" disabled={activeIndicadores.length === 0 || filteredNotas.length === 0}
-          onclick={() => accionPop(() => { distribuirTargets = {}; distribuirOverwrite = true; showDistribuirModal = true; })}
+          onclick={() => accionPop(() => { distribuirTargets = {}; distribuirErrores = {}; distribuirOverwrite = true; showDistribuirModal = true; })}
           title={t('notas.popover.distribuirAuto')}
           style="width:100%;display:flex;align-items:center;gap:0.55rem;padding:0.5rem 0.55rem;border-radius:var(--radius-sm);border:1px solid color-mix(in srgb, var(--primary-color) 22%, transparent);background:color-mix(in srgb, var(--primary-color) 8%, transparent);color:var(--primary-color);cursor:pointer;text-align:left;transition:all 0.15s ease;opacity:{activeIndicadores.length === 0 || filteredNotas.length === 0 ? 0.45 : 1};"
           onmouseenter={(e) => { e.currentTarget.style.background = 'color-mix(in srgb, var(--primary-color) 16%, transparent)'; }}
@@ -5048,10 +5122,11 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                     {/each}
                   </div>
                 {:else}
-                  <input class="distmov-input" type="number" min="0" max="100" enterkeyhint="next"
+                  <input class="distmov-input" class:input-error={distribuirErrores[est.estudianteId]} type="number" min="0" max="100" enterkeyhint="next"
                     value={d.target}
                     use:regDistInput={est.estudianteId}
-                    oninput={(e) => { distribuirTargets[est.estudianteId] = (e.target as HTMLInputElement).value; }}
+                    oninput={(e) => onObjetivoInput(est.estudianteId, (e.target as HTMLInputElement).value, e.target as HTMLInputElement)}
+                    onchange={(e) => onObjetivoChange(est.estudianteId, (e.target as HTMLInputElement).value, e.target as HTMLInputElement)}
                     onkeydown={(e) => {
                       const step = (e.key === 'Enter' || e.key === 'ArrowDown') ? 1 : e.key === 'ArrowUp' ? -1 : 0;
                       if (!step) return;
@@ -5059,6 +5134,11 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                       const next = filteredNotas[idx + step];
                       if (next) distribuirInputs.get(next.estudianteId)?.focus();
                     }} />
+                  {#if distribuirErrores[est.estudianteId]}
+                    <span class="distmov-err" role="img" aria-label={t('notas.dist.objetivoMin', { n: minObjetivoCuantitativo })} title={t('notas.dist.objetivoMin', { n: minObjetivoCuantitativo })}>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5" /><path d="M12 16.5h.01" /></svg>
+                    </span>
+                  {/if}
                 {/if}
                 <span class="distmov-arrow" aria-hidden="true">→</span>
                 <span class="distmov-res" title={isQualitative ? t('notas.dist.metaCual') : t('notas.dist.metaNum')}>
@@ -5257,10 +5337,18 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                           {/each}
                         </div>
                       {:else}
-                        <input class="input-total" type="number" min="0" max="100" enterkeyhint="next" value={distribuirTargets[est.estudianteId] ?? ''}
-                          use:regDistInput={est.estudianteId}
-                          oninput={(e) => { const v = (e.target as HTMLInputElement).value; distribuirTargets[est.estudianteId] = v; distribuirTargets = distribuirTargets; }}
-                          onkeydown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const dir = e.key === 'ArrowUp' ? -1 : 1; const next = filteredNotas[idx + dir]; if (next) distribuirInputs.get(next.estudianteId)?.focus(); } }} />
+                        <div class="objetivo-wrap">
+                          <input class="input-total" class:input-error={distribuirErrores[est.estudianteId]} type="number" min="0" max="100" enterkeyhint="next" value={distribuirTargets[est.estudianteId] ?? ''}
+                            use:regDistInput={est.estudianteId}
+                            oninput={(e) => onObjetivoInput(est.estudianteId, (e.target as HTMLInputElement).value, e.target as HTMLInputElement)}
+                            onchange={(e) => onObjetivoChange(est.estudianteId, (e.target as HTMLInputElement).value, e.target as HTMLInputElement)}
+                            onkeydown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const dir = e.key === 'ArrowUp' ? -1 : 1; const next = filteredNotas[idx + dir]; if (next) distribuirInputs.get(next.estudianteId)?.focus(); } }} />
+                          {#if distribuirErrores[est.estudianteId]}
+                            <span class="objetivo-error" role="img" aria-label={t('notas.dist.objetivoMin', { n: minObjetivoCuantitativo })} title={t('notas.dist.objetivoMin', { n: minObjetivoCuantitativo })}>
+                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5" /><path d="M12 16.5h.01" /></svg>
+                            </span>
+                          {/if}
+                        </div>
                       {/if}
                     </td>
                   </tr>
@@ -5800,6 +5888,8 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       transition: border-color .13s ease, box-shadow .13s ease;
     }
     .distmov-input:focus { border-color: var(--input-focus-border); box-shadow: 0 0 0 3px var(--primary-light); }
+    .distmov-input.input-error { border-color: var(--danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 16%, transparent); }
+    .distmov-err { flex: 0 0 auto; display: inline-flex; align-items: center; color: var(--danger); }
     .distmov-grades { flex: 1 1 0; min-width: 0; display: flex; gap: 0.25rem; }
     .distmov-g {
       flex: 1 1 0; min-width: 0; height: 34px; border-radius: var(--radius-sm); cursor: pointer;
@@ -5972,6 +6062,9 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       transition: border-color 0.13s ease, box-shadow 0.13s ease;
     }
     .tabla-distribuir .input-total:focus { border-color: var(--input-focus-border); box-shadow: 0 0 0 3px var(--primary-light); }
+    .tabla-distribuir .input-total.input-error { border-color: var(--danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 16%, transparent); }
+    .objetivo-wrap { display: flex; align-items: center; gap: 0.35rem; }
+    .objetivo-error { display: inline-flex; align-items: center; flex: 0 0 auto; color: var(--danger); }
     .distribuir-actions {
       display: flex; gap: 0.85rem; justify-content: flex-end; flex-wrap: wrap;
       margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border-light);
