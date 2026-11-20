@@ -115,6 +115,15 @@ dependency checks and startup sync of workbooks saved earlier).
 - **Deep links**: `schooltracker://conectar?key=&worker=`. Android emits
   `schooltracker:deeplink` after page load; desktop reads argv
   (`get_pending_deep_link`). Entry point: `src/lib/deepLink.ts`.
+- **User avatars are local, per email.** `src/lib/userAvatar.ts` owns the 58
+  images in `src/assets/avatars` (bundled by `import.meta.glob`) plus an
+  optional image from the device, stored as a dataURL in `localStorage` under
+  `school-tracker-user-avatar:<email>` (never in the DB, never synced). Every
+  shell (Welcome, wizard, Sidebar, `AdminProfileSheet`, `MobileTopBar`,
+  `AdminAccounts`) renders with `getUserAvatarSrc(email)` → Google `perfil.foto`
+  → initials, and listens with `onAvatarChange`. Editing always goes through
+  `AvatarPickerModal` (`src/svelte/modales`), a wide 660×720 dialog that wraps
+  `AvatarPicker`; never embed the picker inline in a narrow form or dropdown.
 - **Catalogs are global and live in the school modal.** `asignatura`, `grado`
   and `seccion` are shared by every school, and they have **no settings page of
   their own**: `ColegioConfigModal` (⚙️ on each Colegio row) is the only place

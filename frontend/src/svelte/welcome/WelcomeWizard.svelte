@@ -9,6 +9,8 @@
   import { onMount } from "svelte";
   import { t } from "../../lib/i18n.svelte";
   import { bridge } from "../../lib/bridge";
+  import AvatarPickerModal from "../modales/AvatarPickerModal.svelte";
+  import { getUserAvatarSrc } from "../../lib/userAvatar";
   import { ICONS } from "./icons";
   import {
     DAY_KEYS,
@@ -31,11 +33,13 @@
   let {
     saving = false,
     errorMsg = "",
+    email = "",
     onBack,
     onComplete,
   }: {
     saving?: boolean;
     errorMsg?: string;
+    email?: string;
     onBack: () => void;
     onComplete: (selections: WizardSelections) => void | Promise<void>;
   } = $props();
@@ -45,6 +49,10 @@
   const TOTAL_STEPS = 5;
 
   let step = $state(1);
+  let avatarModalAbierto = $state(false);
+  /** Miniatura del punto de entrada: el avatar guardado para este correo. */
+  let avatarActual = $state<string | null>(getUserAvatarSrc(email));
+  const refrescarAvatar = () => { avatarActual = getUserAvatarSrc(email); };
   let years = $state<string[]>([]);
   let yearInput = $state("");
   let chosenSubjects = $state<string[]>([]);
@@ -699,6 +707,27 @@
         </div>
       {/if}
     {:else}
+      <div class="wizard-avatar-card">
+        <span class="wizard-avatar-preview" class:con-foto={!!avatarActual}>
+          {#if avatarActual}
+            <img src={avatarActual} alt="" />
+          {:else}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.3" /><path d="M5 20a7 7 0 0 1 14 0" /></svg>
+          {/if}
+        </span>
+        <div class="wizard-avatar-copy">
+          <span class="wizard-avatar-title">{t("avatar.choose")}</span>
+          <button type="button" class="wizard-avatar-btn" onclick={() => avatarModalAbierto = true}>
+            {t("avatar.change")}
+          </button>
+        </div>
+      </div>
+      <AvatarPickerModal
+        abierto={avatarModalAbierto}
+        {email}
+        onCerrar={() => avatarModalAbierto = false}
+        onPick={() => refrescarAvatar()}
+      />
       <ul class="inset-list summary-list">
         {#each summaryRows as row (row.key)}
           <li class="summary-row">
@@ -1174,6 +1203,49 @@
     border: 1px dashed var(--border);
     border-radius: var(--radius-sm);
   }
+  .wizard-avatar-card {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 0.75rem 1rem;
+    margin-bottom: 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card-bg);
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: var(--blur);
+  }
+  .wizard-avatar-preview {
+    display: grid;
+    flex: 0 0 52px;
+    width: 52px;
+    height: 52px;
+    place-items: center;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--primary-light);
+    color: var(--primary-color);
+  }
+  .wizard-avatar-preview.con-foto { border-color: var(--primary-color); }
+  .wizard-avatar-preview svg { width: 28px; height: 28px; }
+  .wizard-avatar-preview img { width: 100%; height: 100%; object-fit: cover; }
+  .wizard-avatar-copy { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
+  .wizard-avatar-title { font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); }
+  .wizard-avatar-btn {
+    align-self: flex-start;
+    padding: 0.34rem 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
+  }
+  .wizard-avatar-btn:hover { border-color: var(--primary-color); color: var(--primary-color); }
   .note {
     margin: 0;
     font-size: 0.74rem;

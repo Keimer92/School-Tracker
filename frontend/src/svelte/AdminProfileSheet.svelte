@@ -1,6 +1,7 @@
 <script lang="ts">
   import { getPerfilLocal, onCloudPerfilChange, type CloudPerfil } from "../lib/cloudAuth";
-  import { ADMIN_AVATARES, getAdminAvatar, onAdminAvatarChange, saveAdminAvatar } from "../lib/adminAvatars";
+  import { getUserAvatarSrc, onAvatarChange } from "../lib/userAvatar";
+  import AvatarPicker from "./modales/AvatarPicker.svelte";
   import { portalToBody } from "../lib/portalToBody";
   import { registerBackHandler } from "../lib/androidBack";
   import { t } from "../lib/i18n.svelte";
@@ -11,8 +12,7 @@
     onAbrirCuentas,
   }: { abierto: boolean; onCerrar: () => void; onAbrirCuentas: () => void } = $props();
   let perfil = $state<CloudPerfil | null>(getPerfilLocal());
-  let avatarId = $state<string | null>(null);
-  const avatarActual = $derived(ADMIN_AVATARES.find((item) => item.id === avatarId) ?? null);
+  let avatar = $state<string | null>(getUserAvatarSrc(perfil?.email));
   const nombre = $derived(perfil?.nombre || perfil?.email || t("sb.admin"));
   const esAdmin = $derived(perfil?.rol === "admin");
 
@@ -20,11 +20,11 @@
     if (!abierto) return;
     const actualizar = () => {
       perfil = getPerfilLocal();
-      avatarId = getAdminAvatar(perfil?.email);
+      avatar = getUserAvatarSrc(perfil?.email);
     };
     actualizar();
     const offPerfil = onCloudPerfilChange(actualizar);
-    const offAvatar = onAdminAvatarChange(actualizar);
+    const offAvatar = onAvatarChange(actualizar);
     return () => { offPerfil(); offAvatar(); };
   });
 
@@ -32,10 +32,6 @@
     if (!abierto) return;
     return registerBackHandler(() => { onCerrar(); return true; });
   });
-
-  function elegirAvatar(id: string) {
-    if (perfil?.email && saveAdminAvatar(perfil.email, id)) avatarId = id;
-  }
 
   function abrirCuentas() {
     onCerrar();
@@ -52,6 +48,13 @@
   >
     <div class="admin-profile-sheet" role="dialog" aria-modal="true" aria-label={t("sb.adminMenu")} tabindex="-1">
       <div class="admin-profile-heading">
+        <span class="admin-profile-thumb" class:con-foto={!!avatar}>
+          {#if avatar}
+            <img src={avatar} alt="" />
+          {:else}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.3" /><path d="M5 20a7 7 0 0 1 14 0" /></svg>
+          {/if}
+        </span>
         <div class="admin-profile-identity">
           <span class="admin-profile-name">{nombre}</span>
           {#if perfil?.email}<span class="admin-profile-email">{perfil.email}</span>{/if}
@@ -61,25 +64,11 @@
         </button>
       </div>
 
+      <div class="admin-profile-photo-section">
+        <AvatarPicker email={perfil?.email} size={48} />
+      </div>
+
       {#if esAdmin}
-        <div class="admin-profile-picker">
-          <h2>{t("sb.avatar.choose")}</h2>
-          <div class="admin-profile-avatars">
-            {#each ADMIN_AVATARES as avatar (avatar.id)}
-              <button
-                type="button"
-                class="admin-profile-avatar-option"
-                class:admin-profile-avatar-selected={avatarId === avatar.id}
-                aria-label={t(avatar.label)}
-                aria-pressed={avatarId === avatar.id}
-                onclick={() => elegirAvatar(avatar.id)}
-              >
-                <span class="admin-profile-avatar-art">{@html avatar.svg}</span>
-                <span>{t(avatar.label)}</span>
-              </button>
-            {/each}
-          </div>
-        </div>
         <button type="button" class="admin-profile-accounts" onclick={abrirCuentas}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-1.6a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V21"/><circle cx="9.5" cy="7.5" r="3.5"/><path d="M17 11.5a3.5 3.5 0 1 0 0-7M17 15.4a4 4 0 0 1 4 4V21"/></svg>
           <span>{t("cfg.sec.adminAccounts")}</span>
@@ -124,7 +113,25 @@
     padding-bottom: 14px;
     border-bottom: 1px solid var(--border);
   }
+  .admin-profile-thumb {
+    display: grid;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--primary-light);
+    color: var(--primary-color);
+  }
+  .admin-profile-thumb svg { width: 26px; height: 26px; }
+  .admin-profile-thumb img { width: 100%; height: 100%; object-fit: cover; }
   .admin-profile-identity { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .admin-profile-photo-section {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border);
+  }
   .admin-profile-name { overflow: hidden; font-size: 1rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
   .admin-profile-email { overflow: hidden; color: var(--text-secondary); font-size: 0.78rem; text-overflow: ellipsis; white-space: nowrap; }
   .admin-profile-close {
@@ -142,41 +149,6 @@
   }
   .admin-profile-close:hover { background: var(--bg-hover); color: var(--text-primary); }
   .admin-profile-close svg { width: 22px; height: 22px; }
-  .admin-profile-picker { padding: 16px 0; }
-  .admin-profile-picker h2 { margin: 0 0 12px; font-size: 0.92rem; font-weight: 600; }
-  .admin-profile-avatars { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .admin-profile-avatar-option {
-    display: flex;
-    align-items: center;
-    min-width: 0;
-    min-height: 60px;
-    gap: 10px;
-    padding: 6px 8px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--bg-secondary);
-    color: var(--text-primary);
-    font: inherit;
-    font-size: 0.8rem;
-    text-align: left;
-    cursor: pointer;
-  }
-  .admin-profile-avatar-option:hover,
-  .admin-profile-avatar-selected { border-color: var(--primary-color); background: var(--bg-hover); }
-  .admin-profile-avatar-art {
-    display: grid;
-    flex: 0 0 44px;
-    width: 44px;
-    height: 44px;
-    place-items: center;
-    border-radius: 50%;
-    background: var(--primary-light);
-    color: var(--primary-color);
-  }
-  .admin-profile-avatar-art :global(svg) { width: 30px; height: 30px; }
-  .admin-profile-avatar-option:nth-child(2) .admin-profile-avatar-art { background: color-mix(in srgb, var(--info) 16%, transparent); color: var(--info); }
-  .admin-profile-avatar-option:nth-child(3) .admin-profile-avatar-art { background: color-mix(in srgb, var(--warning) 16%, transparent); color: var(--warning); }
-  .admin-profile-avatar-option:nth-child(4) .admin-profile-avatar-art { background: color-mix(in srgb, var(--success) 16%, transparent); color: var(--success); }
   .admin-profile-accounts {
     display: flex;
     align-items: center;

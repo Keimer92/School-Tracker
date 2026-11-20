@@ -36,7 +36,7 @@
   import { fmtFechaHoraNica } from "../lib/fecha";
   import { iconoCloudflare, iconoDrive } from "../lib/iconosMarca";
   import { getPerfilLocal, onCloudPerfilChange, type CloudPerfil } from "../lib/cloudAuth";
-  import { ADMIN_AVATARES, getAdminAvatar, onAdminAvatarChange } from "../lib/adminAvatars";
+  import { getUserAvatarSrc, onAvatarChange } from "../lib/userAvatar";
   import AdminProfileSheet from "./AdminProfileSheet.svelte";
 
   type Tab = "dashboard" | "asistencia" | "notas" | "estudiantes" | "ajustes";
@@ -84,13 +84,12 @@
   let driveUp = $state<{ loaded: number; total: number; pct: number } | null>(null);
   let driveUltimo = $state<{ when: string | null; bytes: number | null }>({ when: null, bytes: null });
   let perfil = $state<CloudPerfil | null>(getPerfilLocal());
-  let avatarId = $state<string | null>(null);
+  let avatarUsuario = $state<string | null>(getUserAvatarSrc(perfil?.email));
   let profileSheetOpen = $state(false);
-  const avatarPerfil = $derived(ADMIN_AVATARES.find((avatar) => avatar.id === avatarId) ?? null);
 
   function actualizarPerfil() {
     perfil = getPerfilLocal();
-    avatarId = getAdminAvatar(perfil?.email);
+    avatarUsuario = getUserAvatarSrc(perfil?.email);
   }
 
   function fmtBytes(n: number): string {
@@ -112,7 +111,7 @@
       driveUltimo = { when: s.lastUpload ?? null, bytes: s.lastUploadBytes ?? null };
     });
     const offProfile = onCloudPerfilChange(actualizarPerfil);
-    const offAvatar = onAdminAvatarChange(actualizarPerfil);
+    const offAvatar = onAvatarChange(actualizarPerfil);
     return () => { offDrive(); offProfile(); offAvatar(); };
   });
 
@@ -150,8 +149,8 @@
         onclick={() => profileSheetOpen = true}
       >
         <span class="tb-ico tb-profile-avatar">
-          {#if avatarPerfil}
-            {@html avatarPerfil.svg}
+          {#if avatarUsuario}
+            <img src={avatarUsuario} alt="" />
           {:else if perfil?.foto}
             <img src={perfil.foto} alt="" referrerpolicy="no-referrer" />
           {:else}

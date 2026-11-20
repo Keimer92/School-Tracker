@@ -29,6 +29,7 @@
     type AdminUserInfo,
   } from '../../lib/cloudAuth';
   import { d1SyncService } from '../../lib/d1SyncService';
+  import { getUserAvatarSrc, onAvatarChange } from '../../lib/userAvatar';
   import ModalBase from '../modales/ModalBase.svelte';
 
   const isAndroid = /Android/i.test(navigator.userAgent);
@@ -66,6 +67,13 @@
   let loadingActivity = $state(false);
   let activityError = $state('');
 
+  /** Bump on any avatar change so the avatar lookups below re-run. */
+  let avatarVersion = $state(0);
+  const avatarDe = (email: string): string | null => {
+    void avatarVersion;
+    return getUserAvatarSrc(email);
+  };
+
   let worker = $state('');
 
   async function cargar() {
@@ -86,6 +94,7 @@
   onMount(() => {
     autorizado = getPerfilLocal()?.rol === 'admin';
     void cargar();
+    return onAvatarChange(() => { avatarVersion++; });
   });
 
   async function toast(message: string, type: 'success' | 'error') {
@@ -318,7 +327,15 @@
               {@const esAdmin = u.rol === 'admin'}
               <div class="adm-card-fila" class:adm-card-susp={u.suspendido}>
                 <div class="adm-card-l1">
-                  <span class="adm-avatar" class:adm-avatar-admin={esAdmin}>{iniciales(u)}</span>
+                  <span class="adm-avatar" class:adm-avatar-admin={esAdmin}>
+                    {#if avatarDe(u.email)}
+                      <img src={avatarDe(u.email)} alt="" />
+                    {:else if u.foto}
+                      <img src={u.foto} alt="" referrerpolicy="no-referrer" />
+                    {:else}
+                      {iniciales(u)}
+                    {/if}
+                  </span>
                   <span class="adm-nombre">{u.nombre || u.email}</span>
                   {#if u.suspendido}
                     <span class="adm-pill adm-pill-susp">{t('adm.status.suspended')}</span>
@@ -391,7 +408,15 @@
                   <tr class:adm-fila-susp={u.suspendido}>
                     <td class="adm-td-cuenta">
                       <div class="adm-cuenta-fila">
-                        <span class="adm-avatar" class:adm-avatar-admin={esAdmin}>{iniciales(u)}</span>
+                        <span class="adm-avatar" class:adm-avatar-admin={esAdmin}>
+                          {#if avatarDe(u.email)}
+                            <img src={avatarDe(u.email)} alt="" />
+                          {:else if u.foto}
+                            <img src={u.foto} alt="" referrerpolicy="no-referrer" />
+                          {:else}
+                            {iniciales(u)}
+                          {/if}
+                        </span>
                         <span class="adm-cuenta-txt">
                           <span class="adm-nombre">{u.nombre || '—'}</span>
                           <span class="adm-mail">{u.email}</span>
@@ -830,6 +855,13 @@
     font-weight: 700;
     letter-spacing: 0.02em;
     user-select: none;
+  }
+
+  .adm-avatar img {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
   }
 
   .adm-avatar-admin {

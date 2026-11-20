@@ -3,7 +3,8 @@
   import { bridge } from "../lib/bridge";
   import { t } from "../lib/i18n.svelte";
   import { getPerfilLocal, onCloudPerfilChange, type CloudPerfil } from "../lib/cloudAuth";
-  import { ADMIN_AVATARES, getAdminAvatar, onAdminAvatarChange, saveAdminAvatar } from "../lib/adminAvatars";
+  import { getUserAvatarSrc, onAvatarChange } from "../lib/userAvatar";
+  import AvatarPickerModal from "./modales/AvatarPickerModal.svelte";
   import {
     SETTINGS_SECTIONS,
     SETTINGS_GROUP_LABEL_KEY,
@@ -139,22 +140,17 @@
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="17" height="17" aria-hidden="true">${paths}</svg>`;
 
   let perfilAdmin = $state<CloudPerfil | null>(getPerfilLocal());
-  let adminAvatarId = $state<string | null>(getAdminAvatar(perfilAdmin?.email));
+  let avatarAdmin = $state<string | null>(getUserAvatarSrc(perfilAdmin?.email));
   let menuAdminAbierto = $state(false);
+  let avatarModalAbierto = $state(false);
   let menuAdminEl: HTMLDivElement | null = $state(null);
   const esAdmin = $derived(perfilAdmin?.rol === "admin");
-  const avatarAdmin = $derived(ADMIN_AVATARES.find((avatar) => avatar.id === adminAvatarId) ?? null);
   const nombreAdmin = $derived(perfilAdmin?.nombre || perfilAdmin?.email || t("sb.admin"));
 
   function actualizarPerfilAdmin() {
     perfilAdmin = getPerfilLocal();
-    adminAvatarId = getAdminAvatar(perfilAdmin?.email);
+    avatarAdmin = getUserAvatarSrc(perfilAdmin?.email);
     if (perfilAdmin?.rol !== "admin") menuAdminAbierto = false;
-  }
-
-  function elegirAvatarAdmin(id: string) {
-    if (!perfilAdmin?.email) return;
-    if (saveAdminAvatar(perfilAdmin.email, id)) adminAvatarId = id;
   }
 
   function abrirCuentasAdmin() {
@@ -162,8 +158,13 @@
     bridge.emit("open-ajustes", { section: "admin-accounts" });
   }
 
+  function abrirAvatarModal() {
+    menuAdminAbierto = false;
+    avatarModalAbierto = true;
+  }
+
   $effect(() => onCloudPerfilChange(actualizarPerfilAdmin));
-  $effect(() => onAdminAvatarChange(() => { adminAvatarId = getAdminAvatar(perfilAdmin?.email); }));
+  $effect(() => onAvatarChange(actualizarPerfilAdmin));
   onMount(() => {
     const alPulsarFuera = (event: PointerEvent) => {
       if (menuAdminEl && !menuAdminEl.contains(event.target as Node)) menuAdminAbierto = false;
@@ -385,24 +386,19 @@
             <span class="sidebar-admin-name">{nombreAdmin}</span>
             {#if perfilAdmin?.email}<span class="sidebar-admin-email">{perfilAdmin.email}</span>{/if}
           </div>
-          <div class="sidebar-admin-picker">
-            <span class="sidebar-admin-picker-label">{t("sb.avatar.choose")}</span>
-            <div class="sidebar-avatar-options">
-              {#each ADMIN_AVATARES as avatar (avatar.id)}
-                <button
-                  type="button"
-                  class="sidebar-avatar-option"
-                  class:sidebar-avatar-selected={adminAvatarId === avatar.id}
-                  aria-label={t(avatar.label)}
-                  aria-pressed={adminAvatarId === avatar.id}
-                  title={t(avatar.label)}
-                  onclick={() => elegirAvatarAdmin(avatar.id)}
-                >
-                  <span class="sidebar-avatar-art">{@html avatar.svg}</span>
-                  <span>{t(avatar.label)}</span>
-                </button>
-              {/each}
-            </div>
+          <div class="sidebar-admin-avatar-row">
+            <span class="sidebar-admin-avatar-preview" class:con-foto={!!avatarAdmin}>
+              {#if avatarAdmin}
+                <img src={avatarAdmin} alt="" />
+              {:else if perfilAdmin?.foto}
+                <img src={perfilAdmin.foto} alt="" referrerpolicy="no-referrer" />
+              {:else}
+                <span>{nombreAdmin.slice(0, 1).toLocaleUpperCase()}</span>
+              {/if}
+            </span>
+            <button type="button" class="sidebar-admin-avatar-btn" onclick={abrirAvatarModal}>
+              {t("avatar.change")}
+            </button>
           </div>
           <button type="button" class="sidebar-admin-action" onclick={abrirCuentasAdmin}>
             <span class="sidebar-admin-action-icon" aria-hidden="true">
@@ -422,7 +418,7 @@
       >
         <span class="sidebar-admin-avatar" class:sidebar-admin-avatar-custom={!!avatarAdmin}>
           {#if avatarAdmin}
-            {@html avatarAdmin.svg}
+            <img src={avatarAdmin} alt="" />
           {:else if perfilAdmin?.foto}
             <img src={perfilAdmin.foto} alt="" referrerpolicy="no-referrer" />
           {:else}
@@ -438,6 +434,10 @@
     </div>
   {/if}
 </nav>
+
+{#if avatarModalAbierto}
+  <AvatarPickerModal abierto={avatarModalAbierto} email={perfilAdmin?.email} onCerrar={() => avatarModalAbierto = false} />
+{/if}
 
 <style>
   /* =====================================================================
@@ -816,8 +816,7 @@
     background: var(--bg-hover);
     border-color: var(--border-hover);
   }
-  .sidebar-admin-avatar,
-  .sidebar-avatar-art {
+  .sidebar-admin-avatar {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -834,8 +833,7 @@
     height: 100%;
     object-fit: cover;
   }
-  .sidebar-admin-avatar svg,
-  .sidebar-avatar-art svg {
+  .sidebar-admin-avatar svg {
     width: 24px;
     height: 24px;
   }
@@ -907,58 +905,44 @@
     color: var(--text-secondary);
     font-size: 0.66rem;
   }
-  .sidebar-admin-picker { padding: 0.65rem 0 0.7rem; }
-  .sidebar-admin-picker-label {
-    display: block;
-    margin: 0 0 0.45rem;
-    color: var(--text-secondary);
-    font-size: 0.68rem;
-    font-weight: 600;
-  }
-  .sidebar-avatar-options {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.35rem;
-  }
-  .sidebar-avatar-option {
+  .sidebar-admin-avatar-row {
     display: flex;
     align-items: center;
-    min-width: 0;
-    gap: 0.4rem;
-    padding: 0.35rem;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--text-secondary);
-    font: inherit;
-    font-size: 0.65rem;
-    text-align: left;
-    cursor: pointer;
+    gap: 0.6rem;
+    padding: 0.65rem 0 0.7rem;
   }
-  .sidebar-avatar-option:hover { background: var(--bg-hover); color: var(--text-primary); }
-  .sidebar-avatar-selected {
-    border-color: var(--primary-color);
-    background: var(--bg-hover);
-    color: var(--text-primary);
-  }
-  .sidebar-avatar-option .sidebar-avatar-art {
-    width: 30px;
-    height: 30px;
+  .sidebar-admin-avatar-preview {
+    display: grid;
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    place-items: center;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 50%;
     background: var(--primary-light);
     color: var(--primary-color);
+    font-size: 0.95rem;
+    font-weight: 650;
   }
-  .sidebar-avatar-option:nth-child(2) .sidebar-avatar-art {
-    background: color-mix(in srgb, var(--info) 16%, transparent);
-    color: var(--info);
+  .sidebar-admin-avatar-preview.con-foto { border-color: var(--primary-color); }
+  .sidebar-admin-avatar-preview img { width: 100%; height: 100%; object-fit: cover; }
+  .sidebar-admin-avatar-btn {
+    flex: 1;
+    min-width: 0;
+    padding: 0.42rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
   }
-  .sidebar-avatar-option:nth-child(3) .sidebar-avatar-art {
-    background: color-mix(in srgb, var(--warning) 16%, transparent);
-    color: var(--warning);
-  }
-  .sidebar-avatar-option:nth-child(4) .sidebar-avatar-art {
-    background: color-mix(in srgb, var(--success) 16%, transparent);
-    color: var(--success);
-  }
+  .sidebar-admin-avatar-btn:hover { border-color: var(--primary-color); color: var(--primary-color); }
+
   .sidebar-admin-action {
     display: flex;
     align-items: center;

@@ -20,6 +20,8 @@
   import appIcon from "../assets/app-icon.png";
   import BrowserPicker from "./BrowserPicker.svelte";
   import LanguagePicker from "./LanguagePicker.svelte";
+  import AvatarPickerModal from "./modales/AvatarPickerModal.svelte";
+  import { savePackAvatar, saveCustomAvatar, getUserAvatarSrc, type AvatarValue } from "../lib/userAvatar";
   import WelcomeIntro from "./welcome/WelcomeIntro.svelte";
   import WelcomeWizard from "./welcome/WelcomeWizard.svelte";
   import { ICONS } from "./welcome/icons";
@@ -142,6 +144,17 @@
   let showPassword = $state(false);
   let showOpcionesAvanzadas = $state(false);
   let preserveCloudSetup = $state(false);
+  /** Avatar elegido en el registro, guardado con el email real tras crearla. */
+  let avatarPendiente = $state<AvatarValue | null>(null);
+  let avatarModalAbierto = $state(false);
+  /** Miniatura del punto de entrada: elección pendiente o la ya guardada. */
+  const avatarActual = $derived(avatarPendiente?.value ?? getUserAvatarSrc(authEmail.trim() || undefined));
+
+  function guardarAvatarPendiente(email: string) {
+    if (!avatarPendiente || !email) return;
+    if (avatarPendiente.source === 'pack') savePackAvatar(email, avatarPendiente.value);
+    else saveCustomAvatar(email, avatarPendiente.value);
+  }
 
   async function handleCloudEmailAuth() {
     errorMsg = '';
@@ -257,6 +270,7 @@
 
       await d1SyncService.saveConfig(DEFAULT_WORKER, res.schoolKey);
       setCurrentEmail(res.email);
+      if (isRegistration) guardarAvatarPendiente(res.email);
 
       await bridge.emit('show-toast', {
         message: t(isRegistration ? 'welcome.nube.nuevaTitulo' : 'welcome.nube.loginExito'),
@@ -1578,6 +1592,21 @@
                 required
               />
             </div>
+            <div class="auth-field auth-avatar-field">
+              <span class="auth-avatar-preview" class:con-foto={!!avatarActual}>
+                {#if avatarActual}
+                  <img src={avatarActual} alt="" />
+                {:else}
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.3" /><path d="M5 20a7 7 0 0 1 14 0" /></svg>
+                {/if}
+              </span>
+              <div class="auth-avatar-copy">
+                <span class="auth-label">{t('avatar.choose')}</span>
+                <button type="button" class="auth-avatar-btn" onclick={() => avatarModalAbierto = true}>
+                  {t('avatar.change')}
+                </button>
+              </div>
+            </div>
           {/if}
 
           <div class="auth-field">
@@ -1739,6 +1768,13 @@
             </button>
           {/if}
         </form>
+
+        <AvatarPickerModal
+          abierto={avatarModalAbierto}
+          email={authEmail.trim() || undefined}
+          onCerrar={() => avatarModalAbierto = false}
+          onPick={(v) => { avatarPendiente = v; }}
+        />
       </div><!-- Opciones Avanzadas (archivo .key, recuperacion con codigo, creacion rapida) -->
       <div class="welcome-advanced-section">
         <button
@@ -1824,6 +1860,7 @@
       <WelcomeWizard
         saving={loading}
         errorMsg={errorMsg}
+        email={getCurrentEmail() || ''}
         onBack={() => { view = 'landing'; errorMsg = ''; errorMsgTecnico = ''; }}
         onComplete={handleWizardComplete} />
     </div>
@@ -2378,6 +2415,48 @@
     gap: 0.35rem;
     text-align: left;
   }
+
+  .auth-avatar-field {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0.75rem 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card-bg);
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: var(--blur);
+  }
+  .auth-avatar-preview {
+    display: grid;
+    flex: 0 0 48px;
+    width: 48px;
+    height: 48px;
+    place-items: center;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--primary-light);
+    color: var(--primary-color);
+  }
+  .auth-avatar-preview.con-foto { border-color: var(--primary-color); }
+  .auth-avatar-preview svg { width: 26px; height: 26px; }
+  .auth-avatar-preview img { width: 100%; height: 100%; object-fit: cover; }
+  .auth-avatar-copy { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
+  .auth-avatar-btn {
+    align-self: flex-start;
+    padding: 0.32rem 0.65rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
+  }
+  .auth-avatar-btn:hover { border-color: var(--primary-color); color: var(--primary-color); }
 
   .auth-label {
     font-size: 0.75rem;
