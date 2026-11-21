@@ -545,6 +545,8 @@ export function gridPresetChecklist(lang: InstrumentLanguage = 'es'): PlantillaG
 
 export interface InstrumentoPlantilla {
   id: number;
+  /** Correo de la cuenta que la creó; `''` = compartida (sin dueño). */
+  propietario: string;
   nombre: string;
   tipo: InstrumentoTipo;
   definicion: string;
@@ -556,6 +558,7 @@ function mappingDesdeBD(p: any): InstrumentoPlantilla | null {
   if (!p || typeof p.id !== "number" || !p.nombre) return null;
   return {
     id: p.id,
+    propietario: typeof p.propietario === "string" ? p.propietario : "",
     nombre: String(p.nombre),
     tipo,
     definicion: typeof p.definicion === "string" ? p.definicion : "{}",
@@ -563,8 +566,17 @@ function mappingDesdeBD(p: any): InstrumentoPlantilla | null {
   };
 }
 
-export async function listarInstrumentoPlantillas(): Promise<InstrumentoPlantilla[]> {
-  const rows = await bridge.invoke<any[]>("get_instrumento_plantillas");
+/**
+ * Lista las plantillas del usuario (más las compartidas) o, con `catalogo`,
+ * las de los DEMÁS usuarios (para importarlas).
+ */
+export async function listarInstrumentoPlantillas(
+  opts?: { propietario?: string; catalogo?: boolean },
+): Promise<InstrumentoPlantilla[]> {
+  const rows = await bridge.invoke<any[]>("get_instrumento_plantillas", {
+    propietario: opts?.propietario ?? "",
+    alcance: opts?.catalogo ? "catalogo" : "mios",
+  });
   return (rows || []).map(mappingDesdeBD).filter((p): p is InstrumentoPlantilla => p !== null);
 }
 
@@ -573,11 +585,18 @@ export async function listarInstrumentoPlantillas(): Promise<InstrumentoPlantill
  * que la UI refresque sin recargar toda la lista.
  */
 export async function guardarInstrumentoPlantilla(
-  p: { id: number; nombre: string; tipo: InstrumentoTipo; definicion: PlantillaDefinicion },
+  p: {
+    id: number;
+    propietario: string;
+    nombre: string;
+    tipo: InstrumentoTipo;
+    definicion: PlantillaDefinicion;
+  },
 ): Promise<InstrumentoPlantilla> {
   const saved = await bridge.invoke<any>("save_instrumento_plantilla", {
     plantilla: {
       id: p.id,
+      propietario: p.propietario,
       nombre: p.nombre,
       tipo: p.tipo,
       definicion: JSON.stringify(p.definicion),

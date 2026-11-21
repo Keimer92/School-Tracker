@@ -22,6 +22,7 @@
   import { bridge } from "../../lib/bridge";
   import { t } from "../../lib/i18n.svelte";
   import { onDataChange } from "../../lib/autoSync";
+  import { getCurrentEmail } from "../../lib/accountProfiles";
   import { coloresSexo } from "../../lib/coloresSexo.svelte";
   import { portalToBody } from "../../lib/portalToBody";
   import { registerBackHandler } from "../../lib/androidBack";
@@ -149,10 +150,13 @@
   });
   const esCompacto = $derived(isAndroid || pantallaChica);
 
+  /** Correo de la cuenta activa; '' = uso local sin cuenta (compartidas). */
+  const duenoActual = (): string => (getCurrentEmail() ?? '').trim().toLowerCase();
+
   async function recargar() {
     cargando = true;
     try {
-      const filas = await listarInstrumentoPlantillas();
+      const filas = await listarInstrumentoPlantillas({ propietario: duenoActual() });
       plantillas = filas.map(p => ({ ...p, def: parseDefinicion(p.definicion) }));
     } catch (e) {
       console.error("[Plantillas] Error cargando:", e);
@@ -161,6 +165,53 @@
     }
   }
   recargar();
+
+  // ── Catálogo: plantillas de los DEMÁS usuarios (para importarlas) ────────
+  let catalogoAbierto = $state(false);
+  let catalogo = $state<FilaUI[]>([]);
+  let catalogoCargando = $state(false);
+  let catalogoCargado = $state(false);
+
+  async function cargarCatalogo(forzar = false) {
+    if (catalogoCargando || (catalogoCargado && !forzar)) return;
+    catalogoCargando = true;
+    try {
+      const filas = await listarInstrumentoPlantillas({ propietario: duenoActual(), catalogo: true });
+      catalogo = filas.map(p => ({ ...p, def: parseDefinicion(p.definicion) }));
+      catalogoCargado = true;
+    } catch (e) {
+      console.error("[Plantillas] Error cargando el catálogo:", e);
+    } finally {
+      catalogoCargando = false;
+    }
+  }
+
+  function alternarCatalogo() {
+    catalogoAbierto = !catalogoAbierto;
+    if (catalogoAbierto) void cargarCatalogo();
+  }
+
+  /** Nombre libre dentro de MIS plantillas (el catálogo puede repetir nombres). */
+  function nombreLibre(base: string): string {
+    const usados = new Set(plantillas.map(p => p.nombre.trim().toLowerCase()));
+    if (!usados.has(base.trim().toLowerCase())) return base;
+    for (let n = 2; n < 100; n++) {
+      const cand = `${base} ${n}`;
+      if (!usados.has(cand.trim().toLowerCase())) return cand;
+    }
+    return `${base} ${Date.now()}`;
+  }
+
+  /** Copia una plantilla del catálogo a mis plantillas (abre el editor). */
+  function usarDelCatalogo(p: FilaUI) {
+    editandoId = 0;
+    editTipo = p.tipo;
+    editDef = structuredClone(p.def);
+    editNombre = nombreLibre(`${p.nombre} (${t('pl.catalogo.copia')})`);
+    selR = 0; selC = 0;
+    reiniciarEditor();
+    editando = true;
+  }
 
   /**
    * Opciones del selector: el catálogo completo, no solo las asignaturas que ya
@@ -481,6 +532,7 @@
     try {
       const saved = await guardarInstrumentoPlantilla({
         id: editandoId,
+        propietario: duenoActual(),
         nombre: editNombre,
         tipo: editTipo,
         definicion: editDef,
@@ -488,6 +540,7 @@
       onDataChange("instrumento_plantilla", { immediate: true });
       editando = false;
       await recargar();
+      catalogoCargado = false;
       await bridge.emit("show-toast", { message: t('pl.ok.guardada', { n: saved.nombre }), type: "success" });
     } catch (e) {
       console.error("[Plantillas] Error guardando:", e);
@@ -499,18 +552,24 @@
 
   async function eliminar(p: FilaUI) {
     if (borrandoId) return;
-    const ok = await bridge.dialog.ask(t('pl.confirmar.borrar', { n: p.nombre }), {
-      title: t('pl.confirmar.titulo'),
-      kind: "warning",
-      okLabel: t('comun.eliminar'),
-      cancelLabel: t('comun.cancelar'),
-    });
+    const ok = await bridge.dialog.ask(
+      p.propietario
+        ? t('pl.confirmar.borrar', { n: p.nombre })
+        : t('pl.confirmar.borrarCompartida', { n: p.nombre }),
+      {
+        title: t('pl.confirmar.titulo'),
+        kind: "warning",
+        okLabel: t('comun.eliminar'),
+        cancelLabel: t('comun.cancelar'),
+      },
+    );
     if (!ok) return;
     borrandoId = p.id;
     try {
       await eliminarInstrumentoPlantilla(p.id);
       onDataChange("instrumento_plantilla", { immediate: true });
       await recargar();
+      catalogoCargado = false;
       await bridge.emit("show-toast", { message: t('pl.ok.borrada'), type: "success" });
     } catch (e) {
       console.error("[Plantillas] Error borrando:", e);
@@ -542,6 +601,8 @@
     undo: SVG('<path d="M4.5 9.5h9.2a5.3 5.3 0 0 1 0 10.6H9.6"/><path d="m8 5.5-3.5 4 3.5 4"/>'),
     redo: SVG('<path d="M19.5 9.5h-9.2a5.3 5.3 0 0 0 0 10.6h4.1"/><path d="m16 5.5 3.5 4-3.5 4"/>'),
     upload: SVG('<path d="M12 16.5V4.2"/><path d="m7 9.2 5-5 5 5"/><path d="M4.5 15v3.4A1.6 1.6 0 0 0 6.1 20h11.8a1.6 1.6 0 0 0 1.6-1.6V15"/>'),
+    chevD: SVG('<path d="m6 9.5 6 6 6-6"/>'),
+    chevR: SVG('<path d="m9.5 6 6 6-6 6"/>'),
   };
 
   /** Etiqueta del tipo de instrumento (cotejo / escala / rúbrica). */
@@ -1283,6 +1344,9 @@
   </div>
   <div class="cfg-body">
     <p class="pl-desc">{t('pl.desc')}</p>
+    {#if !duenoActual()}
+      <p class="pl-aviso">{t('pl.sinCuenta')}</p>
+    {/if}
 
     <!--
       Barra de trabajo: el selector de asignatura gobierna las dos listas (los
@@ -1360,6 +1424,52 @@
       </div>
     {/if}
 
+    <!-- Catálogo: plantillas creadas por OTROS usuarios. «Usar» abre el editor
+         con una copia propia; la original nunca se toca. -->
+    <div class="pl-catalogo">
+      <button class="pl-catalogo-cab" onclick={alternarCatalogo} type="button" aria-expanded={catalogoAbierto}>
+        <span class="pl-ico">{@html catalogoAbierto ? ICO.chevD : ICO.chevR}</span>
+        <span class="pl-catalogo-titulo">{t('pl.catalogo.titulo')}</span>
+        <span class="pl-catalogo-desc">{t('pl.catalogo.desc')}</span>
+      </button>
+      {#if catalogoAbierto}
+        {#if catalogoCargando}
+          <div class="pl-cargando">
+            <span class="pl-ico">{@html ICO.clock}</span>
+            {t('comun.cargando')}
+          </div>
+        {:else if catalogo.length === 0}
+          <div class="pl-vacia">{t('pl.catalogo.vacio')}</div>
+        {:else}
+          <div class="pl-lista">
+            {#each catalogo as p (p.id)}
+              <div class="pl-card">
+                <div class="pl-card-cab">
+                  <span class="pl-card-ico">{@html ICO.grid}</span>
+                  <div class="pl-card-txt">
+                    <span class="pl-card-nombre">{p.nombre}</span>
+                    <div class="pl-card-meta">
+                      <span class="pl-chip pl-chip-autor">{p.propietario}</span>
+                      <span class="pl-chip">{p.def.subject || t('pl.opt.general')}</span>
+                      <span class="pl-chip pl-chip-tipo">{tipoLabel(p.tipo)}</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="pl-acciones">
+                  <button class="pl-btn" onclick={() => vistaPrevia(p.def)} title={t('pl.btn.preview')} type="button">
+                    <span class="pl-ico">{@html ICO.eye}</span>{t('pl.btn.preview')}
+                  </button>
+                  <button class="pl-btn pl-btn-base" onclick={() => usarDelCatalogo(p)} title={t('pl.catalogo.usarTitulo')} type="button">
+                    <span class="pl-ico">{@html ICO.plus}</span>{t('pl.catalogo.usar')}
+                  </button>
+                </div>
+              </div>
+            {/each}
+          </div>
+        {/if}
+      {/if}
+    </div>
+
     {#if cargando && plantillas.length === 0}
       <div class="pl-cargando">
         <span class="pl-ico">{@html ICO.clock}</span>
@@ -1378,6 +1488,9 @@
               <div class="pl-card-txt">
                 <span class="pl-card-nombre">{p.nombre}</span>
                 <div class="pl-card-meta">
+                  {#if !p.propietario}
+                    <span class="pl-chip pl-chip-compartida">{t('pl.chip.compartida')}</span>
+                  {/if}
                   <span class="pl-chip">{p.def.subject || t('pl.opt.general')}</span>
                   <span class="pl-chip pl-chip-tipo">{tipoLabel(p.tipo)}</span>
                   <span class="pl-chip">{t('pl.hint.colFinal')}: {p.def.colFinal === 'total' ? t('pl.opt.total') : p.def.colFinal === 'ninguno' ? t('pl.opt.ninguno') : t('pl.opt.valoracion')}</span>
@@ -2026,6 +2139,16 @@
     font-size: 0.85rem;
     line-height: 1.5;
   }
+  .pl-aviso {
+    margin: -0.6rem 0 1rem;
+    padding: 0.5rem 0.7rem;
+    border: 1px solid color-mix(in srgb, var(--info) 35%, transparent);
+    border-radius: var(--radius-sm, var(--radius));
+    background: color-mix(in srgb, var(--info) 10%, transparent);
+    color: var(--text-secondary);
+    font-size: 0.74rem;
+    line-height: 1.45;
+  }
 
   /* Barra: selector de asignatura a la izquierda, resumen + Crear a la derecha */
   .pl-barra {
@@ -2076,6 +2199,54 @@
     color: var(--purple);
     border-color: color-mix(in srgb, var(--purple) 35%, transparent);
     background: color-mix(in srgb, var(--purple) 10%, transparent);
+  }
+  /* Catálogo de plantillas de otros usuarios (importar una copia) */
+  .pl-catalogo {
+    margin: 0 0 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-tertiary);
+    overflow: hidden;
+  }
+  .pl-catalogo-cab {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    width: 100%;
+    padding: 0.7rem 0.9rem;
+    border: none;
+    background: transparent;
+    color: var(--text-primary);
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .pl-catalogo-cab:hover { background: var(--bg-hover, rgba(127, 127, 127, 0.08)); }
+  .pl-catalogo-titulo {
+    flex: none;
+    font-size: 0.82rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+  }
+  .pl-catalogo-desc {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pl-catalogo .pl-lista { padding: 0 0.9rem 0.9rem; }
+  .pl-chip-compartida {
+    color: var(--info);
+    border-color: color-mix(in srgb, var(--info) 35%, transparent);
+    background: color-mix(in srgb, var(--info) 10%, transparent);
+  }
+  .pl-chip-autor {
+    max-width: 14rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .pl-filtro {
     display: flex;

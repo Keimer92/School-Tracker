@@ -3,6 +3,7 @@
   import { bridge } from "../lib/bridge";
   import { syncService } from "../lib/syncService";
   import { onDataChange } from "../lib/autoSync";
+  import { getCurrentEmail } from "../lib/accountProfiles";
   import { loadAppSettings, onAppSettingsChange } from "../lib/appSettings";
 import { primerColegio } from "../lib/catalogo";
   import FilterContainer from "./FilterContainer.svelte";
@@ -351,7 +352,11 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   async function recargarPlantillas() {
     cargandoPlantillas = true;
     try {
-      try { plantillasBD = await listarInstrumentoPlantillas(); } catch (e) { console.error('[Instrumentos] plantillas BD:', e); }
+      try {
+        plantillasBD = await listarInstrumentoPlantillas({
+          propietario: (getCurrentEmail() ?? '').trim().toLowerCase(),
+        });
+      } catch (e) { console.error('[Instrumentos] plantillas BD:', e); }
     } finally { cargandoPlantillas = false; }
   }
 

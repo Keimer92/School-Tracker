@@ -273,6 +273,13 @@ with an Excel workbook filled by teachers (no programming knowledge required).
     columns to the right of `Total` are leftovers and are proposed as `omitir`.
     The preview table pads interior gaps of a row, otherwise one missing cell
     moves the rest of the row to the left.
+    **Templates are owned by the account email** (`propietario`): the settings
+    page lists mine + shared (`''`, the pre-ownership rows, badged), and a
+    separate catalog lists everyone else's with a "Usar" that copies one into
+    my list (new name, never mutating the source). `getCurrentEmail()` is the
+    only source of the owner; with no account the owner is `''` (shared). A
+    rename writes a tombstone for the old `(propietario, nombre)` key, and a
+    template of another user cannot be edited or deleted.
 
 ## Defaults: the original is the truth
 
@@ -348,7 +355,10 @@ extracted it (phases, decisions, rollout) is kept in
   app or the tooling actually uses has been migrated out of it:
   - wire fixture → kit `protocol/fixtures/wire-session.json` (read by
     `internal/wiretest`; the copy under `cloudflare-sync/fixtures` is the
-    frozen recording of the pre-kit worker).
+    frozen recording of the pre-kit worker). Re-baselined by hand when
+    `instrumento_plantilla` gained `propietario` (2026-11-20): the recorded
+    session predates the column, so a fresh capture needs `wrangler dev
+    --local` with the migrated schema.
   - D1 DDL, tenants, historical migration and the key store → kit
     `worker/instances/school-tracker/` (`schema.sql`, `tenants.json`,
     `migrations/migrate-asistencia.sql`, `sync-keys.json` — gitignored, so it
@@ -376,7 +386,8 @@ separate from this app).
 
 - Business keys (reconciliation is by key, not id): `ano_lectivo`,
   `corte_evaluativo`, `colegio`, `asignatura`, `grado`, `seccion` → `nombre`;
-  `estudiante` → `codigo`; `instrumento_plantilla` → `nombre`; `asistencia` →
+  `estudiante` → `codigo`; `instrumento_plantilla` → `(propietario, nombre)`
+  (the owner is the account email; `''` = shared/legacy template); `asistencia` →
   `(estudiante_codigo, fecha)`; `estudiante_retirado` → `estudiante_codigo`;
   `criterio` → `(indicador_id, orden)`.
   `estudiante_codigo` on those tables is a **protocol-only column**
