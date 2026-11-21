@@ -2677,8 +2677,6 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   let repSecciones: CategoryItem[] = $state([]);
 
   let repSelectedAno = $state(0);
-  let repSelectedCorte = $state(0);
-  let specialCorte = $state("");
   let repSelectedColegio = $state(0);
   let repSelectedAsignatura = $state(0);
   let repSelectedGrado = $state(0);
@@ -2735,12 +2733,13 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     return repEstudiantes.filter(est => est.nombre.toLowerCase().includes(term));
   });
 
-  let totalPuntajeMaximoConfig = $derived(
-    configIndicadores.reduce((total, ind) => {
-      if (!ind.activo) return total;
-      return total + ind.criterios.reduce((sum, crit) => sum + (crit.puntajeMaximo || 0), 0);
-    }, 0)
-  );
+  /**
+   * Máximo TEÓRICO de UN periodo (un corte). La NF y los semestres son el
+   * PROMEDIO de varios cortes, así que se colorean contra el máximo de un
+   * corte, no contra la suma de la unión de indicadores (~400 con 4 cortes),
+   * que los dejaría siempre en rojo. `fetchReporte` lo recalcula por corte.
+   */
+  let repMaxPeriodo = $state(0);
 
   // ── Columnas del reporte: cada corte + los dos semestres + la nota final ──
   // Una franja de color por columna, para distinguirlas de un vistazo. Los
@@ -2783,7 +2782,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     if (id === '2S') return est.sem2;
     if (id === 'NF') {
       const tiene = !!est.notaFinalCualitativa && est.notaFinalCualitativa !== '-';
-      return { valor: est.notaFinal, label: est.notaFinalCualitativa ?? '-', max: totalPuntajeMaximoConfig, tiene };
+      return { valor: est.notaFinal, label: est.notaFinalCualitativa ?? '-', max: repMaxPeriodo, tiene };
     }
     return est.porCorte[Number(id.slice(2))] ?? PERIODO_VACIO;
   }
@@ -2819,7 +2818,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     if (!tieneEstudiantesConNotas) return 'var(--text-muted)';
     let lab: string | undefined;
     if (repIsQualitative) lab = calcularNotaCualitativaFinal(estudiantesConNotas.map(e => e.notaFinalCualitativa || 'AI'));
-    return getNoteColor(promedioGrupalNum, lab, totalPuntajeMaximoConfig);
+    return getNoteColor(promedioGrupalNum, lab, repMaxPeriodo);
   });
 
   function getQualitativeLabel(score: number): string {
@@ -2864,16 +2863,6 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     if (ratio >= 0.70) return 'AS';
     if (ratio >= 0.50) return 'AF';
     return 'AI';
-  }
-
-  function getIndicatorMaxScore(indicatorId: number) {
-    const indicator = configIndicadores.find(ind => ind.id === indicatorId);
-    return indicator ? indicator.criterios.reduce((sum, crit) => sum + (crit.puntajeMaximo || 0), 0) : 0;
-  }
-
-  function getNoteColorWithPercent(score: number, label?: string, isIndicator = false, indicatorId?: number) {
-    if (isIndicator && indicatorId) return getNoteColor(score, label, getIndicatorMaxScore(indicatorId));
-    return getNoteColor(score, label, totalPuntajeMaximoConfig);
   }
 
   /** Nombre legible de un periodo (`c:<id>`, `1S`, `2S`, `NF`). */
@@ -3042,7 +3031,6 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         bridge.invoke<{ id: string; nombre: string; color: string; minimo: number }[]>("get_grade_configs"),
       ]);
       const activeAno = anosData.length > 0 ? (anosData.find(a => a.activo)?.id || anosData[0].id) : 0;
-      const activeCorte = cortesData.length > 0 ? (cortesData.find(c => c.activo)?.id || cortesData[0].id) : 0;
       const activeColegio = primerColegio(colegiosData)?.id || 0;
       repAnos = anosData;
       repCortes = cortesData;
@@ -3050,7 +3038,6 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       gradeConfigs = configsData;
       try { multiplicadores = await bridge.invoke<{ id: string; multiplicador: number }[]>("get_multiplicadores"); } catch (e) { console.error("Error fetching multiplicadores:", e); }
       repSelectedAno = activeAno;
-      repSelectedCorte = activeCorte;
       repSelectedColegio = activeColegio;
     } catch (error) {
       console.error("Error fetching catalogs:", error);
@@ -3162,13 +3149,18 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         });
       });
 
-      // Máximo de UN corte con todos los indicadores activos: es contra lo que
-      // se colorean los agregados (semestre y NF), que promedian puntos de
-      // varios cortes.
-      const maxUnCorte = indicadores.reduce((t, ind) => {
-        if (!ind.activo) return t;
-        return t + ind.criterios.reduce((s, c) => s + (c.puntajeMaximo || 0), 0);
-      }, 0);
+      // Máximo TEÓRICO de un corte, calculado con los indicadores de ESE corte
+      // (`indicadoresArrays`, no la unión): sumar la unión daría ~400 con 4
+      // cortes y los semestres saldrían todos en rojo. Es contra lo que se
+      // colorean los agregados, que promedian puntos de varios cortes.
+      const maxPorCorte: Record<number, number> = {};
+      cortesIds.forEach((cId, i) => {
+        const arr = (indicadoresArrays[i] || []) as Indicador[];
+        const activos = (idsSec && idsSec.length > 0) ? arr.filter(ind => idsSec.includes(ind.id)) : arr.filter(ind => ind.activo);
+        maxPorCorte[cId] = activos.reduce((t, ind) => t + ind.criterios.reduce((s, c) => s + (c.puntajeMaximo || 0), 0), 0);
+      });
+      const maxUnCorte = Math.max(0, ...Object.values(maxPorCorte));
+      repMaxPeriodo = maxUnCorte;
 
       const reporte: EstudianteReporte[] = listaEstudiantes.map((est: any) => {
         // Nota final de CADA corte: se guardan todas para poder pintar una
@@ -3625,16 +3617,10 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     try {
       await bridge.emit("show-toast", { message: t('inf.print.preparando'), type: 'success' });
       const names = selectedNames; const date = fmtFechaNica(new Date(), getLocale());
-      const mostrarIndicadores = false;
       // Sin columna "Sexo": el nombre va teñido con el color de sexo de Ajustes.
-      const headers = ["Estudiante", ...(mostrarIndicadores ? configIndicadores.map(ind => `Ind. ${ind.orden}`) : []), "Nota Final"];
+      const headers = ["Estudiante", "Nota Final"];
       const rows = repEstudiantes.map(est => {
         const cells = [`<span style="color:${colorSexoExport(est.sexo)}">${est.nombre}</span>`,
-          ...(mostrarIndicadores ? configIndicadores.map(ind => {
-            const nota = est.notasIndicadores[ind.id] || 0; const label = est.notasCualitativasIndicadores[ind.id] || "";
-            if (label === "-" || label === "") return "-";
-            return repIsQualitative ? label : `${nota}${label ? ` ${label}` : ''}`;
-          }) : []),
           (est.notaFinalCualitativa === "-" || !est.notaFinalCualitativa) ? "-" : (repIsQualitative ? (est.notaFinalCualitativa || '-') : `${est.notaFinal}${est.notaFinalCualitativa ? ` ${est.notaFinalCualitativa}` : ''}`)
         ];
         return `<tr>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`;
@@ -3711,14 +3697,14 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     aria-label={t('rep.copiar.menu')}
     style="position:fixed; z-index:99995; left:{clipboardPos.x}px; top:{clipboardPos.y}px; bottom:{clipboardPos.abajo}; min-width:240px; max-height:calc(100dvh - 16px); background:var(--bg-elevated); backdrop-filter:blur(24px); -webkit-backdrop-filter:blur(24px); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow-lg); padding:0.4rem; box-sizing:border-box; overflow-y:auto; overscroll-behavior:contain; animation:fadeIn 0.15s ease-out"
   >
-    <button role="menuitem" onclick={copyFullTable}
+    <button role="menuitem" onclick={() => { showClipboardMenu = false; pedirPeriodo('copiar'); }}
       style="display:flex;align-items:center;gap:8px;width:100%;padding:0.65rem 0.75rem;font-size:0.8rem;background:transparent;color:var(--text-primary);border:none;border-radius:var(--radius-sm);cursor:pointer;transition:all 0.15s ease;white-space:nowrap;text-align:left"
       onmouseenter={(e) => e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--primary-color) 15%, transparent)'}
       onmouseleave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>
       {t('rep.copiar.completo')}
     </button>
-    <button role="menuitem" onclick={copyFinalGradesOnly}
+    <button role="menuitem" onclick={() => { showClipboardMenu = false; pedirPeriodo('copiarNotas'); }}
       style="display:flex;align-items:center;gap:8px;width:100%;padding:0.65rem 0.75rem;font-size:0.8rem;background:transparent;color:var(--text-primary);border:none;border-radius:var(--radius-sm);cursor:pointer;transition:all 0.15s ease;white-space:nowrap;text-align:left"
       onmouseenter={(e) => e.currentTarget.style.backgroundColor = 'color-mix(in srgb, var(--primary-color) 15%, transparent)'}
       onmouseleave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
@@ -3752,24 +3738,10 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       </div>
     </div>
     <!--
-      Las tarjetas por indicador (descripción + sigla) ceden el espacio en
-      el teléfono: duplican lo que ya dicen los encabezados de la tabla y
-      con 5 indicadores ocupaban casi media pantalla, apretando la tabla
-      (que es la que importa). En escritorio se mantienen.
+      Las tarjetas por indicador se quitaron: la tabla ya no tiene columnas de
+      indicador (muestra cortes, semestres y nota final), así que describirlos
+      acá no tenía referente y con los 4 cortes la unión pasaba de 15 tarjetas.
     -->
-    {#if !kpi && !repIsAndroidMobile}
-      {#each configIndicadores.filter(i => i.activo) as ind}
-        <div class="summary-card" style="border-left:3px solid var(--primary-color)">
-          <span class="summary-label">{t('notas.col.ind', { n: ind.orden })}</span>
-          <span class="summary-value rep-desc" style="font-size:0.7rem;color:var(--text-secondary);font-weight:400;line-height:1.2;word-break:break-word;margin-top:2px">{ind.descripcion || t('rep.sinDescripcion')}</span>
-        </div>
-      {/each}
-      {#if configIndicadores.filter(i => i.activo).length === 0}
-        <div class="summary-card" style="grid-column:1/-1">
-          <span class="summary-label" style="color:var(--text-muted);font-style:italic">{t('rep.sinIndicadoresActivos')}</span>
-        </div>
-      {/if}
-    {/if}
   </div>
 {/snippet}
 
@@ -3951,7 +3923,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
           <div style="display:flex;gap:var(--actions-gap,0.5rem);align-items:flex-end;margin-left:var(--actions-gap,0.5rem);flex:{isMobile ? '1 1 100%' : '0 0 auto'};{isMobile ? 'flex-wrap:wrap;' : ''}">
             {#if !repIsAndroid}
             {/if}
-            <button onclick={verReporteHtml} disabled={filteredReporte.length === 0 || repLoading}
+            <button onclick={() => pedirPeriodo('preview')} disabled={filteredReporte.length === 0 || repLoading}
               style="height:{repIsMobile ? '32px' : 'var(--btn-h, 42px)'};padding:0 var(--btn-pad, 0.95rem);display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid var(--border);border-radius:var(--radius-sm);background:color-mix(in srgb, var(--primary-color) 18%, transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--primary-color);font-weight:700;font-size:{repIsMobile ? '0.64rem' : 'var(--btn-fs, 0.8rem)'};cursor:{filteredReporte.length === 0 || repLoading ? 'default' : 'pointer'};box-shadow:0 4px 14px color-mix(in srgb, var(--primary-color) 20%, transparent);white-space:nowrap;opacity:{filteredReporte.length === 0 || repLoading ? 0.65 : 1};transition:transform 0.15s ease,box-shadow 0.2s ease">
               {t('rep.btn.vistaPrevia')}
             </button>
@@ -4015,7 +3987,6 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       {#if printHtml}
         <PrintPreviewModal html={printHtml} onClose={() => printHtml = null} />
       {/if}
-
     <div style="position:relative;flex:1;min-height:400px;display:flex;flex-direction:column;overflow:hidden">
       {#if repLoading}
         <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:5rem">
@@ -4048,7 +4019,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
               Por qué existe, si antes se quitó una lista de tarjetas: aquella
               lista era un SEGUNDO componente con su propia carga de datos. Esta
               es el MISMO `filteredReporte` y los MISMOS helpers que la tabla
-              (`getNoteColor`, `getIndicatorMaxScore`, `colorSexo`), solo otra
+              (`getNoteColor`, `colorSexo`), solo otra
               presentación para la geometría donde la tabla no sirve.
 
               La tabla de 7 columnas necesita `min-width:max-content`, así que en
@@ -4060,7 +4031,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
             <div class="rep-boleta" style="flex:1;min-height:0">
               {#each filteredReporte as estudiante (estudiante.id)}
                 {@const nfVacia = estudiante.notaFinalCualitativa === "-" || !estudiante.notaFinalCualitativa}
-                {@const nfColor = nfVacia ? 'var(--text-muted)' : getNoteColor(estudiante.notaFinal, estudiante.notaFinalCualitativa, totalPuntajeMaximoConfig)}
+                {@const nfColor = nfVacia ? 'var(--text-muted)' : getNoteColor(estudiante.notaFinal, estudiante.notaFinalCualitativa, repMaxPeriodo)}
                 {@const nfTexto = nfVacia ? '—' : (repIsQualitative ? (estudiante.notaFinalCualitativa ?? '—') : `${Math.round(estudiante.notaFinal)}`)}
                 {@const nfSigla = (!repIsQualitative && !nfVacia) ? (estudiante.notaFinalCualitativa ?? '') : ''}
                 <div class="boleta-card">
@@ -4071,8 +4042,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                       {#if nfSigla}<i style="color:{nfColor}">{nfSigla}</i>{/if}
                     </span>
                   </div>
-                  {#if !specialCorte}
-                    <div class="boleta-chips">
+                  <div class="boleta-chips">
                       {#each repPeriodos as p (p.id)}
                         {@const v = valorDePeriodo(estudiante, p.id)}
                         {@const noteColor = v.tiene ? getNoteColor(repIsQualitative ? 0 : v.valor, v.label, v.max) : 'var(--text-muted)'}
@@ -4088,7 +4058,6 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                         </span>
                       {/each}
                     </div>
-                  {/if}
                 </div>
               {/each}
             </div>
@@ -4186,6 +4155,38 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 
   {#if showClipboardMenu}
     {@render menuCopiar()}
+  {/if}
+
+  <!--
+    Elección de periodo antes de exportar. La tabla muestra todos los periodos,
+    pero cada archivo lleva UNA columna: se pregunta cuál y se reutiliza el
+    mismo diálogo para vista previa, PDF, exportar todo y las dos copias.
+  -->
+  {#if periodoDlg}
+    <div use:portalToBody
+      style="position:fixed;inset:0;z-index:200000;display:flex;align-items:center;justify-content:center;padding:1rem;">
+      <div onpointerdown={(e) => { if (e.target === e.currentTarget) periodoDlg = null; }}
+        style="position:absolute;inset:0;background:var(--modal-overlay);backdrop-filter:blur(4px);"></div>
+      <div role="dialog" aria-modal="true" aria-label={t('rep.periodo.titulo')}
+        style="position:relative;width:min(420px,100%);max-height:calc(100dvh - 2rem);overflow-y:auto;background:var(--bg-elevated);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);padding:1.25rem;">
+        <h3 style="margin:0;font-size:1rem;font-weight:700;color:var(--text-primary)">{t('rep.periodo.titulo')}</h3>
+        <p style="margin:0.3rem 0 0;font-size:0.76rem;line-height:1.45;color:var(--text-secondary)">{t('rep.periodo.desc')}</p>
+        <div style="display:flex;flex-direction:column;gap:0.4rem;margin-top:0.9rem;">
+          {#each repPeriodos as p (p.id)}
+            <button type="button" onclick={() => ejecutarConPeriodo(p.id)}
+              style="display:flex;align-items:center;gap:0.6rem;width:100%;padding:0.55rem 0.7rem;border:1px solid var(--border);border-left:4px solid {p.color};border-radius:var(--radius-sm);background:color-mix(in srgb, {p.color} 7%, transparent);color:var(--text-primary);font-family:inherit;font-size:0.82rem;font-weight:600;text-align:left;cursor:pointer;transition:background 0.13s ease,border-color 0.13s ease;"
+              onmouseenter={(e) => e.currentTarget.style.background = `color-mix(in srgb, ${p.color} 16%, transparent)`}
+              onmouseleave={(e) => e.currentTarget.style.background = `color-mix(in srgb, ${p.color} 7%, transparent)`}>
+              <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{p.nombre}</span>
+            </button>
+          {/each}
+        </div>
+        <button type="button" onclick={() => periodoDlg = null}
+          style="margin-top:0.9rem;width:100%;padding:0.5rem;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-tertiary);color:var(--text-secondary);font-family:inherit;font-size:0.8rem;font-weight:600;cursor:pointer;">
+          {t('comun.cancelar')}
+        </button>
+      </div>
+    </div>
   {/if}
 </PageLayout>
 
