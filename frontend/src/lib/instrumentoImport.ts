@@ -5,6 +5,10 @@
 // por columna (ver `RolColumna`). Un import silencioso que adivina mal se
 // descubre al imprimir 30 boletas, así que el mapeo es siempre explícito.
 //
+// Los encabezados se reconocen en ESPAÑOL e INGLÉS (la app se usa en los dos
+// idiomas): «Estudiante»/«Student», «Criterio»/«Criterion», «Total»,
+// «Valoración»/«Rating», «TC»/«Pts»/«Score»…
+//
 // Reglas del mapeo:
 // - Las filas de ENCABEZADO se copian literales (el docente conserva su
 //   redacción). La única excepción son las columnas de nivel (`nivel:AA`…):
@@ -42,6 +46,8 @@ export interface HojaCruda {
   celdas: Record<string, GridCelda>;
   /** Texto del encabezado de cada columna (para la tabla de mapeo). */
   encabezados: string[];
+  /** Encabezado del merge que cubre la columna («C1» sobre AA/AS/AF/AI). */
+  padres: string[];
   /** Fila detectada como fila de estudiantes (-1 si no se encontró). */
   filaEstudiantes: number;
   /** Fila del encabezado que dice «Estudiante» (-1 si no se encontró). */
@@ -74,6 +80,67 @@ export interface OpcionesGrid {
 const norm = (s: string): string =>
   s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
+const esToken = (v: string): boolean => /^\{[A-Z0-9_]+\}$/.test(v.trim());
+
+// ── Vocabulario bilingüe de encabezados ──────────────────────────────────────
+
+/** Columna del nombre del alumno. */
+const RE_EST =
+  /^(estudiante|estudiantes|nombre|nombres|nombre del estudiante|nombre del alumno|nombre y apellidos|apellidos y nombres|nombre completo|alumno|alumnos|student|students|student name|students name|name|full name|last name and name)$/;
+
+/** Número de fila. */
+const RE_NUM = /^(n|nº|n°|no|no\.|#|num|nro|numero|number|item|item no)$/;
+
+/** Total del indicador. */
+const RE_TOTAL =
+  /^(total|total del indicador|total indicador|total del criterio general|indicator total|total indicator|final total|overall total)$/;
+
+/** Valoración final (sigla cualitativa). */
+const RE_VAL =
+  /^(valoracion|valoracion final|valoracion del indicador|rating|final rating|grade|final grade|qualitative grade|achievement level)$/;
+
+/** Nota final del corte (token {NF}, hoy retirado de los instrumentos). */
+const RE_NF = /^(nota final|nf|final note|final mark)$/;
+
+/** Total por criterio (TC / Pts). */
+const RE_TC =
+  /^(tc|pts|ptos|puntos|puntaje|puntaje obtenido|total criterio|total del criterio|total crit|criterion total|crit total|points|score|score total|points earned)$/;
+
+/**
+ * Niveles de la ESCALA del sistema. Se aceptan las siglas y los nombres por
+ * defecto (los de la semilla, en los dos idiomas): una columna que dice
+ * «Aprendizaje Avanzado» es la columna AA.
+ */
+const NIVEL_POR_NOMBRE: Record<string, 'AA' | 'AS' | 'AF' | 'AI'> = {
+  aa: 'AA',
+  'aprendizaje avanzado': 'AA',
+  'advanced learning': 'AA',
+  as: 'AS',
+  'aprendizaje satisfactorio': 'AS',
+  'satisfactory learning': 'AS',
+  af: 'AF',
+  'aprendizaje fundamental': 'AF',
+  'fundamental learning': 'AF',
+  ai: 'AI',
+  'aprendizaje inicial': 'AI',
+  'initial learning': 'AI',
+};
+
+/**
+ * Niveles de una RÚBRICA (los que usa `gridPresetRubrica`). No son tokens de
+ * escala —no hay `{SUPERIOR}`—, pero sirven para reconocer la fila de niveles
+ * y, con ella, la fila de estudiantes.
+ */
+const NIVELES_RUBRICA = new Set([
+  'superior', 'alto', 'basico', 'bajo', 'high', 'basic', 'low', 'medium',
+]);
+
+const nivelDeEscala = (texto: string): 'AA' | 'AS' | 'AF' | 'AI' | null =>
+  NIVEL_POR_NOMBRE[norm(texto)] ?? null;
+
+const esCeldaDeNivel = (texto: string): boolean =>
+  !!nivelDeEscala(texto) || NIVELES_RUBRICA.has(norm(texto));
+
 /** Texto visible de una celda de SheetJS (usa el formateado si existe). */
 function textoDeCelda(cell: { w?: string; v?: unknown } | undefined): string {
   if (!cell) return '';
@@ -83,9 +150,6 @@ function textoDeCelda(cell: { w?: string; v?: unknown } | undefined): string {
   if (v instanceof Date) return v.toLocaleDateString();
   return String(v).replace(/\r\n/g, '\n').trim();
 }
-
-const RE_FILA_EST =
-  /^(estudiante|estudiantes|nombre|nombres|alumno|alumnos|student|students|nombre del estudiante|nombre completo|apellidos y nombres)$/;
 
 /** Abre el libro y devuelve un lector de hojas ya normalizado. */
 export async function analizarExcel(bytes: Uint8Array): Promise<ExcelAnalizado> {
@@ -113,7 +177,10 @@ export async function analizarExcel(bytes: Uint8Array): Promise<ExcelAnalizado> 
   function leer(nombre: string): HojaCruda {
     const info = rangoDe(nombre);
     if (!info) {
-      return { nombre, filas: 0, cols: 0, celdas: {}, encabezados: [], filaEstudiantes: -1, filaCabecera: -1, merges: 0 };
+      return {
+        nombre, filas: 0, cols: 0, celdas: {}, encabezados: [], padres: [],
+        filaEstudiantes: -1, filaCabecera: -1, merges: 0,
+      };
     }
     const { ws, r } = info;
     const filas = r.e.r - r.s.r + 1;
@@ -150,30 +217,50 @@ export async function analizarExcel(bytes: Uint8Array): Promise<ExcelAnalizado> 
       }
     }
 
-    // La fila que dice «Estudiante» es el ENCABEZADO: la fila de estudiantes es
-    // la primera de debajo cuya celda de nombre está vacía (o ya es un token,
-    // como en un archivo exportado por la app). Si no hay ninguna, se usa la
-    // siguiente al encabezado.
+    const textoEn = (rr: number, cc: number): string => (celdas[`${rr}:${cc}`]?.v ?? '').trim();
+
+    // 1) Fila del encabezado «Estudiante / Student». Es el ENCABEZADO, no la
+    //    fila de datos: debajo viene la fila que se repite por alumno.
     let filaCabecera = -1;
     let colEst = -1;
     for (let rr = 0; rr < filas && filaCabecera < 0; rr++) {
       for (let cc = 0; cc < cols; cc++) {
-        const cel = celdas[`${rr}:${cc}`];
-        if (cel && RE_FILA_EST.test(norm(cel.v))) { filaCabecera = rr; colEst = cc; break; }
+        if (RE_EST.test(norm(textoEn(rr, cc)))) { filaCabecera = rr; colEst = cc; break; }
       }
     }
+
+    // 2) Primera fila con un nombre real: acota dónde puede estar la fila de
+    //    niveles (si un dato tiene «AA» no es un nivel, es una nota).
+    let primeraData = filas;
+    if (filaCabecera >= 0) {
+      for (let rr = filaCabecera + 1; rr < filas; rr++) {
+        const v = textoEn(rr, colEst);
+        if (v && !esToken(v)) { primeraData = rr; break; }
+      }
+    }
+
+    // 3) Fila de niveles: la que tiene al menos dos celdas de nivel (AA/AS/AF/
+    //    AI, sus nombres, o Superior/Alto/Básico/Bajo de una rúbrica).
+    let filaNiveles = -1;
+    for (let rr = Math.max(0, filaCabecera); rr < primeraData; rr++) {
+      let cuenta = 0;
+      for (let cc = 0; cc < cols; cc++) if (esCeldaDeNivel(textoEn(rr, cc))) cuenta += 1;
+      if (cuenta >= 2) { filaNiveles = rr; break; }
+    }
+
+    // 4) Fila de estudiantes: la primera bajo el encabezado y la fila de
+    //    niveles que (a) ya trae tokens —archivo exportado por la app—,
+    //    (b) tiene un merge vacío que empieza en ella —la nota por criterio—
+    //    o, en su defecto, (c) la siguiente a esos encabezados.
+    const base = Math.max(filaCabecera, filaNiveles);
     let filaEstudiantes = -1;
     if (filaCabecera >= 0) {
-      // 1) Fila con token en la columna del nombre: archivo exportado por la app.
-      for (let rr = filaCabecera + 1; rr < filas; rr++) {
-        const v = (celdas[`${rr}:${colEst}`]?.v ?? '').trim();
-        if (/^\{[A-Z0-9_]+\}$/.test(v)) { filaEstudiantes = rr; break; }
+      for (let rr = base + 1; rr < filas; rr++) {
+        if (esToken(textoEn(rr, colEst))) { filaEstudiantes = rr; break; }
       }
-      // 2) Fila con el nombre vacío y un merge vacío que EMPIEZA en ella: es la
-      //    fila de la nota por criterio ({LETRA_k}), que va debajo del nivel.
       if (filaEstudiantes < 0) {
-        for (let rr = filaCabecera + 1; rr < filas; rr++) {
-          if ((celdas[`${rr}:${colEst}`]?.v ?? '') !== '') continue;
+        for (let rr = base + 1; rr < filas; rr++) {
+          if (textoEn(rr, colEst) !== '') continue;
           const mergeVacio = Object.entries(celdas).some(([k, cel]) => {
             const [r0, c0] = k.split(':').map(Number);
             return r0 === rr && c0 !== colEst && !cel.v && (cel.cs ?? 1) > 1;
@@ -181,15 +268,13 @@ export async function analizarExcel(bytes: Uint8Array): Promise<ExcelAnalizado> 
           if (mergeVacio) { filaEstudiantes = rr; break; }
         }
       }
-      // 3) Sin pistas: la fila siguiente al encabezado.
-      if (filaEstudiantes < 0 && filaCabecera + 1 < filas) filaEstudiantes = filaCabecera + 1;
+      if (filaEstudiantes < 0 && base + 1 < filas) filaEstudiantes = base + 1;
     }
 
     // Encabezado por columna: la celda no vacía MÁS CERCANA por encima de la
     // fila de estudiantes (de abajo hacia arriba), para que el título del
     // documento —que suele estar fusionado a todo lo ancho— no tape los
-    // encabezados reales. Un merge propaga su texto a las columnas que cubre:
-    // «Criterio 1» sobre 4 columnas de nivel.
+    // encabezados reales.
     const limite = filaEstudiantes > 0 ? filaEstudiantes : filas;
     const encabezados = new Array<string>(cols).fill('');
     for (let rr = limite - 1; rr >= 0; rr--) {
@@ -203,37 +288,94 @@ export async function analizarExcel(bytes: Uint8Array): Promise<ExcelAnalizado> 
       }
     }
 
-    return { nombre, filas, cols, celdas, encabezados, filaEstudiantes, filaCabecera, merges: merges.length };
+    // Merge que cubre la columna («C1» sobre AA/AS/AF/AI): la tabla de mapeo
+    // lo muestra como «C1 › AA» para que se entienda de dónde sale la columna.
+    // Los merges a todo lo ancho (título y subtítulo del documento) no son
+    // agrupadores: se ignoran.
+    const padres = new Array<string>(cols).fill('');
+    for (let rr = limite - 1; rr >= 0; rr--) {
+      for (let cc = 0; cc < cols; cc++) {
+        const cel = celdas[`${rr}:${cc}`];
+        if (!cel || !cel.v) continue;
+        const ancho = cel.cs ?? 1;
+        if (ancho < 2 || ancho >= cols) continue;
+        for (let x = 0; x < ancho && cc + x < cols; x++) {
+          if (!padres[cc + x]) padres[cc + x] = cel.v;
+        }
+      }
+    }
+
+    return {
+      nombre, filas, cols, celdas, encabezados, padres,
+      filaEstudiantes, filaCabecera, merges: merges.length,
+    };
   }
 
   return { hojas, leer };
 }
 
+/** Rol que sugiere un texto de encabezado (bilingüe). */
+function rolDeTexto(texto: string): RolColumna {
+  const t = norm(texto);
+  if (!t) return 'texto';
+  const nivel = nivelDeEscala(t);
+  if (nivel) return `nivel:${nivel}`;
+  if (RE_NUM.test(t)) return 'num';
+  if (RE_EST.test(t)) return 'est';
+  if (RE_VAL.test(t)) return 'val';
+  if (RE_NF.test(t)) return 'nf';
+  if (RE_TC.test(t)) return 'tc:1';
+  if (RE_TOTAL.test(t)) return 'total';
+  return 'texto';
+}
+
 /**
- * Roles propuestos a partir de los encabezados. Todo lo dudoso queda como
- * `texto` y el usuario lo corrige en la tabla de mapeo.
+ * ¿La columna tiene una celda de nivel por encima de la fila de estudiantes?
+ * Vale tanto la escala del sistema (AA…AI) como los niveles de una rúbrica
+ * (Superior/Alto/Básico/Bajo), que no son tokens pero sí delimitan el grupo.
+ */
+function esColumnaDeNivel(h: HojaCruda, c: number): boolean {
+  const hasta = h.filaEstudiantes >= 0 ? h.filaEstudiantes : h.filas;
+  for (let rr = 0; rr < hasta; rr++) {
+    if (esCeldaDeNivel(h.celdas[`${rr}:${c}`]?.v ?? '')) return true;
+  }
+  return false;
+}
+
+/** Ancho de la corrida de columnas de nivel que empieza en `c`. */
+function anchoNivelEn(h: HojaCruda, c: number): number {
+  if (!esColumnaDeNivel(h, c)) return 1;
+  let fin = c;
+  while (fin + 1 < h.cols && esColumnaDeNivel(h, fin + 1)) fin += 1;
+  return fin - c + 1;
+}
+
+/**
+ * Roles propuestos a partir de los encabezados y de las propias celdas.
+ * Todo lo dudoso queda como `texto` y el usuario lo corrige en el mapeo.
  */
 export function detectarRoles(h: HojaCruda): RolColumna[] {
-  const roles: RolColumna[] = h.encabezados.map((txt) => {
-    const t = norm(txt);
-    if (!t) return 'texto';
-    if (/^(aa|as|af|ai)$/.test(t)) return `nivel:${t.toUpperCase()}` as RolColumna;
-    if (/^(n|nº|no|no\.|#|num|nro|numero)$/.test(t)) return 'num';
-    if (/^(estudiante|estudiantes|nombre|alumno|alumnos|student|nombre completo)$/.test(t)) return 'est';
-    if (/^(valoracion|valoraciones|rating)$/.test(t)) return 'val';
-    if (/^(nota final|nf)$/.test(t)) return 'nf';
-    if (/^total( del indicador)?$/.test(t)) return 'total';
-    return 'texto';
-  });
+  const roles: RolColumna[] = h.encabezados.map(rolDeTexto);
+
+  // El nivel manda sobre el encabezado: si la columna tiene una celda que es
+  // exactamente AA/AS/AF/AI por encima de la fila de estudiantes, es un nivel
+  // aunque su encabezado sea «C1» (un merge sobre las cuatro columnas).
+  if (h.filaEstudiantes >= 0) {
+    for (let c = 0; c < h.cols; c++) {
+      if (String(roles[c]).startsWith('nivel:') || String(roles[c]).startsWith('letra:')) continue;
+      for (let rr = h.filaEstudiantes - 1; rr >= 0; rr--) {
+        const nivel = nivelDeEscala(h.celdas[`${rr}:${c}`]?.v ?? '');
+        if (nivel) { roles[c] = `nivel:${nivel}`; break; }
+      }
+    }
+  }
 
   // TC / Pts: se numeran por orden de aparición (1..3).
   let tc = 0;
   for (let i = 0; i < roles.length; i++) {
-    const t = norm(h.encabezados[i]);
-    if (roles[i] === 'texto' && /^(tc|pts|puntos|puntaje|total criterio|total crit)$/.test(t)) {
-      tc += 1;
-      if (tc <= 3) roles[i] = `tc:${tc}` as RolColumna;
-    }
+    if (roles[i] !== 'tc:1') continue;
+    tc += 1;
+    roles[i] = tc <= 3 ? (`tc:${tc}` as RolColumna) : 'texto';
   }
 
   // Nota del criterio: la celda VACÍA de la fila de estudiantes que abarca un
@@ -241,16 +383,14 @@ export function detectarRoles(h: HojaCruda): RolColumna[] {
   if (h.filaEstudiantes >= 0) {
     let grupo = 0;
     for (let c = 0; c < h.cols; c++) {
-      if (!String(roles[c]).startsWith('nivel:')) continue;
-      let fin = c;
-      while (fin + 1 < h.cols && String(roles[fin + 1]).startsWith('nivel:')) fin += 1;
+      if (!esColumnaDeNivel(h, c)) continue;
+      const ancho = anchoNivelEn(h, c);
       grupo += 1;
-      const ancho = fin - c + 1;
       const cel = h.celdas[`${h.filaEstudiantes}:${c}`];
       if (grupo <= 3 && (!cel || (!cel.v && (cel.cs ?? 1) === ancho))) {
         roles[c] = `letra:${grupo}` as RolColumna;
       }
-      c = fin;
+      c += ancho - 1;
     }
   }
 
@@ -315,6 +455,19 @@ export function construirGrid(h: HojaCruda, roles: RolColumna[], opts: OpcionesG
 
       const salida: GridCelda = { v };
       if (cubiertas.length > 1) salida.cs = cubiertas.length;
+      // La nota del criterio abarca SIEMPRE todo el grupo de niveles, aunque en
+      // el Excel original la celda estuviera suelta: una sola letra no puede
+      // repartirse entre cuatro columnas.
+      if (rr === filaEst && rol.startsWith('letra:')) {
+        const ancho = anchoNivelEn(h, c0);
+        if (ancho > 1) {
+          const libre = Array.from({ length: ancho - 1 }, (_, i) => c0 + 1 + i)
+            .every(x => x >= h.cols || !h.celdas[`${rr}:${x}`]);
+          let n = 0;
+          for (let c = c0; c < c0 + ancho && c < h.cols; c++) if (nuevoIdx.has(c)) n += 1;
+          if (libre && n > 1) salida.cs = n;
+        }
+      }
       if ((cel.rs ?? 1) > 1) {
         const rs = Math.min(cel.rs as number, limite - rr);
         if (rs > 1) salida.rs = rs;
@@ -334,7 +487,17 @@ export function construirGrid(h: HojaCruda, roles: RolColumna[], opts: OpcionesG
       const idx = nuevoIdx.get(c);
       if (idx === undefined) return;
       const clave = `${filaEstOut}:${idx}`;
-      if (!celdas[clave]) celdas[clave] = { v: tk };
+      if (celdas[clave]) return;
+      const cel: GridCelda = { v: tk };
+      if (rol.startsWith('letra:')) {
+        const ancho = anchoNivelEn(h, c);
+        const libre = Array.from({ length: ancho - 1 }, (_, i) => c + 1 + i)
+          .every(x => x >= h.cols || !h.celdas[`${filaEst}:${x}`]);
+        let n = 0;
+        for (let x = c; x < c + ancho && x < h.cols; x++) if (nuevoIdx.has(x)) n += 1;
+        if (libre && n > 1) cel.cs = n;
+      }
+      celdas[clave] = cel;
     });
   }
 

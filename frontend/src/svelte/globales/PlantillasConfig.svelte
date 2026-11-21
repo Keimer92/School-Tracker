@@ -1745,9 +1745,14 @@
               </thead>
               <tbody>
                 {#each impRoles as rol, i (i)}
+                  {@const padre = impCruda.padres[i]}
+                  {@const propio = impCruda.encabezados[i]}
                   <tr>
                     <td class="imp-num">{i + 1}</td>
-                    <td class="imp-txt" title={impCruda.encabezados[i]}>{impCruda.encabezados[i] || t('pl.imp.sinTitulo')}</td>
+                    <td class="imp-txt" title={[padre, propio].filter(Boolean).join(' › ')}>
+                      {#if padre && padre !== propio}<span class="imp-padre">{padre} ›</span>{/if}
+                      {propio || t('pl.imp.sinTitulo')}
+                    </td>
                     <td class="imp-sel">
                       <SelectMac label="" value={rol} options={ROLES_IMPORT}
                         onchange={(v) => { impRoles[i] = String(v) as RolColumna; }} />
@@ -2341,6 +2346,7 @@
     color: var(--text-primary);
     font-size: 0.76rem;
   }
+  .imp-padre { color: var(--text-muted); font-weight: 600; }
   .imp-rol { width: 44%; }
   .imp-sel { width: 44%; font-size: 0.72rem; }
   .imp-sel :global(.sm-root) { font-size: 0.72rem; }
