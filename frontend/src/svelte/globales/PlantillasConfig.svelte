@@ -847,7 +847,15 @@
   // (`contenteditable="false"`): el docente lee «Estudiante», no
   // `{ESTUDIANTE}`. Al salir de la celda se serializa de vuelta al token
   // crudo, que es lo que consumen los generadores y lo que se guarda en la BD.
-  interface TokenDef { id: string; nombre: string; grupo: string; corto: string; }
+  interface TokenDef {
+    id: string;
+    nombre: string;
+    grupo: string;
+    /** Etiqueta larga de la paleta lateral (hay sitio para leerla). */
+    corto: string;
+    /** Etiqueta de la píldora dentro de la celda: 1–2 palabras, para que quepa. */
+    compacto: string;
+  }
 
   const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2300}-\u{23FF}\u{21BB}\u{FE0F}\u{200D}]/gu;
   /** Los `pl.tok.*` vienen como «{TOKEN} · Nombre»: la píldora usa el nombre. */
@@ -862,30 +870,39 @@
   }
 
   const TOKENS = $derived.by((): TokenDef[] => {
-    const defs: { id: string; nombre: string; grupo: string }[] = [
-      { id: '{COLEGIO}', nombre: t('pl.tok.colegio'), grupo: t('pl.grupo.contexto') },
-      { id: '{GRADO}', nombre: t('pl.tok.grado'), grupo: t('pl.grupo.contexto') },
-      { id: '{SECCION}', nombre: t('pl.tok.seccion'), grupo: t('pl.grupo.contexto') },
-      { id: '{ASIGNATURA}', nombre: t('pl.tok.asignatura'), grupo: t('pl.grupo.contexto') },
-      { id: '{CORTE}', nombre: t('pl.tok.corte'), grupo: t('pl.grupo.contexto') },
-      { id: '{ANO}', nombre: t('pl.tok.ano'), grupo: t('pl.grupo.contexto') },
-      { id: '{FECHA}', nombre: t('pl.tok.fecha'), grupo: t('pl.grupo.contexto') },
-      { id: '{IND_N}', nombre: t('pl.tok.indN'), grupo: t('pl.grupo.indicador') },
-      { id: '{IND_DESC}', nombre: t('pl.tok.indDesc'), grupo: t('pl.grupo.indicador') },
-      ...[1, 2, 3].map(n => ({ id: `{CRIT_${n}}`, nombre: `${t('pl.tok.crit')} ${n}`, grupo: t('pl.grupo.criterios') })),
-      ...[1, 2, 3].map(n => ({ id: `{LETRA_${n}}`, nombre: `${t('pl.tok.letra')} ${n}`, grupo: t('pl.grupo.criterios') })),
-      ...[1, 2, 3].map(n => ({ id: `{TC_${n}}`, nombre: `${t('pl.tok.tc')} ${n}`, grupo: t('pl.grupo.criterios') })),
-      { id: '{N}', nombre: t('pl.tok.num'), grupo: t('pl.grupo.estudiante') },
-      { id: '{ESTUDIANTE}', nombre: t('pl.tok.estudiante'), grupo: t('pl.grupo.estudiante') },
-      { id: '{VALORACION}', nombre: t('pl.tok.valoracion'), grupo: t('pl.grupo.estudiante') },
-      { id: '{TOTAL}', nombre: t('pl.tok.total'), grupo: t('pl.grupo.estudiante') },
-      { id: '{NF}', nombre: t('pl.tok.nf'), grupo: t('pl.grupo.estudiante') },
-      { id: '{AA}', nombre: t('pl.tok.aa'), grupo: t('pl.grupo.escala') },
-      { id: '{AS}', nombre: t('pl.tok.as'), grupo: t('pl.grupo.escala') },
-      { id: '{AF}', nombre: t('pl.tok.af'), grupo: t('pl.grupo.escala') },
-      { id: '{AI}', nombre: t('pl.tok.ai'), grupo: t('pl.grupo.escala') },
+    // `nombre` es la etiqueta larga (paleta + tooltip); `c` la corta que va
+    // DENTRO de la celda. Las columnas del grid miden ~45 px: con la etiqueta
+    // larga las píldoras se salían de la celda y se pisaban con las vecinas.
+    const defs: { id: string; nombre: string; grupo: string; c: string }[] = [
+      { id: '{COLEGIO}', nombre: t('pl.tok.colegio'), grupo: t('pl.grupo.contexto'), c: t('pl.tokc.colegio') },
+      { id: '{GRADO}', nombre: t('pl.tok.grado'), grupo: t('pl.grupo.contexto'), c: t('pl.tokc.grado') },
+      { id: '{SECCION}', nombre: t('pl.tok.seccion'), grupo: t('pl.grupo.contexto'), c: t('pl.tokc.seccion') },
+      { id: '{ASIGNATURA}', nombre: t('pl.tok.asignatura'), grupo: t('pl.grupo.contexto'), c: t('pl.tokc.asignatura') },
+      { id: '{CORTE}', nombre: t('pl.tok.corte'), grupo: t('pl.grupo.contexto'), c: t('pl.tokc.corte') },
+      { id: '{ANO}', nombre: t('pl.tok.ano'), grupo: t('pl.grupo.contexto'), c: t('pl.tokc.ano') },
+      { id: '{FECHA}', nombre: t('pl.tok.fecha'), grupo: t('pl.grupo.contexto'), c: t('pl.tokc.fecha') },
+      { id: '{IND_N}', nombre: t('pl.tok.indN'), grupo: t('pl.grupo.indicador'), c: t('pl.tokc.indN') },
+      { id: '{IND_DESC}', nombre: t('pl.tok.indDesc'), grupo: t('pl.grupo.indicador'), c: t('pl.tokc.indDesc') },
+      ...[1, 2, 3].map(n => ({ id: `{CRIT_${n}}`, nombre: `${t('pl.tok.crit')} ${n}`, grupo: t('pl.grupo.criterios'), c: t('pl.tokc.crit', { n }) })),
+      ...[1, 2, 3].map(n => ({ id: `{LETRA_${n}}`, nombre: `${t('pl.tok.letra')} ${n}`, grupo: t('pl.grupo.criterios'), c: t('pl.tokc.letra', { n }) })),
+      ...[1, 2, 3].map(n => ({ id: `{TC_${n}}`, nombre: `${t('pl.tok.tc')} ${n}`, grupo: t('pl.grupo.criterios'), c: t('pl.tokc.tc', { n }) })),
+      { id: '{N}', nombre: t('pl.tok.num'), grupo: t('pl.grupo.estudiante'), c: t('pl.tokc.num') },
+      { id: '{ESTUDIANTE}', nombre: t('pl.tok.estudiante'), grupo: t('pl.grupo.estudiante'), c: t('pl.tokc.estudiante') },
+      { id: '{VALORACION}', nombre: t('pl.tok.valoracion'), grupo: t('pl.grupo.estudiante'), c: t('pl.tokc.valoracion') },
+      { id: '{TOTAL}', nombre: t('pl.tok.total'), grupo: t('pl.grupo.estudiante'), c: t('pl.tokc.total') },
+      { id: '{NF}', nombre: t('pl.tok.nf'), grupo: t('pl.grupo.estudiante'), c: t('pl.tokc.nf') },
+      { id: '{AA}', nombre: t('pl.tok.aa'), grupo: t('pl.grupo.escala'), c: t('pl.tokc.aa') },
+      { id: '{AS}', nombre: t('pl.tok.as'), grupo: t('pl.grupo.escala'), c: t('pl.tokc.as') },
+      { id: '{AF}', nombre: t('pl.tok.af'), grupo: t('pl.grupo.escala'), c: t('pl.tokc.af') },
+      { id: '{AI}', nombre: t('pl.tok.ai'), grupo: t('pl.grupo.escala'), c: t('pl.tokc.ai') },
     ];
-    return defs.map(tk => ({ ...tk, corto: cortoDe(tk.nombre) }));
+    return defs.map(tk => ({
+      id: tk.id,
+      nombre: tk.nombre,
+      grupo: tk.grupo,
+      corto: cortoDe(tk.nombre),
+      compacto: tk.c,
+    }));
   });
 
   const TOKENS_VALIDOS = $derived(new Set(TOKENS.map(tk => tk.id)));
@@ -912,7 +929,10 @@
         const tk = `{${id}}`;
         const def = TOKENS.find(x => x.id === tk);
         if (!def) return full; // token desconocido: se deja literal y se marca
-        return `<span class="gr-tok" data-token="${tk}" contenteditable="false" title="${escapeHtml(tk)}">${escapeHtml(def.corto)}</span>`;
+        // Píldora = etiqueta CORTA (la larga no cabe en una columna del grid);
+        // el nombre completo queda en el tooltip.
+        const ayuda = `${tk} · ${def.corto}`;
+        return `<span class="gr-tok" data-token="${tk}" contenteditable="false" title="${escapeHtml(ayuda)}">${escapeHtml(def.compacto)}</span>`;
       })
       .replace(/\n/g, '<br>');
   }
@@ -2935,20 +2955,28 @@
   .gr-chip:active { cursor: grabbing; }
 
   /* Token dentro de la celda: píldora no editable. `:global` porque el span lo
-     crea la acción `accionTokens` con innerHTML, no Svelte. */
+     crea la acción `accionTokens` con innerHTML, no Svelte.
+     `max-width` + `ellipsis` es la red de seguridad: una columna del grid mide
+     ~45 px y una píldora más ancha se salía de la celda y se pintaba encima de
+     la vecina (las celdas no recortan por sí solas). */
   :global(.gr-tok) {
-    display: inline-flex;
-    align-items: center;
-    padding: 0 0.34rem;
+    /* `inline-block` y no `inline-flex`: en un contenedor flex el texto es un
+       ítem anónimo y `text-overflow` no recorta. */
+    display: inline-block;
+    max-width: 100%;
+    padding: 0 0.3rem;
     margin: 0 1px;
     border-radius: 999px;
     background: var(--primary-light);
     border: 1px solid color-mix(in srgb, var(--primary-color) 32%, transparent);
     color: var(--primary-color);
-    font-size: 0.68rem;
+    font-size: 0.66rem;
     font-weight: 600;
-    line-height: 1.5;
+    line-height: 1.45;
+    vertical-align: top;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     cursor: default;
     user-select: all;
   }
@@ -2992,6 +3020,9 @@
     outline: none;
     cursor: text;
     overflow-wrap: anywhere;
+    /* Nada de una celda puede pintarse fuera de ella: sin esto la píldora
+       ancha se derramaba sobre la celda vecina. */
+    overflow: hidden;
   }
   .gr-celda:focus { background: var(--primary-light); }
   .gr-tabla td.est .gr-celda { color: var(--primary-color); }
