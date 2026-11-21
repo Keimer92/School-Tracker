@@ -360,7 +360,17 @@
 
   .sm-panel {
     position: fixed;
-    z-index: 99990;
+    /*
+      Capas de la app (todas sobre `body`, que es donde se portalea el panel):
+        99990/99995  popovers de página (SelectChip, menús de acciones)
+        100000       overlay de WelcomePage
+        200000       modales (+200001 el escudo táctil de Android)
+        250000       ESTE panel: un SelectMac dentro de un modal tiene que
+                     quedar POR ENCIMA de él (con 99990 se abría detrás y solo
+                     se veía el trozo que sobresalía del modal)
+        300000       toasts
+    */
+    z-index: 250000;
     margin: 0;
     padding: 5px;
     box-sizing: border-box;
