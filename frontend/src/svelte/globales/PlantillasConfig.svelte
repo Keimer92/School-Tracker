@@ -54,6 +54,14 @@
   import { INSTRUMENTO_OPS, type InstrumentoTipo } from "../../lib/instrumentosPdf";
   import { presetsForSubject, type InstrumentoPreset } from "../../lib/instrumentoPresets";
   import {
+    aplicarOrden,
+    clavePreset,
+    clavePlantilla,
+    moverInstrumento,
+    restablecerOrden,
+    ordenInstrumentos,
+  } from "../../lib/instrumentOrder.svelte";
+  import {
     analizarExcel,
     detectarRoles,
     construirGrid,
@@ -261,6 +269,40 @@
   const idiomaEditor = $derived<InstrumentLanguage>(
     instrumentLanguage(filtroEsAsignatura ? filtroAsignatura : null),
   );
+
+  // ── Orden de los instrumentos (presets + mis plantillas) ────────────────
+  // Una sola secuencia mezcla las dos listas: es la que decide el orden del
+  // selector en Notas → Instrumentos. El orden se guarda en localStorage
+  // (ver `lib/instrumentOrder.svelte.ts`), no en la BD.
+  let ordenAbierto = $state(false);
+
+  interface InstrumentoOrden {
+    clave: string;
+    nombre: string;
+    tipo: InstrumentoTipo;
+    preset: boolean;
+    sujeto: string;
+  }
+
+  const instrumentosOrdenados = $derived.by((): InstrumentoOrden[] => {
+    const items: InstrumentoOrden[] = [
+      ...presetsVisibles.map(p => ({
+        clave: clavePreset(p.id), nombre: p.nombre, tipo: p.tipo, preset: true, sujeto: '',
+      })),
+      ...plantillasVisibles.map(p => ({
+        clave: clavePlantilla(p.nombre), nombre: p.nombre, tipo: p.tipo, preset: false, sujeto: p.def.subject || '',
+      })),
+    ];
+    // Se lee `ordenInstrumentos()` para que el `$derived` reaccione al mover.
+    void ordenInstrumentos();
+    return aplicarOrden(items, x => x.clave);
+  });
+
+  const clavesOrdenadas = $derived(instrumentosOrdenados.map(x => x.clave));
+
+  function mover(clave: string, dir: -1 | 1) {
+    moverInstrumento(clavesOrdenadas, clave, dir);
+  }
 
   function abrirCrear() {
     editandoId = 0;
@@ -592,6 +634,7 @@
     trash: SVG('<path d="M3.6 6.5h16.8"/><path d="M8.6 6.5V4.9A1.9 1.9 0 0 1 10.5 3h3a1.9 1.9 0 0 1 1.9 1.9v1.6"/><path d="M18.4 6.5 17.6 19a1.9 1.9 0 0 1-1.9 1.8H8.3A1.9 1.9 0 0 1 6.4 19L5.6 6.5"/><path d="M10.2 10.8v5.6M13.8 10.8v5.6"/>'),
     user: SVG('<circle cx="12" cy="8" r="3.3"/><path d="M4.8 20.2a7.2 7.2 0 0 1 14.4 0"/>'),
     arrowR: SVG('<path d="M4.5 12h14"/><path d="m12.5 6 6 6-6 6"/>'),
+    arrowU: SVG('<path d="M12 19.5v-15"/><path d="m6 10.5 6-6 6 6"/>'),
     arrowD: SVG('<path d="M12 4.5v15"/><path d="m6 13.5 6 6 6-6"/>'),
     split: SVG('<path d="M12 3.5v5.2a3 3 0 0 1-3 3H4.5"/><path d="m7.5 8.5-3 3 3 3"/><path d="M12 20.5v-5.2a3 3 0 0 1 3-3h4.5"/><path d="m16.5 9.3 3 3-3 3"/>'),
     clock: SVG('<circle cx="12" cy="12" r="8.4"/><path d="M12 7.2V12l3.1 1.9"/>'),
@@ -1406,6 +1449,57 @@
           {t('pl.btn.crear')}
         </button>
       </div>
+    </div>
+
+    <!--
+      ORDEN de los instrumentos: una sola secuencia mezcla los presets de la app
+      con las plantillas del usuario. Es el orden que ve el maestro en el
+      selector de cada indicador (Notas → Instrumentos), de primero a último.
+      Se guarda en el dispositivo (localStorage), no en la BD: es una
+      preferencia de presentación, no un dato de la escuela.
+    -->
+    <div class="pl-orden">
+      <button class="pl-orden-cab" onclick={() => { ordenAbierto = !ordenAbierto; }} type="button" aria-expanded={ordenAbierto}>
+        <span class="pl-ico">{@html ordenAbierto ? ICO.chevD : ICO.chevR}</span>
+        <span class="pl-orden-titulo">{t('pl.orden.titulo')}</span>
+        <span class="pl-orden-desc">{t('pl.orden.desc')}</span>
+        <span class="pl-orden-count">{instrumentosOrdenados.length}</span>
+      </button>
+      {#if ordenAbierto}
+        {#if instrumentosOrdenados.length === 0}
+          <div class="pl-vacia">{t('pl.orden.vacio')}</div>
+        {:else}
+          <ol class="pl-orden-lista">
+            {#each instrumentosOrdenados as inst, i (inst.clave)}
+              <li class="pl-orden-fila">
+                <span class="pl-orden-num">{i + 1}</span>
+                <span class="pl-orden-nombre" title={inst.nombre}>{inst.nombre}</span>
+                <span class="pl-chip">{tipoLabel(inst.tipo)}</span>
+                {#if inst.preset}
+                  <span class="pl-chip pl-chip-preset">{t('pl.presets.badge')}</span>
+                {:else}
+                  <span class="pl-chip">{inst.sujeto || t('pl.opt.general')}</span>
+                {/if}
+                <span class="pl-orden-btns">
+                  <button class="pl-orden-btn" onclick={() => mover(inst.clave, -1)}
+                    disabled={i === 0} title={t('pl.orden.subir')} aria-label={t('pl.orden.subir')} type="button">
+                    {@html ICO.arrowU}
+                  </button>
+                  <button class="pl-orden-btn" onclick={() => mover(inst.clave, 1)}
+                    disabled={i === instrumentosOrdenados.length - 1} title={t('pl.orden.bajar')} aria-label={t('pl.orden.bajar')} type="button">
+                    {@html ICO.arrowD}
+                  </button>
+                </span>
+              </li>
+            {/each}
+          </ol>
+          <div class="pl-orden-pie">
+            <button class="pl-btn" onclick={restablecerOrden} type="button">
+              <span class="pl-ico">{@html ICO.undo}</span>{t('pl.orden.restablecer')}
+            </button>
+          </div>
+        {/if}
+      {/if}
     </div>
 
     <!-- Built-in presets: fixed in the app code, never saved to the DB, so
@@ -2257,6 +2351,108 @@
     white-space: nowrap;
   }
   .pl-catalogo .pl-lista { padding: 0 0.9rem 0.9rem; }
+  /* Orden de los instrumentos (presets + plantillas) */
+  .pl-orden {
+    margin: 0 0 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-tertiary);
+    overflow: hidden;
+  }
+  .pl-orden-cab {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    width: 100%;
+    padding: 0.7rem 0.9rem;
+    border: none;
+    background: transparent;
+    color: var(--text-primary);
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .pl-orden-cab:hover { background: var(--bg-hover, rgba(127, 127, 127, 0.08)); }
+  .pl-orden-titulo {
+    flex: none;
+    font-size: 0.82rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+  }
+  .pl-orden-desc {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pl-orden-count {
+    flex: none;
+    min-width: 1.5rem;
+    padding: 0.05rem 0.4rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--primary-color) 12%, transparent);
+    color: var(--primary-color);
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-align: center;
+  }
+  .pl-orden-lista {
+    margin: 0;
+    padding: 0 0.9rem;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  .pl-orden-fila {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.35rem 0.5rem;
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-sm);
+    background: var(--bg-elevated);
+  }
+  .pl-orden-num {
+    flex: none;
+    width: 1.4rem;
+    color: var(--text-muted);
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .pl-orden-nombre {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-primary);
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pl-orden-btns { display: flex; gap: 0.2rem; flex: none; }
+  .pl-orden-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  .pl-orden-btn:hover:not(:disabled) { border-color: var(--border-hover); color: var(--text-primary); }
+  .pl-orden-btn:disabled { opacity: 0.35; cursor: default; }
+  .pl-orden-pie { padding: 0.6rem 0.9rem 0.9rem; }
   .pl-chip-compartida {
     color: var(--info);
     border-color: color-mix(in srgb, var(--info) 35%, transparent);

@@ -16,9 +16,10 @@ import { primerColegio } from "../lib/catalogo";
   import PageLayout from "./PageLayout.svelte";
   import FilterSelect from "./FilterSelect.svelte";
   import SelectMac from "./SelectMac.svelte";
-  import { generarInstrumentoPDF, generarInstrumentosTodosPDF, INSTRUMENTO_OPS, type InstrumentoInput, type InstrumentoTipo } from "../lib/instrumentosPdf";
+  import { generarInstrumentoPDF, generarInstrumentosTodosPDF, type InstrumentoInput, type InstrumentoTipo } from "../lib/instrumentosPdf";
   import { listarInstrumentoPlantillas, parseDefinicion, subjectDePlantilla, templateFitsSubject, type InstrumentoPlantilla, type PlantillaDefinicion } from "../lib/instrumentoPlantilla";
   import { presetsForSubject, presetById, INDICADOR_PLANTILLA_AUTO } from "../lib/instrumentoPresets";
+  import { aplicarOrden, clavePreset, clavePlantilla } from "../lib/instrumentOrder.svelte";
   import { registerBackHandler } from "../lib/androidBack";
   import { loadCurriculum, unitByOrden } from "../lib/curriculumUnits";
   // OJO al importar `t`: en este archivo ya hubo dos `const t = ev.target`
@@ -287,13 +288,32 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   const presetsAsignatura = $derived(presetsForSubject(asignaturaActual));
 
   /**
-   * Template resolution for ONE indicator:
-   *   1) The template explicitly assigned to that indicator (positive id = saved
-   *      template, negative id below AUTO = built-in preset). It stays
-   *      authoritative even if it belongs to another subject.
-   *   2) AUTO: the only candidate of the subject, or the first one whose type
-   *      matches the indicator's instrument type.
-   *   3) null → the generators use their default layout.
+   * Presets y plantillas de la asignatura en el ORDEN que definió el usuario en
+   * Configuración → Plantillas (`lib/instrumentOrder.svelte.ts`). Se ordena la
+   * lista COMBINADA, no cada una por separado: así una plantilla propia puede
+   * quedar por encima de un preset, que es justo lo que se configura allí.
+   */
+  const candidatasOrdenadas = $derived.by((): PlantillaResuelta[] => {
+    const items = [
+      ...presetsAsignatura.map(p => ({ clave: clavePreset(p.id), item: p as PlantillaResuelta })),
+      ...plantillasAsignatura.map(p => ({ clave: clavePlantilla(p.nombre), item: p })),
+    ];
+    // `aplicarOrden` lee el orden guardado; la llamada va dentro del `$derived`
+    // para que el selector se actualice si se reordena en otra pantalla.
+    return aplicarOrden(items, x => x.clave).map(x => x.item);
+  });
+
+  /**
+   * Plantilla resuelta de UN indicador:
+   *   - id positivo  → plantilla guardada de la BD;
+   *   - id < AUTO    → preset de la app (id negativo);
+   *   - sin asignar  → la PRIMERA del orden configurado.
+   *
+   * Antes se ADIVINABA el instrumento (la única candidata de la asignatura o
+   * la primera cuyo `tipo` coincidiera con el del indicador), así que aparecía
+   * uno que el maestro no había elegido y cambiaba solo al crear otra
+   * plantilla. Ahora el orden de Configuración → Plantillas manda: el primero
+   * de la lista es el que se usa por defecto.
    */
   function plantillaDeIndicador(ind: Indicador): PlantillaResuelta | null {
     const id = ind.plantillaId ?? INDICADOR_PLANTILLA_AUTO;
@@ -305,29 +325,40 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       const p = presetById(id, asignaturaActual);
       if (p) return { id: p.id, nombre: p.nombre, tipo: p.tipo, def: p.def };
     }
-    const candidatas: PlantillaResuelta[] = [...plantillasAsignatura, ...presetsAsignatura];
-    if (candidatas.length === 1) return candidatas[0];
-    const tipo = normTipo((ind as any).instrumento || 'escala');
-    return candidatas.find(p => p.tipo === tipo) ?? null;
+    // Sin asignación explícita (o la plantilla asignada ya no existe).
+    return candidatasOrdenadas[0] ?? null;
   }
 
   /**
-   * Options of the per-indicator picker: AUTO + subject presets + subject
-   * templates. An assignment outside the subject is appended so the control
-   * never renders blank.
+   * Opciones del selector por indicador: presets y plantillas en el orden
+   * configurado. Una asignación fuera de la asignatura se añade al final para
+   * que el control nunca quede en blanco.
    */
   function opcionesPlantilla(ind: Indicador): { id: string | number; nombre: string }[] {
-    const lista: { id: string | number; nombre: string }[] = [
-      { id: '', nombre: t('pl.notas.auto') },
-      ...presetsAsignatura.map(p => ({ id: p.id, nombre: p.nombre })),
-      ...plantillasAsignatura.map(p => ({ id: p.id, nombre: p.nombre })),
-    ];
+    const lista: { id: string | number; nombre: string }[] = candidatasOrdenadas.map(p => ({ id: p.id, nombre: p.nombre }));
     const sel = ind.plantillaId ?? INDICADOR_PLANTILLA_AUTO;
     if (sel !== INDICADOR_PLANTILLA_AUTO && !lista.some(o => String(o.id) === String(sel))) {
       const pl = plantillaDeIndicador(ind);
-      if (pl) lista.push({ id: pl.id, nombre: pl.nombre });
+      // `plantillaDeIndicador` cae en la primera del orden si la asignada ya no
+      // existe; en ese caso no se duplica, porque ya está en la lista.
+      if (pl && !lista.some(o => String(o.id) === String(pl.id))) {
+        lista.push({ id: pl.id, nombre: pl.nombre });
+      }
     }
     return lista;
+  }
+
+  /**
+   * Valor que muestra el selector de un indicador. Sin asignación (o si la
+   * plantilla asignada desapareció) cae en la PRIMERA opción del orden, no en
+   * una opción vacía: lo que se ve es lo que se va a imprimir.
+   */
+  function valorPlantillaIndicador(ind: Indicador): string {
+    const sel = ind.plantillaId ?? INDICADOR_PLANTILLA_AUTO;
+    if (sel !== INDICADOR_PLANTILLA_AUTO && opcionesPlantilla(ind).some(o => String(o.id) === String(sel))) {
+      return String(sel);
+    }
+    return candidatasOrdenadas[0] ? String(candidatasOrdenadas[0].id) : '';
   }
 
   /** El usuario cambia la plantilla de UN indicador: persiste YA en la BD. */
@@ -2117,30 +2148,12 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   }
 
   // ── Instrumentos de evaluación ──
-  // $derived, no const: si fuera const se evaluaría una sola vez al montar y las
-  // opciones del selector no cambiarían de idioma al cambiar el idioma de la app.
-  const INSTRUMENTO_TIPOS: { id: InstrumentoTipo; label: string }[] = $derived(
-    INSTRUMENTO_OPS.map(o => ({ id: o.id as InstrumentoTipo, label: t(`notas.tipo.${o.id}`) }))
-  );
-
+  // El TIPO de instrumento ya no se elige ni se deduce: lo define el usuario al
+  // escoger un preset o una plantilla en el modal. `normTipo` queda solo como
+  // saneamiento de la columna legada `indicador.instrumento` cuando el
+  // generador tiene que caer al diseño por defecto.
   const normTipo = (v: any): InstrumentoTipo =>
     ['cotejo', 'escala', 'rubrica'].includes(v) ? v : 'escala';
-
-  // OJO: el parámetro se llama `tipo`, no `t` — `t()` es la función de i18n.
-  function labelTipo(tipo: InstrumentoTipo): string {
-    return INSTRUMENTO_TIPOS.find(o => o.id === tipo)?.label ?? tipo;
-  }
-
-  async function setInstrumento(ind: Indicador, tipo: InstrumentoTipo) {
-    try {
-      await bridge.invoke('update_indicador', { id: ind.id, descripcion: ind.descripcion, activo: ind.activo, instrumento: tipo });
-      indicadores = indicadores.map(i => i.id === ind.id ? { ...i, instrumento: tipo } : i);
-      await bridge.emit("show-toast", { message: t('notas.inst.ok', { n: ind.orden, label: t(`notas.tipo.${tipo}`) }), type: "success" });
-      bridge.emit("indicadores-updated");
-    } catch (e) {
-      await bridge.emit("show-toast", { message: t('notas.inst.error', { msg: String(e) }), type: "error" });
-    }
-  }
 
   /** Letras del indicador para UN estudiante (solo notas REGISTRADAS, mayúsculas). */
   function letrasIndicadorDeEst(ind: Indicador, estId: number): string[] {
@@ -5589,7 +5602,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
               <div class="inst-select" style="max-width:170px; min-width:0;">
                 <SelectMac
                   label=""
-                  value={String(ind.plantillaId && ind.plantillaId !== INDICADOR_PLANTILLA_AUTO ? ind.plantillaId : '')}
+                  value={valorPlantillaIndicador(ind)}
                   options={opcionesPlantilla(ind)}
                   onchange={(v) => elegirPlantillaInd(ind, String(v))} />
               </div>
