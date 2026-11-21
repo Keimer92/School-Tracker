@@ -192,6 +192,25 @@ func registerStudents(s *Service) {
 
 	// --- Promoción ---------------------------------------------------------
 
+	// Cuántas matrículas del año origen todavía no existen en el año destino.
+	// Lo usa el aviso de promoción: con historial por año el cálculo no se
+	// puede hacer en el frontend (la lista de estudiantes excluye retirados y
+	// el backend sí cuenta sus matrículas).
+	s.Register("get_promotion_pending", func(_ context.Context, args map[string]any) (any, error) {
+		var a struct {
+			FromAnoID int64 `json:"fromAnoId"`
+			ToAnoID   int64 `json:"toAnoId"`
+		}
+		if err := Decode(args, &a); err != nil {
+			return nil, err
+		}
+		conn, err := db.Default()
+		if err != nil {
+			return nil, err
+		}
+		return db.CountPromotionPending(conn, a.FromAnoID, a.ToAnoID)
+	})
+
 	s.Register("promote_students", func(_ context.Context, args map[string]any) (any, error) {
 		var a struct {
 			FromAnoID int64 `json:"fromAnoId"`

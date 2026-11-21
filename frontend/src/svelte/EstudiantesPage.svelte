@@ -1056,15 +1056,13 @@ function cambiarModo(id: string) {
       if (nextCandidates.length === 0) { showPromoteBanner = false; return; }
 
       const nextAno = nextCandidates[0];
-      // La promoción conserva la matrícula del año origen, así que el aviso no
-      // puede contar a todos los del año activo: los que ya tienen matrícula en
-      // el año destino (promovidos) quedarían contados para siempre.
-      const yaEnDestino = new Set(
-        students.filter(s => Number(s.anoLectivoId) === Number(nextAno.id)).map(s => s.codigo)
-      );
-      const activeCount = students.filter(s =>
-        Number(s.anoLectivoId) === Number(activeAno.id) && !yaEnDestino.has(s.codigo)
-      ).length;
+      // La cuenta la hace el backend: con una fila por matrícula, la lista del
+      // frontend no basta (excluye retirados, pero una matrícula retirada en el
+      // año destino ya existe y no se vuelve a promover).
+      const activeCount = await bridge.invoke<number>("get_promotion_pending", {
+        fromAnoId: activeAno.id,
+        toAnoId: nextAno.id,
+      });
 
       if (activeCount > 0) {
         promoteFromAno = activeAno;

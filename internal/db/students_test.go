@@ -526,6 +526,110 @@ func contiene(haystack, needle string) bool {
 	return strings.Contains(haystack, needle)
 }
 
+// TestAlumnosPromocionSucesiva comprueba el flujo con TRES años: 2026→2027 y
+// después 2027→2028, sin volver a ofrecer una promoción ya hecha.
+func TestAlumnosPromocionSucesiva(t *testing.T) {
+	svc, conn := alumnosSetup(t)
+	if _, err := conn.Exec("DELETE FROM estudiante WHERE codigo LIKE 'DEMO-%'"); err != nil {
+		t.Fatalf("borrando los alumnos de demostración: %v", err)
+	}
+
+	ano2026 := alumnosID(t, conn, "SELECT id FROM ano_lectivo WHERE nombre = '2026'")
+	ano2027 := alumnosID(t, conn, "SELECT id FROM ano_lectivo WHERE nombre = '2027'")
+	ano2028 := alumnosID(t, conn, "SELECT id FROM ano_lectivo WHERE nombre = '2028'")
+	grado1 := alumnosID(t, conn, "SELECT id FROM grado WHERE nombre = '1er grado'")
+	grado2 := alumnosID(t, conn, "SELECT id FROM grado WHERE nombre = '2do grado'")
+	grado3 := alumnosID(t, conn, "SELECT id FROM grado WHERE nombre = '3er grado'")
+	seccionID := alumnosID(t, conn, "SELECT id FROM seccion WHERE nombre = 'A'")
+	colegioID := alumnosID(t, conn, "SELECT id FROM colegio WHERE nombre = ?", db.DefaultColegio)
+
+	alumnoNuevo(t, svc, "SUC-001", "Alumno Sucesivo", ano2026, grado1, seccionID, colegioID, nil)
+
+	pending := func(from, to int64) int64 {
+		t.Helper()
+		n, ok := alumnosCall(t, svc, "get_promotion_pending", map[string]any{
+			"fromAnoId": from, "toAnoId": to,
+		}).(int64)
+		if !ok {
+			t.Fatalf("get_promotion_pending devolvió %T", alumnosCall(t, svc, "get_promotion_pending", map[string]any{
+				"fromAnoId": from, "toAnoId": to,
+			}))
+		}
+		return n
+	}
+
+	if n := pending(ano2026, ano2027); n != 1 {
+		t.Fatalf("pendientes 2026→2027 = %d, se esperaba 1", n)
+	}
+
+	// 2026 → 2027.
+	if promo, ok := alumnosCall(t, svc, "promote_students", map[string]any{
+		"fromAnoId": ano2026, "toAnoId": ano2027,
+	}).(*db.PromoteResult); !ok || promo.Promoted != 1 {
+		t.Fatalf("2026→2027 no promovió exactamente 1: %+v", promo)
+	}
+	if n := pending(ano2026, ano2027); n != 0 {
+		t.Fatalf("después de promover 2026→2027 quedan %d pendientes (debería ser 0)", n)
+	}
+	// Volver a ejecutarlo no duplica nada.
+	if promo, _ := alumnosCall(t, svc, "promote_students", map[string]any{
+		"fromAnoId": ano2026, "toAnoId": ano2027,
+	}).(*db.PromoteResult); promo.Promoted != 0 {
+		t.Fatalf("repetir 2026→2027 promovió %d (se esperaba 0)", promo.Promoted)
+	}
+
+	// Ahora 2027 → 2028 (la matrícula nueva de 2027 es la que avanza).
+	if n := pending(ano2027, ano2028); n != 1 {
+		t.Fatalf("pendientes 2027→2028 = %d, se esperaba 1", n)
+	}
+	if promo, _ := alumnosCall(t, svc, "promote_students", map[string]any{
+		"fromAnoId": ano2027, "toAnoId": ano2028,
+	}).(*db.PromoteResult); promo.Promoted != 1 {
+		t.Fatalf("2027→2028 promovió %d, se esperaba 1", promo.Promoted)
+	}
+	if n := pending(ano2027, ano2028); n != 0 {
+		t.Fatalf("después de 2027→2028 quedan %d pendientes", n)
+	}
+
+	// Tres matrículas, una por año, con el grado que toca.
+	var filas int
+	if err := conn.QueryRow(
+		"SELECT COUNT(*) FROM estudiante WHERE codigo_base = 'SUC-001'",
+	).Scan(&filas); err != nil {
+		t.Fatalf("contando matrículas: %v", err)
+	}
+	if filas != 3 {
+		t.Fatalf("el alumno tiene %d matrículas, se esperaban 3 (2026, 2027 y 2028)", filas)
+	}
+	for _, caso := range []struct {
+		ano   int64
+		grado int64
+	}{{ano2026, grado1}, {ano2027, grado2}, {ano2028, grado3}} {
+		var grado int64
+		if err := conn.QueryRow(
+			"SELECT grado_id FROM estudiante WHERE codigo_base = 'SUC-001' AND ano_lectivo_id = ?", caso.ano,
+		).Scan(&grado); err != nil {
+			t.Fatalf("leyendo la matrícula del año %d: %v", caso.ano, err)
+		}
+		if grado != caso.grado {
+			t.Fatalf("matrícula del año %d en grado %d, se esperaba %d", caso.ano, grado, caso.grado)
+		}
+	}
+
+	// Una matrícula RETIRADA en el año destino sigue contando como existente:
+	// el aviso no puede ofrecer una promoción que el backend va a omitir.
+	var id2027 int64
+	if err := conn.QueryRow(
+		"SELECT id FROM estudiante WHERE codigo_base = 'SUC-001' AND ano_lectivo_id = ?", ano2027,
+	).Scan(&id2027); err != nil {
+		t.Fatalf("leyendo la matrícula de 2027: %v", err)
+	}
+	alumnosCall(t, svc, "delete_student", map[string]any{"id": id2027, "motivo": "retiro"})
+	if n := pending(ano2026, ano2027); n != 0 {
+		t.Fatalf("con la matrícula de 2027 retirada, pendientes 2026→2027 = %d (se esperaba 0)", n)
+	}
+}
+
 // TestAlumnosCodigoPorAnio fija la identidad de una matrícula: el mismo código
 // visible convive en años distintos (una fila por año) y sigue siendo único
 // dentro de un año.

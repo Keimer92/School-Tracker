@@ -447,6 +447,27 @@ type promoStudent struct {
 	Foto       *string
 }
 
+// CountPromotionPending cuenta las matrículas del año origen que todavía no
+// tienen matrícula en el año destino: exactamente lo que `promote_students`
+// va a promover.
+//
+// Es la cuenta que usa el aviso de promoción. No se puede calcular en el
+// frontend con `get_students`: esa lista excluye a los retirados, pero una
+// matrícula retirada en el año destino YA existe y el backend no la vuelve a
+// promover (el aviso diría "1 estudiante" y el toast "0 promovidos").
+func CountPromotionPending(conn *sql.DB, fromAnoID, toAnoID int64) (int64, error) {
+	var n int64
+	err := conn.QueryRow(
+		"SELECT COUNT(*) FROM estudiante_activo e "+
+			"WHERE e.ano_lectivo_id = ? "+
+			"AND NOT EXISTS (SELECT 1 FROM estudiante n "+
+			"  WHERE n.ano_lectivo_id = ? "+
+			"    AND n.codigo_base = COALESCE(NULLIF(e.codigo_base, ''), e.codigo))",
+		fromAnoID, toAnoID,
+	).Scan(&n)
+	return n, err
+}
+
 // PromoteStudents promueve los alumnos de un año lectivo al siguiente.
 //
 // Devuelve cuántos fueron promovidos, cuántos quedaron graduados (los que no
