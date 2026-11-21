@@ -183,7 +183,7 @@ export async function analizarExcel(bytes: Uint8Array): Promise<ExcelAnalizado> 
       };
     }
     const { ws, r } = info;
-    const filas = r.e.r - r.s.r + 1;
+    let filas = r.e.r - r.s.r + 1;
     const cols = r.e.c - r.s.c + 1;
     const merges = (ws?.['!merges'] ?? []) as { s: { r: number; c: number }; e: { r: number; c: number } }[];
 
@@ -268,7 +268,14 @@ export async function analizarExcel(bytes: Uint8Array): Promise<ExcelAnalizado> 
           if (mergeVacio) { filaEstudiantes = rr; break; }
         }
       }
-      if (filaEstudiantes < 0 && base + 1 < filas) filaEstudiantes = base + 1;
+      if (filaEstudiantes < 0) {
+        // La hoja termina en los encabezados (plantilla sin filas de datos).
+        // Se añade una fila vacía al final para que el instrumento tenga su
+        // fila repetible: sin ella no habría {ESTUDIANTE}, {LETRA_k} ni {TC_k}
+        // y el documento se generaría sin datos.
+        filaEstudiantes = base + 1;
+        if (filaEstudiantes >= filas) filas = filaEstudiantes + 1;
+      }
     }
 
     // Encabezado por columna: la celda no vacía MÁS CERCANA por encima de la
@@ -437,15 +444,15 @@ export function construirGrid(h: HojaCruda, roles: RolColumna[], opts: OpcionesG
 
       const rol = roles[c0] ?? 'texto';
       let v = cel.v ?? '';
-      const nivel = /^(AA|AS|AF|AI)$/.exec(v.trim())?.[1];
-      if (rol.startsWith('nivel:')) {
-        // Los niveles SÍ se vuelven token en todas las filas: es lo que
-        // permite que el renderizador elimine la columna {AI} en cualitativo.
-        v = `{${rol.slice(6)}}`;
-      } else if (nivel) {
-        // Una celda que dice exactamente AA/AS/AF/AI es un nivel aunque su
-        // columna tenga otro rol (p. ej. «Nota criterio 1» en la fila de
-        // estudiantes): se imprime igual y conserva el colapso del AI.
+      // El nivel se reconoce por el TEXTO de la celda, nunca por el rol de la
+      // columna: el encabezado «C1» vive en la misma columna que el nivel «AA»
+      // (el merge del grupo empieza ahí), y convertirlo en {AA} borraría el
+      // nombre del criterio y dejaría el grupo sin título.
+      const nivel = nivelDeEscala(v);
+      if (nivel) {
+        // Una celda que dice AA/AS/AF/AI (o el nombre del nivel) se vuelve
+        // token en TODAS las filas: es lo que permite que el renderizador
+        // elimine la columna {AI} en contextos cualitativos.
         v = `{${nivel}}`;
       } else if (rr === filaEst) {
         const tk = tokenDeRol(rol);
