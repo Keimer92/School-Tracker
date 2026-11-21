@@ -4378,21 +4378,25 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
             <!--
               Las tres acciones de administración salieron del popover `⋯` y son
               botones propios, ANTES de Guardar. Deshacer/Rehacer se movieron a
-              la fila del buscador, así que el ancho de la barra no crece.
+              la cabecera de la tabla, así que el ancho de la barra no crece.
+              Sin `sub`: el dato de estado que llevaban debajo (activos/total,
+              nº de indicadores, nº de notas) es el mismo que ya muestran los
+              contadores de la cabecera, y ocupaba el ancho que necesitan los
+              filtros de la fila de arriba.
             -->
             <BotonMod opts={{
               onclick: () => { showInstrumentosModal = true; },
               disabled: indicadores.length === 0,
               icono: '📋', etiqueta: t('notas.btn.instrumentos'), tono: 'azul',
-              sub: t('notas.btn.instrumentosSub', { a: activeIndicadores.length, b: indicadores.length }),
               title: t('notas.btn.instrumentosTitulo'),
+              compacto: true,
             }} />
             <BotonMod opts={{
               onclick: () => { distribuirTargets = {}; distribuirErrores = {}; distribuirOverwrite = true; showDistribuirModal = true; },
               disabled: activeIndicadores.length === 0 || filteredNotas.length === 0,
               icono: '✨', etiqueta: t('notas.btn.distribuir'), tono: 'violeta',
-              sub: t('notas.btn.distribuirSub', { n: activeIndicadores.length }),
               title: t('notas.popover.distribuirAuto'),
+              compacto: true,
             }} />
             <BotonMod opts={{
               onclick: () => {
@@ -4401,8 +4405,8 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
               },
               disabled: estudiantes.length === 0,
               icono: '🗑', etiqueta: t('notas.btn.eliminarNotas'), tono: 'rojo',
-              sub: t('notas.btn.eliminarNotasSub', { n: filteredNotas.length }),
               title: t('notas.btn.eliminarNotas'),
+              compacto: true,
             }} />
             <BotonMod opts={{
               onclick: handleGuardarNotas,
