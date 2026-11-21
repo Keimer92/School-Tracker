@@ -254,6 +254,15 @@ with an Excel workbook filled by teachers (no programming knowledge required).
     (`instrumentoPresets.ts`): they are never written to
     `instrumento_plantilla`, never sync, and use negative ids in
     `indicador.plantilla_id` (-1 = AUTO). Never seed them into the DB.
+    "Use as base" in `PlantillasConfig` **copies** a preset's grid into a new
+    user template (id 0); the preset object itself is never mutated. The grid
+    editor keeps an undo stack and a "preview with data" toggle that reuses
+    `construirPreview`, so a new token or column must keep working in both
+    paths. Tokens are shown inside cells as non-editable pills built by
+    `htmlCelda`; `serializarCelda` must stay its exact inverse (it is what
+    turns the DOM back into `{TOKEN}` text before saving). The wizard
+    (`abrirAsistente`) only *generates* a valid `PlantillaGrid` — the grid
+    editor remains the advanced mode.
 
 ## Defaults: the original is the truth
 

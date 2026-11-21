@@ -34,7 +34,12 @@
      * las opciones se hace con `String(o.id)`.
      */
     value: string;
-    options: { id: number | string; nombre: string }[];
+    /**
+     * `grupo` es opcional y solo afecta al dibujo: las opciones consecutivas
+     * con el mismo grupo se muestran bajo un encabezado. La navegación por
+     * teclado sigue indexando `options`, así que los encabezados no cuentan.
+     */
+    options: { id: number | string; nombre: string; grupo?: string }[];
     placeholder?: string;
     disabled?: boolean;
     /**
@@ -228,6 +233,9 @@
   >
     {#each options as o, i (i)}
       {@const sel = String(o.id) === String(value)}
+      {#if o.grupo && o.grupo !== options[i - 1]?.grupo}
+        <div class="sm-grupo" role="presentation">{o.grupo}</div>
+      {/if}
       <button
         type="button"
         role="option"
@@ -412,6 +420,15 @@
     width: 13px;
     height: 13px;
     flex: none;
+  }
+
+  .sm-grupo {
+    padding: 8px 8px 4px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
   }
 
   .sm-vacio {

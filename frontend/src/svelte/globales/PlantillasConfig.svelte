@@ -18,6 +18,7 @@
    * los iconos son SVG inline (nada de emojis) y la cuadrícula sigue siendo
    * usable en un teléfono (overlay a sangre, tabla a `max-content`).
    */
+  import { tick } from "svelte";
   import { bridge } from "../../lib/bridge";
   import { t } from "../../lib/i18n.svelte";
   import { onDataChange } from "../../lib/autoSync";
@@ -50,7 +51,7 @@
     type InstrumentoColores,
   } from "../../lib/instrumentoPlantilla";
   import { INSTRUMENTO_OPS, type InstrumentoTipo } from "../../lib/instrumentosPdf";
-  import { presetsForSubject } from "../../lib/instrumentoPresets";
+  import { presetsForSubject, type InstrumentoPreset } from "../../lib/instrumentoPresets";
 
   interface FilaUI extends InstrumentoPlantilla {
     def: PlantillaDefinicion;
@@ -96,6 +97,28 @@
   // Celda seleccionada de la cuadrícula (para fusionar/borrar/arriba).
   let selR = $state(0);
   let selC = $state(0);
+
+  /**
+   * Deshacer/rehacer del editor. Cada operación guarda la definición COMPLETA
+   * antes de mutarla; son objetos planos y pequeños (la cuadrícula son unas
+   * decenas de claves), así que una pila de 60 pasos no cuesta nada y evita
+   * perder un diseño por un merge equivocado.
+   */
+  const LIMITE_HISTORIAL = 60;
+  let historial = $state<PlantillaDefinicion[]>([]);
+  let futuro = $state<PlantillaDefinicion[]>([]);
+
+  /** "Ver con datos": la cuadrícula se pinta resuelta con datos de ejemplo. */
+  let verDatos = $state(false);
+
+  /**
+   * Última celda con el cursor y su posición. Insertar un token en el punto
+   * donde está escribiendo el usuario es lo que hace usable el selector: antes
+   * el token caía siempre al final del texto.
+   */
+  let celdaFoco = $state<{ r: number; c: number } | null>(null);
+  let caretPos = $state<number | null>(null);
+  let grWrapEl = $state<HTMLDivElement | null>(null);
 
   const isAndroid = /Android/i.test(navigator.userAgent);
 
@@ -193,7 +216,40 @@
     // querer y tiene que ir a corregirlo al editor.
     if (filtroEsAsignatura) editDef = { ...editDef, subject: filtroAsignatura };
     selR = 0; selC = 0;
+    reiniciarEditor();
     editando = true;
+  }
+
+  /**
+   * Abre el constructor con la cuadrícula de un preset ya cargada. Los presets
+   * siguen siendo de solo lectura (nunca se escriben en la BD): esto crea una
+   * plantilla NUEVA que el usuario puede editar, guardar y sincronizar.
+   */
+  function abrirDesdePreset(p: InstrumentoPreset) {
+    editandoId = 0;
+    editNombre = `${p.nombre} (${t('pl.presets.copia')})`;
+    editTipo = p.tipo;
+    editDef = {
+      ...p.def,
+      subject: filtroEsAsignatura ? filtroAsignatura : '',
+      // Copia profunda de la cuadrícula: editar no puede tocar el preset, que
+      // es un objeto compartido del módulo.
+      grid: p.def.grid
+        ? { ...p.def.grid, celdas: Object.fromEntries(Object.entries(p.def.grid.celdas).map(([k, c]) => [k, { ...c }])) }
+        : undefined,
+    };
+    selR = 0; selC = 0;
+    reiniciarEditor();
+    editando = true;
+  }
+
+  /** Estado transitorio del editor que no forma parte de la plantilla. */
+  function reiniciarEditor() {
+    historial = [];
+    futuro = [];
+    verDatos = false;
+    celdaFoco = null;
+    caretPos = null;
   }
 
   function abrirEditar(p: FilaUI) {
@@ -203,6 +259,7 @@
     // El fallback del tipo sigue el idioma de la plantilla guardada.
     editDef = { ...defaultDefinicion(p.tipo, instrumentLanguage(p.def.subject)), ...p.def };
     selR = 0; selC = 0;
+    reiniciarEditor();
     editando = true;
   }
 
@@ -214,7 +271,64 @@
 
   const grid = (): PlantillaGrid => editDef.grid ?? gridPresetChecklist(instrumentLanguage(editDef.subject));
 
+  /**
+   * Apila la definición actual antes de una mutación (deshacer/rehacer).
+   * `clave` agrupa ráfagas: escribir en un campo de texto no debe dejar un
+   * paso de historial por pulsación, solo uno por ráfaga.
+   */
+  let ultimaClave = '';
+  let ultimoTiempo = 0;
+  function snapshot(clave = '') {
+    const ahora = Date.now();
+    if (clave && clave === ultimaClave && ahora - ultimoTiempo < 900) {
+      ultimoTiempo = ahora;
+      return;
+    }
+    ultimaClave = clave;
+    ultimoTiempo = ahora;
+    historial = [...historial, editDef].slice(-LIMITE_HISTORIAL);
+    futuro = [];
+  }
+
+  function deshacer() {
+    // Si se está escribiendo en una celda, primero se confirma el texto: el
+    // blur apila un paso con lo escrito y el pop de abajo devuelve el estado
+    // anterior (así Ctrl+Z deshace justo lo último que se tecleó).
+    const activo = document.activeElement as HTMLElement | null;
+    if (activo?.classList.contains('gr-celda')) activo.blur();
+    if (historial.length === 0) return;
+    futuro = [editDef, ...futuro].slice(0, LIMITE_HISTORIAL);
+    editDef = historial[historial.length - 1];
+    historial = historial.slice(0, -1);
+    ultimaClave = '';
+  }
+
+  function rehacer() {
+    if (futuro.length === 0) return;
+    historial = [...historial, editDef].slice(-LIMITE_HISTORIAL);
+    editDef = futuro[0];
+    futuro = futuro.slice(1);
+    ultimaClave = '';
+  }
+
+  /**
+   * Ctrl/Cmd+Z y Ctrl/Cmd+Y (o Shift+Z). Dentro de los campos de texto del
+   * encabezado se deja el deshacer nativo: ahí el usuario espera recuperar lo
+   * que escribió, no la última operación de la cuadrícula.
+   */
+  function atajosEditor(e: KeyboardEvent) {
+    if (!editando || previewAbierto || !(e.ctrlKey || e.metaKey)) return;
+    const k = e.key.toLowerCase();
+    if (k !== 'z' && k !== 'y') return;
+    const tgt = e.target as HTMLElement | null;
+    if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA')) return;
+    e.preventDefault();
+    if (k === 'y' || e.shiftKey) rehacer();
+    else deshacer();
+  }
+
   function mutarGrid(fn: (g: PlantillaGrid) => void) {
+    snapshot();
     const g = { ...grid(), celdas: { ...grid().celdas } };
     fn(g);
     editDef = { ...editDef, grid: g };
@@ -239,9 +353,10 @@
   }
 
   function setCeldaVal(r: number, c: number, v: string) {
-    const g = grid();
+    // Sin cambio real no se toca la definición: si no, recorrer celdas con el
+    // ratón llenaría el historial de pasos vacíos y Ctrl+Z no haría nada.
+    if ((grid().celdas[kOf(r, c)]?.v ?? '') === v) return;
     mutarGrid(cg => { cg.celdas[kOf(r, c)] = { ...cg.celdas[kOf(r, c)] ?? { v: "" }, v }; });
-    void g;
   }
 
   /** Fusiona la celda seleccionada: → derecha, ↓ abajo, o deshacer. */
@@ -414,6 +529,8 @@
     check: SVG('<path d="M4.6 12.4 9.4 17.2 19.4 6.6"/>'),
     grid: SVG('<rect x="3.5" y="3.5" width="17" height="17" rx="2.6"/><path d="M3.5 9.4h17M3.5 14.9h17M9.4 3.5v17M14.9 3.5v17"/>'),
     puzzle: SVG('<path d="M10.2 3.5h3.6v2.3a1.8 1.8 0 1 1 3.6 0v.3h2.6v3.6h-.3a1.8 1.8 0 1 0 0 3.6h.3v3.6h-3.6v-.3a1.8 1.8 0 1 0-3.6 0v.3H8.4v-3.6h-.3a1.8 1.8 0 1 1 0-3.6h.3V6.1h1.8z"/>'),
+    undo: SVG('<path d="M4.5 9.5h9.2a5.3 5.3 0 0 1 0 10.6H9.6"/><path d="m8 5.5-3.5 4 3.5 4"/>'),
+    redo: SVG('<path d="M19.5 9.5h-9.2a5.3 5.3 0 0 0 0 10.6h4.1"/><path d="m16 5.5 3.5 4-3.5 4"/>'),
   };
 
   /** Etiqueta del tipo de instrumento (cotejo / escala / rúbrica). */
@@ -589,44 +706,355 @@
   }
   function cerrarPrevia() { previewAbierto = false; }
 
+  /**
+   * Vista "con datos" DENTRO del editor: la misma resolución que la vista
+   * previa, sin abrir otro modal. `null` = cuadrícula editable normal.
+   */
+  const pvEditor = $derived(verDatos ? construirPreview(editDef, previewCualitativo) : null);
+
   function cambiar<K extends keyof PlantillaDefinicion>(k: K, v: PlantillaDefinicion[K]) {
+    snapshot(`def:${String(k)}`);
     editDef = { ...editDef, [k]: v };
   }
 
   // ════════════════ Tokens de la cuadrícula ════════════════
-  // El selector de tokens es `SelectMac` (popover propio): un `<select>`
-  // nativo se pinta como popup del sistema en Android y dispara un `click`
-  // sintético que cierra el modal (GOTCHA "select fantasma").
-  let tokenSel = $state("");
+  //
+  // Los tokens se ven DENTRO de la celda como píldoras no editables
+  // (`contenteditable="false"`): el docente lee «Estudiante», no
+  // `{ESTUDIANTE}`. Al salir de la celda se serializa de vuelta al token
+  // crudo, que es lo que consumen los generadores y lo que se guarda en la BD.
+  interface TokenDef { id: string; nombre: string; grupo: string; corto: string; }
 
-  const TOKENS = $derived<{ id: string; nombre: string }[]>([
-    { id: '{COLEGIO}', nombre: t('pl.tok.colegio') },
-    { id: '{GRADO}', nombre: t('pl.tok.grado') },
-    { id: '{SECCION}', nombre: t('pl.tok.seccion') },
-    { id: '{ASIGNATURA}', nombre: t('pl.tok.asignatura') },
-    { id: '{CORTE}', nombre: t('pl.tok.corte') },
-    { id: '{ANO}', nombre: t('pl.tok.ano') },
-    { id: '{FECHA}', nombre: t('pl.tok.fecha') },
-    { id: '{IND_N}', nombre: t('pl.tok.indN') },
-    { id: '{IND_DESC}', nombre: t('pl.tok.indDesc') },
-    ...[1, 2, 3].map(n => ({ id: `{CRIT_${n}}`, nombre: `${t('pl.tok.crit')} ${n}` })),
-    ...[1, 2, 3].map(n => ({ id: `{LETRA_${n}}`, nombre: `${t('pl.tok.letra')} ${n}` })),
-    ...[1, 2, 3].map(n => ({ id: `{TC_${n}}`, nombre: `${t('pl.tok.tc')} ${n}` })),
-    { id: '{N}', nombre: t('pl.tok.num') },
-    { id: '{ESTUDIANTE}', nombre: t('pl.tok.estudiante') },
-    { id: '{TOTAL}', nombre: t('pl.tok.total') },
-    { id: '{NF}', nombre: t('pl.tok.nf') },
-    { id: '{AA}', nombre: t('pl.tok.aa') },
-    { id: '{AS}', nombre: t('pl.tok.as') },
-    { id: '{AF}', nombre: t('pl.tok.af') },
-    { id: '{AI}', nombre: t('pl.tok.ai') },
-  ]);
+  const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2300}-\u{23FF}\u{21BB}\u{FE0F}\u{200D}]/gu;
+  /** Los `pl.tok.*` vienen como «{TOKEN} · Nombre»: la píldora usa el nombre. */
+  function cortoDe(nombre: string): string {
+    return nombre
+      .replace(/^\{[^}]+\}\s*·\s*/, '')
+      // «(fila 🧑)» es una pista del desplegable antiguo: en la píldora sobra.
+      .replace(/\(\s*fila[^)]*\)/gi, '')
+      .replace(EMOJI_RE, '')
+      .replace(/[ \t]{2,}/g, ' ')
+      .trim();
+  }
 
-  /** Inserta el token elegido al final del texto de la celda seleccionada. */
-  function insertarToken(tk: string) {
+  const TOKENS = $derived.by((): TokenDef[] => {
+    const defs: { id: string; nombre: string; grupo: string }[] = [
+      { id: '{COLEGIO}', nombre: t('pl.tok.colegio'), grupo: t('pl.grupo.contexto') },
+      { id: '{GRADO}', nombre: t('pl.tok.grado'), grupo: t('pl.grupo.contexto') },
+      { id: '{SECCION}', nombre: t('pl.tok.seccion'), grupo: t('pl.grupo.contexto') },
+      { id: '{ASIGNATURA}', nombre: t('pl.tok.asignatura'), grupo: t('pl.grupo.contexto') },
+      { id: '{CORTE}', nombre: t('pl.tok.corte'), grupo: t('pl.grupo.contexto') },
+      { id: '{ANO}', nombre: t('pl.tok.ano'), grupo: t('pl.grupo.contexto') },
+      { id: '{FECHA}', nombre: t('pl.tok.fecha'), grupo: t('pl.grupo.contexto') },
+      { id: '{IND_N}', nombre: t('pl.tok.indN'), grupo: t('pl.grupo.indicador') },
+      { id: '{IND_DESC}', nombre: t('pl.tok.indDesc'), grupo: t('pl.grupo.indicador') },
+      ...[1, 2, 3].map(n => ({ id: `{CRIT_${n}}`, nombre: `${t('pl.tok.crit')} ${n}`, grupo: t('pl.grupo.criterios') })),
+      ...[1, 2, 3].map(n => ({ id: `{LETRA_${n}}`, nombre: `${t('pl.tok.letra')} ${n}`, grupo: t('pl.grupo.criterios') })),
+      ...[1, 2, 3].map(n => ({ id: `{TC_${n}}`, nombre: `${t('pl.tok.tc')} ${n}`, grupo: t('pl.grupo.criterios') })),
+      { id: '{N}', nombre: t('pl.tok.num'), grupo: t('pl.grupo.estudiante') },
+      { id: '{ESTUDIANTE}', nombre: t('pl.tok.estudiante'), grupo: t('pl.grupo.estudiante') },
+      { id: '{VALORACION}', nombre: t('pl.tok.valoracion'), grupo: t('pl.grupo.estudiante') },
+      { id: '{TOTAL}', nombre: t('pl.tok.total'), grupo: t('pl.grupo.estudiante') },
+      { id: '{NF}', nombre: t('pl.tok.nf'), grupo: t('pl.grupo.estudiante') },
+      { id: '{AA}', nombre: t('pl.tok.aa'), grupo: t('pl.grupo.escala') },
+      { id: '{AS}', nombre: t('pl.tok.as'), grupo: t('pl.grupo.escala') },
+      { id: '{AF}', nombre: t('pl.tok.af'), grupo: t('pl.grupo.escala') },
+      { id: '{AI}', nombre: t('pl.tok.ai'), grupo: t('pl.grupo.escala') },
+    ];
+    return defs.map(tk => ({ ...tk, corto: cortoDe(tk.nombre) }));
+  });
+
+  const TOKENS_VALIDOS = $derived(new Set(TOKENS.map(tk => tk.id)));
+
+  /** Tokens agrupados para la paleta lateral (mismo orden que `TOKENS`). */
+  const gruposPaleta = $derived.by(() => {
+    const out: { nombre: string; tokens: TokenDef[] }[] = [];
+    for (const tk of TOKENS) {
+      let g = out.find(x => x.nombre === tk.grupo);
+      if (!g) { g = { nombre: tk.grupo, tokens: [] }; out.push(g); }
+      g.tokens.push(tk);
+    }
+    return out;
+  });
+
+  const escapeHtml = (s: string): string =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  /** Texto crudo → HTML de la celda, con cada token como píldora. */
+  function htmlCelda(raw: string): string {
+    if (!raw) return '';
+    return escapeHtml(raw)
+      .replace(/\{([A-Z0-9_]+)\}/g, (full, id: string) => {
+        const tk = `{${id}}`;
+        const def = TOKENS.find(x => x.id === tk);
+        if (!def) return full; // token desconocido: se deja literal y se marca
+        return `<span class="gr-tok" data-token="${tk}" contenteditable="false" title="${escapeHtml(tk)}">${escapeHtml(def.corto)}</span>`;
+      })
+      .replace(/\n/g, '<br>');
+  }
+
+  /** DOM de la celda → texto crudo (las píldoras vuelven a ser `{TOKEN}`). */
+  function serializarCelda(el: HTMLElement): string {
+    let out = '';
+    const visitar = (nodo: Node) => {
+      if (nodo.nodeType === Node.TEXT_NODE) {
+        out += (nodo.textContent ?? '').replace(/\u00a0/g, ' ');
+        return;
+      }
+      if (nodo.nodeType !== Node.ELEMENT_NODE) return;
+      const hijo = nodo as HTMLElement;
+      const tk = hijo.dataset?.token;
+      if (tk) { out += tk; return; }
+      if (hijo.tagName === 'BR') { out += '\n'; return; }
+      if ((hijo.tagName === 'DIV' || hijo.tagName === 'P') && out && !out.endsWith('\n')) out += '\n';
+      for (const n of Array.from(hijo.childNodes)) visitar(n);
+    };
+    for (const n of Array.from(el.childNodes)) visitar(n);
+    return out.replace(/\n+$/, '');
+  }
+
+  /**
+   * Acción: pinta las píldoras y NO repinta mientras la celda tiene el foco
+   * (reemplazar el HTML en mitad de la escritura movería el cursor al inicio).
+   */
+  function accionTokens(el: HTMLElement, raw: string) {
+    const pintar = (v: string) => {
+      const html = htmlCelda(v);
+      if (el.innerHTML !== html) el.innerHTML = html;
+    };
+    pintar(raw);
+    return {
+      update(next: string) {
+        if (document.activeElement === el) return;
+        pintar(next);
+      },
+    };
+  }
+
+  /** Tokens escritos a mano que no existen (o llaves sin cerrar). */
+  function tokensDesconocidos(v: string): string[] {
+    const out: string[] = [];
+    for (const m of v.matchAll(/\{([A-Z0-9_]+)\}/g)) {
+      const tk = `{${m[1]}}`;
+      if (!TOKENS_VALIDOS.has(tk)) out.push(tk);
+    }
+    if ((v.match(/\{/g)?.length ?? 0) !== (v.match(/\}/g)?.length ?? 0)) out.push('{');
+    return out;
+  }
+
+  /** Desplazamiento del cursor en el TEXTO CRUDO de la celda. */
+  function caretDe(el: HTMLElement): number | null {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return null;
+    const range = sel.getRangeAt(0);
+    if (!el.contains(range.startContainer)) return null;
+    const pre = range.cloneRange();
+    pre.selectNodeContents(el);
+    pre.setEnd(range.startContainer, range.startOffset);
+    // El fragmento conserva las píldoras (con `data-token`), así que el
+    // serializador devuelve la longitud en tokens, no en etiquetas visibles.
+    const tmp = document.createElement('div');
+    tmp.appendChild(pre.cloneContents());
+    return serializarCelda(tmp).length;
+  }
+
+  /** Guarda celda + cursor: es la posición donde caerá el próximo token. */
+  function recordarCaret(r: number, c: number, el: HTMLElement) {
+    celdaFoco = { r, c };
+    const p = caretDe(el);
+    if (p !== null) caretPos = p;
+  }
+
+  /** Coloca el cursor en `offset` (texto crudo) dentro de la celda. */
+  function ponerCaret(el: HTMLElement, offset: number) {
+    const sel = window.getSelection();
+    if (!sel) return;
+    const range = document.createRange();
+    let resto = offset;
+    const buscar = (nodo: Node): boolean => {
+      if (nodo.nodeType === Node.TEXT_NODE) {
+        const largo = nodo.textContent?.length ?? 0;
+        if (resto <= largo) { range.setStart(nodo, resto); return true; }
+        resto -= largo;
+        return false;
+      }
+      if (nodo.nodeType !== Node.ELEMENT_NODE) return false;
+      const hijo = nodo as HTMLElement;
+      const tk = hijo.dataset?.token;
+      if (tk) {
+        if (resto <= tk.length) {
+          if (resto === tk.length) range.setStartAfter(hijo);
+          else range.setStartBefore(hijo);
+          return true;
+        }
+        resto -= tk.length;
+        return false;
+      }
+      if (hijo.tagName === 'BR') {
+        if (resto <= 1) { range.setStartAfter(hijo); return true; }
+        resto -= 1;
+        return false;
+      }
+      for (const n of Array.from(hijo.childNodes)) if (buscar(n)) return true;
+      return false;
+    };
+    if (buscar(el)) {
+      range.collapse(true);
+    } else {
+      range.selectNodeContents(el);
+      range.collapse(false);
+    }
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
+  /**
+   * Inserta el token elegido EN EL CURSOR de la celda seleccionada; si no hay
+   * cursor conocido (o la selección cambió de celda), cae al final del texto.
+   */
+  async function insertarToken(tk: string) {
     if (!tk) return;
-    setCeldaVal(selR, selC, ((grid().celdas[kOf(selR, selC)]?.v ?? '') || '') + tk);
-    tokenSel = '';
+    const actual = grid().celdas[kOf(selR, selC)]?.v ?? '';
+    const mismoCursor = celdaFoco?.r === selR && celdaFoco?.c === selC;
+    const at = mismoCursor && caretPos !== null
+      ? Math.max(0, Math.min(caretPos, actual.length))
+      : actual.length;
+    const nuevo = actual.slice(0, at) + tk + actual.slice(at);
+    setCeldaVal(selR, selC, nuevo);
+    caretPos = at + tk.length;
+    celdaFoco = { r: selR, c: selC };
+    // La celda se repinta con el texto nuevo: el foco y el cursor se reponen
+    // después de que Svelte aplique el cambio.
+    await tick();
+    const el = grWrapEl?.querySelector<HTMLElement>(`[data-celda="${selR}:${selC}"]`);
+    if (!el) return;
+    el.focus();
+    ponerCaret(el, at + tk.length);
+  }
+
+  /** Token que se está arrastrando desde la paleta (resalta las celdas). */
+  let tokenArrastrado = $state('');
+
+  /** Soltar una píldora de la paleta sobre una celda la añade al final. */
+  function soltarToken(ri: number, ci: number, e: DragEvent) {
+    e.preventDefault();
+    const tk = e.dataTransfer?.getData('text/plain') || tokenArrastrado;
+    tokenArrastrado = '';
+    if (!tk) return;
+    const actual = grid().celdas[kOf(ri, ci)]?.v ?? '';
+    selR = ri; selC = ci;
+    setCeldaVal(ri, ci, actual + tk);
+  }
+
+  /**
+   * Mueve el foco a otra celda (Tab / Enter). Si el destino está cubierto por
+   * un merge, sigue avanzando en la misma dirección hasta encontrar una celda.
+   */
+  async function enfocarCelda(r: number, c: number, dr = 0, dc = 0) {
+    let rr = r;
+    let cc = c;
+    while (rr >= 0 && cc >= 0 && rr < grid().filas && cc < grid().cols) {
+      const el = grWrapEl?.querySelector<HTMLElement>(`[data-celda="${rr}:${cc}"]`);
+      if (el) {
+        selR = rr; selC = cc;
+        await tick();
+        el.focus();
+        ponerCaret(el, (grid().celdas[kOf(rr, cc)]?.v ?? '').length);
+        return;
+      }
+      if (dr === 0 && dc === 0) return;
+      rr += dr;
+      cc += dc;
+    }
+  }
+
+  // ════════════════ Asistente de plantillas ════════════════
+  //
+  // Tres pasos para quien no quiere tocar la cuadrícula: elegir criterios y
+  // columnas, decidir el encabezado y la columna final, y ver el resultado.
+  // El asistente GENERA una `PlantillaGrid` válida; la cuadrícula sigue
+  // existiendo como modo avanzado (se abre al crear, ya con esa base).
+  let asistente = $state(false);
+  let asPaso = $state(1);
+  let asNombre = $state('');
+  let asCriterios = $state(3);
+  let asNiveles = $state<string[]>(['AA', 'AS', 'AF']);
+  let asTC = $state(true);
+  let asFinal = $state<'total' | 'valoracion' | 'ninguno'>('total');
+  let asTitulo = $state('');
+  let asIntro = $state('');
+  let asLeyenda = $state('');
+
+  const NIVELES_AS = ['AA', 'AS', 'AF', 'AI'] as const;
+
+  function abrirAsistente() {
+    asPaso = 1;
+    asNombre = '';
+    asCriterios = 3;
+    asNiveles = ['AA', 'AS', 'AF'];
+    asTC = true;
+    asFinal = 'total';
+    asTitulo = '';
+    asIntro = '';
+    asLeyenda = '';
+    asistente = true;
+  }
+
+  function alternarNivel(n: string) {
+    asNiveles = asNiveles.includes(n) ? asNiveles.filter(x => x !== n) : [...asNiveles, n];
+  }
+
+  /** Cuadrícula que produce el asistente con las opciones actuales. */
+  function gridDelAsistente(): PlantillaGrid {
+    const L = labelsForSubject(filtroEsAsignatura ? filtroAsignatura : null);
+    const niveles = asNiveles.length ? asNiveles : ['AA'];
+    const conTC = asTC;
+    const ancho = niveles.length + (conTC ? 1 : 0);
+    const celdas: Record<string, GridCelda> = {
+      '0:0': { v: L.number, rs: 2 },
+      '0:1': { v: L.student, rs: 2 },
+      '2:0': { v: '{N}' },
+      '2:1': { v: '{ESTUDIANTE}' },
+    };
+    let c = 2;
+    for (let k = 0; k < asCriterios; k++) {
+      celdas[`0:${c}`] = { v: `{CRIT_${k + 1}}`, cs: ancho };
+      niveles.forEach((n, i) => { celdas[`1:${c + i}`] = { v: `{${n}}` }; });
+      if (conTC) celdas[`0:${c + niveles.length}`] = { v: L.criterionTotal, rs: 2 };
+      celdas[`2:${c}`] = { v: `{LETRA_${k + 1}}`, cs: niveles.length };
+      if (conTC) celdas[`2:${c + niveles.length}`] = { v: `{TC_${k + 1}}` };
+      c += ancho;
+    }
+    if (asFinal !== 'ninguno') {
+      celdas[`0:${c}`] = { v: asFinal === 'total' ? L.total : L.rating, rs: 2 };
+      celdas[`2:${c}`] = { v: asFinal === 'total' ? '{TOTAL}' : '{VALORACION}' };
+      c += 1;
+    }
+    return { filas: 3, cols: c, filaEstudiantes: 2, celdas };
+  }
+
+  /** Definición completa del asistente (la usa el paso 3 y el botón Crear). */
+  const asDef = $derived<PlantillaDefinicion>({
+    ...defaultDefinicion('escala', idiomaEditor),
+    titulo: asTitulo,
+    textoIntro: asIntro,
+    leyenda: asLeyenda,
+    colFinal: asFinal,
+    subject: filtroEsAsignatura ? filtroAsignatura : '',
+    grid: gridDelAsistente(),
+  });
+
+  const asPreview = $derived(construirPreview(asDef, false));
+
+  function crearDesdeAsistente() {
+    editandoId = 0;
+    editNombre = asNombre.trim() || t('pl.as.nombreDef');
+    editTipo = 'escala';
+    editDef = asDef;
+    selR = 0; selC = 0;
+    reiniciarEditor();
+    asistente = false;
+    editando = true;
   }
 
   // Back de Android: cierra el modal abierto. Como la vista previa puede abrirse
@@ -634,13 +1062,18 @@
   // prioridad (así un back cierra la previa y el siguiente cierra el editor).
   $effect(() => {
     if (!isAndroid) return;
-    if (!editando && !previewAbierto) return;
+    if (!editando && !previewAbierto && !asistente) return;
     if (previewAbierto) {
       return registerBackHandler(() => { cerrarPrevia(); return true; });
+    }
+    if (asistente) {
+      return registerBackHandler(() => { asistente = false; return true; });
     }
     return registerBackHandler(() => { cerrarEditor(); return true; });
   });
 </script>
+
+<svelte:window onkeydown={atajosEditor} />
 
 <!-- ── Lista de plantillas ── -->
 <div class="category-card pl-panel" class:compacto={esCompacto}>
@@ -678,6 +1111,10 @@
         {#if filtroEsAsignatura}
           <span class="pl-barra-resumen">{t('pl.filtro.aplican', { n: plantillasVisibles.length, p: presetsVisibles.length })}</span>
         {/if}
+        <button class="pl-btn-asistente" onclick={abrirAsistente} title={t('pl.as.btnTitulo')} type="button">
+          <span class="pl-ico">{@html ICO.puzzle}</span>
+          {t('pl.as.btn')}
+        </button>
         <button class="pl-btn-crear" onclick={abrirCrear} type="button">
           <span class="pl-ico">{@html ICO.plus}</span>
           {t('pl.btn.crear')}
@@ -710,6 +1147,9 @@
               <div class="pl-acciones">
                 <button class="pl-btn" onclick={() => vistaPrevia(p.def)} title={t('pl.btn.preview')} type="button">
                   <span class="pl-ico">{@html ICO.eye}</span>{t('pl.btn.preview')}
+                </button>
+                <button class="pl-btn pl-btn-base" onclick={() => abrirDesdePreset(p)} title={t('pl.presets.usarTitulo')} type="button">
+                  <span class="pl-ico">{@html ICO.pencil}</span>{t('pl.presets.usar')}
                 </button>
               </div>
             </div>
@@ -811,96 +1251,214 @@
         </div>
       </div>
 
-      <!-- Barra de herramientas de la cuadrícula -->
-      <div class="gr-toolbar">
-        <button class="gr-tool" onclick={addFila} title={t('pl.grid.addFila')} type="button">
-          <span class="pl-ico">{@html ICO.plus}</span>{t('pl.grid.fila')}
-        </button>
-        <button class="gr-tool" onclick={addCol} title={t('pl.grid.addCol')} type="button">
-          <span class="pl-ico">{@html ICO.plus}</span>{t('pl.grid.col')}
-        </button>
-        <span class="gr-sep"></span>
-        <button class="gr-tool" onclick={() => fusionar('der')} title={t('pl.grid.mDer')} type="button">
-          <span class="pl-ico">{@html ICO.arrowR}</span>{t('pl.grid.fusion')}
-        </button>
-        <button class="gr-tool" onclick={() => fusionar('ab')} title={t('pl.grid.mAb')} type="button">
-          <span class="pl-ico">{@html ICO.arrowD}</span>{t('pl.grid.fusion')}
-        </button>
-        <button class="gr-tool" onclick={() => fusionar('no')} title={t('pl.grid.mNo')} type="button">
-          <span class="pl-ico">{@html ICO.split}</span>{t('pl.grid.desfus')}
-        </button>
-        <span class="gr-sep"></span>
-        <button class="gr-tool" class:gr-tool-on={grid().filaEstudiantes === selR} onclick={toggleFilaEstudiantes} type="button">
-          <span class="pl-ico">{@html ICO.user}</span>
-          {t('pl.grid.filaEst')}
-          {#if grid().filaEstudiantes === selR}<span class="pl-ico">{@html ICO.check}</span>{/if}
-        </button>
-        <div class="gr-token-wrap">
-          <SelectMac
-            label=""
-            value={tokenSel}
-            options={TOKENS}
-            placeholder={t('pl.grid.tokens')}
-            onchange={(v) => insertarToken(String(v))}
-          />
+      <!--
+        Encabezado del documento. Son los campos que la vista previa y los
+        generadores ya leían pero no tenían editor: hasta ahora solo se podían
+        tocar editando el JSON de la BD.
+      -->
+      <div class="ed-doc">
+        <div class="ed-meta">
+          <div class="ed-meta-col">
+            <label class="pl-label" for="pl-editor-doc-titulo">{t('pl.editor.documentoTitulo')}</label>
+            <input id="pl-editor-doc-titulo" class="pl-input"
+              value={editDef.titulo}
+              placeholder={t('pl.editor.documentoTituloEj')}
+              oninput={(e) => cambiar('titulo', e.currentTarget.value)} />
+          </div>
+          <div class="ed-meta-col ed-meta-ancha">
+            <label class="pl-label" for="pl-editor-doc-intro">{t('pl.editor.textoIntro')}</label>
+            <textarea id="pl-editor-doc-intro" class="pl-input pl-textarea" rows="2"
+              value={editDef.textoIntro}
+              placeholder={t('pl.editor.textoIntroEj')}
+              oninput={(e) => cambiar('textoIntro', e.currentTarget.value)}></textarea>
+          </div>
+          <div class="ed-meta-col ed-meta-ancha">
+            <label class="pl-label" for="pl-editor-doc-leyenda">{t('pl.editor.leyenda')}</label>
+            <input id="pl-editor-doc-leyenda" class="pl-input"
+              value={editDef.leyenda}
+              placeholder={t('pl.editor.leyendaEj')}
+              oninput={(e) => cambiar('leyenda', e.currentTarget.value)} />
+          </div>
         </div>
       </div>
 
-      <!-- Cuadrícula editable en vivo -->
-      <div class="gr-wrap">
-        <table class="gr-tabla">
-          <thead>
-            <tr>
-              <th class="gr-head"></th>
-              {#each Array(grid().cols) as _, ci (ci)}
-                <th class="gr-head" onclick={() => { selC = ci; }}>{ci + 1}</th>
-              {/each}
-            </tr>
-          </thead>
-          <tbody>
-            {#each Array(grid().filas) as _, ri (ri)}
-              {@const cov = cubiertos(grid())}
-              <tr class:est={grid().filaEstudiantes === ri}>
-                <th class="gr-head gr-head-row" class:activa={grid().filaEstudiantes === ri}
-                  onclick={() => { selR = ri; }}>
-                  {#if grid().filaEstudiantes === ri}
-                    <span class="pl-ico">{@html ICO.user}</span>
-                  {:else}
-                    {ri + 1}
-                  {/if}
-                </th>
+      <!-- Barra de herramientas de la cuadrícula -->
+      <div class="gr-toolbar">
+        {#if verDatos}
+          <button class="gr-tool gr-tool-on" onclick={() => { verDatos = false; }} type="button">
+            <span class="pl-ico">{@html ICO.pencil}</span>{t('pl.grid.editar')}
+          </button>
+          <span class="gr-sep"></span>
+          <div class="pl-seg">
+            <button class="pl-seg-btn" class:activo={!previewCualitativo} onclick={() => { previewCualitativo = false; }} type="button">{t('pl.preview.cuantitativo')}</button>
+            <button class="pl-seg-btn" class:activo={previewCualitativo} onclick={() => { previewCualitativo = true; }} type="button">{t('pl.preview.cualitativo')}</button>
+          </div>
+          <span class="gr-pista">{t('pl.grid.verDatosPista')}</span>
+        {:else}
+          <button class="gr-tool" onclick={deshacer} disabled={historial.length === 0} title={t('pl.grid.deshacer')} type="button">
+            <span class="pl-ico">{@html ICO.undo}</span>
+          </button>
+          <button class="gr-tool" onclick={rehacer} disabled={futuro.length === 0} title={t('pl.grid.rehacer')} type="button">
+            <span class="pl-ico">{@html ICO.redo}</span>
+          </button>
+          <span class="gr-sep"></span>
+          <button class="gr-tool" onclick={addFila} title={t('pl.grid.addFila')} type="button">
+            <span class="pl-ico">{@html ICO.plus}</span>{t('pl.grid.fila')}
+          </button>
+          <button class="gr-tool" onclick={addCol} title={t('pl.grid.addCol')} type="button">
+            <span class="pl-ico">{@html ICO.plus}</span>{t('pl.grid.col')}
+          </button>
+          <span class="gr-sep"></span>
+          <button class="gr-tool" onclick={() => fusionar('der')} title={t('pl.grid.mDer')} type="button">
+            <span class="pl-ico">{@html ICO.arrowR}</span>{t('pl.grid.fusion')}
+          </button>
+          <button class="gr-tool" onclick={() => fusionar('ab')} title={t('pl.grid.mAb')} type="button">
+            <span class="pl-ico">{@html ICO.arrowD}</span>{t('pl.grid.fusion')}
+          </button>
+          <button class="gr-tool" onclick={() => fusionar('no')} title={t('pl.grid.mNo')} type="button">
+            <span class="pl-ico">{@html ICO.split}</span>{t('pl.grid.desfus')}
+          </button>
+          <span class="gr-sep"></span>
+          <button class="gr-tool" class:gr-tool-on={grid().filaEstudiantes === selR} onclick={toggleFilaEstudiantes} type="button">
+            <span class="pl-ico">{@html ICO.user}</span>
+            {t('pl.grid.filaEst')}
+            {#if grid().filaEstudiantes === selR}<span class="pl-ico">{@html ICO.check}</span>{/if}
+          </button>
+          <span class="gr-sep"></span>
+          <button class="gr-tool" class:gr-tool-on={verDatos} onclick={() => { verDatos = true; }} title={t('pl.grid.verDatosTitulo')} type="button">
+            <span class="pl-ico">{@html ICO.eye}</span>{t('pl.grid.verDatos')}
+          </button>
+        {/if}
+      </div>
+
+      <!-- Cuadrícula editable en vivo (o resuelta, en modo "con datos") -->
+      <div class="gr-cuerpo" class:arrastrando={!!tokenArrastrado}>
+        <div class="gr-wrap" bind:this={grWrapEl}>
+        {#if pvEditor}
+          <div class="gr-pv">
+            <div class="pv-titulo">{pvEditor.titulo}</div>
+            <div class="pv-sub">{pvEditor.subtitulo}</div>
+            <div class="pv-ind">{pvEditor.indicador}</div>
+            {#if pvEditor.intro}<div class="pv-intro">{pvEditor.intro}</div>{/if}
+            <table class="pv-tabla">
+              <tbody>
+                {#each pvEditor.filas as f, fi (fi)}
+                  <tr class:est={f.est}>
+                    {#each f.celdas as c, ci (ci)}
+                      <td colspan={c.cs} rowspan={c.rs}
+                        class:izq={!c.centrar}
+                        class:sep={c.sep}
+                        style={c.color ? 'color:' + c.color : ''}>{c.v}</td>
+                    {/each}
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+            {#if pvEditor.leyenda}<div class="pv-leyenda">{pvEditor.leyenda}</div>{/if}
+          </div>
+        {:else}
+          <table class="gr-tabla">
+            <thead>
+              <tr>
+                <th class="gr-head"></th>
                 {#each Array(grid().cols) as _, ci (ci)}
-                  {#if !cov.has(`${ri}:${ci}`)}
-                    {@const cel = grid().celdas[kOf(ri, ci)]}
-                    <td colspan={cel?.cs ?? 1} rowspan={cel?.rs ?? 1}
-                      class:sel={selR === ri && selC === ci}
-                      class:est={grid().filaEstudiantes === ri}
-                      onpointerdown={() => { selR = ri; selC = ci; }}>
-                      <div class="gr-celda" contenteditable="true"
-                        onblur={(e) => setCeldaVal(ri, ci, (e.currentTarget as HTMLElement).innerText)}
-                        onkeydown={(e) => { if ((e as KeyboardEvent).key === 'Enter') { e.preventDefault(); (e.currentTarget as HTMLElement).blur(); } }}>
-                        {cel?.v ?? ''}
-                      </div>
-                    </td>
-                  {/if}
+                  <th class="gr-head" onclick={() => { selC = ci; }}>{ci + 1}</th>
                 {/each}
               </tr>
+            </thead>
+            <tbody>
+              {#each Array(grid().filas) as _, ri (ri)}
+                {@const cov = cubiertos(grid())}
+                <tr class:est={grid().filaEstudiantes === ri}>
+                  <th class="gr-head gr-head-row" class:activa={grid().filaEstudiantes === ri}
+                    onclick={() => { selR = ri; }}>
+                    {#if grid().filaEstudiantes === ri}
+                      <span class="pl-ico">{@html ICO.user}</span>
+                    {:else}
+                      {ri + 1}
+                    {/if}
+                  </th>
+                  {#each Array(grid().cols) as _, ci (ci)}
+                    {#if !cov.has(`${ri}:${ci}`)}
+                      {@const cel = grid().celdas[kOf(ri, ci)]}
+                      {@const raw = cel?.v ?? ''}
+                      {@const malos = tokensDesconocidos(raw)}
+                      <td colspan={cel?.cs ?? 1} rowspan={cel?.rs ?? 1}
+                        class:sel={selR === ri && selC === ci}
+                        class:est={grid().filaEstudiantes === ri}
+                        class:invalida={malos.length > 0}
+                        onpointerdown={() => { selR = ri; selC = ci; }}
+                        ondragover={(e) => { e.preventDefault(); }}
+                        ondrop={(e) => soltarToken(ri, ci, e)}>
+                        <div class="gr-celda" contenteditable="true" role="textbox" aria-multiline="true" tabindex="-1"
+                          data-celda={`${ri}:${ci}`}
+                          title={malos.length ? t('pl.grid.tokenInvalido', { t: malos.join(' ') }) : undefined}
+                          use:accionTokens={raw}
+                          onfocus={(e) => recordarCaret(ri, ci, e.currentTarget as HTMLElement)}
+                          onkeyup={(e) => recordarCaret(ri, ci, e.currentTarget as HTMLElement)}
+                          onmouseup={(e) => recordarCaret(ri, ci, e.currentTarget as HTMLElement)}
+                          onblur={(e) => setCeldaVal(ri, ci, serializarCelda(e.currentTarget as HTMLElement))}
+                          onkeydown={(e) => {
+                            const k = (e as KeyboardEvent).key;
+                            if (k === 'Escape') { (e.currentTarget as HTMLElement).blur(); return; }
+                            if (k !== 'Enter' && k !== 'Tab') return;
+                            e.preventDefault();
+                            setCeldaVal(ri, ci, serializarCelda(e.currentTarget as HTMLElement));
+                            const dr = k === 'Enter' ? ((e as KeyboardEvent).shiftKey ? -1 : 1) : 0;
+                            const dc = k === 'Tab' ? ((e as KeyboardEvent).shiftKey ? -1 : 1) : 0;
+                            void enfocarCelda(ri + dr, ci + dc, dr, dc);
+                          }}>
+                        </div>
+                      </td>
+                    {/if}
+                  {/each}
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        {/if}
+        </div>
+
+        {#if !verDatos}
+          <!--
+            Paleta de bloques: cada chip es un token con su nombre legible.
+            Se puede arrastrar sobre una celda (cae al final de su texto) o
+            pulsar para insertarlo en el cursor. Sustituye al desplegable: ver
+            «{TOKEN}» en una lista no ayuda a quien no conoce los tokens.
+          -->
+          <aside class="gr-paleta">
+            <div class="gr-paleta-cab">{t('pl.paleta.titulo')}</div>
+            {#each gruposPaleta as g (g.nombre)}
+              <div class="gr-paleta-grupo">
+                <span class="gr-paleta-lbl">{g.nombre}</span>
+                <div class="gr-paleta-chips">
+                  {#each g.tokens as tk (tk.id)}
+                    <button type="button" class="gr-chip" draggable="true"
+                      title={`${tk.nombre} — ${t('pl.paleta.ayuda')}`}
+                      ondragstart={(e) => { tokenArrastrado = tk.id; e.dataTransfer?.setData('text/plain', tk.id); if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copy'; }}
+                      ondragend={() => { tokenArrastrado = ''; }}
+                      onclick={() => { void insertarToken(tk.id); }}>{tk.corto}</button>
+                  {/each}
+                </div>
+              </div>
             {/each}
-          </tbody>
-        </table>
+          </aside>
+        {/if}
       </div>
 
       <!-- Borrar fila/col de la selección -->
-      <div class="ed-borrar">
-        <button class="gr-tool gr-tool-rojo" onclick={() => delFila(selR)} disabled={grid().filas <= 1} type="button">
-          <span class="pl-ico">{@html ICO.trash}</span>{t('pl.grid.delFila')}
-        </button>
-        <button class="gr-tool gr-tool-rojo" onclick={() => delCol(selC)} disabled={grid().cols <= 1} type="button">
-          <span class="pl-ico">{@html ICO.trash}</span>{t('pl.grid.delCol')}
-        </button>
-        <span class="ed-borrar-spacer"></span>
-        <span class="ed-selpos">{t('pl.grid.selpos')} {selR + 1}×{selC + 1}</span>
-      </div>
+      {#if !verDatos}
+        <div class="ed-borrar">
+          <button class="gr-tool gr-tool-rojo" onclick={() => delFila(selR)} disabled={grid().filas <= 1} type="button">
+            <span class="pl-ico">{@html ICO.trash}</span>{t('pl.grid.delFila')}
+          </button>
+          <button class="gr-tool gr-tool-rojo" onclick={() => delCol(selC)} disabled={grid().cols <= 1} type="button">
+            <span class="pl-ico">{@html ICO.trash}</span>{t('pl.grid.delCol')}
+          </button>
+          <span class="ed-borrar-spacer"></span>
+          <span class="ed-selpos">{t('pl.grid.selpos')} {selR + 1}×{selC + 1}</span>
+        </div>
+      {/if}
 
       <div class="ed-pie">
         <button onclick={cerrarEditor} class="pl-btn-cancelar" type="button">{t('comun.cancelar')}</button>
@@ -955,6 +1513,125 @@
           </table>
           {#if pv.leyenda}<div class="pv-leyenda">{pv.leyenda}</div>{/if}
         </div>
+      </div>
+    </div>
+  </div>
+{/if}
+
+<!-- ── Asistente: genera una plantilla en 3 pasos ── -->
+{#if asistente}
+  <div class="modal-overlay" class:android={esCompacto} use:portalToBody
+    onpointerdown={(e) => { if (e.target === e.currentTarget) asistente = false; }}>
+    <div class="modal-capa as-capa" class:android={esCompacto} role="dialog" aria-modal="true" aria-label={t('pl.as.titulo')}>
+      <div class="ed-head">
+        <h3 class="ed-titulo">{t('pl.as.titulo')}</h3>
+        <span class="as-paso">{t('pl.as.paso', { n: asPaso })}</span>
+        <div class="ed-head-acciones">
+          <button class="modal-x" onclick={() => { asistente = false; }} aria-label={t('comun.cerrar')} title={t('comun.cerrar')} type="button">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="as-pasos">
+        {#each [1, 2, 3] as p (p)}
+          <span class="as-dot" class:activo={asPaso >= p}></span>
+        {/each}
+      </div>
+
+      {#if asPaso === 1}
+        <div class="as-bloque">
+          <h4 class="as-h">{t('pl.as.p1')}</h4>
+          <div class="ed-meta">
+            <div class="ed-meta-col">
+              <span class="pl-label">{t('pl.as.criterios')}</span>
+              <div class="pl-seg">
+                {#each [1, 2, 3] as n (n)}
+                  <button class="pl-seg-btn" class:activo={asCriterios === n} onclick={() => { asCriterios = n; }} type="button">{n}</button>
+                {/each}
+              </div>
+            </div>
+          </div>
+          <span class="pl-label">{t('pl.as.niveles')}</span>
+          <div class="as-niveles">
+            {#each NIVELES_AS as n (n)}
+              <button class="as-nivel" class:on={asNiveles.includes(n)} onclick={() => alternarNivel(n)} type="button">{n}</button>
+            {/each}
+          </div>
+          <p class="as-ayuda">{t('pl.as.nivelesAyuda')}</p>
+          <label class="as-check">
+            <input type="checkbox" checked={asTC} onchange={(e) => { asTC = e.currentTarget.checked; }} />
+            <span>{t('pl.as.tc')}</span>
+          </label>
+        </div>
+      {:else if asPaso === 2}
+        <div class="as-bloque">
+          <h4 class="as-h">{t('pl.as.p2')}</h4>
+          <div class="ed-meta">
+            <div class="ed-meta-col">
+              <label class="pl-label" for="as-titulo">{t('pl.editor.documentoTitulo')}</label>
+              <input id="as-titulo" class="pl-input" bind:value={asTitulo} placeholder={t('pl.editor.documentoTituloEj')} />
+            </div>
+            <div class="ed-meta-col ed-meta-ancha">
+              <label class="pl-label" for="as-intro">{t('pl.editor.textoIntro')}</label>
+              <textarea id="as-intro" class="pl-input pl-textarea" rows="2" bind:value={asIntro} placeholder={t('pl.editor.textoIntroEj')}></textarea>
+            </div>
+            <div class="ed-meta-col ed-meta-ancha">
+              <label class="pl-label" for="as-leyenda">{t('pl.editor.leyenda')}</label>
+              <input id="as-leyenda" class="pl-input" bind:value={asLeyenda} placeholder={t('pl.editor.leyendaEj')} />
+            </div>
+          </div>
+          <span class="pl-label">{t('pl.as.final')}</span>
+          <div class="pl-seg">
+            <button class="pl-seg-btn" class:activo={asFinal === 'total'} onclick={() => { asFinal = 'total'; }} type="button">{t('pl.as.finalTotal')}</button>
+            <button class="pl-seg-btn" class:activo={asFinal === 'valoracion'} onclick={() => { asFinal = 'valoracion'; }} type="button">{t('pl.as.finalValoracion')}</button>
+            <button class="pl-seg-btn" class:activo={asFinal === 'ninguno'} onclick={() => { asFinal = 'ninguno'; }} type="button">{t('pl.as.finalNinguna')}</button>
+          </div>
+        </div>
+      {:else}
+        <div class="as-bloque">
+          <h4 class="as-h">{t('pl.as.p3')}</h4>
+          <p class="as-resumen">{t('pl.as.resumen', { f: asDef.grid?.filas ?? 0, c: asDef.grid?.cols ?? 0, n: asCriterios })}</p>
+          <div class="gr-pv as-pv">
+            <div class="pv-titulo">{asPreview.titulo}</div>
+            <div class="pv-sub">{asPreview.subtitulo}</div>
+            <div class="pv-ind">{asPreview.indicador}</div>
+            {#if asPreview.intro}<div class="pv-intro">{asPreview.intro}</div>{/if}
+            <table class="pv-tabla">
+              <tbody>
+                {#each asPreview.filas as f, fi (fi)}
+                  <tr class:est={f.est}>
+                    {#each f.celdas as cc, ci (ci)}
+                      <td colspan={cc.cs} rowspan={cc.rs}
+                        class:izq={!cc.centrar}
+                        class:sep={cc.sep}
+                        style={cc.color ? 'color:' + cc.color : ''}>{cc.v}</td>
+                    {/each}
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+            {#if asPreview.leyenda}<div class="pv-leyenda">{asPreview.leyenda}</div>{/if}
+          </div>
+          <div class="ed-meta as-nombre-bloque">
+            <div class="ed-meta-col">
+              <label class="pl-label" for="as-nombre">{t('pl.as.nombre')}</label>
+              <input id="as-nombre" class="pl-input" bind:value={asNombre} placeholder={t('pl.as.nombreEj')} />
+            </div>
+          </div>
+        </div>
+      {/if}
+
+      <div class="ed-pie">
+        <button class="pl-btn-cancelar" onclick={() => { asistente = false; }} type="button">{t('comun.cancelar')}</button>
+        {#if asPaso > 1}
+          <button class="pl-btn-cancelar" onclick={() => { asPaso -= 1; }} type="button">{t('pl.as.atras')}</button>
+        {/if}
+        {#if asPaso < 3}
+          <button class="pl-btn-guardar" onclick={() => { asPaso += 1; }} type="button">{t('pl.as.siguiente')}</button>
+        {:else}
+          <button class="pl-btn-guardar" onclick={crearDesdeAsistente} type="button">{t('pl.as.crear')}</button>
+        {/if}
       </div>
     </div>
   </div>
@@ -1070,6 +1747,23 @@
   .pl-btn-crear:hover { background: var(--primary-hover); box-shadow: var(--shadow); }
   .pl-btn-crear:active { transform: translateY(1px); }
 
+  .pl-btn-asistente {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.55rem 0.95rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.13s ease, border-color 0.13s ease, color 0.13s ease;
+  }
+  .pl-btn-asistente:hover { background: var(--bg-hover); border-color: var(--primary-color); color: var(--primary-color); }
+
   .pl-cargando {
     display: flex;
     align-items: center;
@@ -1183,6 +1877,9 @@
   .pl-btn:disabled { opacity: 0.5; cursor: not-allowed; }
   .pl-btn-rojo { color: var(--danger); }
   .pl-btn-rojo:hover { background: var(--bg-hover); border-color: var(--danger); }
+  /* "Usar como base": la acción que convierte un preset en plantilla propia. */
+  .pl-btn-base { color: var(--primary-color); border-color: var(--border-hover); }
+  .pl-btn-base:hover { background: var(--primary-light); border-color: var(--primary-color); }
 
   .pl-btn-preview {
     display: inline-flex;
@@ -1260,6 +1957,50 @@
     color: var(--primary-color);
   }
 
+  /* ══ Asistente de plantillas ══ */
+  .as-capa { width: min(760px, 96vw); }
+  .as-paso { color: var(--text-muted); font-size: 0.7rem; font-weight: 600; }
+  .as-pasos { display: flex; gap: 6px; margin: 0 0 1rem; }
+  .as-dot { flex: 1; height: 3px; border-radius: 999px; background: var(--border); transition: background 0.16s ease; }
+  .as-dot.activo { background: var(--primary-color); }
+  .as-bloque { min-height: 220px; }
+  .as-h { margin: 0 0 0.8rem; color: var(--text-primary); font-size: 0.9rem; font-weight: 650; }
+  .as-niveles { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.35rem 0 0.2rem; }
+  .as-nivel {
+    min-width: 3.2rem;
+    padding: 0.5rem 0.8rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.13s ease, border-color 0.13s ease, color 0.13s ease;
+  }
+  .as-nivel:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .as-nivel.on { background: var(--primary-light); border-color: var(--primary-color); color: var(--primary-color); }
+  .as-ayuda { margin: 0.4rem 0 0.7rem; color: var(--text-muted); font-size: 0.7rem; line-height: 1.45; }
+  .as-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--text-primary);
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .as-check input { width: 15px; height: 15px; accent-color: var(--primary-color); }
+  .as-resumen { margin: 0 0 0.6rem; color: var(--text-secondary); font-size: 0.76rem; line-height: 1.45; }
+  .as-pv {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    max-height: 42vh;
+    overflow: auto;
+  }
+  .as-nombre-bloque { margin-top: 0.8rem; }
+
   /* ══ Modal (macOS) ══ */
   .modal-overlay {
     position: fixed;
@@ -1318,6 +2059,23 @@
     margin-bottom: 0.7rem;
   }
   .ed-meta-col { min-width: 200px; flex: 1; }
+  .ed-meta-ancha { flex: 2 1 320px; }
+
+  /* Encabezado del documento: fila propia, separada de los metadatos. */
+  .ed-doc {
+    padding: 0.6rem 0.7rem 0.15rem;
+    margin-bottom: 0.7rem;
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius);
+    background: var(--bg-hover);
+  }
+  .ed-doc .ed-meta { margin-bottom: 0.5rem; }
+
+  .pl-textarea {
+    min-height: 2.4rem;
+    resize: vertical;
+    line-height: 1.4;
+  }
 
   .ed-borrar { display: flex; gap: 0.5rem; margin-top: 0.5rem; align-items: center; }
   .ed-borrar-spacer { flex: 1; }
@@ -1341,7 +2099,6 @@
   /* Toolbar más densa: los botones se quedan en menos líneas. */
   .modal-capa.android .gr-toolbar { padding: 0.4rem; gap: 0.3rem; }
   .modal-capa.android .gr-tool { padding: 0.3rem 0.5rem; font-size: 0.68rem; }
-  .modal-capa.android .gr-token-wrap { width: 150px; }
   .modal-capa.android .pl-btn-cancelar,
   .modal-capa.android .pl-btn-guardar { padding: 0.6rem 1rem; }
   /* Guardar/Cancelar pegados al fondo del modal (que ahora es toda la pantalla
@@ -1357,6 +2114,9 @@
      ilegibles) y las dimensiona a su CONTENIDO: los tokens se leen y el riel
      horizontal de .gr-wrap sigue disponible. */
   .modal-capa.android .gr-tabla { table-layout: auto; width: max-content; min-width: 100%; }
+  /* En el teléfono la paleta pasa a tira horizontal encima de la cuadrícula. */
+  .modal-capa.android .gr-cuerpo { flex-direction: column-reverse; }
+  .modal-capa.android .gr-paleta { flex: none; max-height: 124px; }
   .modal-capa.android .gr-tabla td { min-width: 3.6rem; }
   .modal-capa.android .gr-head { width: auto; min-width: 1.8rem; }
   .modal-capa.android .gr-celda { font-size: 0.78rem; }
@@ -1488,19 +2248,101 @@
   .gr-tool-rojo:disabled { opacity: 0.4; cursor: not-allowed; }
   .gr-sep { width: 1px; height: 1.2rem; background: var(--border); }
 
-  /* Selector de tokens: `SelectMac` (popover propio, sin `<select>` nativo). */
-  .gr-token-wrap {
-    width: 190px;
-    min-width: 140px;
-    margin-left: auto;
-    font-size: 0.73rem;
-  }
+  /* Selector de tokens retirado: la paleta lateral (`.gr-paleta`) lo sustituye. */
 
   .gr-wrap {
     overflow-x: auto;
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--bg-hover);
+  }
+  /* Modo "con datos": la misma tabla de la vista previa, sobre el papel claro. */
+  .gr-pv {
+    padding: 0.9rem 1rem;
+    background: #f8fafc;
+    color: #0f172a;
+    min-width: 100%;
+    box-sizing: border-box;
+  }
+  /* Cuerpo del editor: cuadrícula + paleta de bloques. */
+  .gr-cuerpo { display: flex; gap: 0.6rem; align-items: stretch; }
+  .gr-cuerpo .gr-wrap { flex: 1 1 auto; min-width: 0; }
+  /* Mientras se arrastra un chip, cada celda se ofrece como destino. */
+  .gr-cuerpo.arrastrando .gr-tabla td { outline: 1px dashed var(--primary-color); outline-offset: -2px; }
+
+  .gr-paleta {
+    flex: 0 0 192px;
+    box-sizing: border-box;
+    padding: 0.55rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-tertiary);
+    max-height: 46vh;
+    overflow-y: auto;
+  }
+  .gr-paleta-cab {
+    margin-bottom: 0.45rem;
+    color: var(--text-primary);
+    font-size: 0.7rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+  }
+  .gr-paleta-grupo + .gr-paleta-grupo { margin-top: 0.55rem; }
+  .gr-paleta-lbl {
+    display: block;
+    margin-bottom: 0.25rem;
+    color: var(--text-muted);
+    font-size: 0.58rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .gr-paleta-chips { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+  .gr-chip {
+    padding: 0.24rem 0.48rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 0.66rem;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+    cursor: grab;
+    user-select: none;
+    transition: background 0.13s ease, border-color 0.13s ease, color 0.13s ease;
+  }
+  .gr-chip:hover { background: var(--primary-light); border-color: var(--primary-color); color: var(--primary-color); }
+  .gr-chip:active { cursor: grabbing; }
+
+  /* Token dentro de la celda: píldora no editable. `:global` porque el span lo
+     crea la acción `accionTokens` con innerHTML, no Svelte. */
+  :global(.gr-tok) {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 0.34rem;
+    margin: 0 1px;
+    border-radius: 999px;
+    background: var(--primary-light);
+    border: 1px solid color-mix(in srgb, var(--primary-color) 32%, transparent);
+    color: var(--primary-color);
+    font-size: 0.68rem;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+    cursor: default;
+    user-select: all;
+  }
+  /* Celda con un token que no existe: se marca sin romper la edición. */
+  .gr-tabla td.invalida { box-shadow: inset 0 0 0 2px var(--danger); }
+  .gr-tabla td.invalida .gr-celda { color: var(--danger); }
+
+  .gr-pista {
+    margin-left: auto;
+    color: var(--text-muted);
+    font-size: 0.68rem;
+    line-height: 1.35;
   }
   .gr-tabla { border-collapse: collapse; width: 100%; min-width: 640px; table-layout: fixed; }
   .gr-head {
