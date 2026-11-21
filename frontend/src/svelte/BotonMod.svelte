@@ -71,6 +71,10 @@
     '📊': `${SVG_OPEN}<path d="M4 20v-9"/><path d="M10 20V4"/><path d="M16 20v-6"/><path d="M3 20h18"/>${SVG_CLOSE}`,
     // Portapapeles / plantilla
     '📋': `${SVG_OPEN}<rect x="9" y="3" width="6" height="3.5" rx="1"/><path d="M7 5H5.5v16h13V5H17"/><path d="M9 11.5h6"/><path d="M9 15.5h4"/>${SVG_CLOSE}`,
+    // Distribuir / automático
+    '✨': `${SVG_OPEN}<path d="M11 3.5 12.6 8 17 9.5 12.6 11 11 15.5 9.4 11 5 9.5 9.4 8z"/><path d="M18 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>${SVG_CLOSE}`,
+    // Eliminar
+    '🗑': `${SVG_OPEN}<path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6.5 7l1 13h9l1-13"/><path d="M10.5 11v6"/><path d="M13.5 11v6"/>${SVG_CLOSE}`,
   };
 
   const ICONO_GENERICO = `${SVG_OPEN}<circle cx="12" cy="12" r="8.5"/><path d="M12 11v6"/><path d="M12 7.5h.01"/>${SVG_CLOSE}`;
