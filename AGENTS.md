@@ -262,7 +262,11 @@ with an Excel workbook filled by teachers (no programming knowledge required).
     `htmlCelda`; `serializarCelda` must stay its exact inverse (it is what
     turns the DOM back into `{TOKEN}` text before saving). The wizard
     (`abrirAsistente`) only *generates* a valid `PlantillaGrid` — the grid
-    editor remains the advanced mode.
+    editor remains the advanced mode. Excel import
+    (`lib/instrumentoImport.ts`) never guesses silently: it proposes a role per
+    column and the user confirms it, because a bad mapping is only visible when
+    printing. `PlantillaGrid` stores no formatting, so an imported sheet keeps
+    text and merges only (no fonts, colors, borders or widths).
 
 ## Defaults: the original is the truth
 

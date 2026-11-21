@@ -52,6 +52,15 @@
   } from "../../lib/instrumentoPlantilla";
   import { INSTRUMENTO_OPS, type InstrumentoTipo } from "../../lib/instrumentosPdf";
   import { presetsForSubject, type InstrumentoPreset } from "../../lib/instrumentoPresets";
+  import {
+    analizarExcel,
+    detectarRoles,
+    construirGrid,
+    type ExcelAnalizado,
+    type HojaCruda,
+    type HojaResumen,
+    type RolColumna,
+  } from "../../lib/instrumentoImport";
 
   interface FilaUI extends InstrumentoPlantilla {
     def: PlantillaDefinicion;
@@ -531,6 +540,7 @@
     puzzle: SVG('<path d="M10.2 3.5h3.6v2.3a1.8 1.8 0 1 1 3.6 0v.3h2.6v3.6h-.3a1.8 1.8 0 1 0 0 3.6h.3v3.6h-3.6v-.3a1.8 1.8 0 1 0-3.6 0v.3H8.4v-3.6h-.3a1.8 1.8 0 1 1 0-3.6h.3V6.1h1.8z"/>'),
     undo: SVG('<path d="M4.5 9.5h9.2a5.3 5.3 0 0 1 0 10.6H9.6"/><path d="m8 5.5-3.5 4 3.5 4"/>'),
     redo: SVG('<path d="M19.5 9.5h-9.2a5.3 5.3 0 0 0 0 10.6h4.1"/><path d="m16 5.5 3.5 4-3.5 4"/>'),
+    upload: SVG('<path d="M12 16.5V4.2"/><path d="m7 9.2 5-5 5 5"/><path d="M4.5 15v3.4A1.6 1.6 0 0 0 6.1 20h11.8a1.6 1.6 0 0 0 1.6-1.6V15"/>'),
   };
 
   /** Etiqueta del tipo de instrumento (cotejo / escala / rúbrica). */
@@ -968,6 +978,135 @@
     }
   }
 
+  // ════════════════ Importar desde Excel ════════════════
+  //
+  // El instrumento circula en Excel. Se lee la hoja, se PROPONEN roles por
+  // columna y el usuario los confirma: el mapeo nunca es silencioso, porque un
+  // error de mapeo no se nota hasta imprimir. Ver `lib/instrumentoImport.ts`.
+  let importando = $state(false);
+  let impPaso = $state(1);
+  let impCargando = $state(false);
+  let impError = $state('');
+  let impHojas = $state<HojaResumen[]>([]);
+  let impHoja = $state('');
+  let impCruda = $state<HojaCruda | null>(null);
+  let impRoles = $state<RolColumna[]>([]);
+  let impFilaEst = $state(-1);
+  let impVaciar = $state(true);
+  let impRecortar = $state(true);
+  let impArriba = $state(true);
+  let impNombre = $state('');
+  /** Lector de hojas del libro abierto (no reactivo: contiene funciones). */
+  let impAnalizado: ExcelAnalizado | null = null;
+
+  const ROLES_IMPORT = $derived<{ id: string; nombre: string }[]>([
+    { id: 'texto', nombre: t('pl.imp.rol.texto') },
+    { id: 'est', nombre: t('pl.imp.rol.est') },
+    { id: 'num', nombre: t('pl.imp.rol.num') },
+    { id: 'nivel:AA', nombre: t('pl.imp.rol.nivelAA') },
+    { id: 'nivel:AS', nombre: t('pl.imp.rol.nivelAS') },
+    { id: 'nivel:AF', nombre: t('pl.imp.rol.nivelAF') },
+    { id: 'nivel:AI', nombre: t('pl.imp.rol.nivelAI') },
+    ...[1, 2, 3].map(k => ({ id: `letra:${k}`, nombre: `${t('pl.imp.rol.letra')} ${k}` })),
+    ...[1, 2, 3].map(k => ({ id: `tc:${k}`, nombre: `${t('pl.imp.rol.tc')} ${k}` })),
+    { id: 'total', nombre: t('pl.imp.rol.total') },
+    { id: 'val', nombre: t('pl.imp.rol.val') },
+    { id: 'nf', nombre: t('pl.imp.rol.nf') },
+    { id: 'omitir', nombre: t('pl.imp.rol.omitir') },
+  ]);
+
+  const opcionesFilaEst = $derived([
+    { id: '-1', nombre: t('pl.imp.sinFila') },
+    ...Array.from({ length: impCruda?.filas ?? 0 }, (_, i) => ({ id: String(i), nombre: `${t('pl.imp.fila')} ${i + 1}` })),
+  ]);
+
+  function abrirImportar() {
+    importando = true;
+    impPaso = 1;
+    impError = '';
+    impHojas = [];
+    impHoja = '';
+    impCruda = null;
+    impRoles = [];
+    impFilaEst = -1;
+    impVaciar = true;
+    impRecortar = true;
+    impArriba = true;
+    impNombre = '';
+    impAnalizado = null;
+  }
+
+  async function elegirExcel() {
+    impError = '';
+    try {
+      const sel = await bridge.dialog.open({
+        multiple: false,
+        filters: [{ name: 'Excel', extensions: ['xlsx', 'xls'] }],
+      });
+      if (!sel || Array.isArray(sel)) return;
+      impCargando = true;
+      const bytes = await bridge.fs.readFile(sel);
+      if (!bytes || bytes.length === 0) throw new Error(t('pl.imp.vacio'));
+      const analizado = await analizarExcel(bytes);
+      const hojas = analizado.hojas.filter(h => h.filas > 0 && h.cols > 0);
+      if (hojas.length === 0) throw new Error(t('pl.imp.sinDatos'));
+      impAnalizado = analizado;
+      impHojas = hojas;
+      cargarHoja(hojas[0].nombre);
+    } catch (e) {
+      console.error('[Plantillas] Importar Excel:', e);
+      impError = e instanceof Error ? e.message : String(e);
+    } finally {
+      impCargando = false;
+    }
+  }
+
+  function cargarHoja(nombre: string) {
+    if (!impAnalizado) return;
+    const h = impAnalizado.leer(nombre);
+    impHoja = nombre;
+    impCruda = h;
+    impRoles = detectarRoles(h);
+    impFilaEst = h.filaEstudiantes;
+    if (!impNombre.trim()) impNombre = nombre;
+  }
+
+  const impGrid = $derived(
+    impCruda
+      ? construirGrid(impCruda, impRoles, {
+        filaEstudiantes: impFilaEst,
+        vaciarFila: impVaciar,
+        recortar: impRecortar,
+        recortarArriba: impArriba,
+      })
+      : null,
+  );
+
+  const impPreview = $derived(
+    impGrid
+      ? construirPreview(
+        { ...defaultDefinicion('escala', idiomaEditor), subject: filtroEsAsignatura ? filtroAsignatura : '', grid: impGrid },
+        false,
+      )
+      : null,
+  );
+
+  function importarPlantilla() {
+    if (!impGrid) return;
+    editandoId = 0;
+    editNombre = impNombre.trim() || t('pl.imp.nombreDef');
+    editTipo = 'escala';
+    editDef = {
+      ...defaultDefinicion('escala', idiomaEditor),
+      subject: filtroEsAsignatura ? filtroAsignatura : '',
+      grid: impGrid,
+    };
+    selR = 0; selC = 0;
+    reiniciarEditor();
+    importando = false;
+    editando = true;
+  }
+
   // ════════════════ Asistente de plantillas ════════════════
   //
   // Tres pasos para quien no quiere tocar la cuadrícula: elegir criterios y
@@ -1062,12 +1201,15 @@
   // prioridad (así un back cierra la previa y el siguiente cierra el editor).
   $effect(() => {
     if (!isAndroid) return;
-    if (!editando && !previewAbierto && !asistente) return;
+    if (!editando && !previewAbierto && !asistente && !importando) return;
     if (previewAbierto) {
       return registerBackHandler(() => { cerrarPrevia(); return true; });
     }
     if (asistente) {
       return registerBackHandler(() => { asistente = false; return true; });
+    }
+    if (importando) {
+      return registerBackHandler(() => { importando = false; return true; });
     }
     return registerBackHandler(() => { cerrarEditor(); return true; });
   });
@@ -1111,6 +1253,10 @@
         {#if filtroEsAsignatura}
           <span class="pl-barra-resumen">{t('pl.filtro.aplican', { n: plantillasVisibles.length, p: presetsVisibles.length })}</span>
         {/if}
+        <button class="pl-btn-asistente" onclick={abrirImportar} title={t('pl.imp.btnTitulo')} type="button">
+          <span class="pl-ico">{@html ICO.upload}</span>
+          {t('pl.imp.btn')}
+        </button>
         <button class="pl-btn-asistente" onclick={abrirAsistente} title={t('pl.as.btnTitulo')} type="button">
           <span class="pl-ico">{@html ICO.puzzle}</span>
           {t('pl.as.btn')}
@@ -1513,6 +1659,149 @@
           </table>
           {#if pv.leyenda}<div class="pv-leyenda">{pv.leyenda}</div>{/if}
         </div>
+      </div>
+    </div>
+  </div>
+{/if}
+
+<!-- ── Importar desde Excel ── -->
+{#if importando}
+  <div class="modal-overlay" class:android={esCompacto} use:portalToBody
+    onpointerdown={(e) => { if (e.target === e.currentTarget) importando = false; }}>
+    <div class="modal-capa as-capa" class:android={esCompacto} role="dialog" aria-modal="true" aria-label={t('pl.imp.titulo')}>
+      <div class="ed-head">
+        <h3 class="ed-titulo">{t('pl.imp.titulo')}</h3>
+        <span class="as-paso">{t('pl.as.paso', { n: impPaso })}</span>
+        <div class="ed-head-acciones">
+          <button class="modal-x" onclick={() => { importando = false; }} aria-label={t('comun.cerrar')} title={t('comun.cerrar')} type="button">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="as-pasos">
+        {#each [1, 2, 3] as p (p)}
+          <span class="as-dot" class:activo={impPaso >= p}></span>
+        {/each}
+      </div>
+
+      {#if impPaso === 1}
+        <div class="as-bloque">
+          <h4 class="as-h">{t('pl.imp.p1')}</h4>
+          <p class="as-ayuda">{t('pl.imp.p1Ayuda')}</p>
+          <button class="pl-btn-crear imp-elegir" onclick={elegirExcel} disabled={impCargando} type="button">
+            <span class="pl-ico">{@html ICO.upload}</span>
+            {impCargando ? t('comun.cargando') : t('pl.imp.elegir')}
+          </button>
+          {#if impError}<div class="imp-error">{impError}</div>{/if}
+          {#if impHojas.length > 0}
+            <div class="imp-hojas">
+              <span class="pl-label">{t('pl.imp.hoja')}</span>
+              <div class="as-niveles">
+                {#each impHojas as h (h.nombre)}
+                  <button class="as-nivel imp-hoja" class:on={impHoja === h.nombre}
+                    onclick={() => cargarHoja(h.nombre)} type="button">{h.nombre}</button>
+                {/each}
+              </div>
+              {#if impCruda}
+                <p class="as-ayuda">{t('pl.imp.resumenHoja', { f: impCruda.filas, c: impCruda.cols, m: impCruda.merges })}</p>
+              {/if}
+            </div>
+          {/if}
+        </div>
+      {:else if impPaso === 2 && impCruda}
+        <div class="as-bloque">
+          <h4 class="as-h">{t('pl.imp.p2')}</h4>
+          <p class="as-ayuda">{t('pl.imp.p2Ayuda')}</p>
+          <div class="ed-meta">
+            <div class="ed-meta-col">
+              <span class="pl-label">{t('pl.imp.filaEst')}</span>
+              <SelectMac label="" value={String(impFilaEst)} options={opcionesFilaEst}
+                onchange={(v) => { impFilaEst = Number(v); }} />
+            </div>
+            <div class="ed-meta-col imp-checks">
+              <label class="as-check">
+                <input type="checkbox" checked={impVaciar} onchange={(e) => { impVaciar = e.currentTarget.checked; }} />
+                <span>{t('pl.imp.vaciar')}</span>
+              </label>
+              <label class="as-check">
+                <input type="checkbox" checked={impRecortar} onchange={(e) => { impRecortar = e.currentTarget.checked; }} />
+                <span>{t('pl.imp.recortar')}</span>
+              </label>
+              <label class="as-check">
+                <input type="checkbox" checked={impArriba} onchange={(e) => { impArriba = e.currentTarget.checked; }} />
+                <span>{t('pl.imp.arriba')}</span>
+              </label>
+            </div>
+          </div>
+          <div class="imp-tabla-wrap">
+            <table class="imp-tabla">
+              <thead>
+                <tr>
+                  <th class="imp-num">#</th>
+                  <th>{t('pl.imp.encabezado')}</th>
+                  <th class="imp-rol">{t('pl.imp.rol')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each impRoles as rol, i (i)}
+                  <tr>
+                    <td class="imp-num">{i + 1}</td>
+                    <td class="imp-txt" title={impCruda.encabezados[i]}>{impCruda.encabezados[i] || t('pl.imp.sinTitulo')}</td>
+                    <td class="imp-sel">
+                      <SelectMac label="" value={rol} options={ROLES_IMPORT}
+                        onchange={(v) => { impRoles[i] = String(v) as RolColumna; }} />
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      {:else if impPreview}
+        <div class="as-bloque">
+          <h4 class="as-h">{t('pl.imp.p3')}</h4>
+          <p class="as-resumen">{t('pl.imp.resumenGrid', { f: impGrid?.filas ?? 0, c: impGrid?.cols ?? 0 })}</p>
+          <div class="gr-pv as-pv">
+            <div class="pv-titulo">{impPreview.titulo}</div>
+            <div class="pv-sub">{impPreview.subtitulo}</div>
+            <div class="pv-ind">{impPreview.indicador}</div>
+            {#if impPreview.intro}<div class="pv-intro">{impPreview.intro}</div>{/if}
+            <table class="pv-tabla">
+              <tbody>
+                {#each impPreview.filas as f, fi (fi)}
+                  <tr class:est={f.est}>
+                    {#each f.celdas as cc, ci (ci)}
+                      <td colspan={cc.cs} rowspan={cc.rs}
+                        class:izq={!cc.centrar}
+                        class:sep={cc.sep}
+                        style={cc.color ? 'color:' + cc.color : ''}>{cc.v}</td>
+                    {/each}
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+            {#if impPreview.leyenda}<div class="pv-leyenda">{impPreview.leyenda}</div>{/if}
+          </div>
+          <div class="ed-meta as-nombre-bloque">
+            <div class="ed-meta-col">
+              <label class="pl-label" for="imp-nombre">{t('pl.as.nombre')}</label>
+              <input id="imp-nombre" class="pl-input" bind:value={impNombre} placeholder={t('pl.as.nombreEj')} />
+            </div>
+          </div>
+        </div>
+      {/if}
+
+      <div class="ed-pie">
+        <button class="pl-btn-cancelar" onclick={() => { importando = false; }} type="button">{t('comun.cancelar')}</button>
+        {#if impPaso > 1}
+          <button class="pl-btn-cancelar" onclick={() => { impPaso -= 1; }} type="button">{t('pl.as.atras')}</button>
+        {/if}
+        {#if impPaso < 3}
+          <button class="pl-btn-guardar" onclick={() => { impPaso += 1; }} disabled={!impCruda} type="button">{t('pl.as.siguiente')}</button>
+        {:else}
+          <button class="pl-btn-guardar" onclick={importarPlantilla} disabled={!impGrid} type="button">{t('pl.imp.crear')}</button>
+        {/if}
       </div>
     </div>
   </div>
@@ -2000,6 +2289,61 @@
     overflow: auto;
   }
   .as-nombre-bloque { margin-top: 0.8rem; }
+
+  /* ══ Importar desde Excel ══ */
+  .imp-elegir { margin-top: 0.2rem; }
+  .imp-error {
+    margin-top: 0.7rem;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--danger);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--danger) 10%, transparent);
+    color: var(--danger);
+    font-size: 0.75rem;
+    line-height: 1.45;
+  }
+  .imp-hojas { margin-top: 0.9rem; }
+  .imp-hoja { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .imp-checks { display: flex; flex-direction: column; gap: 0.4rem; justify-content: center; }
+  .imp-tabla-wrap {
+    max-height: 42vh;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .imp-tabla { width: 100%; border-collapse: collapse; }
+  .imp-tabla th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 0.4rem 0.55rem;
+    background: var(--bg-tertiary);
+    border-bottom: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    text-align: left;
+  }
+  .imp-tabla td {
+    padding: 0.35rem 0.55rem;
+    border-bottom: 1px solid var(--border-light);
+    vertical-align: middle;
+  }
+  .imp-tabla tr:last-child td { border-bottom: none; }
+  .imp-num { width: 2.2rem; color: var(--text-muted); font-size: 0.68rem; text-align: right; }
+  .imp-txt {
+    max-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-primary);
+    font-size: 0.76rem;
+  }
+  .imp-rol { width: 44%; }
+  .imp-sel { width: 44%; font-size: 0.72rem; }
+  .imp-sel :global(.sm-root) { font-size: 0.72rem; }
 
   /* ══ Modal (macOS) ══ */
   .modal-overlay {
