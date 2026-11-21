@@ -2651,13 +2651,22 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 // ===========================================================================
 
   interface EstudianteRep { id: number; nombre: string; sexo: string; grado: string; seccion: string; }
+  /**
+   * Nota de UN periodo para un estudiante. `valor` son puntos (cuantitativo) o
+   * porcentaje 0-100 (cualitativo), `max` el máximo contra el que se colorea y
+   * `label` la sigla (AA/AS/AF/AI).
+   */
+  interface PeriodoValor { valor: number; label: string; max: number; tiene: boolean }
   interface EstudianteReporte extends EstudianteRep {
-    notasIndicadores: Record<number, number>;
-    notasCualitativasIndicadores: Record<number, string>;
-    notasCriterios?: Record<number, number>;
+    /** Nota final de cada corte, indexada por `corte_evaluativo.id`. */
+    porCorte: Record<number, PeriodoValor>;
+    sem1: PeriodoValor;
+    sem2: PeriodoValor;
     notaFinal: number;
     notaFinalCualitativa?: string;
   }
+  /** Columna del reporte: un corte, un semestre o la nota final. */
+  interface PeriodoCol { id: string; nombre: string; color: string }
 
 
   let repAnos: CategoryItem[] = $state([]);
@@ -2733,6 +2742,67 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     }, 0)
   );
 
+  // ── Columnas del reporte: cada corte + los dos semestres + la nota final ──
+  // Una franja de color por columna, para distinguirlas de un vistazo. Los
+  // semestres usan la MEZCLA de sus dos cortes (se leen como "el promedio de
+  // esos dos") y la NF el acento primario, que es la columna que importa.
+  const COLORES_CORTE = ['var(--info)', 'var(--success)', 'var(--warning)', 'var(--purple, #bf5af2)'];
+  const COLOR_SEM1 = 'color-mix(in srgb, var(--info) 45%, var(--success))';
+  const COLOR_SEM2 = 'color-mix(in srgb, var(--warning) 45%, var(--purple, #bf5af2))';
+  const COLOR_NF = 'var(--primary-color)';
+
+  const PERIODO_VACIO: PeriodoValor = { valor: 0, label: '-', max: 0, tiene: false };
+
+  /**
+   * Cortes que forman un semestre. Se resuelven por NOMBRE («1er», «2do»…) y no
+   * por posición porque el catálogo es editable y el orden de las filas no
+   * garantiza nada.
+   */
+  function idsSemestre(cual: '1S' | '2S'): number[] {
+    const busca = (frag: string) => repCortes.find(c => c.nombre.toLowerCase().includes(frag))?.id;
+    const ids = cual === '1S' ? [busca('1er'), busca('2do')] : [busca('3er'), busca('4to')];
+    return ids.filter((x): x is number => !!x);
+  }
+
+  /** Columnas visibles: los cortes del catálogo + los semestres que existan + NF. */
+  let repPeriodos = $derived.by((): PeriodoCol[] => {
+    const cols: PeriodoCol[] = repCortes.map((c, i) => ({
+      id: `c:${c.id}`,
+      nombre: c.nombre,
+      color: COLORES_CORTE[i % COLORES_CORTE.length],
+    }));
+    if (idsSemestre('1S').length > 0) cols.push({ id: '1S', nombre: t('rep.corte.1s'), color: COLOR_SEM1 });
+    if (idsSemestre('2S').length > 0) cols.push({ id: '2S', nombre: t('rep.corte.2s'), color: COLOR_SEM2 });
+    cols.push({ id: 'NF', nombre: t('rep.corte.nf'), color: COLOR_NF });
+    return cols;
+  });
+
+  /** Valor de una columna para un estudiante. `id` = `c:<corteId>`, `1S`, `2S` o `NF`. */
+  function valorDePeriodo(est: EstudianteReporte, id: string): PeriodoValor {
+    if (id === '1S') return est.sem1;
+    if (id === '2S') return est.sem2;
+    if (id === 'NF') {
+      const tiene = !!est.notaFinalCualitativa && est.notaFinalCualitativa !== '-';
+      return { valor: est.notaFinal, label: est.notaFinalCualitativa ?? '-', max: totalPuntajeMaximoConfig, tiene };
+    }
+    return est.porCorte[Number(id.slice(2))] ?? PERIODO_VACIO;
+  }
+
+  /** Texto de la celda: sigla en cualitativo, puntos + sigla en cuantitativo. */
+  function textoPeriodo(p: PeriodoValor): string {
+    if (!p.tiene) return '—';
+    return repIsQualitative ? p.label : String(Math.round(p.valor));
+  }
+
+  /** Cortes que cubre un periodo (para exportar solo esa columna). */
+  function cortesDePeriodo(id: string): number[] {
+    if (id === '1S') return idsSemestre('1S');
+    if (id === '2S') return idsSemestre('2S');
+    if (id === 'NF') return repCortes.map(c => c.id);
+    return [Number(id.slice(2))];
+  }
+
+
   let estudiantesConNotas = $derived(repEstudiantes.filter(e => e.notaFinal >= 0));
   let tieneEstudiantesConNotas = $derived(estudiantesConNotas.length > 0);
   let promedioGrupalNum = $derived.by(() => {
@@ -2806,14 +2876,17 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     return getNoteColor(score, label, totalPuntajeMaximoConfig);
   }
 
+  /** Nombre legible de un periodo (`c:<id>`, `1S`, `2S`, `NF`). */
+  function nombrePeriodo(id: string): string {
+    return repPeriodos.find(p => p.id === id)?.nombre || '';
+  }
+
   let selectedNames = $derived.by(() => {
-    let corteNombre = repCortes.find(c => c.id === repSelectedCorte)?.nombre || "";
-    if (specialCorte === "1S") corteNombre = "1er Semestre";
-    else if (specialCorte === "2S") corteNombre = "2do Semestre";
-    else if (specialCorte === "NF") corteNombre = "Nota Final";
     return {
       ano: repAnos.find(a => a.id === repSelectedAno)?.nombre || "",
-      corte: corteNombre,
+      // El reporte ya no se filtra por corte: la tabla muestra todos los
+      // periodos y el corte solo se elige al exportar.
+      corte: t('rep.corte.todos'),
       colegio: repColegios.find(c => c.id === repSelectedColegio)?.nombre || "",
       asignatura: repAsignaturas.find(a => a.id === repSelectedAsignatura)?.nombre || "",
       grado: repGrados.find(g => g.id === repSelectedGrado)?.nombre || "",
@@ -2878,7 +2951,9 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   });
 
   $effect(() => {
-    if (repCortes.length > 0 && repSelectedGrado > 0 && repSelectedSeccion > 0 && (repSelectedCorte > 0 || specialCorte) && repSelectedAsignatura > 0) {
+    // Sin filtro de corte: la tabla muestra TODOS los periodos a la vez, así
+    // que basta con tener el catálogo de cortes cargado.
+    if (repCortes.length > 0 && repSelectedGrado > 0 && repSelectedSeccion > 0 && repSelectedAsignatura > 0) {
       if (repRefreshTrigger > 0) repRefreshTrigger = 0;
       const lid = ++repLoadId;
       if (!repSilentRefresh) repLoading = true;
@@ -2953,26 +3028,9 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     return Array.from(union);
   }
 
-  /**
-   * Cortes que abarca el reporte: uno solo, o los que componen el agregado
-   * elegido (1S = 1er+2do, 2S = 3er+4to, NF = todos).
-   *
-   * Estaba duplicado literalmente en `fetchReporte` y en `exportarPdfs`; ahora
-   * hay una sola definición y ambos caminos comparten la misma lógica.
-   */
-  function resolverCortesIds(): number[] {
-    if (specialCorte === "1S") {
-      const c1 = repCortes.find(c => c.nombre.toLowerCase().includes("1er"))?.id;
-      const c2 = repCortes.find(c => c.nombre.toLowerCase().includes("2do"))?.id;
-      return [c1, c2].filter((x): x is number => !!x);
-    }
-    if (specialCorte === "2S") {
-      const c3 = repCortes.find(c => c.nombre.toLowerCase().includes("3er"))?.id;
-      const c4 = repCortes.find(c => c.nombre.toLowerCase().includes("4to"))?.id;
-      return [c3, c4].filter((x): x is number => !!x);
-    }
-    if (specialCorte === "NF") return repCortes.map(c => c.id);
-    return repSelectedCorte > 0 ? [repSelectedCorte] : [];
+  /** Todos los cortes del catálogo, en su orden. */
+  function todosLosCortes(): number[] {
+    return repCortes.map(c => c.id);
   }
 
   async function fetchInitialCatalogs() {
@@ -3043,7 +3101,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 
   async function fetchReporte(lid: number) {
     try {
-      const cortesIds = resolverCortesIds();
+      const cortesIds = todosLosCortes();
       if (cortesIds.length === 0) throw new Error(t('rep.error.cortes'));
 
       const indicadoresArrays = await Promise.all(cortesIds.map(cId =>
@@ -3104,94 +3162,74 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         });
       });
 
+      // Máximo de UN corte con todos los indicadores activos: es contra lo que
+      // se colorean los agregados (semestre y NF), que promedian puntos de
+      // varios cortes.
+      const maxUnCorte = indicadores.reduce((t, ind) => {
+        if (!ind.activo) return t;
+        return t + ind.criterios.reduce((s, c) => s + (c.puntajeMaximo || 0), 0);
+      }, 0);
+
       const reporte: EstudianteReporte[] = listaEstudiantes.map((est: any) => {
-        const notasEstPorCorte: Record<number, number> = {};
-        const tieneNotasEnCorte: Record<number, boolean> = {};
-        const notasCualitativasEstPorCorte: Record<number, string> = {};
+        // Nota final de CADA corte: se guardan todas para poder pintar una
+        // columna por periodo en la misma tabla.
+        const porCorte: Record<number, PeriodoValor> = {};
         cortesIds.forEach(cId => {
           const notasCriterios = notasGlobales[cId]?.[est.id] || {};
-          let totalCorte = 0, totalMaximoCorte = 0, haIngresado = false;
+          let totalCorte = 0, totalMaximoCorte = 0;
           const labelsCualitativosCorte: string[] = [];
           indicadores.forEach(ind => {
-            if (ind.activo) {
-              ind.criterios.forEach(crit => {
-                const valor = notasCriterios[crit.id];
-                if (valor !== undefined) {
-                  totalCorte += valor; haIngresado = true; totalMaximoCorte += crit.puntajeMaximo;
-                  if (repIsQualitative) {
-                    labelsCualitativosCorte.push(valorToQualitativo(valor, crit.puntajeMaximo));
-                  }
-                }
-              });
-            }
-          });
-          if (haIngresado) {
-            const pct = (totalCorte / (totalMaximoCorte || 1)) * 100;
-            notasEstPorCorte[cId] = repIsQualitative ? pct : Math.round(totalCorte);
-            tieneNotasEnCorte[cId] = true;
-            notasCualitativasEstPorCorte[cId] = repIsQualitative
-              ? calcularNotaCualitativaFinal(labelsCualitativosCorte)
-              : getQualitativeLabel(pct);
-          }
-        });
-
-        let notaFinalValue = 0, notaFinalCualitativa = "-";
-        const cortesConNotas = cortesIds.filter(cId => tieneNotasEnCorte[cId]);
-        if (cortesConNotas.length > 0) {
-          const suma = cortesConNotas.reduce((s, cId) => s + notasEstPorCorte[cId], 0);
-          const promedio = suma / cortesConNotas.length;
-          if (repIsQualitative) {
-            notaFinalCualitativa = calcularNotaCualitativaFinal(cortesConNotas.map(cId => notasCualitativasEstPorCorte[cId]));
-            notaFinalValue = promedio;
-          } else {
-            notaFinalValue = Math.round(promedio);
-            const maxUnCorte = indicadores.reduce((t, ind) => { if (!ind.activo) return t; return t + ind.criterios.reduce((s, c) => s + (c.puntajeMaximo || 0), 0); }, 0);
-            notaFinalCualitativa = getQualitativeLabel(getPorcentajeFinal(promedio, maxUnCorte));
-          }
-        }
-
-        const notasIndicadoresSimuladas: Record<number, number> = {};
-        const notasCualitativasIndicadoresSimuladas: Record<number, string> = {};
-
-        if (specialCorte) {
-          cortesIds.forEach(cId => {
-            if (tieneNotasEnCorte[cId]) {
-              notasIndicadoresSimuladas[cId] = notasEstPorCorte[cId];
-              notasCualitativasIndicadoresSimuladas[cId] = notasCualitativasEstPorCorte[cId];
-            } else { notasCualitativasIndicadoresSimuladas[cId] = "-"; }
-          });
-        } else {
-          const cId = cortesIds[0];
-          const notasCriterios = notasGlobales[cId]?.[est.id] || {};
-          indicadores.forEach(ind => {
-            let totalIndicador = 0, totalMaximo = 0, countCriterios = 0;
-            const labelsInd: string[] = [];
+            if (!ind.activo) return;
             ind.criterios.forEach(crit => {
               const valor = notasCriterios[crit.id];
-              if (valor !== undefined) {
-                totalIndicador += valor; totalMaximo += crit.puntajeMaximo; countCriterios++;
-                if (repIsQualitative) {
-                  labelsInd.push(valorToQualitativo(valor, crit.puntajeMaximo));
-                }
-              }
+              if (valor === undefined) return;
+              totalCorte += valor;
+              totalMaximoCorte += crit.puntajeMaximo;
+              if (repIsQualitative) labelsCualitativosCorte.push(valorToQualitativo(valor, crit.puntajeMaximo));
             });
-            if (countCriterios > 0) {
-              const pct = (totalIndicador / (totalMaximo || 1)) * 100;
-              notasIndicadoresSimuladas[ind.id] = repIsQualitative ? pct : Math.round(totalIndicador);
-              notasCualitativasIndicadoresSimuladas[ind.id] = repIsQualitative ? calcularNotaCualitativaFinal(labelsInd) : getQualitativeLabel(pct);
-            } else { notasCualitativasIndicadoresSimuladas[ind.id] = "-"; }
           });
-        }
+          if (totalMaximoCorte === 0) {
+            porCorte[cId] = { valor: 0, label: '-', max: 0, tiene: false };
+            return;
+          }
+          const pct = (totalCorte / totalMaximoCorte) * 100;
+          porCorte[cId] = {
+            valor: repIsQualitative ? pct : Math.round(totalCorte),
+            label: repIsQualitative ? calcularNotaCualitativaFinal(labelsCualitativosCorte) : getQualitativeLabel(pct),
+            max: repIsQualitative ? 100 : totalMaximoCorte,
+            tiene: true,
+          };
+        });
 
-        return { ...est, notasIndicadores: notasIndicadoresSimuladas, notasCualitativasIndicadores: notasCualitativasIndicadoresSimuladas, notaFinal: notaFinalValue, notaFinalCualitativa };
+        /** Promedio de los cortes con notas (misma fórmula que la NF de antes). */
+        const agregar = (ids: number[]): PeriodoValor => {
+          const con = ids.filter(id => porCorte[id]?.tiene);
+          if (con.length === 0) return { valor: 0, label: '-', max: maxUnCorte, tiene: false };
+          const promedio = con.reduce((s, id) => s + porCorte[id].valor, 0) / con.length;
+          const label = repIsQualitative
+            ? calcularNotaCualitativaFinal(con.map(id => porCorte[id].label))
+            : getQualitativeLabel(getPorcentajeFinal(promedio, maxUnCorte));
+          return {
+            valor: repIsQualitative ? promedio : Math.round(promedio),
+            label,
+            max: repIsQualitative ? 100 : maxUnCorte,
+            tiene: true,
+          };
+        };
+
+        const sem1 = agregar(idsSemestre('1S'));
+        const sem2 = agregar(idsSemestre('2S'));
+        const nf = agregar(cortesIds);
+
+        return {
+          ...est,
+          porCorte,
+          sem1,
+          sem2,
+          notaFinal: nf.valor,
+          notaFinalCualitativa: nf.tiene ? nf.label : '-',
+        };
       });
-
-      if (specialCorte) {
-        const indicadoresEspeciales = cortesIds.map((cId, idx) => ({
-          id: cId, orden: idx + 1, descripcion: repCortes.find(c => c.id === cId)?.nombre || t('rep.corte.n', { n: idx + 1 }), activo: true, criterios: []
-        }));
-        configIndicadores = indicadoresEspeciales as any;
-      }
 
       repEstudiantes = repSelectedSexo ? reporte.filter(est => est.sexo === repSelectedSexo) : reporte;
     } catch (error) {
@@ -3208,7 +3246,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
    * - alcance 'todos'   (boton Exportar Todo): todos los colegios del ano y corte
    *   seleccionados, ignorando el filtro de colegio.
    */
-  async function exportarPdfs(alcance: 'colegio' | 'todos') {
+  async function exportarPdfs(alcance: 'colegio' | 'todos', periodo: string) {
     const esTodos = alcance === 'todos';
     if (!repSelectedAno || !repSelectedAsignatura || (!esTodos && !repSelectedColegio)) {
       await bridge.emit("show-toast", { message: esTodos
@@ -3216,20 +3254,20 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         : t('rep.export.sinAnoColegio'), type: 'warning' });
       return;
     }
-    let cortesIds = resolverCortesIds();
+    const cortesIds = cortesDePeriodo(periodo);
     if (cortesIds.length === 0) {
       await bridge.emit("show-toast", { message: t('rep.export.sinCorte'), type: 'warning' });
       return;
     }
+    const periodoNombre = nombrePeriodo(periodo);
 
     try {
       exportandoMasivo = true;
       progresoMasivo = t('inf.export.preparando');
       const names = selectedNames;
       const sanitize = (s: string) => s.replace(/[<>:"/\\|?*]/g, '_');
-      // Destino: School Tracker/Notas/<Año Lectivo>/<Corte - Asignatura>.
-      // El año va como carpeta propia; corte y asignatura quedan debajo.
-      const detalle = `${names.corte} - ${names.asignatura}`;
+      // Destino: School Tracker/Notas/<Año Lectivo>/<Periodo - Asignatura>.
+      const detalle = `${periodoNombre} - ${names.asignatura}`;
       const baseDir = await rutaExportAbsoluta('notas', names.ano, detalle);
       await bridge.fs.mkdir(baseDir, { recursive: true });
 
@@ -3292,51 +3330,61 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         const indicadoresArrays = await Promise.all(cortesIds.map(cId =>
           bridge.invoke<any[]>("get_evaluation_config", { gradoId: pair.gradoId, asignaturaId: repSelectedAsignatura, corteEvaluativoId: cId, anoLectivoId: repSelectedAno })
         ));
-        const todosIndicadores: any[] = [];
-        const seenInd = new Set<number>();
-        for (const arr of indicadoresArrays) {
-          for (const ind of arr) {
-            if (!seenInd.has(ind.id)) { seenInd.add(ind.id); todosIndicadores.push(ind); }
-          }
-        }
 
-        // SOLO los indicadores que suman en este colegio + seccion (+ los de
-        // cada corte cuando el reporte es un agregado). Antes se sumaban los 8 y
-        // el maximo de pts salia mal (160 en vez de 100); con cortes agregados
-        // además se consultaba `selectedCorte`, que vale 0 en 1S/2S/NF.
+        // Indicadores que suman en este colegio + sección, POR CORTE: cada
+        // corte tiene sus propios criterios, así que mezclarlos en una sola
+        // lista sumaba solo los del primer corte.
         const idsSec = await idsActivosDeCortes(pair.colegioId, pair.seccionId, pair.gradoId, cortesIds);
-        const indicadores = (idsSec && idsSec.length > 0)
-          ? todosIndicadores.filter(i => idsSec.includes(i.id))
-          : todosIndicadores.filter(i => i.activo);
-        if (indicadores.length === 0) continue;
+        const indicadoresPorCorte: Record<number, any[]> = {};
+        cortesIds.forEach((cId, i) => {
+          const arr = (indicadoresArrays[i] || []) as any[];
+          indicadoresPorCorte[cId] = (idsSec && idsSec.length > 0)
+            ? arr.filter((ind: any) => idsSec.includes(ind.id))
+            : arr.filter((ind: any) => ind.activo);
+        });
+        if (cortesIds.every(cId => (indicadoresPorCorte[cId] || []).length === 0)) continue;
 
         const esCualitativo = pair.cualitativo;
-        /** Maximo real de pts de ESTE par (no el del grado seleccionado arriba). */
-        const maxPtsPar = esCualitativo ? 0 : indicadores.reduce((t: number, i: any) =>
-          t + (i.criterios || []).reduce((s: number, c: any) => s + (c.puntajeMaximo || 0), 0), 0);
+        /** Máximo de pts de UN corte de este par (para colorear el promedio). */
+        const maxPtsPar = esCualitativo ? 0 : Math.max(...cortesIds.map(cId =>
+          (indicadoresPorCorte[cId] || []).reduce((t: number, i: any) =>
+            t + (i.criterios || []).reduce((s: number, c: any) => s + (c.puntajeMaximo || 0), 0), 0)));
 
         const reporteData = listaEstudiantes.map((est: any) => {
-          let totalSuma = 0, totalMaximo = 0, haIngresado = false;
-          const labelsCualitativos: string[] = [];
+          // Nota de cada corte del periodo elegido, y su promedio: el mismo
+          // número que muestra la columna del reporte.
+          const porCorte: { valor: number; max: number; label: string; tiene: boolean }[] = [];
           cortesIds.forEach(cId => {
             const notasCriterios = notasGlobales[cId]?.[est.id] || {};
-            indicadores.forEach((ind: any) => {
+            let totalSuma = 0, totalMaximo = 0;
+            const labelsCualitativos: string[] = [];
+            (indicadoresPorCorte[cId] || []).forEach((ind: any) => {
               (ind.criterios || []).forEach((crit: any) => {
                 const valor = notasCriterios[crit.id];
-                if (valor !== undefined) {
-                  totalSuma += valor; haIngresado = true; totalMaximo += crit.puntajeMaximo || 0;
-                  if (esCualitativo) {
-                    labelsCualitativos.push(valorToQualitativo(valor, crit.puntajeMaximo || 0));
-                  }
-                }
+                if (valor === undefined) return;
+                totalSuma += valor;
+                totalMaximo += crit.puntajeMaximo || 0;
+                if (esCualitativo) labelsCualitativos.push(valorToQualitativo(valor, crit.puntajeMaximo || 0));
               });
             });
+            if (totalMaximo === 0) { porCorte.push({ valor: 0, max: 0, label: '-', tiene: false }); return; }
+            const pct = (totalSuma / totalMaximo) * 100;
+            porCorte.push({
+              valor: esCualitativo ? pct : Math.round(totalSuma),
+              max: esCualitativo ? 100 : totalMaximo,
+              label: esCualitativo ? calcularNotaCualitativaFinal(labelsCualitativos) : getQualitativeLabel(pct),
+              tiene: true,
+            });
           });
+
+          const con = porCorte.filter(v => v.tiene);
           let notaFinal = -1, notaFinalQual = "-";
-          if (haIngresado) {
-            const pct = (totalSuma / (totalMaximo || 1)) * 100;
-            notaFinal = esCualitativo ? pct : Math.round(totalSuma);
-            notaFinalQual = esCualitativo ? calcularNotaCualitativaFinal(labelsCualitativos) : getQualitativeLabel(pct);
+          if (con.length > 0) {
+            const prom = con.reduce((s, v) => s + v.valor, 0) / con.length;
+            notaFinal = esCualitativo ? prom : Math.round(prom);
+            notaFinalQual = esCualitativo
+              ? calcularNotaCualitativaFinal(con.map(v => v.label))
+              : getQualitativeLabel(getPorcentajeFinal(prom, maxPtsPar));
           }
           return { ...est, notaFinal, notaFinalQual };
         });
@@ -3366,7 +3414,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
           grado: pair.gradoNombre,
           seccion: pair.seccionNombre,
           asignatura: names.asignatura,
-          corte: names.corte,
+          corte: periodoNombre,
           ano: names.ano,
           cualitativo: esCualitativo,
           totalEstudiantes: reporteData.length,
@@ -3449,11 +3497,34 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     showClipboardMenu = false;
   }
 
-  function verReporteHtml() {
+  // ── Elección de periodo para exportar ────────────────────────────────────
+  // La tabla muestra todos los periodos a la vez, pero cada archivo lleva UNA
+  // columna: antes de exportar se pregunta cuál.
+  type AccionPeriodo = 'preview' | 'pdf' | 'todos' | 'copiar' | 'copiarNotas';
+  let periodoDlg = $state<AccionPeriodo | null>(null);
+
+  function pedirPeriodo(accion: AccionPeriodo) {
+    if (filteredReporte.length === 0) return;
+    periodoDlg = accion;
+  }
+
+  function ejecutarConPeriodo(periodo: string) {
+    const accion = periodoDlg;
+    periodoDlg = null;
+    if (accion === 'preview') verReporteHtml(periodo);
+    else if (accion === 'pdf') void exportarPdfs('colegio', periodo);
+    else if (accion === 'todos') void exportarPdfs('todos', periodo);
+    else if (accion === 'copiar') void copyFullTable(periodo);
+    else if (accion === 'copiarNotas') void copyFinalGradesOnly(periodo);
+  }
+
+  function verReporteHtml(periodo: string) {
     if (filteredReporte.length === 0) return;
     reporteZoom = 1;
+    const nombre = nombrePeriodo(periodo);
     const rows = filteredReporte.map((est, i) => {
-      const nota = (!est.notaFinalCualitativa || est.notaFinalCualitativa === '-') ? '-' : (repIsQualitative ? est.notaFinalCualitativa : `${Math.round(est.notaFinal)}${est.notaFinalCualitativa ? ` (${est.notaFinalCualitativa})` : ''}`);
+      const p = valorDePeriodo(est, periodo);
+      const nota = !p.tiene ? '-' : (repIsQualitative ? p.label : `${Math.round(p.valor)}${p.label && p.label !== '-' ? ` (${p.label})` : ''}`);
       return `<tr><td>${i + 1}</td><td style="text-align:left">${est.nombre}</td><td>${est.sexo === 'F' ? 'F' : 'M'}</td><td style="font-weight:700">${nota}</td></tr>`;
     }).join('');
     reporteHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
@@ -3466,11 +3537,19 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       td:nth-child(2){text-align:left}
       tbody tr:nth-child(even){background:#f8fafc}
     </style></head><body>
-      <div class="titulo">Reporte de Notas</div>
+      <div class="titulo">Reporte de Notas — ${nombre}</div>
       <div class="sub">${filteredReporte.length} estudiantes</div>
-      <table><thead><tr><th>#</th><th>Estudiante</th><th>Sexo</th><th>Nota Final</th></tr></thead><tbody>${rows}</tbody></table>
+      <table><thead><tr><th>#</th><th>Estudiante</th><th>Sexo</th><th>${nombre}</th></tr></thead><tbody>${rows}</tbody></table>
     </body></html>`;
     mostrarReporteHtml = true;
+  }
+
+  /** Texto de una celda del periodo para copiar/exportar. */
+  function textoPeriodoExport(est: EstudianteReporte, periodo: string): string {
+    const p = valorDePeriodo(est, periodo);
+    if (!p.tiene) return '-';
+    if (repIsQualitative) return p.label;
+    return String(Math.round(p.valor));
   }
 
   function getNotaFinalValue(est: EstudianteReporte): string {
@@ -3489,11 +3568,11 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
    * información de la fila del reporte, y el formato queda alineado con el de
    * "Solo Nota Final" (que es esta misma información sin la columna del nombre).
    */
-  async function copyFullTable() {
+  async function copyFullTable(periodo: string) {
     if (filteredReporte.length === 0) return;
-    const headers = ['Estudiante', 'Nota Final'];
+    const headers = ['Estudiante', nombrePeriodo(periodo)];
     const rows = filteredReporte.map(est =>
-      [est.nombre, getNotaFinalValue(est)].join('\t')
+      [est.nombre, textoPeriodoExport(est, periodo)].join('\t')
     );
     const tsv = [headers.join('\t'), ...rows].join('\n');
     try {
@@ -3505,9 +3584,9 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     showClipboardMenu = false;
   }
 
-  async function copyFinalGradesOnly() {
+  async function copyFinalGradesOnly(periodo: string) {
     if (filteredReporte.length === 0) return;
-    const values = filteredReporte.map(getNotaFinalValue).join('\n');
+    const values = filteredReporte.map(est => textoPeriodoExport(est, periodo)).join('\n');
     try {
       await navigator.clipboard.writeText(values);
       await bridge.emit('show-toast', { message: t('rep.copiar.okNotas', { n: filteredReporte.length }), type: 'success' });
@@ -3750,21 +3829,6 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                     options={repAnos} />
                 </div>
               {/if}
-              <div title={t('rep.filtro.corte')} style="min-width:0">
-                <FilterSelect
-                  value={specialCorte || repSelectedCorte}
-                  onChange={(v) => {
-                    const val = String(v);
-                    if (val === "1S" || val === "2S" || val === "NF") { specialCorte = val; repSelectedCorte = 0; }
-                    else { specialCorte = ""; repSelectedCorte = Number(val); }
-                  }}
-                  options={[
-                    ...repCortes.map(c => ({ id: c.id, nombre: c.nombre })),
-                    { id: '1S', nombre: t('rep.corte.1s') },
-                    { id: '2S', nombre: t('rep.corte.2s') },
-                    { id: 'NF', nombre: t('rep.corte.nf') },
-                  ]} />
-              </div>
               <div title={t('inf.filtro.colegio')} style="min-width:0">
                 <FilterSelect
                   value={repSelectedColegio}
@@ -3802,20 +3866,20 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
               </div>
             {/snippet}
             {#snippet actions()}
-              <button class="rail-btn azul" type="button" onclick={verReporteHtml}
+              <button class="rail-btn azul" type="button" onclick={() => pedirPeriodo('preview')}
                 disabled={filteredReporte.length === 0 || repLoading}>
                 {t('rep.btn.vistaPrevia')}
               </button>
-              <button class="rail-btn azul" type="button" onclick={() => exportarPdfs('colegio')}
-                disabled={exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte}
+              <button class="rail-btn azul" type="button" onclick={() => pedirPeriodo('pdf')}
+                disabled={exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura}
                 title={t('rep.btn.pdfColegioTitle')}>
                 <span class="rb-ico">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
                 </span>
                 {exportandoMasivo ? progresoMasivo : 'PDF'}
               </button>
-              <button class="rail-btn azul" type="button" onclick={() => exportarPdfs('todos')}
-                disabled={exportandoMasivo || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte}
+              <button class="rail-btn azul" type="button" onclick={() => pedirPeriodo('todos')}
+                disabled={exportandoMasivo || !repSelectedAno || !repSelectedAsignatura}
                 title={t('rep.btn.exportarTodoTitle')}>
                 <span class="rb-ico">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" aria-hidden="true"><path d="M4.5 19.2A2.7 2.7 0 0 1 7.2 16.5h12.3"/><path d="M7.2 3.5h12.3v17H7.2a2.7 2.7 0 0 1-2.7-2.7V6.2a2.7 2.7 0 0 1 2.7-2.7z"/></svg>
@@ -3849,21 +3913,6 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
               options={repAnos.map(a => ({ value: a.id, label: a.nombre }))} />
           </FilterGroup>
           {/if}
-          <FilterGroup label={t('rep.filtro.corte')} {isMobile} flex="0 0 auto">
-            <SelectChip
-              value={specialCorte || repSelectedCorte}
-              onchange={(v) => {
-                const val = String(v);
-                if (val === "1S" || val === "2S" || val === "NF") { specialCorte = val; repSelectedCorte = 0; }
-                else { specialCorte = ""; repSelectedCorte = Number(val); }
-              }}
-              options={[
-                ...repCortes.map(c => ({ value: c.id as string | number, label: c.nombre, grupo: t('rep.grupo.cortesIndividuales') })),
-                { value: '1S', label: t('rep.corte.1s'), grupo: t('rep.grupo.promedios') },
-                { value: '2S', label: t('rep.corte.2s'), grupo: t('rep.grupo.promedios') },
-                { value: 'NF', label: t('rep.corte.nf'), grupo: t('rep.grupo.promedios') },
-              ]} />
-          </FilterGroup>
           <FilterGroup label={t('inf.filtro.colegio')} {isMobile} flex="0 0 auto">
             <SelectChip
               value={repSelectedColegio}
@@ -3906,9 +3955,9 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
               style="height:{repIsMobile ? '32px' : 'var(--btn-h, 42px)'};padding:0 var(--btn-pad, 0.95rem);display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid var(--border);border-radius:var(--radius-sm);background:color-mix(in srgb, var(--primary-color) 18%, transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--primary-color);font-weight:700;font-size:{repIsMobile ? '0.64rem' : 'var(--btn-fs, 0.8rem)'};cursor:{filteredReporte.length === 0 || repLoading ? 'default' : 'pointer'};box-shadow:0 4px 14px color-mix(in srgb, var(--primary-color) 20%, transparent);white-space:nowrap;opacity:{filteredReporte.length === 0 || repLoading ? 0.65 : 1};transition:transform 0.15s ease,box-shadow 0.2s ease">
               {t('rep.btn.vistaPrevia')}
             </button>
-            <button onclick={() => exportarPdfs('colegio')} disabled={exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte}
+            <button onclick={() => pedirPeriodo('pdf')} disabled={exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura}
               title={t('rep.btn.pdfColegioTitle')}
-              style="height:var(--btn-h, 42px);padding:0 {repIsMobile ? '0.55rem' : 'var(--btn-pad, 0.95rem)'};display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid color-mix(in srgb, var(--danger) 50%, transparent);border-radius:var(--radius-sm);background:linear-gradient(135deg,color-mix(in srgb, var(--danger) 26%, transparent),color-mix(in srgb, var(--warning) 20%, transparent));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--danger);font-weight:700;font-size:{repIsMobile ? '0.78rem' : 'var(--btn-fs, 0.8rem)'};cursor:{exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte ? 'default' : 'pointer'};box-shadow:0 6px 18px color-mix(in srgb, var(--danger) 26%, transparent);white-space:nowrap;opacity:{exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte ? 0.65 : 1};transition:transform 0.15s ease,box-shadow 0.2s ease"
+              style="height:var(--btn-h, 42px);padding:0 {repIsMobile ? '0.55rem' : 'var(--btn-pad, 0.95rem)'};display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid color-mix(in srgb, var(--danger) 50%, transparent);border-radius:var(--radius-sm);background:linear-gradient(135deg,color-mix(in srgb, var(--danger) 26%, transparent),color-mix(in srgb, var(--warning) 20%, transparent));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--danger);font-weight:700;font-size:{repIsMobile ? '0.78rem' : 'var(--btn-fs, 0.8rem)'};cursor:{exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura ? 'default' : 'pointer'};box-shadow:0 6px 18px color-mix(in srgb, var(--danger) 26%, transparent);white-space:nowrap;opacity:{exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura ? 0.65 : 1};transition:transform 0.15s ease,box-shadow 0.2s ease"
               onmouseenter={(e) => { if (!exportandoMasivo) e.currentTarget.style.transform = 'translateY(-1px)'; }}
               onmouseleave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
               onmousedown={(e) => e.currentTarget.style.transform = 'translateY(1px)'}
@@ -3922,9 +3971,9 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                   <span>{exportandoMasivo ? progresoMasivo : t('rep.btn.pdfColegio')}</span>
                 {/if}
             </button>
-            <button onclick={() => exportarPdfs('todos')} disabled={exportandoMasivo || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte}
+            <button onclick={() => pedirPeriodo('todos')} disabled={exportandoMasivo || !repSelectedAno || !repSelectedAsignatura}
               title={t('rep.btn.exportarTodoTitle')}
-              style="height:var(--btn-h, 42px);padding:0 {repIsMobile ? '0.55rem' : 'var(--btn-pad, 0.95rem)'};display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid color-mix(in srgb, var(--primary-color) 50%, transparent);border-radius:var(--radius-sm);background:linear-gradient(135deg,color-mix(in srgb, var(--primary-color) 28%, transparent),color-mix(in srgb, var(--info) 22%, transparent));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--info);font-weight:700;font-size:{repIsMobile ? '0.78rem' : 'var(--btn-fs, 0.8rem)'};cursor:{exportandoMasivo || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte ? 'default' : 'pointer'};box-shadow:0 6px 18px color-mix(in srgb, var(--primary-color) 28%, transparent);white-space:nowrap;opacity:{exportandoMasivo || !repSelectedAno || !repSelectedAsignatura || !repSelectedCorte ? 0.65 : 1};transition:transform 0.15s ease,box-shadow 0.2s ease"
+              style="height:var(--btn-h, 42px);padding:0 {repIsMobile ? '0.55rem' : 'var(--btn-pad, 0.95rem)'};display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid color-mix(in srgb, var(--primary-color) 50%, transparent);border-radius:var(--radius-sm);background:linear-gradient(135deg,color-mix(in srgb, var(--primary-color) 28%, transparent),color-mix(in srgb, var(--info) 22%, transparent));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--info);font-weight:700;font-size:{repIsMobile ? '0.78rem' : 'var(--btn-fs, 0.8rem)'};cursor:{exportandoMasivo || !repSelectedAno || !repSelectedAsignatura ? 'default' : 'pointer'};box-shadow:0 6px 18px color-mix(in srgb, var(--primary-color) 28%, transparent);white-space:nowrap;opacity:{exportandoMasivo || !repSelectedAno || !repSelectedAsignatura ? 0.65 : 1};transition:transform 0.15s ease,box-shadow 0.2s ease"
               onmouseenter={(e) => { if (!exportandoMasivo) e.currentTarget.style.transform = 'translateY(-1px)'; }}
               onmouseleave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
               onmousedown={(e) => e.currentTarget.style.transform = 'translateY(1px)'}
@@ -4024,21 +4073,17 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                   </div>
                   {#if !specialCorte}
                     <div class="boleta-chips">
-                      {#each configIndicadores as ind}
-                        {@const nota = estudiante.notasIndicadores[ind.id] || 0}
-                        {@const label = estudiante.notasCualitativasIndicadores[ind.id] || ''}
-                        {@const isMissing = label === "-" || label === ""}
-                        {@const noteColor = isMissing ? 'var(--text-muted)' : getNoteColor(repIsQualitative ? 0 : nota, label, getIndicatorMaxScore(ind.id))}
-                        <span class="boleta-chip" title={ind.descripcion}>
-                          <em>{t('notas.col.ind', { n: ind.orden })}</em>
+                      {#each repPeriodos as p (p.id)}
+                        {@const v = valorDePeriodo(estudiante, p.id)}
+                        {@const noteColor = v.tiene ? getNoteColor(repIsQualitative ? 0 : v.valor, v.label, v.max) : 'var(--text-muted)'}
+                        <span class="boleta-chip" title={p.nombre}
+                          style="border-left:3px solid {p.color};background:color-mix(in srgb, {p.color} 7%, transparent)">
+                          <em>{p.nombre}</em>
                           {#if repIsQualitative}
-                            <b style="color:{noteColor}">{isMissing ? '—' : label}</b>
+                            <b style="color:{noteColor}">{v.tiene ? v.label : '—'}</b>
                           {:else}
-                            <b style="color:{noteColor}">{isMissing ? '—' : Math.round(nota)}</b>
-                            {#if !isMissing && label}<i style="color:{noteColor}">{label}</i>{/if}
-                          {/if}
-                          {#if ind.unidadNumero && ind.unidadNumero > 0}
-                            <span style="display: inline-flex; flex: 0 0 auto; align-items: center; padding: 0.075rem 0.45rem; border-radius: 999px; background: color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 16%, transparent); border: 1px solid color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 40%, transparent); color: {colorUnidadNotas(ind.unidadNumero)}; font-size: 0.7rem; font-weight: 700; white-space: nowrap;">U{ind.unidadNumero}</span>
+                            <b style="color:{noteColor}">{v.tiene ? Math.round(v.valor) : '—'}</b>
+                            {#if v.tiene && v.label && v.label !== '-'}<i style="color:{noteColor}">{v.label}</i>{/if}
                           {/if}
                         </span>
                       {/each}
@@ -4083,17 +4128,14 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                   <thead style="position:sticky;top:0;z-index:100">
                     <tr>
                       <th style="padding:0.85rem 1rem;text-align:left;background-color:var(--bg-secondary);border-bottom:2px solid var(--border);color:var(--text-secondary);position:sticky;left:0;z-index:110">{t('rep.tabla.estudiante')}</th>
-                      {#if !specialCorte}
-                        {#each configIndicadores as ind}
-                          <th title={ind.descripcion} style="padding:1rem;text-align:center;background-color:var(--border-light);border-bottom:2px solid var(--border);color:var(--text-secondary);font-size:0.85rem;cursor:help">
-                            {t('notas.col.ind', { n: ind.orden })}
-                            {#if ind.unidadNumero && ind.unidadNumero > 0}
-                              <span style="display: inline-block; margin-left: 0.25rem; padding: 0.075rem 0.45rem; border-radius: 999px; background: color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 16%, transparent); border: 1px solid color-mix(in srgb, {colorUnidadNotas(ind.unidadNumero)} 40%, transparent); color: {colorUnidadNotas(ind.unidadNumero)}; font-size: 0.75rem; font-weight: 700; white-space: nowrap;">U{ind.unidadNumero}</span>
-                            {/if}
-                          </th>
-                        {/each}
-                      {/if}
-                      <th style="padding:1rem;text-align:center;background-color:rgba(var(--primary-rgb),0.1);border-bottom:2px solid rgba(var(--primary-rgb),0.3);color:var(--text-secondary);font-weight:bold">{t('rep.corte.nf')}</th>
+                      <!-- Una columna por periodo (cortes + semestres + NF), cada
+                           una con su franja de color para no confundirlas. -->
+                      {#each repPeriodos as p (p.id)}
+                        <th title={p.nombre}
+                          style="padding:0.95rem 0.8rem;text-align:center;background-color:color-mix(in srgb, {p.color} 12%, transparent);border-bottom:2px solid {p.color};border-top:3px solid {p.color};border-left:2px solid color-mix(in srgb, {p.color} 40%, transparent);color:var(--text-secondary);font-size:0.85rem;font-weight:700;white-space:nowrap">
+                          {p.nombre}
+                        </th>
+                      {/each}
                     </tr>
                   </thead>
                   <tbody>
@@ -4111,41 +4153,23 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                           -->
                           <div style="white-space:normal;overflow-wrap:anywhere;min-width:150px">{estudiante.nombre}</div>
                         </td>
-                        {#if !specialCorte}
-                          {#each configIndicadores as ind}
-                            {@const nota = estudiante.notasIndicadores[ind.id] || 0}
-                            {@const label = estudiante.notasCualitativasIndicadores[ind.id] || (repIsQualitative ? '' : '')}
-                            {@const isMissing = label === "-" || label === ""}
-                            {@const noteColor = isMissing ? 'var(--text-muted)' : getNoteColor(repIsQualitative ? 0 : nota, label, getIndicatorMaxScore(ind.id))}
-                            <td style="padding:0.85rem 1rem;text-align:center;border-bottom:1px solid var(--border-light);color:{noteColor}">
-                              {#if repIsQualitative}
-                                <span style="font-weight:{isMissing ? 'normal' : 'bold'};color:{noteColor}">{isMissing ? "-" : label}</span>
-                              {:else}
-                                <!--
-                                Número y sigla van en DOS spans: en el teléfono la
-                                sigla escribiéndose junto ("12 AA") ensanchaba cada
-                                celda y la tabla horizontalmente llegaba más lejos;
-                                ahora, la sigla se muestra como un subíndice
-                                reducido `.rep-sigla` y solo en ese punto, así la
-                                tabla entra con menos scroll horizontal.
+                        {#each repPeriodos as p (p.id)}
+                          {@const v = valorDePeriodo(estudiante, p.id)}
+                          {@const noteColor = v.tiene ? getNoteColor(repIsQualitative ? 0 : v.valor, v.label, v.max) : 'var(--text-muted)'}
+                          <td style="padding:0.85rem 0.8rem;text-align:center;border-bottom:1px solid var(--border-light);border-left:2px solid color-mix(in srgb, {p.color} 35%, transparent);background-color:color-mix(in srgb, {p.color} 5%, transparent);color:{noteColor}">
+                            {#if repIsQualitative}
+                              <span style="font-weight:{v.tiene ? 'bold' : 'normal'};color:{noteColor}">{v.tiene ? v.label : '-'}</span>
+                            {:else}
+                              <!--
+                                Número y sigla van en DOS spans: la sigla como
+                                subíndice reducido `.rep-sigla`, para que la tabla
+                                no se ensanche en el teléfono.
                               -->
-                              <span style="font-weight:{isMissing ? 'normal' : 'bold'};color:{noteColor}">{isMissing ? "-" : `${Math.round(nota)}`}</span>
-                              {#if !isMissing && label}<span class="rep-sigla">{label}</span>{/if}
-                              {/if}
-                            </td>
-                          {/each}
-                        {/if}
-                        <td style="padding:0.85rem 1rem;text-align:center;border-bottom:1px solid var(--border-light);font-weight:bold;color:{(estudiante.notaFinalCualitativa === "-" || !estudiante.notaFinalCualitativa) ? 'var(--text-muted)' : getNoteColor(estudiante.notaFinal, estudiante.notaFinalCualitativa, totalPuntajeMaximoConfig)};background-color:rgba(var(--primary-rgb),0.05)">
-                          {#if repIsQualitative}
-                            <span style="color:{(estudiante.notaFinalCualitativa === "-" || !estudiante.notaFinalCualitativa) ? 'var(--text-muted)' : getNoteColor(estudiante.notaFinal, estudiante.notaFinalCualitativa, totalPuntajeMaximoConfig)}">
-                              {(!estudiante.notaFinalCualitativa || estudiante.notaFinalCualitativa === "-") ? "-" : estudiante.notaFinalCualitativa}
-                            </span>
-                          {:else}
-                            <span style="color:{(estudiante.notaFinalCualitativa === "-" || !estudiante.notaFinalCualitativa) ? 'var(--text-muted)' : getNoteColor(estudiante.notaFinal, estudiante.notaFinalCualitativa, totalPuntajeMaximoConfig)}">
-                              {(estudiante.notaFinalCualitativa === "-" || !estudiante.notaFinalCualitativa) ? "-" : `${Math.round(estudiante.notaFinal)}${estudiante.notaFinalCualitativa ? ` (${estudiante.notaFinalCualitativa})` : ''}`}
-                            </span>
-                          {/if}
-                        </td>
+                              <span style="font-weight:{v.tiene ? 'bold' : 'normal'};color:{noteColor}">{v.tiene ? Math.round(v.valor) : '-'}</span>
+                              {#if v.tiene && v.label && v.label !== '-'}<span class="rep-sigla">{v.label}</span>{/if}
+                            {/if}
+                          </td>
+                        {/each}
                       </tr>
                     {/each}
                   </tbody>
