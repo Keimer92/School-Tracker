@@ -3,12 +3,10 @@ import { aFileURL, esAndroid, unirRuta } from './platform';
 
 /**
  * Shared delivery for instruments (PDF and XLSX): same destination folder and
- * automatic reveal of the export after writing it.
+ * the folder path returned so the caller can offer "Open folder" in the toast.
  *
  * Both formats share exactly the same subpath
- * (`Documents/School Tracker/Instrumentos/<Corte - Asignatura>/`) and, once the
- * file is written, the destination folder is opened so the user can see the
- * result next to the other exports.
+ * (`Documents/School Tracker/Instrumentos/<Corte - Asignatura>/`).
  */
 
 /** MIME del libro de Excel (mismo que usa `escribirLibroEnDescargas`). */
@@ -35,19 +33,16 @@ export async function carpetaInstrumento(sub?: string): Promise<string> {
   return dir;
 }
 
-/** Last folder revealed by `abrirInstrumentoExportado`, to avoid duplicates. */
-let ultimaCarpetaAbierta = '';
-let ultimaApertura = 0;
-
 /**
- * Reveals the exported instrument to the user.
+ * Delivers the exported instrument and returns its destination folder.
  *
- * - Desktop: opens the destination FOLDER (same behaviour as the rest of the
- *   exports in the app), so the new file is visible next to its siblings.
  * - Android: there is no folder to open, so the file is copied to Downloads
- *   and the system chooser is shown (`guardar_en_descargas`).
+ *   and the system chooser is shown (`guardar_en_descargas`). Returns `''`.
+ * - Desktop: nothing is opened here. The caller shows the success toast with an
+ *   "Open folder" action pointing at the returned folder (the same pattern as
+ *   the rest of the exports in the app).
  */
-export async function abrirInstrumentoExportado(fullPath: string, mime: string, subcarpeta?: string): Promise<void> {
+export async function entregarInstrumentoExportado(fullPath: string, mime: string, subcarpeta?: string): Promise<string> {
   const nombre = fullPath.split(/[\\/]/).pop() || 'archivo';
   if (esAndroid()) {
     const carpeta = subcarpeta ? `Instrumentos/${subcarpeta}` : 'Instrumentos';
@@ -59,16 +54,11 @@ export async function abrirInstrumentoExportado(fullPath: string, mime: string, 
         nombre,
       });
     } catch {}
-    return;
+    return '';
   }
   try {
-    const dir = await carpetaInstrumento(subcarpeta);
-    // The mass export ("todos los PDF") writes one file per grade/section and
-    // ends up here once per file: open the window only for the first one.
-    const ahora = Date.now();
-    if (dir === ultimaCarpetaAbierta && ahora - ultimaApertura < 1500) return;
-    ultimaCarpetaAbierta = dir;
-    ultimaApertura = ahora;
-    await bridge.open.path(dir);
-  } catch {}
+    return await carpetaInstrumento(subcarpeta);
+  } catch {
+    return '';
+  }
 }

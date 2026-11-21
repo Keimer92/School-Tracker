@@ -1,6 +1,6 @@
 import { bridge } from './bridge';
 import { unirRuta } from './platform';
-import { abrirInstrumentoExportado, carpetaInstrumento, subcarpetaInstrumento } from './instrumentosEntrega';
+import { entregarInstrumentoExportado, carpetaInstrumento, subcarpetaInstrumento } from './instrumentosEntrega';
 // Importe SOLO de tipos: no hay ciclo en runtime (el otro lado también importa tipos).
 import type { InstrumentoColores, PlantillaDefinicion, PlantillaGrid, TokenDatos } from './instrumentoPlantilla';
 import { resolverTokens, columnasCualitativo, leyendaEscalaConfig, fechaHoyDDMM, colorDeCelda, centrarCelda, labelsForSubject } from './instrumentoPlantilla';
@@ -631,14 +631,15 @@ function tipoLabel(tipo: InstrumentoTipo): string {
   return INSTRUMENTO_OPS.find(o => o.id === tipo)?.label ?? tipo;
 }
 
-async function guardarYEntregar(doc: any, fileName: string, subfolder: string): Promise<string> {
+async function guardarYEntregar(doc: any, fileName: string, subfolder: string): Promise<InstrumentoEntrega> {
   const pdfData = doc.output('arraybuffer');
   const dir = await carpetaInstrumento(subfolder);
   const fullPath = unirRuta(dir, fileName);
   await bridge.fs.writeFile(fullPath, new Uint8Array(pdfData));
-  // Abre el PDF recién generado (desktop: app predeterminada; Android: chooser).
-  await abrirInstrumentoExportado(fullPath, 'application/pdf', subfolder);
-  return fullPath;
+  // Desktop: returns the folder for the "Open folder" toast action.
+  // Android: copies the file to Downloads and shows the system chooser.
+  const carpeta = await entregarInstrumentoExportado(fullPath, 'application/pdf', subfolder);
+  return { ruta: fullPath, carpeta };
 }
 
 /** Orientación para UN indicador: la plantilla puede forzarla; 'auto' keeps
@@ -649,8 +650,16 @@ function orientacionDe(def: PlantillaDefinicion | undefined, tipo: InstrumentoTi
   return tipo !== 'rubrica' ? 'landscape' : 'portrait';
 }
 
-/** Genera el PDF de UN indicador. Devuelve la ruta completa del archivo. */
-export async function generarInstrumentoPDF(input: InstrumentoInput): Promise<string> {
+/** Result of an instrument export: full file path + destination folder. */
+export interface InstrumentoEntrega {
+  /** Full path of the written PDF. */
+  ruta: string;
+  /** Destination folder (desktop) for the "Open folder" toast action; `''` on Android. */
+  carpeta: string;
+}
+
+/** Genera el PDF de UN indicador. */
+export async function generarInstrumentoPDF(input: InstrumentoInput): Promise<InstrumentoEntrega> {
   const { default: jsPDF } = await import('jspdf');
   const autoTable = await loadAutoTable();
   const doc = new jsPDF({
@@ -665,7 +674,7 @@ export async function generarInstrumentoPDF(input: InstrumentoInput): Promise<st
 }
 
 /** Genera TODOS los inputs en un solo PDF (sección por indicador). */
-export async function generarInstrumentosTodosPDF(inputs: InstrumentoInput[]): Promise<string> {
+export async function generarInstrumentosTodosPDF(inputs: InstrumentoInput[]): Promise<InstrumentoEntrega> {
   if (inputs.length === 0) throw new Error('No hay instrumentos para generar');
 
   // Agrupar inputs por grado y sección para evitar sobreescritura al exportar
@@ -682,18 +691,17 @@ export async function generarInstrumentosTodosPDF(inputs: InstrumentoInput[]): P
     return await generarUnSoloPDF(grupos.values().next().value!);
   }
 
-  // Múltiples grados/secciones: generar un PDF por grupo y devolver la ruta del
+  // Múltiples grados/secciones: generar un PDF por grupo y devolver el
   // primero (el caller en NotasPage muestra el toast con el conteo total).
-  const rutas: string[] = [];
+  const rutas: InstrumentoEntrega[] = [];
   for (const [, grupoInputs] of grupos) {
-    const ruta = await generarUnSoloPDF(grupoInputs);
-    rutas.push(ruta);
+    rutas.push(await generarUnSoloPDF(grupoInputs));
   }
   return rutas[0];
 }
 
 /** Genera un solo PDF multi-página a partir de inputs que comparten grado y sección. */
-async function generarUnSoloPDF(inputs: InstrumentoInput[]): Promise<string> {
+async function generarUnSoloPDF(inputs: InstrumentoInput[]): Promise<InstrumentoEntrega> {
   const { default: jsPDF } = await import('jspdf');
   const autoTable = await loadAutoTable();
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'letter' });

@@ -112,7 +112,11 @@
   disabled={opts.disabled ?? false}
   title={opts.title ?? ''}
 >
-  {#if opts.icono}<span class="btn-ico">{@html svgIcono(opts.icono)}</span>{/if}
+  {#if opts.icono === 'spinner'}
+    <span class="btn-ico"><span class="btn-spinner"></span></span>
+  {:else if opts.icono}
+    <span class="btn-ico">{@html svgIcono(opts.icono)}</span>
+  {/if}
   <span class="txt">
     <span>{opts.etiqueta}</span>
     {#if opts.sub}<span class="sub">{opts.sub}</span>{/if}

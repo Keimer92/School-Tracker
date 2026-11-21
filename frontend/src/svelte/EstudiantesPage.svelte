@@ -374,17 +374,14 @@ import SelectChip from "./SelectChip.svelte";
       }
 
       if (!isAndroid) exportUltimaCarpeta = carpeta;
+      // En escritorio la carpeta no se abre sola: el aviso ofrece «Abrir carpeta».
       await bridge.emit("show-toast", {
         message: isAndroid
           ? t('est.export.okAndroid', { n: archivos.length, m: total, ruta: destino })
           : `${archivos.length} archivo(s) exportados · ${total} estudiantes`,
         type: "success",
+        accion: isAndroid ? undefined : { label: t('rep.export.abrirCarpeta'), ruta: carpeta },
       });
-      if (!isAndroid) {
-        try {
-          bridge.open.path(carpeta);
-        } catch (_) { /* abrir la carpeta no es crítico */ }
-      }
     } catch (e) {
       console.error("Error exportando Excel:", e);
       await bridge.emit("show-toast", { message: t('est.export.error', { msg: String((e as Error)?.message || e) }), type: "error" });
@@ -661,8 +658,14 @@ async function fetchData(preserveFilters = false) {
       const path = await bridge.dialog.save({ filters: [{ name: "Excel", extensions: ["xlsx"] }], defaultPath: "plantilla_importacion_estudiantes.xlsx" });
       if (path) {
         await bridge.fs.writeFile(path, out);
-        bridge.emit("show-toast", { message: t('est.plantilla.guardada', { ruta: path }), type: "success" });
-        bridge.open.path(path);
+        // Never open the file automatically: the toast offers "Open folder".
+        const corte = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+        const carpeta = corte > 0 ? path.slice(0, corte) : '';
+        await bridge.emit("show-toast", {
+          message: t('est.plantilla.guardada', { ruta: path }),
+          type: "success",
+          accion: carpeta ? { label: t('rep.export.abrirCarpeta'), ruta: carpeta } : undefined,
+        });
       }
     } catch {
       const blob = new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -1310,8 +1313,10 @@ function cambiarModo(id: string) {
     {#if esRetirados}
       <button class="rail-btn info" type="button" disabled={exportando}
         onclick={abrirModalExport} title={t('est.title.exportarCorto')}>
-        <span class="rb-ico" aria-hidden="true">{@html ICON.excel}</span>
-        {exportando ? t('est.btn.exportando') : t('est.btn.exportar')}
+        <span class="rb-ico" aria-hidden="true">
+          {#if exportando}<span class="btn-spinner"></span>{:else}{@html ICON.excel}{/if}
+        </span>
+        {t('est.btn.exportar')}
       </button>
       <button class="rail-btn info" type="button" disabled={filteredStudents.length === 0}
         onclick={verEstudiantesHtml} title={t('rep.btn.vistaPrevia')}>
@@ -1331,8 +1336,10 @@ function cambiarModo(id: string) {
       </button>
       <button class="rail-btn info" type="button" disabled={exportando}
         onclick={abrirModalExport} title={t('est.title.exportarCorto')}>
-        <span class="rb-ico" aria-hidden="true">{@html ICON.excel}</span>
-        {exportando ? t('est.btn.exportando') : t('est.btn.exportar')}
+        <span class="rb-ico" aria-hidden="true">
+          {#if exportando}<span class="btn-spinner"></span>{:else}{@html ICON.excel}{/if}
+        </span>
+        {t('est.btn.exportar')}
       </button>
     {/if}
   {/snippet}
@@ -1432,8 +1439,8 @@ function cambiarModo(id: string) {
       {#if esRetirados}
         <BotonMod opts={{
           onclick: abrirModalExport, disabled: exportando,
-          icono: '', etiqueta: exportando ? t('est.btn.exportando') : t('est.btn.exportar'), tono: 'azul',
-          sub: exportando ? t('est.sub.generandoLibros') : t('est.sub.estudiantes', { n: stats.total }),
+          icono: exportando ? 'spinner' : '', etiqueta: t('est.btn.exportar'), tono: 'azul',
+          sub: t('est.sub.estudiantes', { n: stats.total }),
           title: t('est.title.exportar'),
         }} />
       {:else}
@@ -1444,9 +1451,9 @@ function cambiarModo(id: string) {
         }} />
         <BotonMod opts={{
           onclick: handleImportExcel, disabled: isImporting,
-          icono: isImporting ? '?' : '',
-          etiqueta: isImporting ? t('est.btn.importando') : t('est.btn.importar'), tono: 'verde',
-          sub: isImporting ? t('est.sub.leyendo') : t('est.sub.enBase', { n: students.length }),
+          icono: isImporting ? 'spinner' : '',
+          etiqueta: t('est.btn.importar'), tono: 'verde',
+          sub: t('est.sub.enBase', { n: students.length }),
           title: t('est.title.importarExcel'),
         }} />
         <BotonMod opts={{
@@ -1456,8 +1463,8 @@ function cambiarModo(id: string) {
         }} />
         <BotonMod opts={{
           onclick: abrirModalExport, disabled: exportando,
-          icono: '', etiqueta: exportando ? t('est.btn.exportando') : t('est.btn.exportar'), tono: 'azul',
-          sub: exportando ? t('est.sub.generandoLibros') : t('est.sub.estudiantes', { n: stats.total }),
+          icono: exportando ? 'spinner' : '', etiqueta: t('est.btn.exportar'), tono: 'azul',
+          sub: t('est.sub.estudiantes', { n: stats.total }),
           title: t('est.title.exportar'),
         }} />
         <BotonMod opts={{
@@ -2135,8 +2142,10 @@ function cambiarModo(id: string) {
 
     <div class="exp-acciones">
       <button type="button" class="btn-mac-sec" onclick={() => showExportModal = false} disabled={exportando}>{t('comun.cancelar')}</button>
-      <button type="button" class="btn-mac" onclick={exportarEstudiantesExcel} disabled={exportando || exportTotal === 0}>
-        {exportando ? t('est.export.generando') : t('est.export.exportarExcel')}
+      <button type="button" class="btn-mac" onclick={exportarEstudiantesExcel} disabled={exportando || exportTotal === 0}
+        style="display:inline-flex;align-items:center;gap:0.45rem;">
+        {#if exportando}<span class="btn-spinner"></span>{/if}
+        {t('est.export.exportarExcel')}
       </button>
     </div>
   </ModalBase>

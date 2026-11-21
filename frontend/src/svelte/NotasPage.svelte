@@ -2298,8 +2298,12 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       const input = buildInstrumentoInput(ind);
       const pl = plantillaDeIndicador(ind);
       if (pl) input.plantilla = pl.def;
-      const ruta = await generarInstrumentoPDF(input);
-      await bridge.emit("show-toast", { message: t('notas.inst.pdfOk', { ruta: 'Documents/School Tracker/Instrumentos' }), type: "success" });
+      const { ruta, carpeta } = await generarInstrumentoPDF(input);
+      await bridge.emit("show-toast", {
+        message: t('notas.inst.pdfOk', { ruta: 'Documents/School Tracker/Instrumentos' }),
+        type: "success",
+        accion: repIsAndroid || !carpeta ? undefined : { label: t('rep.export.abrirCarpeta'), ruta: carpeta },
+      });
       console.debug('[Instrumentos] PDF:', ruta);
     } catch (e) {
       console.error('[Instrumentos] Error:', e);
@@ -2317,8 +2321,12 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         if (pl) input.plantilla = pl.def;
         return input;
       });
-      await generarInstrumentosTodosPDF(inputs);
-      await bridge.emit("show-toast", { message: t('notas.inst.todosOk', { n: inputs.length }), type: "success" });
+      const { carpeta } = await generarInstrumentosTodosPDF(inputs);
+      await bridge.emit("show-toast", {
+        message: t('notas.inst.todosOk', { n: inputs.length }),
+        type: "success",
+        accion: repIsAndroid || !carpeta ? undefined : { label: t('rep.export.abrirCarpeta'), ruta: carpeta },
+      });
     } catch (e) {
       console.error('[Instrumentos] Error generación masiva:', e);
       await bridge.emit("show-toast", { message: t('notas.inst.errorTodos', { msg: String(e) }), type: "error" });

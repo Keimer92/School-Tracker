@@ -2739,8 +2739,12 @@ $effect(() => {
           await bridge.emit("show-toast", { message: t('inf.export.sinDescargas'), type: 'warning' });
         }
       } else {
-        await bridge.open.path(baseDir);
-        await bridge.emit("show-toast", { message: t('inf.export.hojas', { n: tablas.length, destino }), type: 'success' });
+        // La carpeta no se abre sola: el aviso ofrece «Abrir carpeta».
+        await bridge.emit("show-toast", {
+          message: t('inf.export.hojas', { n: tablas.length, destino }),
+          type: 'success',
+          accion: { label: t('rep.export.abrirCarpeta'), ruta: baseDir },
+        });
       }
     } catch (error) {
       console.error("Error al exportar PDF de asistencia:", error);
@@ -3298,9 +3302,16 @@ $effect(() => {
           {t('rep.btn.vistaPrevia')}
         </button>
         <button class="rail-btn azul" type="button" onclick={exportarPdfAsistencia}
-          disabled={exportandoMasivo || !selectedAno} title={t('inf.btn.exportarTitle')}>
-          <span class="rb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span>
-          {exportandoMasivo ? progresoMasivo : 'PDF'}
+          disabled={exportandoMasivo || !selectedAno}
+          title={exportandoMasivo ? progresoMasivo : t('inf.btn.exportarTitle')}>
+          <span class="rb-ico" aria-hidden="true">
+            {#if exportandoMasivo}
+              <span class="btn-spinner"></span>
+            {:else}
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            {/if}
+          </span>
+          PDF
         </button>
       {/snippet}
       <AndroidFilterBar
@@ -3458,18 +3469,22 @@ $effect(() => {
               {/if}
               {#if !isAndroidMobile}
               <button onclick={exportarPdfAsistencia} disabled={exportandoMasivo || !selectedAno}
-                title={t('inf.btn.exportarTitle')}
+                title={exportandoMasivo ? progresoMasivo : t('inf.btn.exportarTitle')}
                 class="btn-mac"
                 style="height:{isMobile ? '36px' : 'var(--btn-h, 42px)'};padding:0 {isMobile ? '0.45rem' : 'var(--btn-pad, 0.95rem)'};flex-shrink:0;white-space:nowrap;opacity:{exportandoMasivo || !selectedAno ? 0.65 : 1};cursor:{exportandoMasivo || !selectedAno ? 'default' : 'pointer'}">
                 <span style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:var(--radius-sm);background:color-mix(in srgb,var(--primary-color) 24%,transparent);color:var(--primary-color);flex-shrink:0">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+                  {#if exportandoMasivo}
+                    <span class="btn-spinner"></span>
+                  {:else}
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+                  {/if}
                 </span>
                 {#if isMobile}
-                  <span>{exportandoMasivo ? progresoMasivo : 'PDF'}</span>
+                  <span>PDF</span>
                 {:else}
                   <span style="display:flex;flex-direction:column;align-items:flex-start;line-height:1.15;gap:1px;min-width:0">
-                    <span>{exportandoMasivo ? progresoMasivo : t('inf.btn.exportarTodo')}</span>
-                    <span style="font-size:var(--btn-mod-sub-fs,0.6rem);font-weight:600;color:var(--text-secondary);letter-spacing:0.2px;max-width:150px;overflow:hidden;text-overflow:ellipsis">{exportandoMasivo ? t('inf.btn.generandoPdf') : resumenPeriodo}</span>
+                    <span>{t('inf.btn.exportarTodo')}</span>
+                    <span style="font-size:var(--btn-mod-sub-fs,0.6rem);font-weight:600;color:var(--text-secondary);letter-spacing:0.2px;max-width:150px;overflow:hidden;text-overflow:ellipsis">{resumenPeriodo}</span>
                   </span>
                 {/if}
               </button>
