@@ -645,7 +645,6 @@ export const en: Record<Clave, string> = {
   'notas.dist.objetivoRango': 'Valid range: {min}%–100%. A value outside it does not change the grade.',
   'notas.dist.exito': 'Grades distributed for {n} student(s)',
   'notas.inst.titulo': '📋 Assessment instruments',
-  'notas.inst.generando': '⏳ Generating…',
   'notas.inst.asignado': 'Instrument assigned to the indicator',
   'notas.inst.autoOk': 'Indicator set to AUTO',
   'notas.inst.noGuardado': 'Could not save: {msg}',
@@ -1393,6 +1392,7 @@ export const en: Record<Clave, string> = {
   'rep.export.sinEstudiantesEn': '⚠️ No grades with students were found in {alcance}',
   'rep.export.pdfsParcial': '⚠️ {copiados} PDFs in {ruta} · {fallaron} stayed only in the app',
   'rep.export.pdfsOk': '✅ {n} PDFs of {alcance} in {ruta}',
+  'rep.export.abrirCarpeta': 'Open folder',
   'rep.export.error': '❌ Error in bulk export: {msg}',
   // ── Evaluations (indicators and criteria) ──
   'ev.estado.sumando': '🟢 Counting · {x}',

@@ -78,6 +78,46 @@
   min-width: 0;
 }
 
+/* Acción del aviso («Abrir carpeta»): pill compacta a la derecha del texto. */
+.toast-accion {
+  flex-shrink: 0;
+  margin-left: 0.25rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--primary-color) 45%, transparent);
+  background: color-mix(in srgb, var(--primary-color) 14%, transparent);
+  color: var(--primary-color);
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.toast-accion:hover {
+  background: color-mix(in srgb, var(--primary-color) 24%, transparent);
+  border-color: var(--primary-color);
+}
+
+/* Spinner para botones con trabajo en curso.
+   Ocupa el sitio del icono (14px) en vez del texto de progreso, que estiraba
+   el botón a cada paso de una exportación. */
+.btn-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, currentColor 28%, transparent);
+  border-top-color: currentColor;
+  animation: btnSpin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes btnSpin {
+  to { transform: rotate(360deg); }
+}
+
 .toast-ico {
   display: flex;
   align-items: center;

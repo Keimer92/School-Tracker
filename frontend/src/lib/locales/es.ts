@@ -663,7 +663,6 @@ export const es = {
   'notas.dist.objetivoRango': 'Rango válido: {min}%–100%. Un valor fuera de ese rango no cambia la nota.',
   'notas.dist.exito': 'Notas distribuidas para {n} estudiante(s)',
   'notas.inst.titulo': '📋 Instrumentos de evaluación',
-  'notas.inst.generando': '⏳ Generando…',
   'notas.inst.asignado': 'Instrumento asignado al indicador',
   'notas.inst.autoOk': 'Indicador en AUTO',
   'notas.inst.noGuardado': 'No se pudo guardar: {msg}',
@@ -1393,6 +1392,7 @@ export const es = {
   'rep.export.sinEstudiantesEn': '⚠️ No se encontraron grados con estudiantes en {alcance}',
   'rep.export.pdfsParcial': '⚠️ {copiados} PDFs en {ruta} · {fallaron} quedaron solo en la app',
   'rep.export.pdfsOk': '✅ {n} PDFs de {alcance} en {ruta}',
+  'rep.export.abrirCarpeta': 'Abrir carpeta',
   'rep.export.error': '❌ Error en exportación masiva: {msg}',
   // ── Evaluaciones (indicadores y criterios) ──
   'ev.estado.sumando': '🟢 Sumando · {x}',

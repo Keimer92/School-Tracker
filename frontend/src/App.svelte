@@ -103,7 +103,16 @@
   let sidebarWidth = $state(Math.min(Math.max(220, Math.floor(window.innerWidth * 0.16)), 260));
   let drawerOpen = $state(false);
   let isResizing = $state(false);
-  let toast: { message: string; type: string; isOpen: boolean } = $state({ message: "", type: "info", isOpen: false });
+  /**
+   * Aviso flotante. `accion` lo convierte en un aviso ACCIONABLE (p. ej.
+   * «Abrir carpeta» al terminar una exportación): el botón ejecuta la acción y
+   * el aviso se cierra. Va en el payload del evento como datos planos
+   * (`{ label, ruta }`) porque una función no sobrevive al bus de eventos.
+   */
+  interface ToastAccion { label: string; ruta: string }
+  let toast: { message: string; type: string; isOpen: boolean; accion?: ToastAccion } =
+    $state({ message: "", type: "info", isOpen: false });
+  let toastTimer: ReturnType<typeof setTimeout> | null = null;
   let unlisten: (() => void)[] = [];
   /**
    * Iconos del aviso flotante, uno por tipo. Sin icono, el unico rasgo que
@@ -394,14 +403,25 @@
    *
    * `message` vacio NO abre nada: un cartelito sin texto se ve como un bache
    * verde suelto (pasaba con los eventos que llegan envueltos).
+   *
+   * Un aviso con acción dura más (el usuario tiene que decidir) y cancela el
+   * cierre del anterior: sin eso, el timer viejo cerraba el aviso nuevo.
    */
-  function showToast(message: string, type: TipoToast | string = "success") {
+  function showToast(message: string, type: TipoToast | string = "success", accion?: ToastAccion) {
     const texto = String(message ?? "").trim();
     if (!texto) return;
     const t: TipoToast =
       type === "error" || type === "warning" || type === "info" ? type : "success";
-    toast = { message: texto, type: t, isOpen: true };
-    setTimeout(() => { toast = { ...toast, isOpen: false }; }, 3000);
+    if (toastTimer) clearTimeout(toastTimer);
+    toast = { message: texto, type: t, isOpen: true, accion };
+    toastTimer = setTimeout(() => { toast = { ...toast, isOpen: false }; }, accion ? 12000 : 3000);
+  }
+
+  /** Ejecuta la acción del aviso (hoy solo «abrir carpeta») y lo cierra. */
+  function ejecutarAccionToast() {
+    const accion = toast.accion;
+    toast = { ...toast, isOpen: false };
+    if (accion?.ruta) { void bridge.open.path(accion.ruta).catch(() => {}); }
   }
 
   function toggleDrawer() { drawerOpen = !drawerOpen; }
@@ -675,7 +695,12 @@
         if (!p || typeof p !== "object") return;
         const message = p.message ?? p.text ?? p.msg ?? "";
         if (!String(message).trim()) return;
-        showToast(String(message), String(p.type ?? p.kind ?? "info"));
+        const acc: any = p.accion;
+        const accion: ToastAccion | undefined =
+          acc && typeof acc === "object" && acc.label && acc.ruta
+            ? { label: String(acc.label), ruta: String(acc.ruta) }
+            : undefined;
+        showToast(String(message), String(p.type ?? p.kind ?? "info"), accion);
       }).then(u => unlisten.push(u));
 
       // Deep-link: cualquier página pide abrir una sección de Configuración.
@@ -846,6 +871,9 @@
     <div use:portalToBody class="toast-notification {toast.type}" role="status" aria-live="polite">
       <span class="toast-ico" aria-hidden="true">{@html TOAST_ICON[toast.type] ?? TOAST_ICON.info}</span>
       <span class="toast-msg">{toast.message}</span>
+      {#if toast.accion}
+        <button type="button" class="toast-accion" onclick={ejecutarAccionToast}>{toast.accion.label}</button>
+      {/if}
     </div>
   {/if}
 
