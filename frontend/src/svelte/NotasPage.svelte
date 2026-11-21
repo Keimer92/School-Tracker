@@ -4193,32 +4193,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 {:else}
 <PageLayout contentStyle="overflow:auto;gap:0.25rem">
   {#snippet filters()}
-    {#if !isAndroidMobile}
-      <!--
-        Buscador + deshacer/rehacer en la MISMA fila. Antes undo/redo eran
-        tiles grandes en la barra de acciones y empujaban a Guardar lejos del
-        resto; como son acciones de EDICIÓN, acompañan al buscador. Los tres
-        botones de administración (Instrumentos, Distribuir, Eliminar) bajaron
-        del popover `⋯` a esa misma barra, antes de Guardar.
-      -->
-      <div style="display:flex;align-items:center;gap:0.45rem;margin-bottom:0.5rem;">
-        <div style="flex:1 1 auto;min-width:0;max-width:420px;">
-          <SearchFab bind:value={searchTerm} placeholder={t('notas.buscar.placeholder')} conMargen={false} />
-        </div>
-        <div style="display:flex;align-items:center;gap:0.35rem;margin-left:auto;">
-          <button type="button" class="btn-mac btn-ghost" onclick={undo} disabled={history.length === 0}
-            title={t('notas.deshacer')} aria-label={t('notas.deshacer')}
-            style="width:38px;height:38px;padding:0;display:flex;align-items:center;justify-content:center;flex-shrink:0;opacity:{history.length === 0 ? 0.45 : 1};">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true"><path d="M9 7 4.5 11.5 9 16"/><path d="M4.5 11.5H14a5.5 5.5 0 0 1 0 11h-2"/></svg>
-          </button>
-          <button type="button" class="btn-mac btn-ghost" onclick={redo} disabled={redoStack.length === 0}
-            title={t('notas.rehacer')} aria-label={t('notas.rehacer')}
-            style="width:38px;height:38px;padding:0;display:flex;align-items:center;justify-content:center;flex-shrink:0;opacity:{redoStack.length === 0 ? 0.45 : 1};">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true"><path d="m15 7 4.5 4.5L15 16"/><path d="M19.5 11.5H10a5.5 5.5 0 0 0 0 11h2"/></svg>
-          </button>
-        </div>
-      </div>
-    {/if}
+    {#if !isAndroidMobile}<SearchFab bind:value={searchTerm} placeholder={t('notas.buscar.placeholder')} />{/if}
     {#if !isAndroidMobile}
       <FilterContainer {isMobile} style="margin-bottom:0.25rem">
         <!-- El modo va PRIMERO: es lo que define si esta barra guarda o solo
@@ -4687,6 +4662,24 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
             {#if maxPuntosTotales !== 100}
               <span title={t('notas.maxRealTitulo', { n: activeIndicadores.length, pts: maxPuntosTotales })} style="display: inline-flex; align-items: center; padding: 0.15rem 0.5rem; border-radius: 999px; background: color-mix(in srgb, var(--warning) 12%, transparent); border: 1px solid color-mix(in srgb, var(--warning) 30%, transparent); font-size: 0.7rem; font-weight: 600; color: var(--warning); white-space: nowrap; flex-shrink: 0; cursor: help;">{t('notas.maxReal', { pts: maxPuntosTotales })}</span>
             {/if}
+          </div>
+          <!--
+            Deshacer/Rehacer viven en la ESQUINA DERECHA de esta cabecera: son
+            acciones de edición de la tabla que hay justo debajo, y así quedan
+            junto a los contadores («Suman en esta sección») en vez de ocupar
+            sitio en la barra de acciones.
+          -->
+          <div style="display:flex;align-items:center;gap:0.4rem;flex-shrink:0;">
+            <button type="button" class="btn-mac btn-ghost" onclick={undo} disabled={history.length === 0}
+              title={t('notas.deshacer')} aria-label={t('notas.deshacer')}
+              style="width:42px;height:42px;padding:0;display:flex;align-items:center;justify-content:center;flex-shrink:0;opacity:{history.length === 0 ? 0.4 : 1};">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="19" height="19" aria-hidden="true"><path d="M9 7 4.5 11.5 9 16"/><path d="M4.5 11.5H14a5.5 5.5 0 0 1 0 11h-2"/></svg>
+            </button>
+            <button type="button" class="btn-mac btn-ghost" onclick={redo} disabled={redoStack.length === 0}
+              title={t('notas.rehacer')} aria-label={t('notas.rehacer')}
+              style="width:42px;height:42px;padding:0;display:flex;align-items:center;justify-content:center;flex-shrink:0;opacity:{redoStack.length === 0 ? 0.4 : 1};">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="19" height="19" aria-hidden="true"><path d="m15 7 4.5 4.5L15 16"/><path d="M19.5 11.5H10a5.5 5.5 0 0 0 0 11h2"/></svg>
+            </button>
           </div>
         </div>
 
