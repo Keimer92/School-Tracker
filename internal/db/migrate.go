@@ -58,6 +58,17 @@ func migrate(conn *sql.DB) error {
 		return err
 	}
 
+	// ── instrumento_plantilla: propiedad por usuario ───────────────────────
+	// El dueño es el correo de la cuenta activa; '' = plantilla compartida
+	// (las que existían antes de este cambio). El tombstone lleva la misma
+	// clave porque la nube reconcilia por (propietario, nombre).
+	if err := addColumnIfMissing(conn, "instrumento_plantilla", "propietario", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
+	if err := addColumnIfMissing(conn, "sync_pending_deletions_instrumento_plantilla", "propietario", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
+
 	// ── indicador: instrumento / plantilla / año lectivo ───────────────────
 	if err := addColumnIfMissing(conn, "indicador", "instrumento", "TEXT NOT NULL DEFAULT 'general'"); err != nil {
 		return err

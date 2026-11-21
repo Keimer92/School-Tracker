@@ -29,21 +29,31 @@ import (
 func registerAppCmds(s *Service) {
 	// --- A. Plantillas de instrumentos --------------------------------------
 
-	s.Register("get_instrumento_plantillas", func(_ context.Context, _ map[string]any) (any, error) {
+	s.Register("get_instrumento_plantillas", func(_ context.Context, args map[string]any) (any, error) {
+		var a struct {
+			Propietario string `json:"propietario"`
+			Alcance     string `json:"alcance"`
+		}
+		if len(args) > 0 {
+			if err := Decode(args, &a); err != nil {
+				return nil, err
+			}
+		}
 		conn, err := db.Default()
 		if err != nil {
 			return nil, err
 		}
-		return db.GetInstrumentoPlantillas(conn)
+		return db.GetInstrumentoPlantillas(conn, a.Propietario, a.Alcance == "catalogo")
 	})
 
 	s.Register("save_instrumento_plantilla", func(_ context.Context, args map[string]any) (any, error) {
 		var a struct {
 			Plantilla struct {
-				ID         int64  `json:"id"`
-				Nombre     string `json:"nombre"`
-				Tipo       string `json:"tipo"`
-				Definicion string `json:"definicion"`
+				ID          int64  `json:"id"`
+				Propietario string `json:"propietario"`
+				Nombre      string `json:"nombre"`
+				Tipo        string `json:"tipo"`
+				Definicion  string `json:"definicion"`
 			} `json:"plantilla"`
 		}
 		if err := Decode(args, &a); err != nil {
@@ -59,6 +69,7 @@ func registerAppCmds(s *Service) {
 			a.Plantilla.Nombre,
 			a.Plantilla.Tipo,
 			a.Plantilla.Definicion,
+			a.Plantilla.Propietario,
 		)
 	})
 

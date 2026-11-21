@@ -241,6 +241,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_dia_sin_clases_unica
 
 CREATE TABLE IF NOT EXISTS instrumento_plantilla (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    propietario TEXT NOT NULL DEFAULT '',
     nombre TEXT NOT NULL,
     tipo TEXT NOT NULL DEFAULT 'escala',
     definicion TEXT NOT NULL DEFAULT '{}',
@@ -345,6 +346,7 @@ CREATE TABLE IF NOT EXISTS sync_pending_deletions_colegio_grado (
 
 CREATE TABLE IF NOT EXISTS sync_pending_deletions_instrumento_plantilla (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    propietario TEXT NOT NULL DEFAULT '',
     nombre TEXT NOT NULL,
     fecha_intento TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );

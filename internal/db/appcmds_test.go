@@ -147,7 +147,20 @@ func TestAppPlantillasInstrumento(t *testing.T) {
 		t.Fatalf("el update insertó una fila nueva: %d filas", total)
 	}
 
-	// --- Delete + tombstone POR NOMBRE -------------------------------------
+	// --- Renombrar deja el tombstone del nombre VIEJO -----------------------
+	// La nube reconcilia por (propietario, nombre): sin este tombstone la fila
+	// antigua seguiría allí y reaparecería al restaurar desde la nube.
+	var renombrado string
+	if err := conn.QueryRow(
+		"SELECT nombre FROM sync_pending_deletions_instrumento_plantilla ORDER BY id LIMIT 1",
+	).Scan(&renombrado); err != nil {
+		t.Fatalf("el renombrado no dejó tombstone: %v", err)
+	}
+	if renombrado != "Escala Likert" {
+		t.Fatalf("el tombstone del renombrado debe llevar el nombre viejo: %q", renombrado)
+	}
+
+	// --- Delete + tombstone POR CLAVE DE NEGOCIO ---------------------------
 	appCall(t, svc, "delete_instrumento_plantilla", map[string]any{"id": fila.ID})
 
 	var quedan int64
@@ -158,21 +171,99 @@ func TestAppPlantillasInstrumento(t *testing.T) {
 		t.Fatalf("la plantilla no se borró: %d filas", quedan)
 	}
 
-	var nombre string
+	var nombre, dueno string
 	err := conn.QueryRow(
-		"SELECT nombre FROM sync_pending_deletions_instrumento_plantilla",
-	).Scan(&nombre)
+		"SELECT nombre, propietario FROM sync_pending_deletions_instrumento_plantilla ORDER BY id DESC LIMIT 1",
+	).Scan(&nombre, &dueno)
 	if err != nil {
 		t.Fatalf("no hay tombstone en sync_pending_deletions_instrumento_plantilla: %v", err)
 	}
 	if nombre != "Escala Likert 5" {
 		t.Fatalf("el tombstone no lleva el NOMBRE de la plantilla: %q", nombre)
 	}
+	if dueno != "" {
+		t.Fatalf("sin cuenta el dueño debe ser '' (compartida): %q", dueno)
+	}
 
-	// El tombstone viaja por NOMBRE (clave de negocio), no por el id local:
-	// la fila guardada debe contener el nombre, no el id de la plantilla.
+	// El tombstone viaja por la CLAVE DE NEGOCIO (propietario, nombre), no por
+	// el id local: la fila guardada debe contener el nombre, no el id.
 	if strings.Contains(nombre, "id") || nombre == "1" {
 		t.Fatalf("el tombstone parece llevar el id en vez del nombre: %q", nombre)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// 1b. Plantillas por usuario: mías + compartidas, catálogo y edición ajena
+// ---------------------------------------------------------------------------
+
+func TestAppPlantillasPorUsuario(t *testing.T) {
+	svc, _, _ := appSetup(t)
+
+	guardar := func(nombre, dueno string) db.InstrumentoPlantilla {
+		t.Helper()
+		out := appCall(t, svc, "save_instrumento_plantilla", map[string]any{
+			"plantilla": map[string]any{
+				"id":          0,
+				"nombre":      nombre,
+				"tipo":        "escala",
+				"definicion":  `{"items":[]}`,
+				"propietario": dueno,
+			},
+		})
+		return out.(db.InstrumentoPlantilla)
+	}
+	listar := func(dueno, alcance string) []db.InstrumentoPlantilla {
+		t.Helper()
+		out := appCall(t, svc, "get_instrumento_plantillas", map[string]any{
+			"propietario": dueno,
+			"alcance":     alcance,
+		})
+		return out.([]db.InstrumentoPlantilla)
+	}
+
+	mia := guardar("Rúbrica A", "Ana@Escuela.EDU")
+	compartida := guardar("Vieja", "")
+	ajena := guardar("Rúbrica A", "beto@escuela.edu")
+
+	if mia.Propietario != "ana@escuela.edu" {
+		t.Fatalf("el dueño debe normalizarse a minúsculas: %q", mia.Propietario)
+	}
+	if compartida.Propietario != "" {
+		t.Fatalf("sin cuenta la plantilla queda compartida: %q", compartida.Propietario)
+	}
+	if mia.ID == ajena.ID {
+		t.Fatalf("dos usuarios no pueden compartir la fila de una plantilla")
+	}
+
+	// Ana ve la suya y la compartida; la de Beto no.
+	mias := listar("ana@escuela.edu", "")
+	if len(mias) != 2 {
+		t.Fatalf("Ana debería ver 2 plantillas (suya + compartida), ve %d", len(mias))
+	}
+	for _, p := range mias {
+		if p.ID == ajena.ID {
+			t.Fatalf("la plantilla de otro usuario se coló en la lista propia")
+		}
+	}
+
+	// El catálogo de Ana trae solo la de Beto.
+	catalogo := listar("ana@escuela.edu", "catalogo")
+	if len(catalogo) != 1 || catalogo[0].ID != ajena.ID {
+		t.Fatalf("catálogo inesperado: %+v", catalogo)
+	}
+
+	// Editar una plantilla ajena se rechaza.
+	_, err := svc.Call(api.Request{Command: "save_instrumento_plantilla", Args: map[string]any{
+		"plantilla": map[string]any{
+			"id":          ajena.ID,
+			"nombre":      "robada",
+			"tipo":        "escala",
+			"definicion":  "{}",
+			"propietario": "ana@escuela.edu",
+		},
+	}})
+	if err == nil {
+		t.Fatalf("debió rechazar la edición de una plantilla de otro usuario")
 	}
 }
 

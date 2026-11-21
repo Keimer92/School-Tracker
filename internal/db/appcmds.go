@@ -60,20 +60,31 @@ import (
 // El Rust la serializa con `rename_all = "camelCase"`, así que `updated_at`
 // sale como `updatedAt`.
 type InstrumentoPlantilla struct {
-	ID         int64   `json:"id"`
-	Nombre     string  `json:"nombre"`
-	Tipo       string  `json:"tipo"`
-	Definicion string  `json:"definicion"`
-	UpdatedAt  *string `json:"updatedAt"`
+	ID          int64   `json:"id"`
+	Propietario string  `json:"propietario"`
+	Nombre      string  `json:"nombre"`
+	Tipo        string  `json:"tipo"`
+	Definicion  string  `json:"definicion"`
+	UpdatedAt   *string `json:"updatedAt"`
 }
 
-// GetInstrumentoPlantillas lista las plantillas ordenadas por tipo y nombre.
-func GetInstrumentoPlantillas(conn *sql.DB) ([]InstrumentoPlantilla, error) {
-	rows, err := conn.Query(
-		"SELECT id, nombre, tipo, definicion, updated_at " +
-			"FROM instrumento_plantilla " +
-			"ORDER BY tipo, nombre",
-	)
+// GetInstrumentoPlantillas lista las plantillas del usuario (más las
+// compartidas, que no tienen dueño) o, con `catalogo`, las de los DEMÁS.
+//
+// El dueño es el correo de la cuenta activa. `''` = plantilla compartida: las
+// que existían antes de que hubiera propiedad por usuario.
+func GetInstrumentoPlantillas(conn *sql.DB, propietario string, catalogo bool) ([]InstrumentoPlantilla, error) {
+	propietario = strings.ToLower(strings.TrimSpace(propietario))
+	consulta := "SELECT id, propietario, nombre, tipo, definicion, updated_at " +
+		"FROM instrumento_plantilla "
+	if catalogo {
+		consulta += "WHERE propietario <> '' AND LOWER(propietario) <> ?1 "
+	} else {
+		consulta += "WHERE propietario = '' OR LOWER(propietario) = ?1 "
+	}
+	consulta += "ORDER BY tipo, nombre"
+
+	rows, err := conn.Query(consulta, propietario)
 	if err != nil {
 		return nil, fmt.Errorf("no se pudieron leer las plantillas: %w", err)
 	}
@@ -83,12 +94,14 @@ func GetInstrumentoPlantillas(conn *sql.DB) ([]InstrumentoPlantilla, error) {
 	for rows.Next() {
 		var (
 			p          InstrumentoPlantilla
+			dueno      sql.NullString
 			tipo       sql.NullString
 			definicion sql.NullString
 		)
-		if err := rows.Scan(&p.ID, &p.Nombre, &tipo, &definicion, &p.UpdatedAt); err != nil {
+		if err := rows.Scan(&p.ID, &dueno, &p.Nombre, &tipo, &definicion, &p.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("no se pudo leer una plantilla: %w", err)
 		}
+		p.Propietario = dueno.String
 		p.Tipo = tipo.String
 		if p.Tipo == "" {
 			p.Tipo = "escala"
@@ -110,15 +123,51 @@ func GetInstrumentoPlantillas(conn *sql.DB) ([]InstrumentoPlantilla, error) {
 //
 // `definicion` es un JSON EN TEXTO (lo serializa el frontend con
 // `JSON.stringify`); la base la guarda tal cual.
-func SaveInstrumentoPlantilla(conn *sql.DB, id int64, nombre, tipo, definicion string) (InstrumentoPlantilla, error) {
+//
+// `propietario` es el correo de la cuenta activa ('' = uso local sin cuenta,
+// la plantilla queda compartida). Una plantilla ajena no se puede editar; el
+// dueño nunca se reescribe en un UPDATE.
+//
+// Si cambia el nombre se deja el tombstone del nombre VIEJO en la misma
+// transacción: la nube reconcilia por (propietario, nombre), así que sin él la
+// fila antigua seguiría allí y reaparecería al restaurar desde la nube.
+func SaveInstrumentoPlantilla(conn *sql.DB, id int64, nombre, tipo, definicion, propietario string) (InstrumentoPlantilla, error) {
 	nombre = strings.TrimSpace(nombre)
 	if nombre == "" {
 		return InstrumentoPlantilla{}, fmt.Errorf("El nombre de la plantilla no puede estar vacío")
 	}
+	propietario = strings.ToLower(strings.TrimSpace(propietario))
 
 	var nuevoID int64
 	if id > 0 {
-		if _, err := conn.Exec(
+		tx, err := conn.Begin()
+		if err != nil {
+			return InstrumentoPlantilla{}, fmt.Errorf("no se pudo abrir la transacción: %w", err)
+		}
+		defer tx.Rollback() //nolint:errcheck // no-op si ya se hizo commit
+
+		var viejoNombre, dueno string
+		err = tx.QueryRow(
+			"SELECT nombre, IFNULL(propietario, '') FROM instrumento_plantilla WHERE id = ?1", id,
+		).Scan(&viejoNombre, &dueno)
+		if err == sql.ErrNoRows {
+			return InstrumentoPlantilla{}, fmt.Errorf("La plantilla ya no existe")
+		}
+		if err != nil {
+			return InstrumentoPlantilla{}, fmt.Errorf("no se pudo leer la plantilla: %w", err)
+		}
+		if dueno != "" && !strings.EqualFold(dueno, propietario) {
+			return InstrumentoPlantilla{}, fmt.Errorf("La plantilla pertenece a otro usuario")
+		}
+		if viejoNombre != nombre {
+			if _, err := tx.Exec(
+				"INSERT INTO sync_pending_deletions_instrumento_plantilla (propietario, nombre) VALUES (?1, ?2)",
+				dueno, viejoNombre,
+			); err != nil {
+				return InstrumentoPlantilla{}, fmt.Errorf("no se pudo registrar el renombrado: %w", err)
+			}
+		}
+		if _, err := tx.Exec(
 			"UPDATE instrumento_plantilla "+
 				"SET nombre = ?2, tipo = ?3, definicion = ?4, updated_at = datetime('now') "+
 				"WHERE id = ?1",
@@ -126,12 +175,15 @@ func SaveInstrumentoPlantilla(conn *sql.DB, id int64, nombre, tipo, definicion s
 		); err != nil {
 			return InstrumentoPlantilla{}, fmt.Errorf("no se pudo actualizar la plantilla: %w", err)
 		}
+		if err := tx.Commit(); err != nil {
+			return InstrumentoPlantilla{}, fmt.Errorf("no se pudo confirmar la plantilla: %w", err)
+		}
 		nuevoID = id
 	} else {
 		res, err := conn.Exec(
-			"INSERT INTO instrumento_plantilla (nombre, tipo, definicion, updated_at) "+
-				"VALUES (?1, ?2, ?3, datetime('now'))",
-			nombre, tipo, definicion,
+			"INSERT INTO instrumento_plantilla (propietario, nombre, tipo, definicion, updated_at) "+
+				"VALUES (?1, ?2, ?3, ?4, datetime('now'))",
+			propietario, nombre, tipo, definicion,
 		)
 		if err != nil {
 			return InstrumentoPlantilla{}, fmt.Errorf("no se pudo guardar la plantilla: %w", err)
@@ -149,24 +201,25 @@ func SaveInstrumentoPlantilla(conn *sql.DB, id int64, nombre, tipo, definicion s
 	).Scan(&updatedAt)
 
 	return InstrumentoPlantilla{
-		ID:         nuevoID,
-		Nombre:     nombre,
-		Tipo:       tipo,
-		Definicion: definicion,
-		UpdatedAt:  updatedAt,
+		ID:          nuevoID,
+		Propietario: propietario,
+		Nombre:      nombre,
+		Tipo:        tipo,
+		Definicion:  definicion,
+		UpdatedAt:   updatedAt,
 	}, nil
 }
 
 // DeleteInstrumentoPlantilla borra una plantilla y deja el tombstone de
 // sincronización.
 //
-// GOTCHA IMPORTANTE: el borrado viaja por NOMBRE, no por id. Las plantillas se
-// reconcilian por `nombre` en el pull porque sus ids autoincrement divergen
-// entre equipos; un tombstone por id local borraría en el otro dispositivo la
-// plantilla EQUIVOCADA (la que casualmente tuviera ese id).
+// GOTCHA IMPORTANTE: el borrado viaja por la CLAVE DE NEGOCIO, no por id. Las
+// plantillas se reconcilian por (propietario, nombre) en el pull porque sus ids
+// autoincrement divergen entre equipos; un tombstone por id local borraría en el
+// otro dispositivo la plantilla EQUIVOCADA (la que casualmente tuviera ese id).
 //
 // El tombstone va en `sync_pending_deletions_instrumento_plantilla` (que tiene
-// la clave `nombre`) y en la MISMA transacción que el DELETE.
+// la clave `propietario, nombre`) y en la MISMA transacción que el DELETE.
 func DeleteInstrumentoPlantilla(conn *sql.DB, id int64) error {
 	tx, err := conn.Begin()
 	if err != nil {
@@ -174,12 +227,14 @@ func DeleteInstrumentoPlantilla(conn *sql.DB, id int64) error {
 	}
 	defer tx.Rollback() //nolint:errcheck // no-op si ya se hizo commit
 
-	var nombre string
-	err = tx.QueryRow("SELECT nombre FROM instrumento_plantilla WHERE id = ?1", id).Scan(&nombre)
+	var nombre, dueno string
+	err = tx.QueryRow(
+		"SELECT nombre, IFNULL(propietario, '') FROM instrumento_plantilla WHERE id = ?1", id,
+	).Scan(&nombre, &dueno)
 	if err == nil {
 		if _, err := tx.Exec(
-			"INSERT INTO sync_pending_deletions_instrumento_plantilla (nombre) VALUES (?1)",
-			nombre,
+			"INSERT INTO sync_pending_deletions_instrumento_plantilla (propietario, nombre) VALUES (?1, ?2)",
+			dueno, nombre,
 		); err != nil {
 			return fmt.Errorf("no se pudo registrar el borrado pendiente: %w", err)
 		}
