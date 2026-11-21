@@ -482,6 +482,15 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   let history: Record<string, string>[] = $state([]);
   let redoStack: Record<string, string>[] = $state([]);
 
+  /**
+   * Celda del último paso del historial (`est-crit`). Sirve para COALESCER:
+   * mientras el usuario siga editando la MISMA celda, no se apila un snapshot
+   * por pulsación/commit — se conserva el estado previo a toda la edición, así
+   * un solo «deshacer» limpia el input completo en vez de borrarlo letra por
+   * letra. Al cambiar de celda (o al deshacer/rehacer) se reinicia.
+   */
+  let claveUltimoPaso: string | null = null;
+
   let refreshTrigger = $state(0);
 
   let notasCualitativas: Record<string, string> = $state({});
@@ -960,6 +969,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     savedBaseline = {};
     history = [];
     redoStack = [];
+    claveUltimoPaso = null;
     hasUnsavedRef = false;
     const nuevos = await fetchConfiguracionEvaluacion(true);
     await fetchEstudiantes(nuevos, true);
@@ -1571,6 +1581,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     history = newHistory;
     isUndoRedoAction = true;
     cellSnapshot = null;
+    claveUltimoPaso = null;
     updateInputsUI(previousState);
     const newNotas = estudiantes.map(est => {
       const studentNotas: Record<number, number> = {};
@@ -1596,6 +1607,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     history = [...history, { ...notasCualitativas }];
     isUndoRedoAction = true;
     cellSnapshot = null;
+    claveUltimoPaso = null;
     updateInputsUI(nextState);
     const newNotas = estudiantes.map(est => {
       const studentNotas: Record<number, number> = {};
@@ -1641,11 +1653,25 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     if (!cellSnapshot) cellSnapshot = { ...notasCualitativas };
   }
 
-  /** Agrega un snapshot al historial (máx 50) y vacía el redo. */
-  function pushHistory(snapshot: Record<string, string>) {
+  /**
+   * Agrega un snapshot al historial (máx 50) y vacía el redo.
+   *
+   * `clave` identifica la celda editada. Si es la MISMA del paso anterior, no
+   * se apila otro snapshot: el que ya está guardado es el estado previo a toda
+   * la edición de esa celda, y es el que debe restaurar un «deshacer». Sin esto
+   * cada commit intermedio (tecla, blur, navegación con flechas) añadía un
+   * paso y deshacer borraba una letra a la vez.
+   */
+  function pushHistory(snapshot: Record<string, string>, clave?: string) {
+    if (clave && clave === claveUltimoPaso && history.length > 0) {
+      redoStack = [];
+      hasUnsavedRef = true;
+      return;
+    }
     const newHistory = [...history, snapshot];
     if (newHistory.length > 50) newHistory.shift();
     history = newHistory;
+    claveUltimoPaso = clave ?? null;
     redoStack = [];
     hasUnsavedRef = true;
   }
@@ -1672,7 +1698,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     const nueva = actual === targetNota ? '' : targetNota;
 
     if (actual !== nueva) {
-      pushHistory({ ...notasCualitativas });
+      pushHistory({ ...notasCualitativas }, key);
       handleNotaChange(estudianteId, criterioId, nueva);
       cellSnapshot = null;
       const inputEl = inputsRef.get(`row-${estudianteId}-col-${criterioIndex}`);
@@ -1698,7 +1724,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     const current = value !== undefined ? value : (inputEl ? inputEl.value : (notasCualitativas[key] || ''));
     const newValue = (current || '').toUpperCase();
     const oldValue = (cellSnapshot[key] || '').toUpperCase();
-    if (oldValue !== newValue) pushHistory({ ...cellSnapshot });
+    if (oldValue !== newValue) pushHistory({ ...cellSnapshot }, key);
     cellSnapshot = null;
   }
 
@@ -1707,7 +1733,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     const key = `${estudianteId}-${criterioId}`;
     const oldValue = cellSnapshot[key] || '';
     const newValue = value.toUpperCase();
-    if (oldValue !== newValue) pushHistory({ ...cellSnapshot });
+    if (oldValue !== newValue) pushHistory({ ...cellSnapshot }, key);
     cellSnapshot = null;
   }
 
@@ -1739,8 +1765,9 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         }
         if (notaK) {
           e.preventDefault();
+          const claveCelda = `${estudianteId}-${currentCriterio.id}`;
           commitCellEdit(estudianteId, criterioIndex);
-          pushHistory({ ...notasCualitativas });
+          pushHistory({ ...notasCualitativas }, claveCelda);
           handleNotaChange(estudianteId, currentCriterio.id, notaK);
           const inputEl = e.target as HTMLInputElement;
           if (inputEl) {
@@ -1758,6 +1785,10 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         const currentCriterio = allCriterios[criterioIndex];
         if (currentCriterio) {
           const key = `${estudianteId}-${currentCriterio.id}`;
+          // Borrar con el teclado también entra al historial: antes la celda
+          // quedaba vacía sin paso propio y «deshacer» saltaba a una edición
+          // anterior de otra celda.
+          if (notasCualitativas[key]) pushHistory({ ...notasCualitativas }, key);
           notasCualitativas[key] = '';
           (e.target as HTMLInputElement).value = '';
           handleNotaChange(estudianteId, currentCriterio.id, '');
@@ -1970,7 +2001,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         }
         if (cuantitativasMap[n.estudianteId]) cuantitativasMap[n.estudianteId][n.criterioId] = n.valor;
       });
-      if (isActuallySilent) { history = []; redoStack = []; savedBaseline = { ...notasMap }; hasUnsavedRef = false; }
+      if (isActuallySilent) { history = []; redoStack = []; claveUltimoPaso = null; savedBaseline = { ...notasMap }; hasUnsavedRef = false; }
       // Preservar el estudiante que el usuario está viendo durante refrescos
       // Se parte del índice ACTUAL: si la lista está igual, el usuario sigue en
       // el mismo estudiante aunque el efecto de "lista vacía" haya pasado por 0.
@@ -2090,6 +2121,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       savedBaseline = { ...notasCualitativas };
       history = [];
       redoStack = [];
+      claveUltimoPaso = null;
       hasUnsavedRef = false;
       if (pendingRefreshOnSave) { pendingRefreshOnSave = false; nextRefreshSilent = true; refreshTrigger++; }
       saving = false;
@@ -2137,6 +2169,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       savedBaseline = {};
       history = [];
       redoStack = [];
+      claveUltimoPaso = null;
       hasUnsavedRef = false;
       if (pendingRefreshOnSave) { pendingRefreshOnSave = false; nextRefreshSilent = true; refreshTrigger++; }
       onDataChange('nota', { immediate: true });
@@ -2474,6 +2507,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       if (currentLoadId !== loadId) return;
       history = [];
       redoStack = [];
+      claveUltimoPaso = null;
     } catch (error) {
       console.error("Error loading data:", error);
       if (currentLoadId === loadId) await bridge.emit("show-toast", { message: t('notas.error.cargaDatos', { msg: String(error) }), type: 'error' });
