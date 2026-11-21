@@ -396,43 +396,60 @@ func TestAlumnosPromocion(t *testing.T) {
 		t.Fatalf("pendingSixthGraders sin nombre de colegio de origen: %+v", pendiente)
 	}
 
-	// El alumno de 1er grado quedó en 2027, en 2do grado, con sus notas.
+	// La matrícula de 1er grado SE CONSERVA en 2026 con sus notas y
+	// asistencias: es el historial que el libro de notas del año anterior
+	// necesita para seguir mostrando al alumno.
 	var (
-		gradoPromo int64
-		anoPromo   int64
+		idOrigen int64
+		nNotas   int
+		nAsist   int
+		n        int
 	)
 	if err := conn.QueryRow(
-		"SELECT grado_id, ano_lectivo_id FROM estudiante WHERE codigo = 'PROM-001'",
-	).Scan(&gradoPromo, &anoPromo); err != nil {
-		t.Fatalf("leyendo el alumno promovido: %v", err)
+		"SELECT id FROM estudiante WHERE codigo_base = 'PROM-001' AND ano_lectivo_id = ?", ano2026,
+	).Scan(&idOrigen); err != nil {
+		t.Fatalf("la matrícula de 2026 desapareció con la promoción: %v", err)
 	}
-	if anoPromo != ano2027 || gradoPromo != grado2 {
-		t.Fatalf("el alumno no quedó en 2027/2do grado: ano=%d grado=%d", anoPromo, gradoPromo)
+	if err := conn.QueryRow("SELECT COUNT(*) FROM nota WHERE estudiante_id = ?", idOrigen).Scan(&nNotas); err != nil {
+		t.Fatalf("contando notas de 2026: %v", err)
 	}
-
-	// Sus notas y asistencias se copiaron al nuevo registro.
-	var (
-		nNotas  int
-		nAsist  int
-		nuevoID int64
-	)
-	if err := conn.QueryRow("SELECT id FROM estudiante WHERE codigo = 'PROM-001'").Scan(&nuevoID); err != nil {
-		t.Fatalf("leyendo el id del alumno promovido: %v", err)
-	}
-	if err := conn.QueryRow("SELECT COUNT(*) FROM nota WHERE estudiante_id = ?", nuevoID).Scan(&nNotas); err != nil {
-		t.Fatalf("contando notas copiadas: %v", err)
-	}
-	if err := conn.QueryRow("SELECT COUNT(*) FROM asistencia WHERE estudiante_id = ?", nuevoID).Scan(&nAsist); err != nil {
-		t.Fatalf("contando asistencias copiadas: %v", err)
+	if err := conn.QueryRow("SELECT COUNT(*) FROM asistencia WHERE estudiante_id = ?", idOrigen).Scan(&nAsist); err != nil {
+		t.Fatalf("contando asistencias de 2026: %v", err)
 	}
 	if nNotas != 1 || nAsist != 1 {
-		t.Fatalf("las notas/asistencias no se copiaron: %d notas, %d asistencias", nNotas, nAsist)
+		t.Fatalf("la promoción perdió los registros de 2026: %d notas, %d asistencias", nNotas, nAsist)
 	}
 
-	// El de 11mo grado sigue en 2026 (quedó graduado).
-	var n int
+	// La matrícula nueva quedó en 2027/2do grado: mismo código visible,
+	// identidad propia (`<base>@<año>`) y sin notas copiadas (las de 1er grado
+	// pertenecen a los criterios de 1er grado).
+	var (
+		gradoPromo  int64
+		codigoPromo string
+		basePromo   string
+		idPromo     int64
+	)
 	if err := conn.QueryRow(
-		"SELECT COUNT(*) FROM estudiante WHERE codigo = 'PROM-002' AND ano_lectivo_id = ? AND grado_id = ?",
+		"SELECT id, grado_id, codigo, codigo_base FROM estudiante WHERE codigo_base = 'PROM-001' AND ano_lectivo_id = ?", ano2027,
+	).Scan(&idPromo, &gradoPromo, &codigoPromo, &basePromo); err != nil {
+		t.Fatalf("no hay matrícula de 2027 para el alumno promovido: %v", err)
+	}
+	if gradoPromo != grado2 {
+		t.Fatalf("el alumno promovido no quedó en 2do grado: %d", gradoPromo)
+	}
+	if basePromo != "PROM-001" || codigoPromo != "PROM-001@2027" {
+		t.Fatalf("códigos inesperados en la matrícula nueva: base=%q codigo=%q", basePromo, codigoPromo)
+	}
+	if err := conn.QueryRow("SELECT COUNT(*) FROM nota WHERE estudiante_id = ?", idPromo).Scan(&n); err != nil {
+		t.Fatalf("contando notas de la matrícula nueva: %v", err)
+	}
+	if n != 0 {
+		t.Fatalf("la matrícula nueva no debe copiar notas (%d)", n)
+	}
+
+	// El de 11mo grado sigue en 2026 (quedó graduado), sin matrícula nueva.
+	if err := conn.QueryRow(
+		"SELECT COUNT(*) FROM estudiante WHERE codigo_base = 'PROM-002' AND ano_lectivo_id = ? AND grado_id = ?",
 		ano2026, grado11,
 	).Scan(&n); err != nil {
 		t.Fatalf("contando al alumno de 11mo: %v", err)
@@ -443,7 +460,7 @@ func TestAlumnosPromocion(t *testing.T) {
 
 	// El de 6to grado sigue en 2026 (quedó pendiente).
 	if err := conn.QueryRow(
-		"SELECT COUNT(*) FROM estudiante WHERE codigo = 'PROM-003' AND ano_lectivo_id = ?",
+		"SELECT COUNT(*) FROM estudiante WHERE codigo_base = 'PROM-003' AND ano_lectivo_id = ?",
 		ano2026,
 	).Scan(&n); err != nil {
 		t.Fatalf("contando al alumno de 6to: %v", err)
@@ -478,7 +495,7 @@ func TestAlumnosPromocion(t *testing.T) {
 		col6       int64
 	)
 	if err := conn.QueryRow(
-		"SELECT grado_id, ano_lectivo_id, colegio_id FROM estudiante WHERE codigo = 'PROM-003'",
+		"SELECT grado_id, ano_lectivo_id, colegio_id FROM estudiante WHERE codigo_base = 'PROM-003' AND ano_lectivo_id = ?", ano2027,
 	).Scan(&gradoSexto, &ano6, &col6); err != nil {
 		t.Fatalf("leyendo el alumno de 6to promovido: %v", err)
 	}
@@ -486,14 +503,15 @@ func TestAlumnosPromocion(t *testing.T) {
 		t.Fatalf("el alumno de 6to no fue migrado a Secundaria: ano=%d grado=%d colegio=%d", ano6, gradoSexto, col6)
 	}
 
-	// El de 1er grado NO se promovió otra vez (ya estaba en 2027).
+	// El de 1er grado NO se promovió otra vez: sigue con DOS matrículas
+	// (2026 y 2027), no tres.
 	if err := conn.QueryRow(
-		"SELECT COUNT(*) FROM estudiante WHERE codigo = 'PROM-001'",
+		"SELECT COUNT(*) FROM estudiante WHERE codigo_base = 'PROM-001'",
 	).Scan(&n); err != nil {
 		t.Fatalf("contando al alumno de 1er: %v", err)
 	}
-	if n != 1 {
-		t.Fatalf("el alumno de 1er grado fue promovido dos veces (%d filas)", n)
+	if n != 2 {
+		t.Fatalf("el alumno de 1er grado tiene %d matrículas, se esperaban 2 (2026 y 2027)", n)
 	}
 
 	// ── Colegios de Secundaria ─────────────────────────────────────────────
@@ -506,4 +524,61 @@ func TestAlumnosPromocion(t *testing.T) {
 // contiene dice si el texto tiene el fragmento.
 func contiene(haystack, needle string) bool {
 	return strings.Contains(haystack, needle)
+}
+
+// TestAlumnosCodigoPorAnio fija la identidad de una matrícula: el mismo código
+// visible convive en años distintos (una fila por año) y sigue siendo único
+// dentro de un año.
+func TestAlumnosCodigoPorAnio(t *testing.T) {
+	svc, conn := alumnosSetup(t)
+
+	ano2026 := alumnosID(t, conn, "SELECT id FROM ano_lectivo WHERE nombre = '2026'")
+	ano2027 := alumnosID(t, conn, "SELECT id FROM ano_lectivo WHERE nombre = '2027'")
+	grado1 := alumnosID(t, conn, "SELECT id FROM grado WHERE nombre = '1er grado'")
+	seccionID := alumnosID(t, conn, "SELECT id FROM seccion WHERE nombre = 'A'")
+	colegioID := alumnosID(t, conn, "SELECT id FROM colegio WHERE nombre = ?", db.DefaultColegio)
+
+	idA := alumnoNuevo(t, svc, "MAT-001", "Alumno Repetido", ano2026, grado1, seccionID, colegioID, nil)
+	idB := alumnoNuevo(t, svc, "MAT-001", "Alumno Repetido", ano2027, grado1, seccionID, colegioID, nil)
+	if idA == idB {
+		t.Fatal("el mismo código en dos años devolvió el mismo id")
+	}
+
+	// `codigo` (identidad del sync) es distinto por año; el visible se repite.
+	var (
+		codigoA, baseA string
+		codigoB, baseB string
+	)
+	if err := conn.QueryRow("SELECT codigo, codigo_base FROM estudiante WHERE id = ?", idA).Scan(&codigoA, &baseA); err != nil {
+		t.Fatalf("leyendo la matrícula de 2026: %v", err)
+	}
+	if err := conn.QueryRow("SELECT codigo, codigo_base FROM estudiante WHERE id = ?", idB).Scan(&codigoB, &baseB); err != nil {
+		t.Fatalf("leyendo la matrícula de 2027: %v", err)
+	}
+	if baseA != "MAT-001" || baseB != "MAT-001" {
+		t.Fatalf("el código visible cambió entre años: %q / %q", baseA, baseB)
+	}
+	if codigoA == codigoB {
+		t.Fatalf("dos matrículas comparten la identidad del sync (%q)", codigoA)
+	}
+
+	// get_students devuelve el código visible, no el de sync.
+	activos := alumnosJSON(t, alumnosCall(t, svc, "get_students", nil))
+	if !contiene(activos, `"codigo":"MAT-001"`) {
+		t.Fatalf("get_students no devuelve el código visible: %s", activos)
+	}
+	if contiene(activos, "@2026") || contiene(activos, "@2027") {
+		t.Fatalf("get_students filtró la identidad del sync: %s", activos)
+	}
+
+	// El mismo código en el MISMO año sigue siendo un error.
+	if _, err := svc.Call(api.Request{Command: "add_student", Args: map[string]any{
+		"student": map[string]any{
+			"nombre": "Otro", "codigo": "MAT-001", "sexo": "F",
+			"anoLectivoId": ano2026, "gradoId": grado1,
+			"seccionId": seccionID, "colegioId": colegioID,
+		},
+	}}); err == nil {
+		t.Fatal("add_student aceptó un código repetido en el mismo año")
+	}
 }

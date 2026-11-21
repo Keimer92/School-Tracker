@@ -210,16 +210,22 @@ func placeholders(n int) string {
 
 // GetAsistenciaEstudiantes = `get_asistencia_estudiantes`.
 //
-// `anoLectivoID` y `colegioID` NO se usan (en Rust son `_anoLectivoId` y
-// `_colegioId`: se aceptan por compatibilidad con el frontend pero no
-// filtran).
-func GetAsistenciaEstudiantes(conn *sql.DB, fecha string, gradoID, seccionID int64, sexo *string) ([]AsistenciaEstudiante, error) {
-	query := `SELECT e.id, e.nombre, e.codigo, e.sexo, a.estado, COALESCE(a.observacion, '') as observacion
+// `anoLectivoID` es obligatorio para el grid: cada fila de `estudiante` es una
+// MATRÍCULA, así que el mismo grado/sección puede tener matrículas de varios
+// años (el alumno promovido conserva la del año anterior). Sin el año, el grid
+// mezclaría cursos distintos.
+func GetAsistenciaEstudiantes(conn *sql.DB, fecha string, anoLectivoID, gradoID, seccionID int64, sexo *string) ([]AsistenciaEstudiante, error) {
+	query := `SELECT e.id, e.nombre, COALESCE(NULLIF(e.codigo_base, ''), e.codigo), e.sexo,
+	                 a.estado, COALESCE(a.observacion, '') as observacion
 	          FROM estudiante_activo e
 	          LEFT JOIN asistencia a ON e.id = a.estudiante_id AND a.fecha = ?
 	          WHERE e.grado_id = ? AND e.seccion_id = ?`
 
 	args := []any{fecha, gradoID, seccionID}
+	if anoLectivoID > 0 {
+		query += " AND e.ano_lectivo_id = ?"
+		args = append(args, anoLectivoID)
+	}
 	if sexo != nil && *sexo != "" {
 		query += " AND e.sexo = ?"
 		args = append(args, *sexo)
@@ -254,11 +260,17 @@ func GetAsistenciaEstudiantes(conn *sql.DB, fecha string, gradoID, seccionID int
 
 // GetAsistenciaEstudiantesRango = `get_asistencia_estudiantes_rango`.
 //
-// Devuelve cada estudiante con el mapa de días del rango.
-func GetAsistenciaEstudiantesRango(conn *sql.DB, fechaInicio, fechaFin string, gradoID, seccionID int64, sexo *string) ([]AsistenciaEstudianteMulti, error) {
-	sqlText := `SELECT e.id, e.nombre, e.codigo, e.sexo FROM estudiante_activo e
+// Devuelve cada estudiante con el mapa de días del rango. Igual que el grid
+// diario, filtra por año cuando llega: una fila es una matrícula y el mismo
+// grado/sección puede repetirse entre años.
+func GetAsistenciaEstudiantesRango(conn *sql.DB, fechaInicio, fechaFin string, anoLectivoID, gradoID, seccionID int64, sexo *string) ([]AsistenciaEstudianteMulti, error) {
+	sqlText := `SELECT e.id, e.nombre, COALESCE(NULLIF(e.codigo_base, ''), e.codigo), e.sexo FROM estudiante_activo e
 	            WHERE e.grado_id = ? AND e.seccion_id = ?`
 	args := []any{gradoID, seccionID}
+	if anoLectivoID > 0 {
+		sqlText += " AND e.ano_lectivo_id = ?"
+		args = append(args, anoLectivoID)
+	}
 	if sexo != nil && *sexo != "" {
 		sqlText += " AND e.sexo = ?"
 		args = append(args, *sexo)
@@ -354,11 +366,19 @@ func GetAsistenciaEstudiantesRango(conn *sql.DB, fechaInicio, fechaFin string, g
 //
 // OJO: la segunda consulta hace JOIN contra `estudiante` (NO contra la vista
 // `estudiante_activo`), igual que en Rust.
-func GetAsistenciaRango(conn *sql.DB, fechaInicio, fechaFin string, gradoID, seccionID int64) ([]AsistenciaReporteItem, error) {
-	rows, err := conn.Query(
-		`SELECT id, nombre, sexo FROM estudiante_activo
-		 WHERE grado_id = ? AND seccion_id = ?
-		 ORDER BY nombre`, gradoID, seccionID)
+//
+// `anoLectivoID` filtra las matrículas del año: cada fila de `estudiante` es
+// una matrícula y el mismo grado/sección se repite entre años.
+func GetAsistenciaRango(conn *sql.DB, fechaInicio, fechaFin string, anoLectivoID, gradoID, seccionID int64) ([]AsistenciaReporteItem, error) {
+	estSQL := `SELECT id, nombre, sexo FROM estudiante_activo
+		 WHERE grado_id = ? AND seccion_id = ?`
+	estArgs := []any{gradoID, seccionID}
+	if anoLectivoID > 0 {
+		estSQL += " AND ano_lectivo_id = ?"
+		estArgs = append(estArgs, anoLectivoID)
+	}
+	estSQL += " ORDER BY nombre"
+	rows, err := conn.Query(estSQL, estArgs...)
 	if err != nil {
 		return nil, fmt.Errorf("consultando estudiantes del reporte: %w", err)
 	}

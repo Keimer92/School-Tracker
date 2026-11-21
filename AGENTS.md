@@ -395,6 +395,16 @@ separate from this app).
   (`LEFT JOIN estudiante`) on pull and uses it to rewrite `estudiante_id` with
   the cloud's canonical id. Local ids diverge between devices, so an id taken
   offline on the phone was another child (or none) on the PC.
+- `estudiante` holds **one row per enrollment (student + school year)**, so
+  `codigo` is the row's identity and may repeat across years: rows created by
+  promotion carry `codigo = "<codigo_base>@<year>"` while `codigo_base` is the
+  code the user sees (reports, lists, imports) and the one that repeats.
+  Promotion inserts the new year's row and **keeps the origin row with its
+  grades/attendance** (never delete or copy them); legacy rows keep their
+  plain `codigo` so the cloud does not see them as new students. Every read
+  that shows a code must select `COALESCE(NULLIF(codigo_base,''), codigo)`.
+  `estudiante_codigo` on the child tables keeps carrying `codigo` (unique per
+  row), so the protocol is unchanged.
 - `nota` cannot be canonicalized: its cloud PK is four ids
   (`estudiante_id`, `criterio_id`, `corte_evaluativo_id`, `asignatura_id`) and
   only the student has a business key, so rewriting one column could create a

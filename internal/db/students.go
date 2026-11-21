@@ -30,22 +30,26 @@ package db
 // no tiene `sync_pending_deletions_estudiante_retirado`.
 //
 // ─────────────────────────────────────────────────────────────────────────────
-// GOTCHA #2 — `promote_students` NO puede clonar dejando el original
+// GOTCHA #2 — `promote_students` CONSERVA la matrícula del año origen
 //
-// El Rust clona el estudiante al año destino (`INSERT … SELECT` de notas y
-// asistencias) y deja el original. Eso es imposible acá: `estudiante.codigo`
-// es `NOT NULL UNIQUE`, así que el clon no puede llevar el mismo código.
+// Cada fila de `estudiante` es UNA MATRÍCULA (alumno + año). Promover inserta
+// una fila nueva en el año destino y deja intacta la del año origen, con sus
+// notas y asistencias: así el libro de notas y los reportes del año anterior
+// siguen mostrando al alumno con sus registros.
 //
-// Y el flujo del frontend lo confirma: cuando hay varios colegios
-// Secundaria, `promote_students` se vuelve a llamar con `colegioDestinoMap`
-// para promover a los pendientes. Si la primera llamada dejaba a los ya
-// promovidos en el año origen, la segunda los volvería a promover (duplicados).
+// El clon NO copia notas ni asistencias: esas pertenecen al año origen (sus
+// criterios son los del grado anterior) y copiarlas las dejaba invisibles en
+// ambos años. La matrícula nueva empieza vacía.
 //
-// Por eso el port hace lo que el flujo exige: el alumno PASA de año. Se
-// clona (copiando notas y asistencias con SQL, no a mano), se borra el
-// original (que arrastra sus notas/asistencias por `ON DELETE CASCADE`) y el
-// clon recupera el `codigo` original, que es la clave de negocio que usa el
-// sync con D1 (`BUSINESS_KEY_TABLES` del original).
+// `estudiante.codigo` es UNIQUE y es la identidad del sync, así que la fila
+// nueva no puede reutilizarlo: lleva `<codigo_base>@<año>` y el código que ve
+// el usuario vive en `codigo_base` (se repite entre años). Las filas que ya
+// existían conservan su `codigo` sin tocar (si cambiara, la nube las vería
+// como alumnos nuevos).
+//
+// La promoción es IDEMPOTENTE sin borrar nada: se omiten los alumnos que ya
+// tienen una matrícula en el año destino (el flujo de 6to grado vuelve a
+// llamar al comando para los pendientes).
 //
 // El resto de la lógica (siguiente grado, graduados, 6to de Primaria,
 // `pendingSixthGraders`) es una transcripción exacta del Rust.
@@ -55,6 +59,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 )
 
 // ---------------------------------------------------------------------------
@@ -132,16 +137,28 @@ type ColegioInfo struct {
 // Alta / edición
 // ---------------------------------------------------------------------------
 
-// AddStudent inserta un alumno y devuelve el id nuevo.
+// AddStudent inserta una matrícula y devuelve el id nuevo.
+//
+// `s.Codigo` es el código que ve el usuario (`codigo_base`); la identidad de
+// la fila (`codigo`) se arma como `<base>@<año>` para que el mismo alumno
+// pueda tener una matrícula por año sin chocar con el UNIQUE del sync.
 //
 // El `updated_at` se sella con `datetime('now')` (como en el original): si
 // quedara NULL, el sync con D1 no podría comparar la fila contra los cursores
 // y el alumno nunca se subiría.
 func AddStudent(conn *sql.DB, s StudentInput) (int64, error) {
+	base := strings.TrimSpace(s.Codigo)
+	if base == "" {
+		return 0, errors.New("El código del estudiante es obligatorio")
+	}
+	codigo, err := codigoMatricula(conn, base, s.AnoLectivoID)
+	if err != nil {
+		return 0, err
+	}
 	res, err := conn.Exec(
-		"INSERT INTO estudiante (nombre, codigo, sexo, ano_lectivo_id, grado_id, seccion_id, colegio_id, foto, updated_at) "+
-			"VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))",
-		s.Nombre, s.Codigo, s.Sexo, s.AnoLectivoID, s.GradoID, s.SeccionID, s.ColegioID, s.Foto,
+		"INSERT INTO estudiante (nombre, codigo, codigo_base, sexo, ano_lectivo_id, grado_id, seccion_id, colegio_id, foto, updated_at) "+
+			"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))",
+		s.Nombre, codigo, base, s.Sexo, s.AnoLectivoID, s.GradoID, s.SeccionID, s.ColegioID, s.Foto,
 	)
 	if err != nil {
 		return 0, err
@@ -149,19 +166,60 @@ func AddStudent(conn *sql.DB, s StudentInput) (int64, error) {
 	return res.LastInsertId()
 }
 
-// UpdateStudent actualiza un alumno.
+// codigoMatricula arma la identidad de una matrícula: `<base>@<año>`.
+//
+// El nombre del año (y no su id) es lo que la hace estable entre
+// dispositivos: los ids locales divergen y la nube reconcilia por `codigo`.
+func codigoMatricula(q querier, base string, anoLectivoID int64) (string, error) {
+	var ano string
+	err := q.QueryRow("SELECT nombre FROM ano_lectivo WHERE id = ?", anoLectivoID).Scan(&ano)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", errors.New("El año lectivo no existe")
+	}
+	if err != nil {
+		return "", err
+	}
+	return base + "@" + ano, nil
+}
+
+// UpdateStudent actualiza una matrícula.
 //
 // OJO: actualiza la tabla `estudiante`, NO la vista `estudiante_activo`
 // (una vista no se puede actualizar). Como el Rust, no toca
 // `estudiante_retirado`: un alumno retirado que se edita sigue retirado.
+//
+// La identidad del sync (`codigo`) solo se recalcula si cambió el código o el
+// año; editar solo el nombre de una fila vieja no puede cambiar su `codigo`
+// (la nube la vería como un alumno nuevo y quedaría duplicada).
 func UpdateStudent(conn *sql.DB, s StudentInput) error {
 	if s.ID == nil {
 		return errors.New("falta el id del estudiante")
 	}
+	base := strings.TrimSpace(s.Codigo)
+	if base == "" {
+		return errors.New("El código del estudiante es obligatorio")
+	}
+	var (
+		codigoActual string
+		baseActual   string
+		anoActual    int64
+	)
+	if err := conn.QueryRow(
+		"SELECT codigo, COALESCE(codigo_base, ''), ano_lectivo_id FROM estudiante WHERE id = ?", *s.ID,
+	).Scan(&codigoActual, &baseActual, &anoActual); err != nil {
+		return err
+	}
+	codigo := codigoActual
+	if base != baseActual || s.AnoLectivoID != anoActual {
+		var err error
+		if codigo, err = codigoMatricula(conn, base, s.AnoLectivoID); err != nil {
+			return err
+		}
+	}
 	_, err := conn.Exec(
-		"UPDATE estudiante SET nombre = ?, codigo = ?, sexo = ?, ano_lectivo_id = ?, grado_id = ?, "+
+		"UPDATE estudiante SET nombre = ?, codigo = ?, codigo_base = ?, sexo = ?, ano_lectivo_id = ?, grado_id = ?, "+
 			"seccion_id = ?, colegio_id = ?, foto = ?, updated_at = datetime('now') WHERE id = ?",
-		s.Nombre, s.Codigo, s.Sexo, s.AnoLectivoID, s.GradoID, s.SeccionID, s.ColegioID, s.Foto, *s.ID,
+		s.Nombre, codigo, base, s.Sexo, s.AnoLectivoID, s.GradoID, s.SeccionID, s.ColegioID, s.Foto, *s.ID,
 	)
 	return err
 }
@@ -275,7 +333,8 @@ func ReactivarEstudiantesBatch(conn *sql.DB, ids []int64) (int64, error) {
 // cuentan si son > 0 y el sexo solo si no viene vacío.
 func GetEstudiantesRetirados(conn *sql.DB, anoLectivoID, colegioID, gradoID, seccionID *int64, sexo *string) ([]EstudianteRetirado, error) {
 	var (
-		sqlText = "SELECT e.id, e.nombre, e.codigo, e.sexo, e.ano_lectivo_id, e.grado_id, e.seccion_id, " +
+		sqlText = "SELECT e.id, e.nombre, COALESCE(NULLIF(e.codigo_base, ''), e.codigo), e.sexo, " +
+			"e.ano_lectivo_id, e.grado_id, e.seccion_id, " +
 			"e.colegio_id, e.foto, r.fecha_retiro, r.motivo " +
 			"FROM estudiante e " +
 			"JOIN estudiante_retirado r ON r.estudiante_id = e.id " +
@@ -376,16 +435,16 @@ func GetSecundariaColegios(conn *sql.DB) ([]ColegioInfo, error) {
 // Promoción
 // ---------------------------------------------------------------------------
 
-// promoStudent es la fila mínima de un alumno que se va a promover.
+// promoStudent es la fila mínima de una matrícula que se va a promover.
 type promoStudent struct {
-	ID        int64
-	Nombre    string
-	Codigo    string
-	Sexo      string
-	GradoID   int64
-	SeccionID int64
-	ColegioID int64
-	Foto      *string
+	ID         int64
+	Nombre     string
+	CodigoBase string
+	Sexo       string
+	GradoID    int64
+	SeccionID  int64
+	ColegioID  int64
+	Foto       *string
 }
 
 // PromoteStudents promueve los alumnos de un año lectivo al siguiente.
@@ -422,8 +481,16 @@ func PromoteStudents(conn *sql.DB, fromAnoID, toAnoID int64, colegioDestinoMap m
 		return nil, err
 	}
 
-	// Alumnos del año origen (solo los activos: los retirados no se promovem).
-	students, err := getPromoStudents(conn, fromAnoID)
+	// Nombre del año destino: forma parte de la identidad (`codigo`) de las
+	// matrículas nuevas.
+	anoNombre, err := getAnoNombre(conn, toAnoID)
+	if err != nil {
+		return nil, err
+	}
+
+	// Matrículas del año origen (solo las activas: los retirados no se
+	// promueven) que todavía no tienen matrícula en el año destino.
+	students, err := getPromoStudents(conn, fromAnoID, toAnoID)
 	if err != nil {
 		return nil, err
 	}
@@ -497,7 +564,7 @@ func PromoteStudents(conn *sql.DB, fromAnoID, toAnoID int64, colegioDestinoMap m
 				nextGradeID = v
 			}
 
-			if err := promoteStudentTx(tx, st, toAnoID, nextGradeID, *destinoID); err != nil {
+			if err := promoteStudentTx(tx, st, toAnoID, nextGradeID, *destinoID, anoNombre); err != nil {
 				return nil, err
 			}
 			res.Promoted++
@@ -506,7 +573,7 @@ func PromoteStudents(conn *sql.DB, fromAnoID, toAnoID int64, colegioDestinoMap m
 
 		// ── Caso normal: siguiente grado en el mismo colegio ───────────────
 		if nextGradeID, ok := gradeMap[st.GradoID]; ok {
-			if err := promoteStudentTx(tx, st, toAnoID, nextGradeID, st.ColegioID); err != nil {
+			if err := promoteStudentTx(tx, st, toAnoID, nextGradeID, st.ColegioID, anoNombre); err != nil {
 				return nil, err
 			}
 			res.Promoted++
@@ -522,65 +589,25 @@ func PromoteStudents(conn *sql.DB, fromAnoID, toAnoID int64, colegioDestinoMap m
 	return res, nil
 }
 
-// promoteStudentTx clona un alumno al año destino con su grado y colegio
-// destino, copiando notas y asistencias con SQL, y libera el `codigo`
-// (UNIQUE) del original.
+// promoteStudentTx crea la MATRÍCULA del año destino con el grado y el
+// colegio destino.
 //
-// Secuencia (dentro de la transacción del caller):
+// La matrícula del año origen NO se toca: se queda con sus notas y sus
+// asistencias, que es justo lo que el libro de notas y los reportes del año
+// anterior necesitan para seguir mostrando al alumno. Por eso acá no se copia
+// nada: las notas del grado anterior pertenecen a sus propios criterios y
+// copiarlas las dejaba invisibles en los dos años.
 //
-//  1. INSERT del clon con un código temporal (el original todavía existe y
-//     `codigo` es UNIQUE).
-//  2. INSERT … SELECT de las notas y las asistencias del original al clon.
-//  3. DELETE del original: sus notas y asistencias se van por
-//     `ON DELETE CASCADE` (las copias ya están a salvo con el id nuevo).
-//  4. UPDATE del clon para que recupere el código de negocio original.
-func promoteStudentTx(tx *sql.Tx, st promoStudent, toAnoID, gradeID, colegioID int64) error {
-	tempCodigo := fmt.Sprintf("__promo_%d_%d__", st.ID, toAnoID)
-
-	res, err := tx.Exec(
-		"INSERT INTO estudiante (nombre, codigo, sexo, ano_lectivo_id, grado_id, seccion_id, colegio_id, foto, updated_at) "+
-			"VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))",
-		st.Nombre, tempCodigo, st.Sexo, toAnoID, gradeID, st.SeccionID, colegioID, st.Foto,
+// El código visible (`codigo_base`) se conserva; la identidad del sync
+// (`codigo`) se arma como `<base>@<año destino>`.
+func promoteStudentTx(tx *sql.Tx, st promoStudent, toAnoID, gradeID, colegioID int64, anoNombre string) error {
+	_, err := tx.Exec(
+		"INSERT INTO estudiante (nombre, codigo, codigo_base, sexo, ano_lectivo_id, grado_id, seccion_id, colegio_id, foto, updated_at) "+
+			"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))",
+		st.Nombre, st.CodigoBase+"@"+anoNombre, st.CodigoBase, st.Sexo,
+		toAnoID, gradeID, st.SeccionID, colegioID, st.Foto,
 	)
-	if err != nil {
-		return err
-	}
-	newID, err := res.LastInsertId()
-	if err != nil {
-		return err
-	}
-
-	// Notas: se copian tal cual (el `updated_at` se sella de nuevo).
-	if _, err := tx.Exec(
-		"INSERT INTO nota (estudiante_id, criterio_id, corte_evaluativo_id, asignatura_id, valor, updated_at) "+
-			"SELECT ?, criterio_id, corte_evaluativo_id, asignatura_id, valor, datetime('now') FROM nota WHERE estudiante_id = ?",
-		newID, st.ID,
-	); err != nil {
-		return err
-	}
-
-	// Asistencias: idem.
-	if _, err := tx.Exec(
-		"INSERT INTO asistencia (estudiante_id, fecha, estado, observacion, updated_at) "+
-			"SELECT ?, fecha, estado, observacion, datetime('now') FROM asistencia WHERE estudiante_id = ?",
-		newID, st.ID,
-	); err != nil {
-		return err
-	}
-
-	// El original sale de la base (arrastra sus notas/asistencias por CASCADE).
-	if _, err := tx.Exec("DELETE FROM estudiante WHERE id = ?", st.ID); err != nil {
-		return err
-	}
-
-	// El clon recupera el código de negocio original (la clave que usa el sync).
-	if _, err := tx.Exec(
-		"UPDATE estudiante SET codigo = ?, updated_at = datetime('now') WHERE id = ?",
-		st.Codigo, newID,
-	); err != nil {
-		return err
-	}
-	return nil
+	return err
 }
 
 // ---------------------------------------------------------------------------
@@ -708,14 +735,33 @@ func getGrado7moID(conn *sql.DB) (*int64, error) {
 	return &id, nil
 }
 
-// getPromoStudents lista los alumnos activos del año origen.
-func getPromoStudents(conn *sql.DB, fromAnoID int64) ([]promoStudent, error) {
+// getAnoNombre devuelve el nombre del año lectivo: es la parte estable de la
+// identidad de una matrícula (`<codigo_base>@<año>`).
+func getAnoNombre(q querier, anoID int64) (string, error) {
+	var nombre string
+	if err := q.QueryRow("SELECT nombre FROM ano_lectivo WHERE id = ?", anoID).Scan(&nombre); err != nil {
+		return "", err
+	}
+	return nombre, nil
+}
+
+// getPromoStudents lista las matrículas activas del año origen que todavía no
+// tienen matrícula en el año destino.
+//
+// El NOT EXISTS es lo que hace idempotente la promoción ahora que la fila de
+// origen se conserva: el flujo de 6to grado vuelve a llamar al comando con el
+// colegio destino elegido y los ya promovidos no se duplican.
+func getPromoStudents(conn *sql.DB, fromAnoID, toAnoID int64) ([]promoStudent, error) {
 	rows, err := conn.Query(
-		"SELECT e.id, e.nombre, e.codigo, e.sexo, e.grado_id, e.seccion_id, e.colegio_id, e.foto "+
+		"SELECT e.id, e.nombre, COALESCE(NULLIF(e.codigo_base, ''), e.codigo), e.sexo, "+
+			"e.grado_id, e.seccion_id, e.colegio_id, e.foto "+
 			"FROM estudiante_activo e "+
 			"JOIN grado g ON e.grado_id = g.id "+
-			"WHERE e.ano_lectivo_id = ?",
-		fromAnoID,
+			"WHERE e.ano_lectivo_id = ? "+
+			"AND NOT EXISTS (SELECT 1 FROM estudiante n "+
+			"  WHERE n.ano_lectivo_id = ? "+
+			"    AND n.codigo_base = COALESCE(NULLIF(e.codigo_base, ''), e.codigo))",
+		fromAnoID, toAnoID,
 	)
 	if err != nil {
 		return nil, err
@@ -729,7 +775,7 @@ func getPromoStudents(conn *sql.DB, fromAnoID int64) ([]promoStudent, error) {
 			fot sql.NullString
 		)
 		if err := rows.Scan(
-			&st.ID, &st.Nombre, &st.Codigo, &st.Sexo,
+			&st.ID, &st.Nombre, &st.CodigoBase, &st.Sexo,
 			&st.GradoID, &st.SeccionID, &st.ColegioID, &fot,
 		); err != nil {
 			return nil, err

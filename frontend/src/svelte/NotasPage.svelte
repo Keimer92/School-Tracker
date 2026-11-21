@@ -3187,7 +3187,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       configIndicadores = indicadores.filter(ind => ind.activo);
 
       const results = await Promise.all([
-        bridge.invoke<any[]>("get_estudiantes_by_filters", { gradoId: repSelectedGrado, seccionId: repSelectedSeccion }),
+        bridge.invoke<any[]>("get_estudiantes_by_filters", { gradoId: repSelectedGrado, seccionId: repSelectedSeccion, anoLectivoId: repSelectedAno }),
         ...cortesIds.map(cId => bridge.invoke<any[]>("get_notas_by_filters", { gradoId: repSelectedGrado, seccionId: repSelectedSeccion, corteId: cId, asignaturaId: repSelectedAsignatura }))
       ]);
       if (lid !== repLoadId) return;
@@ -3357,7 +3357,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         processed++;
         progresoMasivo = t('rep.export.progreso', { p: `${processed}/${pares.length}`, col: pair.colegioNombre, grado: pair.gradoNombre, sec: pair.seccionNombre });
 
-        const listaEstudiantes: any[] = await bridge.invoke("get_estudiantes_by_filters", { gradoId: pair.gradoId, seccionId: pair.seccionId });
+        const listaEstudiantes: any[] = await bridge.invoke("get_estudiantes_by_filters", { gradoId: pair.gradoId, seccionId: pair.seccionId, anoLectivoId: repSelectedAno });
         if (!listaEstudiantes || listaEstudiantes.length === 0) continue;
 
         const notasResults = await Promise.all(cortesIds.map(cId =>

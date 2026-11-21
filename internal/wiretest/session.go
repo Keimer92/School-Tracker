@@ -196,9 +196,9 @@ VALUES (1, 1, 1, 'Criterio 1', 10, '2026-10-20 08:00:00'),
 INSERT INTO indicador_colegio_seccion_activo (colegio_id, seccion_id, indicador_id, activo, updated_at)
 VALUES (1, 1, 1, 1, '2026-10-20 08:00:00');
 
-INSERT INTO estudiante (id, nombre, codigo, sexo, ano_lectivo_id, grado_id, seccion_id, colegio_id, updated_at)
-VALUES (1, 'Ana', 'COD-A', 'F', 1, 1, 1, 1, '2026-10-20 08:00:00'),
-       (2, 'Beto', 'COD-B', 'M', 1, 1, 1, 1, '2026-10-20 08:00:00');
+INSERT INTO estudiante (id, nombre, codigo, codigo_base, sexo, ano_lectivo_id, grado_id, seccion_id, colegio_id, updated_at)
+VALUES (1, 'Ana', 'COD-A', 'COD-A', 'F', 1, 1, 1, 1, '2026-10-20 08:00:00'),
+       (2, 'Beto', 'COD-B', 'COD-B', 'M', 1, 1, 1, 1, '2026-10-20 08:00:00');
 INSERT INTO estudiante_retirado (estudiante_id, fecha_retiro, motivo, updated_at)
 VALUES (2, '2026-10-15', 'cambio de colegio', '2026-10-20 08:00:00');
 

@@ -32,6 +32,31 @@ func migrate(conn *sql.DB) error {
 		return fmt.Errorf("migrate: no se pudo crear sync_pending_deletions_estudiante: %w", err)
 	}
 
+	// ── estudiante: una fila por MATRÍCULA (historial por año) ─────────────
+	//
+	// `codigo` sigue siendo la identidad de la fila (UNIQUE, clave del sync),
+	// pero deja de ser el código que ve el usuario: ese pasa a `codigo_base`,
+	// que se repite entre años. Las filas nuevas llevan
+	// `codigo = codigo_base + "@" + <año>` para no chocar con la matrícula del
+	// año anterior; las filas existentes conservan su `codigo` intacto (así la
+	// nube no las ve como alumnos nuevos) y solo se rellena `codigo_base`.
+	if err := addColumnIfMissing(conn, "estudiante", "codigo_base", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
+	if _, err := conn.Exec(
+		"UPDATE estudiante SET codigo_base = codigo WHERE codigo_base IS NULL OR codigo_base = ''",
+	); err != nil {
+		return fmt.Errorf("backfill estudiante.codigo_base: %w", err)
+	}
+	// Índice PARCIAL: las filas con codigo_base vacío (datos de prueba, filas
+	// viejas a medio migrar) no participan. Garantiza "un código por año".
+	if _, err := conn.Exec(
+		`CREATE UNIQUE INDEX IF NOT EXISTS idx_estudiante_codigo_base
+		 ON estudiante(codigo_base, ano_lectivo_id) WHERE codigo_base <> ''`,
+	); err != nil {
+		return fmt.Errorf("creando idx_estudiante_codigo_base: %w", err)
+	}
+
 	// ── Tombstones de asistencia: llevan el `codigo` del estudiante ──────
 	//
 	// La identidad de una asistencia en la nube es (codigo, fecha). El id local

@@ -262,6 +262,17 @@ func registerDomain(s *Service) {
 		// Paridad con el Rust: solo los grados con estudiantes matriculados
 		// en ese colegio. La configuración de grados por colegio vive en
 		// `get_grados_config_by_colegio` (que sí usa `colegio_grado`).
+		//
+		// El año filtra cuando llega: cada fila de `estudiante` es una
+		// MATRÍCULA, así que sin él aparecerían los grados del año anterior
+		// (el alumno promovido conserva su matrícula vieja).
+		if a.AnoLectivoID > 0 {
+			return queryCategoriesConn(conn,
+				"SELECT DISTINCT g.id, g.nombre, g.cualitativo "+
+					"FROM grado g INNER JOIN estudiante e ON g.id = e.grado_id "+
+					"WHERE e.colegio_id = ? AND e.ano_lectivo_id = ? ORDER BY g.nombre",
+				a.ColegioID, a.AnoLectivoID)
+		}
 		return queryCategoriesConn(conn,
 			"SELECT DISTINCT g.id, g.nombre, g.cualitativo "+
 				"FROM grado g INNER JOIN estudiante e ON g.id = e.grado_id "+
@@ -482,7 +493,10 @@ func registerDomain(s *Service) {
 			return nil, err
 		}
 		rows, err := conn.Query(
-			"SELECT id, nombre, codigo, sexo, ano_lectivo_id, grado_id, seccion_id, colegio_id, foto " +
+			// `codigo_base` es el código visible: se repite entre años porque
+			// cada año es una matrícula distinta del mismo alumno.
+			"SELECT id, nombre, COALESCE(NULLIF(codigo_base, ''), codigo), sexo, " +
+				"ano_lectivo_id, grado_id, seccion_id, colegio_id, foto " +
 				"FROM estudiante_activo")
 		if err != nil {
 			return nil, err

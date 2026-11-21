@@ -33,18 +33,20 @@ func registerAttendance(s *Service) {
 		if err != nil {
 			return nil, err
 		}
-		// `anoLectivoId` y `colegioId` se aceptan pero no filtran (igual que en
-		// el original, donde son `_anoLectivoId` y `_colegioId`).
-		return db.GetAsistenciaEstudiantes(conn, a.Fecha, a.GradoID, a.SeccionID, a.Sexo)
+		// `colegioId` se acepta pero no filtra (igual que en el original, donde
+		// es `_colegioId`). `anoLectivoId` SÍ filtra: cada fila de estudiante es
+		// una matrícula y el mismo grado/sección se repite entre años.
+		return db.GetAsistenciaEstudiantes(conn, a.Fecha, a.AnoLectivoID, a.GradoID, a.SeccionID, a.Sexo)
 	})
 
 	s.Register("get_asistencia_estudiantes_rango", func(_ context.Context, args map[string]any) (any, error) {
 		var a struct {
-			FechaInicio string  `json:"fechaInicio"`
-			FechaFin    string  `json:"fechaFin"`
-			GradoID     int64   `json:"gradoId"`
-			SeccionID   int64   `json:"seccionId"`
-			Sexo        *string `json:"sexo"`
+			FechaInicio  string  `json:"fechaInicio"`
+			FechaFin     string  `json:"fechaFin"`
+			AnoLectivoID int64   `json:"anoLectivoId"`
+			GradoID      int64   `json:"gradoId"`
+			SeccionID    int64   `json:"seccionId"`
+			Sexo         *string `json:"sexo"`
 		}
 		if err := Decode(args, &a); err != nil {
 			return nil, err
@@ -53,7 +55,7 @@ func registerAttendance(s *Service) {
 		if err != nil {
 			return nil, err
 		}
-		return db.GetAsistenciaEstudiantesRango(conn, a.FechaInicio, a.FechaFin, a.GradoID, a.SeccionID, a.Sexo)
+		return db.GetAsistenciaEstudiantesRango(conn, a.FechaInicio, a.FechaFin, a.AnoLectivoID, a.GradoID, a.SeccionID, a.Sexo)
 	})
 
 	s.Register("get_asistencia_rango", func(_ context.Context, args map[string]any) (any, error) {
@@ -72,7 +74,7 @@ func registerAttendance(s *Service) {
 		if err != nil {
 			return nil, err
 		}
-		return db.GetAsistenciaRango(conn, a.FechaInicio, a.FechaFin, a.GradoID, a.SeccionID)
+		return db.GetAsistenciaRango(conn, a.FechaInicio, a.FechaFin, a.AnoLectivoID, a.GradoID, a.SeccionID)
 	})
 
 	s.Register("get_monthly_attendance_pct", func(_ context.Context, args map[string]any) (any, error) {

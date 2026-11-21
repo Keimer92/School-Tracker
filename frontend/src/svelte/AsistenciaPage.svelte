@@ -2065,6 +2065,7 @@ $effect(() => {
       }
       const data = await bridge.invoke<Array<{ id: number; nombre: string; codigo: string; sexo: string; dias: Array<{ fecha: string; estado: string | null; observacion: string | null }> }>>("get_asistencia_estudiantes_rango", {
         fechaInicio: fechasBase[0], fechaFin: fechasBase[fechasBase.length - 1],
+        anoLectivoId: selectedAno,
         gradoId: selectedGrado, seccionId: selectedSeccion, sexo: selectedSexo || null,
       });
       estudiantesMulti = data.map(est => {

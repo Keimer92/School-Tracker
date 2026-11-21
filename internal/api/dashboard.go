@@ -231,7 +231,7 @@ func dashboardStudentStatsOf(studentID int64) (dashboardStudentStats, error) {
 	}
 	var stats dashboardStudentStats
 	err = conn.QueryRow(`
-		SELECT e.id, e.nombre, e.codigo, e.sexo,
+		SELECT e.id, e.nombre, COALESCE(NULLIF(e.codigo_base, ''), e.codigo), e.sexo,
 			COALESCE(c.nombre, ''), COALESCE(g.nombre, ''),
 			COALESCE(s.nombre, ''), COALESCE(a.nombre, ''),
 			COUNT(n.valor), COALESCE(AVG(n.valor), 0)
@@ -445,6 +445,18 @@ func dashboardStudentStatsOf(studentID int64) (dashboardStudentStats, error) {
 	return stats, nil
 }
 
+// whereMatriculaVigente limita los conteos del panel a las matrículas del año
+// lectivo activo (si hay uno).
+//
+// Cada fila de `estudiante` es UNA MATRÍCULA: al promover, el alumno conserva
+// la del año anterior, así que sin este filtro el panel contaría dos veces al
+// mismo alumno y repetiría los grados del año pasado.
+func whereMatriculaVigente(alias string) string {
+	return fmt.Sprintf(
+		" AND ((SELECT id FROM ano_lectivo WHERE activo = 1) IS NULL"+
+			" OR %s.ano_lectivo_id = (SELECT id FROM ano_lectivo WHERE activo = 1))", alias)
+}
+
 func dashboardStatsOf(fechaHoy string, colegioID *int64) (dashboardStats, error) {
 	conn, err := db.Default()
 	if err != nil {
@@ -461,7 +473,7 @@ func dashboardStatsOf(fechaHoy string, colegioID *int64) (dashboardStats, error)
 		sql  string
 		dest *int64
 	}{
-		{"SELECT COUNT(*) FROM estudiante_activo", &stats.TotalEstudiantes},
+		{"SELECT COUNT(*) FROM estudiante_activo e WHERE 1 = 1" + whereMatriculaVigente("e"), &stats.TotalEstudiantes},
 		{"SELECT COUNT(*) FROM nota", &stats.TotalNotas},
 		{"SELECT COUNT(*) FROM asistencia", &stats.TotalAsistencias},
 		{"SELECT COUNT(*) FROM colegio", &stats.TotalColegios},
@@ -476,7 +488,7 @@ func dashboardStatsOf(fechaHoy string, colegioID *int64) (dashboardStats, error)
 	// Con colegio seleccionado, los totales se filtran por colegio.
 	if colegioID != nil {
 		if err := conn.QueryRow(
-			"SELECT COUNT(*) FROM estudiante_activo WHERE colegio_id = ?", *colegioID,
+			"SELECT COUNT(*) FROM estudiante_activo e WHERE e.colegio_id = ?"+whereMatriculaVigente("e"), *colegioID,
 		).Scan(&stats.TotalEstudiantes); err != nil {
 			return dashboardStats{}, err
 		}
@@ -499,8 +511,8 @@ func dashboardStatsOf(fechaHoy string, colegioID *int64) (dashboardStats, error)
 	// (colegio, grado) / (colegio, sección) que existe entre los estudiantes.
 	if err := conn.QueryRow(
 		`SELECT COALESCE(COUNT(*), 0) FROM (
-			SELECT DISTINCT colegio_id, grado_id FROM estudiante_activo
-			WHERE grado_id IS NOT NULL AND (? IS NULL OR colegio_id = ?)
+			SELECT DISTINCT colegio_id, grado_id FROM estudiante_activo e
+			WHERE grado_id IS NOT NULL AND (? IS NULL OR colegio_id = ?)`+whereMatriculaVigente("e")+`
 		)`, colegioID, colegioID,
 	).Scan(&stats.TotalGrados); err != nil {
 		return dashboardStats{}, err
@@ -508,8 +520,8 @@ func dashboardStatsOf(fechaHoy string, colegioID *int64) (dashboardStats, error)
 
 	if err := conn.QueryRow(
 		`SELECT COALESCE(COUNT(*), 0) FROM (
-			SELECT DISTINCT colegio_id, seccion_id FROM estudiante_activo
-			WHERE seccion_id IS NOT NULL AND (? IS NULL OR colegio_id = ?)
+			SELECT DISTINCT colegio_id, seccion_id FROM estudiante_activo e
+			WHERE seccion_id IS NOT NULL AND (? IS NULL OR colegio_id = ?)`+whereMatriculaVigente("e")+`
 		)`, colegioID, colegioID,
 	).Scan(&stats.TotalSecciones); err != nil {
 		return dashboardStats{}, err
@@ -568,7 +580,7 @@ func dashboardStatsOf(fechaHoy string, colegioID *int64) (dashboardStats, error)
 		 JOIN grado g ON e.grado_id = g.id
 		 JOIN seccion s ON e.seccion_id = s.id
 		 JOIN colegio c ON e.colegio_id = c.id
-		 WHERE (? IS NULL OR e.colegio_id = ?)
+		 WHERE (? IS NULL OR e.colegio_id = ?)`+whereMatriculaVigente("e")+`
 		 GROUP BY e.colegio_id, e.grado_id, e.seccion_id
 		 ORDER BY c.nombre, g.nombre, s.nombre`, colegioID, colegioID)
 	if err != nil {
@@ -647,9 +659,9 @@ func dashboardDetalle(tipo string, colegioID *int64) ([]detalleItem, error) {
 			 FROM estudiante_activo e
 			 JOIN %s %s ON e.%s = %s.id
 			 JOIN colegio c ON e.colegio_id = c.id
-			 WHERE (? IS NULL OR e.colegio_id = ?)
+			 WHERE (? IS NULL OR e.colegio_id = ?)%s
 			 ORDER BY c.nombre, %s.nombre`,
-			col, col, tabla, col, colEstudiante, col, col,
+			col, col, tabla, col, colEstudiante, col, whereMatriculaVigente("e"), col,
 		)
 		rows, err := conn.Query(query, colegioID, colegioID)
 		if err != nil {
@@ -846,7 +858,7 @@ func dashboardRecentActivity(colegioID *int64, dias, limite int) (dashboardActiv
 	}{
 		{
 			tipo: "estudiantes",
-			query: `SELECT e.nombre, e.codigo, '', c.nombre, e.updated_at
+			query: `SELECT e.nombre, COALESCE(NULLIF(e.codigo_base, ''), e.codigo), '', c.nombre, e.updated_at
 				FROM estudiante e LEFT JOIN colegio c ON c.id = e.colegio_id
 				WHERE e.updated_at >= datetime('now', ?) AND ` + filtroColegio + `
 				ORDER BY e.updated_at DESC LIMIT ?`,

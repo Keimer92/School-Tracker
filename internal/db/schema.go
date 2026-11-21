@@ -83,10 +83,18 @@ CREATE TABLE IF NOT EXISTS d1_id_blocks (
 );
 
 -- ── Estudiantes ───────────────────────────────────────────────────────────
+-- Cada fila es UNA MATRÍCULA (alumno + año lectivo): al promover se inserta
+-- una fila nueva y la del año anterior se conserva como historial.
+--
+-- codigo es la identidad de la fila (UNIQUE, la clave de negocio del sync):
+-- las filas nuevas llevan "<codigo_base>@<año>" para que dos matrículas del
+-- mismo alumno no choquen. codigo_base es el código que ve el usuario y que
+-- se repite entre años (se muestra siempre ese).
 CREATE TABLE IF NOT EXISTS estudiante (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     nombre TEXT NOT NULL,
     codigo TEXT NOT NULL UNIQUE,
+    codigo_base TEXT NOT NULL DEFAULT '',
     sexo TEXT CHECK(sexo IN ('M', 'F')) NOT NULL,
     ano_lectivo_id INTEGER NOT NULL,
     grado_id INTEGER NOT NULL,

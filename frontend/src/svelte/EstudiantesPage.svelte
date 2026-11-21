@@ -1056,7 +1056,15 @@ function cambiarModo(id: string) {
       if (nextCandidates.length === 0) { showPromoteBanner = false; return; }
 
       const nextAno = nextCandidates[0];
-      const activeCount = students.filter(s => s.anoLectivoId === activeAno.id).length;
+      // La promoción conserva la matrícula del año origen, así que el aviso no
+      // puede contar a todos los del año activo: los que ya tienen matrícula en
+      // el año destino (promovidos) quedarían contados para siempre.
+      const yaEnDestino = new Set(
+        students.filter(s => Number(s.anoLectivoId) === Number(nextAno.id)).map(s => s.codigo)
+      );
+      const activeCount = students.filter(s =>
+        Number(s.anoLectivoId) === Number(activeAno.id) && !yaEnDestino.has(s.codigo)
+      ).length;
 
       if (activeCount > 0) {
         promoteFromAno = activeAno;
