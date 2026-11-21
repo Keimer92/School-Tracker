@@ -266,7 +266,13 @@ with an Excel workbook filled by teachers (no programming knowledge required).
     (`lib/instrumentoImport.ts`) never guesses silently: it proposes a role per
     column and the user confirms it, because a bad mapping is only visible when
     printing. `PlantillaGrid` stores no formatting, so an imported sheet keeps
-    text and merges only (no fonts, colors, borders or widths).
+    text and merges only (no fonts, colors, borders or widths). The **group
+    width always comes from the header merge** (`grupoDe`), not from the run of
+    level cells: a group can have a blank column and the `{LETRA_k}`/`cs` must
+    still match the header, or every following TC/Total column shifts. Level
+    columns to the right of `Total` are leftovers and are proposed as `omitir`.
+    The preview table pads interior gaps of a row, otherwise one missing cell
+    moves the rest of the row to the left.
 
 ## Defaults: the original is the truth
 

@@ -677,7 +677,34 @@
           },
         });
       }
-      return out.sort((a, b) => a.c0 - b.c0).map(x => x.c);
+      // Huecos interiores: una columna vacía dentro de un grupo (p. ej. el
+      // quinto nivel que el encabezado abarca pero la hoja no rellena) no puede
+      // simplemente omitirse; sin una celda vacía la fila se corre a la
+      // izquierda y las TC/Total quedan bajo el encabezado equivocado.
+      const orden = out.sort((a, b) => a.c0 - b.c0);
+      const res: PvCelda[] = [];
+      let pos = 0;
+      for (const { c0, c } of orden) {
+        if (c0 > pos) {
+          // Un hueco se rellena respetando la franja separadora de las TC.
+          let ini = pos;
+          while (ini < c0) {
+            let fin = ini;
+            while (fin + 1 < c0 && sepOut.has(fin + 1) === sepOut.has(ini)) fin += 1;
+            res.push({ v: '', cs: fin - ini + 1, rs: 1, centrar: true, sep: sepOut.has(ini) });
+            ini = fin + 1;
+          }
+          pos = c0;
+        }
+        if (c0 < pos) {
+          const sobra = pos - c0;
+          if (sobra >= c.cs) continue;
+          c.cs -= sobra;
+        }
+        res.push(c);
+        pos += c.cs;
+      }
+      return res;
     };
 
     const filas: PvFila[] = [];
@@ -1747,11 +1774,20 @@
                 {#each impRoles as rol, i (i)}
                   {@const padre = impCruda.padres[i]}
                   {@const propio = impCruda.encabezados[i]}
+                  {#if padre && (i === 0 || impCruda.padres[i - 1] !== padre)}
+                    <tr class="imp-grupo">
+                      <td class="imp-num"></td>
+                      <td class="imp-grupo-titulo" colspan="2">{padre}</td>
+                    </tr>
+                  {/if}
                   <tr>
                     <td class="imp-num">{i + 1}</td>
                     <td class="imp-txt" title={[padre, propio].filter(Boolean).join(' › ')}>
-                      {#if padre && padre !== propio}<span class="imp-padre">{padre} ›</span>{/if}
-                      {propio || t('pl.imp.sinTitulo')}
+                      {#if rol.startsWith('letra:')}
+                        <span class="imp-padre">{t('pl.imp.nota')}</span>
+                      {:else}
+                        {propio || t('pl.imp.sinTitulo')}
+                      {/if}
                     </td>
                     <td class="imp-sel">
                       <SelectMac label="" value={rol} options={ROLES_IMPORT}
@@ -2347,6 +2383,24 @@
     font-size: 0.76rem;
   }
   .imp-padre { color: var(--text-muted); font-weight: 600; }
+  .imp-grupo td { padding: 0.45rem 0.55rem 0.2rem; border-bottom: none; }
+  .imp-grupo-titulo {
+    color: var(--text-primary);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+  .imp-grupo-titulo::before {
+    content: '';
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-right: 0.4rem;
+    border-left: 2px solid var(--primary-color);
+    border-top: 2px solid var(--primary-color);
+    border-top-left-radius: 2px;
+    vertical-align: 0.05em;
+  }
   .imp-rol { width: 44%; }
   .imp-sel { width: 44%; font-size: 0.72rem; }
   .imp-sel :global(.sm-root) { font-size: 0.72rem; }

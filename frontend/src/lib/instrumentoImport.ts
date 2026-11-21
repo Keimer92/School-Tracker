@@ -48,6 +48,10 @@ export interface HojaCruda {
   encabezados: string[];
   /** Encabezado del merge que cubre la columna («C1» sobre AA/AS/AF/AI). */
   padres: string[];
+  /** Columna donde EMPIEZA ese merge (la del título del grupo). */
+  padreIni: number[];
+  /** Ancho del merge que cubre la columna (0 = sin grupo). */
+  padreSpan: number[];
   /** Fila detectada como fila de estudiantes (-1 si no se encontró). */
   filaEstudiantes: number;
   /** Fila del encabezado que dice «Estudiante» (-1 si no se encontró). */
@@ -179,6 +183,7 @@ export async function analizarExcel(bytes: Uint8Array): Promise<ExcelAnalizado> 
     if (!info) {
       return {
         nombre, filas: 0, cols: 0, celdas: {}, encabezados: [], padres: [],
+        padreIni: [], padreSpan: [],
         filaEstudiantes: -1, filaCabecera: -1, merges: 0,
       };
     }
@@ -298,22 +303,31 @@ export async function analizarExcel(bytes: Uint8Array): Promise<ExcelAnalizado> 
     // Merge que cubre la columna («C1» sobre AA/AS/AF/AI): la tabla de mapeo
     // lo muestra como «C1 › AA» para que se entienda de dónde sale la columna.
     // Los merges a todo lo ancho (título y subtítulo del documento) no son
-    // agrupadores: se ignoran.
+    // agrupadores: se ignoran. Solo cuentan los que están POR ENCIMA de la fila
+    // de niveles (el encabezado del grupo), y su ANCHO manda sobre la corrida
+    // de celdas de nivel: un grupo puede tener una columna vacía y aun así el
+    // merge del encabezado abarca las cinco.
     const padres = new Array<string>(cols).fill('');
-    for (let rr = limite - 1; rr >= 0; rr--) {
+    const padreIni = new Array<number>(cols).fill(-1);
+    const padreSpan = new Array<number>(cols).fill(0);
+    const topePadre = filaNiveles >= 0 ? filaNiveles : limite;
+    for (let rr = topePadre - 1; rr >= 0; rr--) {
       for (let cc = 0; cc < cols; cc++) {
         const cel = celdas[`${rr}:${cc}`];
         if (!cel || !cel.v) continue;
         const ancho = cel.cs ?? 1;
         if (ancho < 2 || ancho >= cols) continue;
         for (let x = 0; x < ancho && cc + x < cols; x++) {
-          if (!padres[cc + x]) padres[cc + x] = cel.v;
+          if (padres[cc + x]) continue;
+          padres[cc + x] = cel.v;
+          padreIni[cc + x] = cc;
+          padreSpan[cc + x] = ancho;
         }
       }
     }
 
     return {
-      nombre, filas, cols, celdas, encabezados, padres,
+      nombre, filas, cols, celdas, encabezados, padres, padreIni, padreSpan,
       filaEstudiantes, filaCabecera, merges: merges.length,
     };
   }
@@ -358,6 +372,19 @@ function anchoNivelEn(h: HojaCruda, c: number): number {
 }
 
 /**
+ * Grupo de un criterio: manda el merge del ENCABEZADO («C1» sobre sus
+ * columnas). La corrida de celdas de nivel solo se usa cuando la hoja no trae
+ * el encabezado fusionado (rúbrica hecha a mano). El ancho del encabezado es
+ * el que debe respetar la fila de datos: si no, la tabla queda desalineada y
+ * las columnas TC/Total se corren una posición en los criterios siguientes.
+ */
+export function grupoDe(h: HojaCruda, c: number): { ini: number; ancho: number } {
+  const span = h.padreSpan?.[c] ?? 0;
+  if (span > 1) return { ini: h.padreIni[c] ?? c, ancho: span };
+  return { ini: c, ancho: anchoNivelEn(h, c) };
+}
+
+/**
  * Roles propuestos a partir de los encabezados y de las propias celdas.
  * Todo lo dudoso queda como `texto` y el usuario lo corrige en el mapeo.
  */
@@ -377,6 +404,16 @@ export function detectarRoles(h: HojaCruda): RolColumna[] {
     }
   }
 
+  // Nada válido vive a la derecha de la columna Total: una celda de nivel
+  // suelta ahí (resto de una leyenda o de una columna ya borrada) no es un
+  // criterio y se descarta. El usuario puede devolverle un rol en el paso 2.
+  const iTotal = roles.lastIndexOf('total');
+  if (iTotal >= 0) {
+    for (let c = iTotal + 1; c < roles.length; c++) {
+      if (String(roles[c]).startsWith('nivel:')) roles[c] = 'omitir';
+    }
+  }
+
   // TC / Pts: se numeran por orden de aparición (1..3).
   let tc = 0;
   for (let i = 0; i < roles.length; i++) {
@@ -385,16 +422,18 @@ export function detectarRoles(h: HojaCruda): RolColumna[] {
     roles[i] = tc <= 3 ? (`tc:${tc}` as RolColumna) : 'texto';
   }
 
-  // Nota del criterio: la celda VACÍA de la fila de estudiantes que abarca un
-  // grupo de columnas de nivel es la nota de ese criterio (layout estándar).
+  // Nota del criterio: la celda VACÍA de la fila de estudiantes en el INICIO de
+  // un grupo es la nota de ese criterio (layout estándar). El grupo lo define
+  // el merge del encabezado, así que su ancho es el que abarca la nota.
   if (h.filaEstudiantes >= 0) {
     let grupo = 0;
     for (let c = 0; c < h.cols; c++) {
       if (!esColumnaDeNivel(h, c)) continue;
-      const ancho = anchoNivelEn(h, c);
+      const { ini, ancho } = grupoDe(h, c);
+      if (ini !== c) continue;
       grupo += 1;
       const cel = h.celdas[`${h.filaEstudiantes}:${c}`];
-      if (grupo <= 3 && (!cel || (!cel.v && (cel.cs ?? 1) === ancho))) {
+      if (grupo <= 3 && (!cel || !cel.v)) {
         roles[c] = `letra:${grupo}` as RolColumna;
       }
       c += ancho - 1;
@@ -462,11 +501,11 @@ export function construirGrid(h: HojaCruda, roles: RolColumna[], opts: OpcionesG
 
       const salida: GridCelda = { v };
       if (cubiertas.length > 1) salida.cs = cubiertas.length;
-      // La nota del criterio abarca SIEMPRE todo el grupo de niveles, aunque en
-      // el Excel original la celda estuviera suelta: una sola letra no puede
-      // repartirse entre cuatro columnas.
+      // La nota del criterio abarca SIEMPRE todo el grupo, aunque en el Excel
+      // original la celda estuviera suelta: una sola letra no puede repartirse
+      // entre las columnas de nivel. El ancho lo fija el encabezado del grupo.
       if (rr === filaEst && rol.startsWith('letra:')) {
-        const ancho = anchoNivelEn(h, c0);
+        const ancho = grupoDe(h, c0).ancho;
         if (ancho > 1) {
           const libre = Array.from({ length: ancho - 1 }, (_, i) => c0 + 1 + i)
             .every(x => x >= h.cols || !h.celdas[`${rr}:${x}`]);
@@ -497,7 +536,7 @@ export function construirGrid(h: HojaCruda, roles: RolColumna[], opts: OpcionesG
       if (celdas[clave]) return;
       const cel: GridCelda = { v: tk };
       if (rol.startsWith('letra:')) {
-        const ancho = anchoNivelEn(h, c);
+        const ancho = grupoDe(h, c).ancho;
         const libre = Array.from({ length: ancho - 1 }, (_, i) => c + 1 + i)
           .every(x => x >= h.cols || !h.celdas[`${filaEst}:${x}`]);
         let n = 0;
