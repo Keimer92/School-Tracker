@@ -3510,28 +3510,137 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     else if (accion === 'copiarNotas') void copyFinalGradesOnly(periodo);
   }
 
+  /**
+   * Vista previa del reporte: reproduce la HOJA del PDF, no una tabla suelta.
+   *
+   * El PDF (`lib/notasPdf.ts` + `lib/pdfChrome.ts`) tiene un lenguaje fijo:
+   * barra verde de acento + título/subtítulo, chips de metadatos, encabezado
+   * verde claro, bordes de 0.5mm, filas alternas y cajas de resumen. La previa
+   * usa las MISMAS medidas en mm/pt (CSS las soporta) y la misma paleta, para
+   * que lo que se ve sea lo que sale impreso. Si cambia `pdfChrome`, hay que
+   * cambiar estas constantes a la par.
+   */
   function verReporteHtml(periodo: string) {
     if (filteredReporte.length === 0) return;
     reporteZoom = 1;
     const nombre = nombrePeriodo(periodo);
-    const rows = filteredReporte.map((est, i) => {
+    const names = selectedNames;
+    const fecha = fmtFechaNica(new Date(), getLocale());
+
+    const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, c =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Record<string, string>)[c]);
+
+    /** Paleta de `pdfChrome.ts` (los chips del PDF). */
+    const CHIP = {
+      principal: { bg: '#ecfdf5', bd: '#6ee7b7', tx: '#065f46' },
+      neutro:    { bg: '#f9fafb', bd: '#d1d5db', tx: '#374151' },
+      alerta:    { bg: '#fffbeb', bd: '#fcd34d', tx: '#92400e' },
+      info:      { bg: '#eff6ff', bd: '#93c5fd', tx: '#1e40af' },
+      violeta:   { bg: '#f5f3ff', bd: '#c4b5fd', tx: '#5b21b6' },
+      rosa:      { bg: '#fdf2f8', bd: '#f4c2d9', tx: '#9f1239' },
+    };
+
+    // `getNoteColor` devuelve tokens del tema (`var(--success)`), que no existen
+    // dentro del iframe de la previa: se resuelven a hex.
+    const VAR_HEX: Record<string, string> = {
+      'var(--success)': '#22c55e', 'var(--danger)': '#ef4444',
+      'var(--warning)': '#eab308', 'var(--info)': '#3b82f6',
+      'var(--primary-color)': '#007aff', 'var(--text-muted)': '#64748b',
+    };
+    const aHex = (c: string) => (c?.startsWith('#') ? c : (VAR_HEX[c] ?? '#64748b'));
+
+    const filas = filteredReporte.map(est => {
       const p = valorDePeriodo(est, periodo);
       const nota = !p.tiene ? '-' : (repIsQualitative ? p.label : `${Math.round(p.valor)}${p.label && p.label !== '-' ? ` (${p.label})` : ''}`);
-      return `<tr><td>${i + 1}</td><td style="text-align:left">${est.nombre}</td><td>${est.sexo === 'F' ? 'F' : 'M'}</td><td style="font-weight:700">${nota}</td></tr>`;
-    }).join('');
+      const color = p.tiene ? aHex(getNoteColor(repIsQualitative ? 0 : p.valor, p.label, p.max)) : '#64748b';
+      return { nombre: est.nombre, sexo: est.sexo, nota, color };
+    });
+
+    const conNotas = filteredReporte.map(est => valorDePeriodo(est, periodo)).filter(p => p.tiene);
+    let promedioText = '-';
+    if (conNotas.length > 0) {
+      if (repIsQualitative) {
+        promedioText = calcularNotaCualitativaFinal(conNotas.map(p => p.label)) || '-';
+      } else {
+        const prom = conNotas.reduce((s, p) => s + p.valor, 0) / conNotas.length;
+        const lbl = getQualitativeLabel(getPorcentajeFinal(prom, repMaxPeriodo || 1));
+        promedioText = `${Math.round(prom)}${lbl ? ` (${lbl})` : ''}`;
+      }
+    }
+
+    // Escala tipográfica del PDF: más filas → letra más chica (mínimo 6.5pt).
+    const n = filas.length;
+    const porFilas = n > 44 ? 0.8 : n >= 28 ? 0.86 : n >= 22 ? 0.9 : 1;
+    const fsTabla = Math.max(6.5, Math.round(10 * porFilas * 10) / 10);
+    const padTabla = Math.max(0.7, Math.round(1.4 * porFilas * 10) / 10);
+
+    const chips: { texto: string; c: typeof CHIP.principal }[] = [
+      { texto: 'Reporte de Notas', c: CHIP.principal },
+      { texto: `Asignatura: ${names.asignatura}`, c: CHIP.info },
+      { texto: `Corte: ${nombre}`, c: CHIP.violeta },
+      { texto: `Año Lectivo: ${names.ano}`, c: CHIP.rosa },
+    ];
+    if (repIsQualitative) chips.push({ texto: 'Cualitativo', c: CHIP.alerta });
+    chips.push({ texto: `Fecha: ${fecha}`, c: CHIP.neutro });
+
     reporteHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
-      body{font-family:Helvetica,Arial,sans-serif;padding:12px;color:#111827}
-      .titulo{font-size:18px;font-weight:700;margin-bottom:4px}
-      .sub{font-size:11px;color:#4b5563;margin-bottom:8px}
-      table{border-collapse:collapse;width:100%;font-size:10px}
-      th,td{border:1px solid #cbd5e1;padding:4px 6px;text-align:center}
-      th{background:#e0f2fe;color:#075985;font-weight:700}
-      td:nth-child(2){text-align:left}
-      tbody tr:nth-child(even){background:#f8fafc}
+      @page { size: letter; margin: 0 }
+      * { box-sizing: border-box }
+      html, body { margin: 0; padding: 0; background: #e5e7eb }
+      body { font-family: Helvetica, Arial, "Segoe UI", sans-serif; color: #111827 }
+      /* Hoja carta (216×279mm) con los márgenes del PDF (10mm). */
+      .hoja { width: 216mm; min-height: 279mm; padding: 10mm; margin: 0 auto; background: #fff;
+              display: flex; flex-direction: column; box-shadow: 0 6px 24px rgba(0,0,0,.18) }
+      /* Título: barra verde de 1.8×11mm + título 15pt + subtítulo 9.5pt. */
+      .titulo { display: flex; gap: 2.6mm; align-items: flex-start }
+      .barra { width: 1.8mm; height: 11mm; border-radius: .9mm; background: #10b981; flex-shrink: 0 }
+      .titulo h1 { margin: 0; font-size: 15pt; line-height: 1.15; font-weight: 700; color: #111827 }
+      .titulo p { margin: .8mm 0 0; font-size: 9.5pt; color: #4b5563 }
+      /* Chips: alto 6.4mm, radio 1.8mm, borde 0.5mm, texto 8pt. */
+      .chips { display: flex; flex-wrap: wrap; gap: 2.2mm; margin: 4mm 0 0 }
+      .chip { height: 6.4mm; display: inline-flex; align-items: center; padding: 0 2.6mm;
+              border-radius: 1.8mm; border: .5mm solid; font-size: 8pt; white-space: nowrap }
+      table { width: 100%; border-collapse: collapse; margin-top: 4mm; table-layout: fixed;
+              font-size: ${fsTabla}pt }
+      th, td { border: .5mm solid #111827; padding: ${padTabla}mm 2mm; vertical-align: middle }
+      th { background: #d1fae5; color: #064e3b; font-weight: 700; text-align: center;
+           height: 6mm; font-size: ${fsTabla}pt }
+      tbody tr:nth-child(even) { background: #f7fdfa }
+      td.num { width: 12mm; text-align: center; font-weight: 700 }
+      td.nom { text-align: left; font-weight: 700; overflow-wrap: anywhere }
+      td.nota { width: 30mm; text-align: center; font-weight: 700 }
+      /* Cajas de resumen: 42×13mm, fondo #ecfdf5, borde #6ee7b7. */
+      .resumen { display: flex; gap: 4mm; margin-top: 6mm }
+      .caja { width: 42mm; height: 13mm; border: .5mm solid #6ee7b7; border-radius: 2mm;
+              background: #ecfdf5; padding: 3mm; display: flex; flex-direction: column; justify-content: space-between }
+      .caja .et { font-size: 6.5pt; color: #065f46; text-transform: uppercase; font-weight: 700 }
+      .caja .va { font-size: 11pt; color: #065f46; font-weight: 700 }
+      .pie { margin-top: auto; padding-top: 6mm; font-size: 7.5pt; color: #4b5563 }
+      @media print { html, body { background: #fff } .hoja { box-shadow: none; margin: 0 } }
     </style></head><body>
-      <div class="titulo">Reporte de Notas — ${nombre}</div>
-      <div class="sub">${filteredReporte.length} estudiantes</div>
-      <table><thead><tr><th>#</th><th>Estudiante</th><th>Sexo</th><th>${nombre}</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="hoja">
+        <div class="titulo">
+          <span class="barra"></span>
+          <div>
+            <h1>Notas ${esc(names.grado)} - Sección ${esc(names.seccion)}</h1>
+            <p>${esc(names.colegio)}</p>
+          </div>
+        </div>
+        <div class="chips">
+          ${chips.map(ch => `<span class="chip" style="background:${ch.c.bg};border-color:${ch.c.bd};color:${ch.c.tx}">${esc(ch.texto)}</span>`).join('')}
+        </div>
+        <table>
+          <thead><tr><th>No.</th><th>Estudiante</th><th>Nota Final</th></tr></thead>
+          <tbody>
+            ${filas.map((f, i) => `<tr><td class="num">${i + 1}</td><td class="nom" style="color:${colorSexoExport(f.sexo)}">${esc(f.nombre)}</td><td class="nota" style="color:${f.color}">${esc(f.nota)}</td></tr>`).join('')}
+          </tbody>
+        </table>
+        <div class="resumen">
+          <div class="caja"><span class="et">Total Estudiantes</span><span class="va">${filas.length}</span></div>
+          <div class="caja"><span class="et">Promedio Grupal</span><span class="va">${esc(promedioText)}</span></div>
+        </div>
+        <div class="pie">Página 1 de 1 · Grupo 1 de 1</div>
+      </div>
     </body></html>`;
     mostrarReporteHtml = true;
   }
