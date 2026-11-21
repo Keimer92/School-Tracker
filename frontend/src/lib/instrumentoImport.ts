@@ -440,26 +440,31 @@ export function detectarRoles(h: HojaCruda): RolColumna[] {
     roles[i] = tc <= 3 ? (`tc:${tc}` as RolColumna) : 'texto';
   }
 
-  // Nota del criterio: la celda VACÍA de la fila de estudiantes en el INICIO de
-  // un grupo es la nota de ese criterio (layout estándar). El grupo lo define
-  // el merge del encabezado, así que su ancho es el que abarca la nota.
-  if (h.filaEstudiantes >= 0) {
-    let grupo = 0;
-    for (let c = 0; c < h.cols; c++) {
-      if (roles[c] === 'omitir') continue;
-      if (!esColumnaDeNivel(h, c)) continue;
-      const { ini, ancho } = grupoDe(h, c);
-      if (ini !== c) continue;
-      grupo += 1;
-      const cel = h.celdas[`${h.filaEstudiantes}:${c}`];
-      if (grupo <= 3 && (!cel || !cel.v)) {
-        roles[c] = `letra:${grupo}` as RolColumna;
-      }
-      c += ancho - 1;
-    }
-  }
-
+  // La NOTA del criterio no se asigna a ninguna columna: el Excel solo trae
+  // los niveles (AA/AS/AF/AI) y la nota es una celda que se genera abarcando
+  // el grupo entero (ver `construirGrid`). Robar la columna AA para poner ahí
+  // la nota haría que el mapeo mostrara «Criterion score» donde el docente
+  // escribió «AA», que es justo lo que no debe pasar.
   return roles;
+}
+
+/**
+ * Número de grupo de niveles de cada columna (1..3; 0 = no es un grupo).
+ * Sirve para la tabla del paso 2 (fila sintética de la nota) y para saber
+ * dónde va cada `{LETRA_k}`.
+ */
+export function gruposDeNiveles(h: HojaCruda, roles: RolColumna[]): number[] {
+  const out = new Array<number>(h.cols).fill(0);
+  let n = 0;
+  for (let c = 0; c < h.cols; c++) {
+    if (roles[c] === 'omitir') continue;
+    if (!esColumnaDeNivel(h, c)) continue;
+    const { ancho } = grupoDe(h, c);
+    n += 1;
+    for (let x = c; x < c + ancho && x < h.cols; x++) out[x] = n;
+    c += ancho - 1;
+  }
+  return out;
 }
 
 /** Token que aporta cada rol en la fila de estudiantes ('' = ninguno). */
@@ -564,6 +569,29 @@ export function construirGrid(h: HojaCruda, roles: RolColumna[], opts: OpcionesG
       }
       celdas[clave] = cel;
     });
+  }
+
+  // NOTA del criterio: no es una columna del Excel. Se genera una sola celda
+  // {LETRA_k} por grupo de niveles, abarcando todo el grupo (una letra no se
+  // reparte entre AA/AS/AF/AI). No se crea si el docente ya marcó una columna
+  // como nota en el paso 2.
+  if (filaEstOut >= 0 && !roles.some(r => String(r).startsWith('letra:'))) {
+    const grupos = gruposDeNiveles(h, roles);
+    for (let c = 0; c < h.cols; c++) {
+      const g = grupos[c];
+      if (!g || g > 3) continue;
+      if (c > 0 && grupos[c - 1] === g) continue; // solo el inicio del grupo
+      const idx = nuevoIdx.get(c);
+      if (idx === undefined) continue;
+      const clave = `${filaEstOut}:${idx}`;
+      if (celdas[clave]) continue;
+      const ancho = grupoDe(h, c).ancho;
+      let n = 0;
+      for (let x = c; x < c + ancho && x < h.cols; x++) if (nuevoIdx.has(x)) n += 1;
+      const cel: GridCelda = { v: `{LETRA_${g}}` };
+      if (n > 1) cel.cs = n;
+      celdas[clave] = cel;
+    }
   }
 
   return {

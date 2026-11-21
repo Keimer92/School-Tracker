@@ -56,6 +56,7 @@
     analizarExcel,
     detectarRoles,
     construirGrid,
+    gruposDeNiveles,
     type ExcelAnalizado,
     type HojaCruda,
     type HojaResumen,
@@ -1072,6 +1073,9 @@
     ...Array.from({ length: impCruda?.filas ?? 0 }, (_, i) => ({ id: String(i), nombre: `${t('pl.imp.fila')} ${i + 1}` })),
   ]);
 
+  /** Grupo de niveles (1..3) de cada columna; 0 = no es un grupo. */
+  const impGrupos = $derived(impCruda ? gruposDeNiveles(impCruda, impRoles) : []);
+
   function abrirImportar() {
     importando = true;
     impPaso = 1;
@@ -1799,20 +1803,26 @@
                 {#each impRoles as rol, i (i)}
                   {@const padre = impCruda.padres[i]}
                   {@const propio = impCruda.encabezados[i]}
+                  {@const grupo = impGrupos[i] ?? 0}
                   {#if padre && (i === 0 || impCruda.padres[i - 1] !== padre)}
                     <tr class="imp-grupo">
                       <td class="imp-num"></td>
                       <td class="imp-grupo-titulo" colspan="2">{padre}</td>
                     </tr>
                   {/if}
+                  {#if grupo > 0 && (i === 0 || (impGrupos[i - 1] ?? 0) !== grupo)}
+                    <tr class="imp-sintetica">
+                      <td class="imp-num"></td>
+                      <td class="imp-txt">
+                        <span class="imp-padre">{t('pl.imp.nota')}</span>
+                      </td>
+                      <td class="imp-sintetica-rol">{t('pl.imp.rol.letra')} {grupo}</td>
+                    </tr>
+                  {/if}
                   <tr>
                     <td class="imp-num">{i + 1}</td>
                     <td class="imp-txt" title={[padre, propio].filter(Boolean).join(' › ')}>
-                      {#if rol.startsWith('letra:')}
-                        <span class="imp-padre">{t('pl.imp.nota')}</span>
-                      {:else}
-                        {propio || t('pl.imp.sinTitulo')}
-                      {/if}
+                      {propio || t('pl.imp.sinTitulo')}
                     </td>
                     <td class="imp-sel">
                       <SelectMac label="" value={rol} options={ROLES_IMPORT}
@@ -2425,6 +2435,14 @@
     border-top: 2px solid var(--primary-color);
     border-top-left-radius: 2px;
     vertical-align: 0.05em;
+  }
+  /* Fila sintética: la nota del criterio no existe como columna en el Excel,
+     se genera abarcando el grupo de niveles. */
+  .imp-sintetica td { padding-top: 0.15rem; padding-bottom: 0.15rem; }
+  .imp-sintetica-rol {
+    color: var(--text-muted);
+    font-size: 0.7rem;
+    font-style: italic;
   }
   .imp-rol { width: 44%; }
   .imp-sel { width: 44%; font-size: 0.72rem; }
