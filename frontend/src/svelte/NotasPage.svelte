@@ -17,7 +17,6 @@ import { primerColegio } from "../lib/catalogo";
   import FilterSelect from "./FilterSelect.svelte";
   import SelectMac from "./SelectMac.svelte";
   import { generarInstrumentoPDF, generarInstrumentosTodosPDF, INSTRUMENTO_OPS, type InstrumentoInput, type InstrumentoTipo } from "../lib/instrumentosPdf";
-  import { generarInstrumentoXlsxDesdeDefinicion, generarInstrumentosTodosXlsx, type ExcelInstrumentoInput } from "../lib/instrumentosExcel";
   import { listarInstrumentoPlantillas, parseDefinicion, subjectDePlantilla, templateFitsSubject, type InstrumentoPlantilla, type PlantillaDefinicion } from "../lib/instrumentoPlantilla";
   import { presetsForSubject, presetById, INDICADOR_PLANTILLA_AUTO } from "../lib/instrumentoPresets";
   import { registerBackHandler } from "../lib/androidBack";
@@ -264,13 +263,12 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   // ── Instrumentos de evaluación ──
   let showInstrumentosModal = $state(false);
   let generatingPdf = $state(false);
-  let excelGenerating = $state(false);
 
   let cargandoPlantillas = $state(false);
 
   // Plantillas del CONSTRUCTOR VISUAL (Configuración → 🧩 Plantillas).
-  // Viven en la BD sincronizada; son el camino preferido: generan el XLSX sin
-  // depender de archivos sueltos (en Android no hay carpeta Plantillas editable).
+  // Viven en la BD sincronizada: generan el PDF sin depender de archivos sueltos
+  // (en Android no hay carpeta Plantillas editable).
   let plantillasBD = $state<InstrumentoPlantilla[]>([]);
 
   /** Subject currently filtered on screen (its NAME, as stored in templates). */
@@ -2197,7 +2195,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   }
 
   /** Colores del sistema para el instrumento: sigla de nota → color y fuente
-   *  por sexo. Sin esto el PDF/XLSX salen en negro. */
+   *  por sexo. Sin esto el PDF sale en negro. */
   function coloresInstrumento() {
     const porLetra: Record<string, string> = {};
     for (const g of gradeConfigs) porLetra[g.id] = g.color;
@@ -2246,30 +2244,6 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     };
   }
 
-  /** Versión para el Excel (mismos datos del indicador, shape de ExcelInstrumentoInput). */
-  function buildInstrumentoInputExcel(ind: Indicador): ExcelInstrumentoInput {
-    return {
-      meta: buildInstrumentoInput(ind).meta,
-      indicadorOrden: ind.orden,
-      indicadorDescripcion: ind.descripcion,
-      criterios: ind.criterios.map(c => ({ orden: c.orden, descripcion: c.descripcion, puntajeMaximo: c.puntajeMaximo })),
-      estudiantes: estudiantes.map(est => {
-        const letrasEst = ind.criterios.map(c => (notasCualitativas[`${est.id}-${c.id}`] || '').toUpperCase());
-        return {
-          nombre: est.nombre,
-          sexo: (est as any).sexo || '',
-          letras: letrasEst,
-          valoracion: calcularNotaCualitativaFinal(letrasEst.filter(l => ['AA','AS','AF','AI'].includes(l))),
-          total: totalIndText(ind, est.id),
-          nf: nfText(est.id),
-          tcs: ind.criterios.map(c => tcCriterioDeEst(c, est.id)),
-        };
-      }),
-      cualitativo: isQualitative,
-      colores: coloresInstrumento(),
-    };
-  }
-
   async function generarPDFInstrumento(ind: Indicador) {
     generatingPdf = true;
     try {
@@ -2285,55 +2259,6 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       console.error('[Instrumentos] Error:', e);
       await bridge.emit("show-toast", { message: t('notas.inst.errorPdf', { msg: String(e) }), type: "error" });
     } finally { generatingPdf = false; }
-  }
-
-  async function generarExcelInstrumento(ind: Indicador) {
-    // Las plantillas SOLO se crean con el constructor visual (BD). El camino
-    // legado de .xlsx con marcadores en la carpeta Plantillas se eliminó.
-    const plBD = plantillaDeIndicador(ind);
-    if (!plBD) {
-      await bridge.emit("show-toast", { message: t('notas.inst.vaciaAsignatura', { asignatura: asignaturaActual || t('notas.chip.asignatura') }), type: "warning" });
-      return;
-    }
-    excelGenerating = true;
-    try {
-      const base = `Instrumento_Ind${ind.orden}_${(buildInstrumentoInput(ind).meta.asignatura || 'Asignatura').replace(/[<>:"/\\|?*]/g, '_')}`;
-      const ruta = await generarInstrumentoXlsxDesdeDefinicion(
-        plBD.def,
-        buildInstrumentoInputExcel(ind),
-        base,
-      );
-      await bridge.emit("show-toast", { message: t('notas.inst.xlsxOk', { plantilla: plBD.nombre, ruta: 'Documents/School Tracker/Instrumentos' }), type: "success" });
-      console.debug('[Instrumentos-Excel] ruta:', ruta);
-    } catch (e) {
-      console.error('[Instrumentos-Excel] Error (plantilla BD):', e);
-      await bridge.emit("show-toast", { message: t('notas.inst.errorXlsx', { msg: String(e) }), type: "error" });
-    } finally { excelGenerating = false; }
-  }
-
-  /** "Excel todos": UN libro con una HOJA por indicador de la sección. */
-  async function generarExcelTodos() {
-    if (indicadoresSeccion.length === 0) return;
-    const items: { def: PlantillaDefinicion; input: ExcelInstrumentoInput }[] = [];
-    for (const ind of indicadoresSeccion) {
-      const plBD = plantillaDeIndicador(ind);
-      if (!plBD) continue;
-      items.push({ def: plBD.def, input: buildInstrumentoInputExcel(ind) });
-    }
-    if (items.length === 0) {
-      await bridge.emit("show-toast", { message: t('notas.inst.vaciaAsignatura', { asignatura: asignaturaActual || t('notas.chip.asignatura') }), type: "warning" });
-      return;
-    }
-    excelGenerating = true;
-    try {
-      const meta = buildInstrumentoInput(indicadoresSeccion[0]).meta;
-      const base = `Instrumentos_${(meta.asignatura || 'Asignatura').replace(/[<>:"/\\|?*]/g, '_')}`;
-      const { hojas } = await generarInstrumentosTodosXlsx(items, base);
-      await bridge.emit("show-toast", { message: t('notas.inst.xlsxTodosOk', { n: hojas, ruta: 'Documents/School Tracker/Instrumentos' }), type: "success" });
-    } catch (e) {
-      console.error('[Instrumentos-Excel] Error (todos):', e);
-      await bridge.emit("show-toast", { message: t('notas.inst.errorXlsx', { msg: String(e) }), type: "error" });
-    } finally { excelGenerating = false; }
   }
 
   async function generarTodosInstrumentos() {
@@ -5474,10 +5399,6 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
               style="flex: 1; padding: 0.55rem; border-radius:var(--radius-sm); border: none; background:var(--info); color: #fff; font-weight: 700; font-size: 0.8rem; cursor: pointer; opacity: {generatingPdf ? 0.6 : 1};">
               {generatingPdf ? t('notas.inst.generando') : t('notas.inst.generarTodos')}
             </button>
-            <button onclick={generarExcelTodos} disabled={excelGenerating}
-              style="flex: 1; padding: 0.55rem; border-radius:var(--radius-sm); border: none; background:var(--success); color: #fff; font-weight: 700; font-size: 0.8rem; cursor: pointer; opacity: {excelGenerating ? 0.6 : 1};">
-              {excelGenerating ? t('notas.inst.generando') : t('notas.inst.generarTodosXls')}
-            </button>
           </div>
 
           <div class="inst-body" style="flex: 1; overflow-y: auto; padding: 0 1.75rem 1.75rem; min-height: 0;">
@@ -5509,9 +5430,6 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
               <button onclick={() => generarPDFInstrumento(ind)} disabled={generatingPdf}
                 title={t('notas.inst.tituloPdf')}
                 style="padding: 0.35rem 0.6rem; border-radius:var(--radius-sm); border: 1px solid color-mix(in srgb, var(--info) 35%, transparent); background: color-mix(in srgb, var(--info) 12%, transparent); color: var(--info); cursor: pointer; font-size: 0.7rem; font-weight: 700; flex-shrink: 0;">PDF</button>
-              <button onclick={() => generarExcelInstrumento(ind)} disabled={excelGenerating}
-                title={t('notas.inst.tituloXls')}
-                style="padding: 0.35rem 0.55rem; border-radius:var(--radius-sm); border: 1px solid color-mix(in srgb, var(--success) 40%, transparent); background: color-mix(in srgb, var(--success) 12%, transparent); color: var(--success); cursor: pointer; font-size: 0.68rem; font-weight: 700; flex-shrink: 0;">XLS</button>
             </div>
           {:else}
             <div style="text-align: center; padding: 1rem; color: var(--text-muted); font-size: 0.8rem;">{t('notas.inst.sinIndicadores')}</div>
