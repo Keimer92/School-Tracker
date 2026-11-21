@@ -404,6 +404,24 @@ export function detectarRoles(h: HojaCruda): RolColumna[] {
     }
   }
 
+  // SOBRANTE de un grupo: el encabezado fusionado abarca N columnas pero la
+  // corrida de celdas de nivel sigue una más (p. ej. «C2» cubre H:K y la
+  // quinta celda «AI» cae suelta en L). Esa celda no pertenece al criterio y
+  // descuadraba la fila entera, así que se propone omitir. Solo se toca lo que
+  // queda DENTRO de un grupo fusionado: una rúbrica sin merges conserva todos
+  // sus niveles, y un merge de título (que no cubre niveles) no borra nada.
+  for (let c = 0; c < h.cols; c++) {
+    if (!esColumnaDeNivel(h, c)) continue;
+    const span = h.padreSpan[c] ?? 0;
+    const run = anchoNivelEn(h, c);
+    if (span > 1 && run > span) {
+      for (let x = c + span; x < c + run && x < h.cols; x++) {
+        if (esColumnaDeNivel(h, x)) roles[x] = 'omitir';
+      }
+    }
+    c += run - 1;
+  }
+
   // Nada válido vive a la derecha de la columna Total: una celda de nivel
   // suelta ahí (resto de una leyenda o de una columna ya borrada) no es un
   // criterio y se descarta. El usuario puede devolverle un rol en el paso 2.
@@ -428,6 +446,7 @@ export function detectarRoles(h: HojaCruda): RolColumna[] {
   if (h.filaEstudiantes >= 0) {
     let grupo = 0;
     for (let c = 0; c < h.cols; c++) {
+      if (roles[c] === 'omitir') continue;
       if (!esColumnaDeNivel(h, c)) continue;
       const { ini, ancho } = grupoDe(h, c);
       if (ini !== c) continue;

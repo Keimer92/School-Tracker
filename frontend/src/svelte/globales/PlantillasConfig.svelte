@@ -615,6 +615,27 @@
     const sepOut = new Set<number>();
     for (const c of sepOld) { const i = newIdx.get(c); if (i !== undefined) sepOut.add(i); }
 
+    // Columnas ocupadas en cada fila por los merges VERTICALES («Nº», «TC» y
+    // «Total» abarcan dos filas). Al rellenar huecos hay que saltarlas: el
+    // navegador ya las reserva y una celda de más correría la fila entera.
+    const ocupadas = new Map<number, Set<number>>();
+    for (const [k, cel] of Object.entries(g.celdas)) {
+      const [r0, c0] = k.split(':').map(Number);
+      const rs = cel.rs ?? 1;
+      if (rs < 2) continue;
+      const oldCs = Math.min(cel.cs ?? 1, g.cols - c0);
+      const cols: number[] = [];
+      for (let cc = c0; cc < c0 + oldCs; cc++) {
+        const ni = newIdx.get(cc);
+        if (ni !== undefined) cols.push(ni);
+      }
+      for (let rr = r0 + 1; rr < Math.min(r0 + rs, g.filas); rr++) {
+        const set = ocupadas.get(rr) ?? new Set<number>();
+        for (const x of cols) set.add(x);
+        ocupadas.set(rr, set);
+      }
+    }
+
     const metaSel: Record<string, string> = {
       COLEGIO: t('pl.preview.colegio'),
       GRADO: t('pl.preview.grado'),
@@ -686,11 +707,15 @@
       let pos = 0;
       for (const { c0, c } of orden) {
         if (c0 > pos) {
-          // Un hueco se rellena respetando la franja separadora de las TC.
+          // Un hueco se rellena respetando la franja separadora de las TC y las
+          // columnas que un rowspan de una fila anterior ya ocupa.
+          const occ = ocupadas.get(r);
           let ini = pos;
           while (ini < c0) {
+            if (occ?.has(ini)) { ini += 1; continue; }
             let fin = ini;
-            while (fin + 1 < c0 && sepOut.has(fin + 1) === sepOut.has(ini)) fin += 1;
+            while (fin + 1 < c0 && !occ?.has(fin + 1)
+              && sepOut.has(fin + 1) === sepOut.has(ini)) fin += 1;
             res.push({ v: '', cs: fin - ini + 1, rs: 1, centrar: true, sep: sepOut.has(ini) });
             ini = fin + 1;
           }
