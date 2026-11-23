@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onMount, onDestroy, tick, untrack } from "svelte";
+    import { onMount } from "svelte";
   import { bridge } from "../lib/bridge";
   import { t } from "../lib/i18n.svelte";
   import { getPerfilLocal, onCloudPerfilChange, type CloudPerfil } from "../lib/cloudAuth";
@@ -42,93 +42,29 @@
   }>();
 
   /**
-   * Settings accordion (desktop).
-   *
-   * Replaces the rail that used to live inside ConfiguracionPage. The rail took
-   * a fixed 64/252 px column and competed with the content; now the sidebar gear
-   * button unfolds the list and takes no space while closed.
-   *
-   * On desktop the list always opens as a side submenu to the right, measured
-   * and clamped to the window so every section stays visible on short screens
-   * (1366x768 included). Picking any section navigates and closes the submenu
-   * right away, so it never stays pinned over the content.
+   * Settings menu: unfolds IN the sidebar, right below the gear button.
+   * It is a normal flow element (not a popover), so it never overlaps the
+   * content and needs no measuring or viewport clamping. The nav column
+   * scrolls when the list is taller than the available room.
    */
   let ajustesAbierto = $state(false);
-
-  // The list is an absolute popover anchored to the settings button. Measuring
-  // the real room around the button lets the desktop variant clamp itself to
-  // the window (and scroll inside when the window is shorter than the list)
-  // instead of pushing the last entries below the viewport.
-  let botonAjustesEl: HTMLButtonElement | null = $state(null);
-  let listaAjustesEl: HTMLDivElement | null = $state(null);
-  let listaModo = $state<"abajo" | "arriba" | "lateral">("abajo");
-  let listaTop = $state<number | null>(null);
-  let listaMaxAlto = $state<number | null>(null);
-
-  function ajustarListaAjustes() {
-    if (!botonAjustesEl || !listaAjustesEl) return;
-    const wrap = botonAjustesEl.parentElement;
-    if (!wrap) return;
-    const rect = botonAjustesEl.getBoundingClientRect();
-    const wrapRect = wrap.getBoundingClientRect();
-    const margen = 10;
-    const alto = listaAjustesEl.scrollHeight + 2;
-    const espacioAbajo = window.innerHeight - rect.bottom - margen;
-    const espacioArriba = rect.top - margen;
-
-    // Desktop always unfolds to the right of the sidebar. The clamp keeps the
-    // whole list inside the window even when the button sits near the edge.
-    if (!isMobile) {
-      listaModo = "lateral";
-      listaMaxAlto = Math.max(150, Math.min(alto, window.innerHeight - margen * 2));
-      const topViewport = Math.min(
-        Math.max(margen, rect.top),
-        window.innerHeight - listaMaxAlto - margen
-      );
-      listaTop = Math.round(topViewport - wrapRect.top);
-      return;
-    }
-
-    // Drawer (mobile): open below the button, flip above when that side is
-    // roomier, and let it scroll inside when neither side fits.
-    if (alto <= espacioAbajo || alto <= espacioArriba) {
-      listaModo = alto <= espacioAbajo ? "abajo" : "arriba";
-      listaMaxAlto = alto;
-      listaTop = null;
-      return;
-    }
-    const arriba = espacioArriba > espacioAbajo;
-    listaModo = arriba ? "arriba" : "abajo";
-    listaMaxAlto = Math.max(150, Math.floor(arriba ? espacioArriba : espacioAbajo));
-    listaTop = null;
-  }
-
-  $effect(() => {
-    if (ajustesAbierto) tick().then(ajustarListaAjustes);
-  });
+  let ajustesWrapEl: HTMLDivElement | null = $state(null);
+  let ultimaSeccionSeleccionada: string | null = $state(null);
 
   onMount(() => {
-    const alRedimensionar = () => {
-      if (ajustesAbierto) ajustarListaAjustes();
+    const alPulsarFuera = (event: PointerEvent) => {
+      if (ajustesWrapEl && !ajustesWrapEl.contains(event.target as Node)) ajustesAbierto = false;
     };
-    window.addEventListener("resize", alRedimensionar);
-    return () => window.removeEventListener("resize", alRedimensionar);
+    const alPulsarEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") ajustesAbierto = false;
+    };
+    document.addEventListener("pointerdown", alPulsarFuera);
+    window.addEventListener("keydown", alPulsarEscape);
+    return () => {
+      document.removeEventListener("pointerdown", alPulsarFuera);
+      window.removeEventListener("keydown", alPulsarEscape);
+    };
   });
-
-  // Retardo de cierre del popover de Configuración (hover-out delay): permite
-  // atravesar el gap entre el botón y la lista sin que se cierre.
-  let cierreAjustesTimer: ReturnType<typeof setTimeout> | null = null;
-  function programarCierreAjustes() {
-    if (cierreAjustesTimer) clearTimeout(cierreAjustesTimer);
-    cierreAjustesTimer = setTimeout(() => {
-      if (PUEDE_HOVER) ajustesAbierto = false;
-      cierreAjustesTimer = null;
-    }, 220);
-  }
-  function cancelarCierreAjustes() {
-    if (cierreAjustesTimer) { clearTimeout(cierreAjustesTimer); cierreAjustesTimer = null; }
-  }
-  let ultimaSeccionSeleccionada: string | null = $state(null);
 
   /**
    * Glifo de una sección de Configuración: caja 24×24 y trazo `currentColor`
@@ -229,10 +165,6 @@
     onTabChange(tab);
   }
 
-  /** Canales de secciones de Configuración, para el acordeón del sidebar. */
-  const PUEDE_HOVER = typeof window !== 'undefined'
-    && typeof window.matchMedia === 'function'
-    && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 </script>
 
 <nav
@@ -296,28 +228,11 @@
 
     <div class="sidebar-section-header">{t('sb.generales')}</div>
 
-    <!--
-      SETTINGS ACCORDION (desktop).
-
-      `onmouseenter` unfolds the list when the cursor reaches the button and
-      `onmouseleave` schedules a short close, so the cursor can cross the gap
-      between the button and the side list without collapsing it.
-
-      On desktop `ajustarListaAjustes` always opens the list as a side submenu
-      on the right, clamped to the window. Picking any section navigates and
-      closes the submenu (`irASeccion`), so it never stays pinned.
-
-      `PUEDE_HOVER` keeps a stray tap on touch devices from unfolding the list
-      (same criterion the previous rail used).
-    -->
-<div
-      class="acc-wrap"
-      onmouseenter={() => { if (PUEDE_HOVER) { cancelarCierreAjustes(); ajustesAbierto = true; } }}
-      onmouseleave={() => { if (PUEDE_HOVER) programarCierreAjustes(); }}
-    >
+    <!-- Settings menu unfolds below the button, inside the sidebar itself. -->
+    <div class="acc-wrap" bind:this={ajustesWrapEl}>
       <button
-        bind:this={botonAjustesEl}
         class="sidebar-button {activeTab === 'ajustes' ? 'active' : ''}"
+        aria-expanded={ajustesAbierto}
         class:acc-abierto={ajustesAbierto}
         class:acc-sel={!!ultimaSeccionSeleccionada}
         style="--acento: {getSectionColor(ultimaSeccionSeleccionada ?? '')}"
@@ -337,22 +252,13 @@
         </span><span class="nav-txt">{t('sb.configuracion')}</span>
         <span class="acc-flecha" class:acc-flecha-on={ajustesAbierto} aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" width="14" height="14">
-            <path d="m9 6 6 6-6 6" />
+            <path d="m6 9 6 6 6-6" />
           </svg>
         </span>
       </button>
 
       {#if ajustesAbierto}
-        <div
-          bind:this={listaAjustesEl}
-          class="acc-lista"
-          class:acc-lista-arriba={listaModo === "arriba"}
-          class:acc-lista-lateral={listaModo === "lateral"}
-          style:max-height={listaMaxAlto ? `${listaMaxAlto}px` : null}
-          style:top={listaModo === "lateral" && listaTop !== null ? `${listaTop}px` : null}
-          onmouseenter={cancelarCierreAjustes}
-          onmouseleave={programarCierreAjustes}
-        >
+        <div class="acc-lista">
           {#each SECCIONES_AJUSTES as grupo (grupo.grupo)}
             <div class="acc-grupo">{grupo.grupo}</div>
             {#each grupo.items as s (s.id)}
@@ -459,11 +365,8 @@
     border-right: 1px solid var(--border);
     padding: 12px 10px;
     gap: 2px;
-    /* The backdrop-filter above turns the sidebar into its own stacking context,
-       so the lateral Settings submenu used to be painted with the sidebar and the
-       page (`.main-content`, z-index 10) covered it. The sidebar must sit above
-       the content for the submenu to overlap it. The drawer variants in
-       styles/sidebar.css override this with their own !important values. */
+    /* Stacking context for the account menu anchored at the bottom. The drawer
+       variants in styles/sidebar.css override this with their own !important. */
     position: relative;
     z-index: 20;
   }
@@ -648,28 +551,26 @@
     opacity: 0.8;
     transition: transform 0.15s ease, opacity 0.15s ease;
   }
-  .acc-flecha-on { transform: rotate(90deg); opacity: 1; }
+  .acc-flecha-on { transform: rotate(180deg); opacity: 1; }
   .sidebar .sidebar-button.acc-abierto { border-color: var(--border-light); }
 
   /* Filete de acento eliminado: el activo se marca solo con el relleno azul. */
 
+  /* In-flow list: opens downward inside the sidebar. `.sidebar-nav` is the
+     scroller, so a short window simply scrolls; nothing overlaps the page. */
   .acc-lista {
-    position: absolute;
-    left: 0;
-    top: calc(100% + 4px);
-    z-index: 40;
     width: 100%;
-    min-width: 210px;
-    max-height: 60vh;
+    max-height: min(46vh, 420px);
     overflow-y: auto;
     overscroll-behavior: contain;
+    margin: 4px 0 2px;
     padding: 6px;
     background: color-mix(in srgb, var(--bg-elevated) 72%, var(--bg-secondary));
     backdrop-filter: var(--blur);
     -webkit-backdrop-filter: var(--blur);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    box-shadow: var(--shadow-lg);
+    box-shadow: var(--shadow-sm);
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -679,31 +580,10 @@
     from { opacity: 0; transform: translateY(-4px); }
     to   { opacity: 1; transform: translateY(0); }
   }
-
-  /* Opens upward when the button sits low in a short window. */
-  .acc-lista.acc-lista-arriba {
-    top: auto;
-    bottom: calc(100% + 4px);
-    animation-name: acc-aparece-arriba;
-  }
+  /* Kept for the account menu at the bottom of the sidebar. */
   @keyframes acc-aparece-arriba {
     from { opacity: 0; transform: translateY(4px); }
     to   { opacity: 1; transform: translateY(0); }
-  }
-
-  /* Desktop default: side submenu to the right of the sidebar. It is clamped
-     vertically to the window (see ajustarListaAjustes) and scrolls inside when
-     the window is shorter than the list. */
-  .acc-lista.acc-lista-lateral {
-    left: calc(100% + 12px);
-    width: max-content;
-    min-width: 230px;
-    max-width: 280px;
-    animation-name: acc-aparece-lateral;
-  }
-  @keyframes acc-aparece-lateral {
-    from { opacity: 0; transform: translateX(-4px); }
-    to   { opacity: 1; transform: translateX(0); }
   }
 
   .acc-grupo {
