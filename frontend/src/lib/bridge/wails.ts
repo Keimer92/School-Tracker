@@ -87,7 +87,14 @@ export const wailsAdapter: BridgeAdapter = {
     //  - el bus local (eventos emitidos por el frontend),
     //  - los eventos de Wails (emitidos desde Go: p. ej. el sync de D1).
     const offLocal = onLocal(event, handler);
-    const offWails = Events.On(event as never, handler as never);
+    // OJO: `Events.On` NO entrega el payload, entrega un `WailsEvent`
+    // ({ name, data, sender }). Sin desenvolverlo, todo handler que leyera
+    // campos del payload los veía `undefined`: la barra del updater mostraba
+    // "NaN MB" y se quedaba en 0 %, y `d1-sync-progress` nunca encontraba
+    // `.message`. Acá se normaliza para que las dos fuentes entreguen lo mismo.
+    const offWails = Events.On(event as never, ((ev: any) => {
+      handler(ev && typeof ev === "object" && "data" in ev ? ev.data : ev);
+    }) as never);
     return () => {
       offLocal();
       offWails();
