@@ -400,6 +400,11 @@ import SelectChip from "./SelectChip.svelte";
   let secundariaColegios: { id: number; nombre: string; tipo: string }[] = $state([]);
   let pendingSixthGraders: { estudianteId: number; nombre: string; colegioOrigenId: number; colegioOrigenNombre: string }[] = $state([]);
   let selectedColegioId = $state(0);
+  // La promoción de 6to grado se hace en dos llamadas (la segunda con el
+  // colegio destino). Los totales se acumulan para que el toast diga lo que
+  // se promovió de verdad, no solo lo de la última llamada.
+  let promoAccPromoted = $state(0);
+  let promoAccGraduated = $state(0);
 
   const emptyStudent: Student = { nombre: "", codigo: "", sexo: "M", anoLectivoId: 0, gradoId: 0, seccionId: 0, colegioId: 0 };
   let formData: Student = $state({ ...emptyStudent });
@@ -1085,11 +1090,15 @@ function cambiarModo(id: string) {
     );
     if (!ok) return;
     isPromoting = true;
+    promoAccPromoted = 0;
+    promoAccGraduated = 0;
     try {
       const result = await bridge.invoke<{ promoted: number; graduated: number; pendingSixthGraders: any[] }>("promote_students", {
         fromAnoId: promoteFromAno.id,
         toAnoId: promoteToAno.id,
       });
+      promoAccPromoted += result.promoted;
+      promoAccGraduated += result.graduated;
 
       // Si hay estudiantes de6to grado pendientes (múltiples colegios Secundaria)
       if (result.pendingSixthGraders && result.pendingSixthGraders.length > 0) {
@@ -1104,8 +1113,8 @@ function cambiarModo(id: string) {
         }
       }
 
-      let msg = t('est.promo.ok', { prom: result.promoted });
-      if (result.graduated > 0) msg += t('est.promo.graduados', { n: result.graduated });
+      let msg = t('est.promo.ok', { prom: promoAccPromoted });
+      if (promoAccGraduated > 0) msg += t('est.promo.graduados', { n: promoAccGraduated });
       await bridge.emit("show-toast", { message: msg, type: "success" });
       await bridge.emit("student-updated", { timestamp: Date.now() });
       await bridge.emit("catalog-updated", { timestamp: Date.now() });
@@ -1124,6 +1133,7 @@ function cambiarModo(id: string) {
     if (!promoteFromAno || !promoteToAno || selectedColegioId === 0) return;
     showColegioPicker = false;
     isPromoting = true;
+    let finished = false;
     try {
       // Construir el mapa de colegio origen → colegio destino para los estudiantes pendientes
       const colegioDestinoMap: Record<number, number> = {};
@@ -1135,20 +1145,32 @@ function cambiarModo(id: string) {
         toAnoId: promoteToAno.id,
         colegioDestinoMap,
       });
-      let msg = t('est.promo.ok', { prom: result.promoted });
-      if (result.graduated > 0) msg += t('est.promo.graduados', { n: result.graduated });
+      promoAccPromoted += result.promoted;
+      promoAccGraduated += result.graduated;
+
+      // Si quedó alguien pendiente (el mapa no cubrió su colegio de origen),
+      // se vuelve a pedir el destino en vez de darlo por graduado.
+      if (result.pendingSixthGraders && result.pendingSixthGraders.length > 0) {
+        pendingSixthGraders = result.pendingSixthGraders;
+        showColegioPicker = true;
+        return;
+      }
+
+      let msg = t('est.promo.ok', { prom: promoAccPromoted });
+      if (promoAccGraduated > 0) msg += t('est.promo.graduados', { n: promoAccGraduated });
       await bridge.emit("show-toast", { message: msg, type: "success" });
       await bridge.emit("student-updated", { timestamp: Date.now() });
       await bridge.emit("catalog-updated", { timestamp: Date.now() });
       onDataChange("estudiante", { immediate: true });
       showPromoteBanner = false;
+      finished = true;
       await fetchData(true);
     } catch (e) {
       console.error("Error promoting:", e);
       await bridge.emit("show-toast", { message: t('est.promo.error', { msg: String(e) }), type: "error" });
     } finally {
       isPromoting = false;
-      pendingSixthGraders = [];
+      if (finished) pendingSixthGraders = [];
     }
   }
 

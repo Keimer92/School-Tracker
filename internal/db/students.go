@@ -447,25 +447,59 @@ type promoStudent struct {
 	Foto       *string
 }
 
-// CountPromotionPending cuenta las matrículas del año origen que todavía no
-// tienen matrícula en el año destino: exactamente lo que `promote_students`
-// va a promover.
+// CountPromotionPending cuenta las matrículas del año origen que
+// `promote_students` puede promover de verdad: las que todavía no tienen
+// matrícula en el año destino y además tienen a dónde ir.
 //
-// Es la cuenta que usa el aviso de promoción. No se puede calcular en el
-// frontend con `get_students`: esa lista excluye a los retirados, pero una
-// matrícula retirada en el año destino YA existe y el backend no la vuelve a
-// promover (el aviso diría "1 estudiante" y el toast "0 promovidos").
+// Es la cuenta que usa el aviso de promoción, así que tiene que excluir a los
+// que NUNCA se promueven, o el aviso no desaparecería jamás:
+//   - 11mo grado (no tiene grado siguiente: queda graduado);
+//   - 6to de Primaria cuando no hay ningún colegio de Secundaria.
+//
+// Tampoco se puede calcular en el frontend con `get_students`: esa lista
+// excluye a los retirados, pero una matrícula retirada en el año destino YA
+// existe y el backend no la vuelve a promover (el aviso diría "1 estudiante"
+// y el toast "0 promovidos").
+//
+// La clasificación replica la del bucle de `PromoteStudents`; si esa lógica
+// cambia, esta tiene que cambiar igual.
 func CountPromotionPending(conn *sql.DB, fromAnoID, toAnoID int64) (int64, error) {
+	gradeMap, err := getGradeOrderMap(conn)
+	if err != nil {
+		return 0, err
+	}
+	secundariaColegios, err := GetSecundariaColegios(conn)
+	if err != nil {
+		return 0, err
+	}
+	students, err := getPromoStudents(conn, fromAnoID, toAnoID)
+	if err != nil {
+		return 0, err
+	}
+
 	var n int64
-	err := conn.QueryRow(
-		"SELECT COUNT(*) FROM estudiante_activo e "+
-			"WHERE e.ano_lectivo_id = ? "+
-			"AND NOT EXISTS (SELECT 1 FROM estudiante n "+
-			"  WHERE n.ano_lectivo_id = ? "+
-			"    AND n.codigo_base = COALESCE(NULLIF(e.codigo_base, ''), e.codigo))",
-		fromAnoID, toAnoID,
-	).Scan(&n)
-	return n, err
+	for _, st := range students {
+		gradoNum, err := getGradeNumber(conn, st.GradoID)
+		if err != nil {
+			return 0, err
+		}
+		colegioTipo, err := getColegioTipo(conn, st.ColegioID)
+		if err != nil {
+			return 0, err
+		}
+
+		if gradoNum != nil && *gradoNum == 6 && colegioTipo == "Primaria" {
+			// Sin colegio de Secundaria no hay destino: se queda graduado.
+			if len(secundariaColegios) > 0 {
+				n++
+			}
+			continue
+		}
+		if _, ok := gradeMap[st.GradoID]; ok {
+			n++
+		}
+	}
+	return n, nil
 }
 
 // PromoteStudents promueve los alumnos de un año lectivo al siguiente.
@@ -568,7 +602,19 @@ func PromoteStudents(conn *sql.DB, fromAnoID, toAnoID int64, colegioDestinoMap m
 			}
 
 			if destinoID == nil {
-				res.Graduated++
+				// El mapa de destinos no cubre este colegio de origen (solo
+				// pasa si el frontend manda un mapa parcial): no es un
+				// graduado, sigue pendiente de destino.
+				origen, err := getColegioNombre(tx, st.ColegioID)
+				if err != nil {
+					return nil, err
+				}
+				res.PendingSixthGraders = append(res.PendingSixthGraders, PendingSixthGrader{
+					EstudianteID:        st.ID,
+					Nombre:              st.Nombre,
+					ColegioOrigenID:     st.ColegioID,
+					ColegioOrigenNombre: origen,
+				})
 				continue
 			}
 

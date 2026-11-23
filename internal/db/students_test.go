@@ -63,6 +63,20 @@ func alumnosCall(t *testing.T, svc *api.Service, command string, args map[string
 	return out
 }
 
+// alumnosPending llama a `get_promotion_pending`: la cuenta que alimenta el
+// aviso de promoción (solo lo que se puede promover de verdad).
+func alumnosPending(t *testing.T, svc *api.Service, from, to int64) int64 {
+	t.Helper()
+	out := alumnosCall(t, svc, "get_promotion_pending", map[string]any{
+		"fromAnoId": from, "toAnoId": to,
+	})
+	n, ok := out.(int64)
+	if !ok {
+		t.Fatalf("get_promotion_pending devolvió %T", out)
+	}
+	return n
+}
+
 // alumnosJSON serializa la respuesta del comando.
 func alumnosJSON(t *testing.T, v any) string {
 	t.Helper()
@@ -396,6 +410,13 @@ func TestAlumnosPromocion(t *testing.T) {
 		t.Fatalf("pendingSixthGraders sin nombre de colegio de origen: %+v", pendiente)
 	}
 
+	// El aviso cuenta SOLO lo que se puede promover: el 6to pendiente sí, el
+	// de 11mo (graduado, sin grado siguiente) no. Si contara al graduado, el
+	// aviso no desaparecería nunca.
+	if n := alumnosPending(t, svc, ano2026, ano2027); n != 1 {
+		t.Fatalf("pendientes 2026→2027 = %d, se esperaba 1 (el de 11mo no cuenta)", n)
+	}
+
 	// La matrícula de 1er grado SE CONSERVA en 2026 con sus notas y
 	// asistencias: es el historial que el libro de notas del año anterior
 	// necesita para seguir mostrando al alumno.
@@ -487,6 +508,10 @@ func TestAlumnosPromocion(t *testing.T) {
 	if len(promo.PendingSixthGraders) != 0 {
 		t.Fatalf("pendingSixthGraders = %d, se esperaba 0", len(promo.PendingSixthGraders))
 	}
+	// Ya no queda nada que promover (el de 11mo está graduado, no pendiente).
+	if n := alumnosPending(t, svc, ano2026, ano2027); n != 0 {
+		t.Fatalf("después del 6to grado quedan %d pendientes (se esperaba 0)", n)
+	}
 
 	// El de 6to grado ahora está en 2027, en 7mo grado, en el colegio destino.
 	var (
@@ -544,18 +569,14 @@ func TestAlumnosPromocionSucesiva(t *testing.T) {
 	colegioID := alumnosID(t, conn, "SELECT id FROM colegio WHERE nombre = ?", db.DefaultColegio)
 
 	alumnoNuevo(t, svc, "SUC-001", "Alumno Sucesivo", ano2026, grado1, seccionID, colegioID, nil)
+	// Un alumno de 11mo grado: se gradúa y NO debe mantener el aviso vivo
+	// después de promover (su matrícula de 2026 se queda como historial).
+	grado11 := alumnosID(t, conn, "SELECT id FROM grado WHERE nombre = '11mo grado'")
+	alumnoNuevo(t, svc, "SUC-011", "Alumno Graduado", ano2026, grado11, seccionID, colegioID, nil)
 
 	pending := func(from, to int64) int64 {
 		t.Helper()
-		n, ok := alumnosCall(t, svc, "get_promotion_pending", map[string]any{
-			"fromAnoId": from, "toAnoId": to,
-		}).(int64)
-		if !ok {
-			t.Fatalf("get_promotion_pending devolvió %T", alumnosCall(t, svc, "get_promotion_pending", map[string]any{
-				"fromAnoId": from, "toAnoId": to,
-			}))
-		}
-		return n
+		return alumnosPending(t, svc, from, to)
 	}
 
 	if n := pending(ano2026, ano2027); n != 1 {
