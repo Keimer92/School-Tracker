@@ -29,7 +29,14 @@ Unicode true
 ## !define UNINST_KEY_NAME     "UninstKeyInRegistry"  # Default "${INFO_COMPANYNAME}${INFO_PRODUCTNAME}"
 ####
 ## !define REQUEST_EXECUTION_LEVEL "admin"            # Default "admin"  see also https://nsis.sourceforge.io/Docs/Chapter4.html
-## !define WAILS_INSTALL_SCOPE     "user"             # Default "machine" - set to "user" for per-user install ($LOCALAPPDATA) without UAC prompt
+## Instalación POR USUARIO, obligatoria para el auto-actualizador:
+## en `$PROGRAMFILES64` los usuarios solo tienen lectura, y el updater crea la
+## carpeta de staging junto al binario (`os.MkdirTemp(filepath.Dir(target))`)
+## y luego lo reemplaza. Con el manifiesto `asInvoker` eso falla con
+## "Access is denied" salvo que la app corra como administrador.
+## Con "user" la app vive en `$LOCALAPPDATA\Programs\School Tracker`, se
+## instala sin UAC y puede reemplazarse a sí misma.
+!define WAILS_INSTALL_SCOPE     "user"
 ####
 ## Identidad y version de la app.
 ##

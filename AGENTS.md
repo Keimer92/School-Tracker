@@ -284,6 +284,25 @@ with an Excel workbook filled by teachers (no programming knowledge required).
     only source of the owner; with no account the owner is `''` (shared). A
     rename writes a tombstone for the old `(propietario, nombre)` key, and a
     template of another user cannot be edited or deleted.
+22. **The Windows install must be per-user**, or the updater cannot replace the
+    binary. `pkg/updater` stages the download beside the running executable
+    (`os.MkdirTemp(filepath.Dir(target), …)`) and then swaps it, but
+    `$PROGRAMFILES64` grants `Users` only `RX` and the app manifest is
+    `asInvoker`, so a machine-scope install fails with `Access is denied` on
+    every normal launch. `build/windows/nsis/project.nsi` therefore defines
+    `WAILS_INSTALL_SCOPE "user"` (→ `$LOCALAPPDATA\Programs\School Tracker`,
+    `RequestExecutionLevel "user"`, no UAC). Do not set it back to `machine`
+    without giving the updater a way to elevate.
+23. **The updater restarts the app; it never patches the running window.** On
+    Windows the helper waits for the process to exit, renames the new binary
+    over the old one (leaving `<exe>.old.<nanos>` next to it) and relaunches
+    it, so the user sees the app close and open again. Two visible instances at
+    once mean the old process did not quit. The helper writes a log to
+    `%TEMP%\wails-update-<pid>.log` with `swap succeeded` or the failure reason
+    — that is the first place to look. A test that launches the app from an
+    agent shell also inherits that shell's Job object, whose missing
+    `BREAKAWAY_OK` makes the helper fail with `could not break away from the
+    parent Windows Job: Access is denied`; launch it from Explorer instead.
 
 ## Defaults: the original is the truth
 
