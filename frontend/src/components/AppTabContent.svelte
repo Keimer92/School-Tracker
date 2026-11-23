@@ -5,6 +5,7 @@
   import NotasMainPage from "../svelte/notas/NotasMainPage.svelte";
   import EstudiantesPage from "../svelte/EstudiantesPage.svelte";
   import ConfiguracionPage from "../svelte/ConfiguracionPage.svelte";
+  import SchoolYearBanner from "../svelte/SchoolYearBanner.svelte";
 
   export let activeTab: Tab;
   export let visitedTabs: Set<Tab>;
@@ -26,16 +27,17 @@
 </script>
 
 <main class="main-content">
+  <SchoolYearBanner />
   {#if visitedTabs.has("dashboard")}
     <div
-      style="display: {activeTab === "dashboard" ? "block" : "none"}; width: 100%; height: 100%;"
+      style="display: {activeTab === "dashboard" ? "block" : "none"}; width: 100%; flex: 1 1 auto; min-height: 0;"
     >
       <DashboardPage onNavigate={handleTabChange} />
     </div>
   {/if}
   {#if visitedTabs.has("asistencia")}
     <div
-      style="display: {activeTab === "asistencia" ? "block" : "none"}; width: 100%; height: 100%;"
+      style="display: {activeTab === "asistencia" ? "block" : "none"}; width: 100%; flex: 1 1 auto; min-height: 0;"
     >
       <AsistenciaMainPage
         pageActive={activeTab === "asistencia"}
@@ -45,7 +47,7 @@
   {/if}
   {#if visitedTabs.has("notas")}
     <div
-      style="display: {activeTab === "notas" ? "block" : "none"}; width: 100%; height: 100%;"
+      style="display: {activeTab === "notas" ? "block" : "none"}; width: 100%; flex: 1 1 auto; min-height: 0;"
     >
       <NotasMainPage
         pageActive={activeTab === "notas"}
@@ -55,14 +57,14 @@
   {/if}
   {#if visitedTabs.has("estudiantes")}
     <div
-      style="display: {activeTab === "estudiantes" ? "block" : "none"}; width: 100%; height: 100%;"
+      style="display: {activeTab === "estudiantes" ? "block" : "none"}; width: 100%; flex: 1 1 auto; min-height: 0;"
     >
       <EstudiantesPage />
     </div>
   {/if}
   {#if visitedTabs.has("ajustes")}
     <div
-      style="display: {activeTab === "ajustes" ? "block" : "none"}; width: 100%; height: 100%;"
+      style="display: {activeTab === "ajustes" ? "block" : "none"}; width: 100%; flex: 1 1 auto; min-height: 0;"
     >
       <ConfiguracionPage
         pageActive={activeTab === "ajustes"}

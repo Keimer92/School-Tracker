@@ -4,7 +4,7 @@
   import { bridge } from "../lib/bridge";
   import { registerBackHandler } from "../lib/androidBack";
   import { portalToBody } from "../lib/portalToBody";
-  import { t, fmtFecha } from "../lib/i18n.svelte";
+  import { t, fmtFecha, fmtFechaHora } from "../lib/i18n.svelte";
   import { getLocalDateISOString } from "../lib/dateUtils";
 
   import type { Tab } from "../lib/types";
@@ -38,6 +38,13 @@
     id: number;
     nombre: string;
   }
+
+  /**
+   * Recent activity comes from the `updated_at` columns the app already has.
+   * The feed lists the newest changes in order across every category.
+   */
+  interface ActivityItem { categoria: string; titulo: string; detalle: string; colegio: string | null; estado?: string; fecha: string; }
+  interface ActivityData { desde: string; dias: number; items: Record<string, ActivityItem[]>; }
 
   interface NotificationItem { id: number; titulo: string; fecha: string; tipo: string; }
   interface StudentSearchItem { id: number | null; nombre: string; codigo: string; sexo?: string; colegioId?: number; gradoId?: number; seccionId?: number; anoLectivoId?: number; }
@@ -86,7 +93,6 @@
   interface KpiCard { label: string; value: number; icon: string; accent: string; }
   let kpis = $derived.by<KpiCard[]>(() => stats ? [
     { label: 'dash.card.estudiantes', value: stats.totalEstudiantes, icon: 'estudiantes', accent: 'var(--primary-color)' },
-    { label: 'dash.card.notas', value: stats.totalNotas, icon: 'notas', accent: 'var(--danger)' },
     { label: 'dash.card.secciones', value: stats.totalSecciones, icon: 'secciones', accent: 'var(--warning)' },
     { label: 'dash.card.colegios', value: stats.totalColegios, icon: 'colegios', accent: 'var(--purple)' },
   ] : []);
@@ -114,6 +120,7 @@
     return out;
   });
 
+  let actividad = $state<ActivityData | null>(null);
   let notifications = $state<NotificationItem[]>([]);
   let notificationsError = $state("");
   let studentSearchItems = $state<StudentSearchItem[]>([]);
@@ -141,6 +148,77 @@
       })
       .slice(0, 8);
   });
+
+  const ACTIVITY_CATEGORY_KEYS: Record<string, string> = {
+    estudiante: 'dash.act.cat.estudiante',
+    colegio: 'dash.act.cat.colegio',
+    grado: 'dash.act.cat.grado',
+    seccion: 'dash.act.cat.seccion',
+    asignatura: 'dash.act.cat.asignatura',
+    ano_lectivo: 'dash.act.cat.anoLectivo',
+    corte_evaluativo: 'dash.act.cat.corte',
+    escala: 'dash.act.cat.escala',
+    multiplicador: 'dash.act.cat.multiplicador',
+    dias_asistencia: 'dash.act.cat.diasAsistencia',
+    dia_sin_clases: 'dash.act.cat.diaSinClases',
+    plantilla: 'dash.act.cat.plantilla',
+    ajustes: 'dash.act.cat.ajustes',
+  };
+
+  /** Latest changes across every category, newest first (the feed). */
+  let activityFeed = $derived.by(() => {
+    if (!actividad) return [] as ActivityItem[];
+    return Object.values(actividad.items)
+      .flat()
+      .sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0))
+      .slice(0, 8);
+  });
+
+  /**
+   * `updated_at` is stored in UTC by SQLite (`datetime('now')`). The shared
+   * formatter parses bare `YYYY-MM-DD HH:mm:ss` as local time, so the string
+   * is tagged as UTC first; otherwise the times would be off by the offset.
+   */
+  function actividadFecha(iso: string): string {
+    if (!iso) return '—';
+    return fmtFechaHora(iso.includes('T') ? iso : iso.replace(' ', 'T') + 'Z') || '—';
+  }
+
+  function categoriaLabel(cat: string): string {
+    const key = ACTIVITY_CATEGORY_KEYS[cat];
+    return key ? t(key as Parameters<typeof t>[0]) : '';
+  }
+
+  /** True for items that come from the configuration detail union. */
+  function esConfigItem(it: ActivityItem): boolean {
+    return ACTIVITY_CATEGORY_KEYS[it.categoria] !== undefined;
+  }
+
+  /** One-line description for a feed/detail row. */
+  function activityDetalle(it: ActivityItem): string {
+    if (it.estado) {
+      const estado = it.estado === 'P'
+        ? t('dash.act.estado.presente')
+        : it.estado === 'A'
+          ? t('dash.act.estado.ausente')
+          : t('dash.act.estado.justificado');
+      return `${estado} · ${fmtFecha(it.detalle) || it.detalle}`;
+    }
+    if (esConfigItem(it)) return categoriaLabel(it.categoria);
+    return it.detalle;
+  }
+
+  async function loadActividad() {
+    try {
+      actividad = await bridge.invoke<ActivityData>('get_dashboard_recent_activity', {
+        colegioId: selectedColegio,
+        dias: 30,
+        limite: 50,
+      });
+    } catch (e) {
+      console.error('Error cargando la actividad reciente:', e);
+    }
+  }
 
   let attendanceStateLabel = $derived<Record<StudentAttendance['estado'], string>>({
     P: t('dash.act.estado.presente'),
@@ -176,19 +254,6 @@
     }
   }
 
-  interface DetalleItem { nombre: string; colegio: string | null; actualizado: string; }
-  type DetalleTipo = 'colegio' | 'grado' | 'seccion' | 'asignatura';
-  // En $state va SOLO el id: si guardáramos el título ya traducido, el modal
-  // conservaría el idioma viejo al cambiar el idioma de la app.
-  let detalle = $state<{ tipo: DetalleTipo; items: DetalleItem[] } | null>(null);
-  const TITULOS_DETALLE = $derived<Record<DetalleTipo, string>>({
-    colegio: t('dash.detalle.colegio'),
-    grado: t('dash.detalle.grado'),
-    seccion: t('dash.detalle.seccion'),
-    asignatura: t('dash.detalle.asignatura'),
-  });
-  let detalleTitulo = $derived(detalle ? TITULOS_DETALLE[detalle.tipo] : '');
-
   /* ------------------------------------------------------------------ *
    * Iconos SVG (nada de emojis). Misma caja 24×24 y trazo `currentColor`
    * para heredar el color del contexto.
@@ -198,18 +263,13 @@
 
   const ICONO_CARD: Record<string, string> = {
     estudiantes: SVG('<circle cx="9.3" cy="8.2" r="3.1"/><path d="M3.6 19.6a5.7 5.7 0 0 1 11.4 0"/><path d="M16.1 5.6a3.1 3.1 0 0 1 0 5.9M17.6 19.6a5.6 5.6 0 0 0-2.3-4.5"/>'),
-    notas: SVG('<rect x="5" y="4.2" width="14" height="16.3" rx="2.6"/><path d="M9 4.2h6v3.1H9z"/><path d="M8.8 12h6.4M8.8 15.6h4.4"/>'),
     secciones: SVG('<path d="M20.4 13.1 12.9 20.6a2 2 0 0 1-2.8 0l-5.7-5.7a2 2 0 0 1-.6-1.5l.3-7a2 2 0 0 1 1.9-1.9l7-.3a2 2 0 0 1 1.5.6l5.9 5.5a2 2 0 0 1 0 2.8z"/><path d="M7.6 7.6h.01"/>'),
     colegios: SVG('<path d="M3.5 10.6 12 4l8.5 6.6"/><path d="M5.6 9.4V19h12.8V9.4"/><path d="M9.8 19v-5.2h4.4V19"/>'),
     vacio: SVG('<circle cx="9.3" cy="8.2" r="3.1"/><path d="M3.6 19.6a5.7 5.7 0 0 1 11.4 0"/><path d="M16.1 5.6a3.1 3.1 0 0 1 0 5.9M17.6 19.6a5.6 5.6 0 0 0-2.3-4.5"/>', 24),
     correo: SVG('<rect x="3" y="5.5" width="18" height="13" rx="2.6"/><path d="m3.8 7.4 7.3 5a1.5 1.5 0 0 0 1.8 0l7.3-5"/>', 24),
     alerta: SVG('<path d="M12 4.6 21 19.4H3z"/><path d="M12 10v4"/><path d="M12 16.8h.01"/>', 24),
+    actividad: SVG('<path d="M3.5 12h4l2.2-6 4.1 12 2.2-6h4.5"/>', 18),
   };
-
-  $effect(() => {
-    if (!detalle) return;
-    return registerBackHandler(() => { detalle = null; return true; });
-  });
 
   $effect(() => {
     if (!studentStatsLoading && !studentStats && !studentStatsError) return;
@@ -283,15 +343,6 @@
     return t('dash.student.yearFinal');
   }
 
-  async function verDetalle(tipo: DetalleTipo) {
-    try {
-      const items = await bridge.invoke<DetalleItem[]>('get_dashboard_detalle', { tipo, colegioId: selectedColegio });
-      detalle = { tipo, items };
-    } catch (e) {
-      console.error('Error cargando detalle:', e);
-    }
-  }
-
   async function loadColegios() {
     try {
       const data = await bridge.invoke<Colegio[]>("get_colegios");
@@ -314,6 +365,7 @@
       });
       stats = data;
       void loadAttendanceReport(fecha);
+      void loadActividad();
       void loadNotifications();
     } catch (e) {
       error = String(e);
@@ -413,6 +465,10 @@
         </p>
       </div>
       <div class="header-right">
+        <span class="year-chip" title={t('dash.anoLectivo')}>
+          <span class="year-chip-label">{t('dash.year')}</span>
+          <strong>{stats.anoActivo || '—'}</strong>
+        </span>
         <SelectChip
           clase="dashboard-select"
           value={selectedColegio}
@@ -555,46 +611,52 @@
         </ul>
       {/if}
     </div>
+
+    <!-- Recent activity: the last 30 days of changes, newest first. -->
+    {#if actividad}
+      <div class="activity-section">
+        <div class="section-header">
+          <h2 class="section-title">{t('dash.act.titulo')}</h2>
+          <span class="section-hint">{t('dash.act.periodo', { n: actividad.dias })}</span>
+        </div>
+
+        <div class="glass-card activity-feed-card">
+          <div class="section-header">
+            <h2 class="card-title">{t('dash.act.recientes')}</h2>
+          </div>
+          {#if activityFeed.length > 0}
+            <div class="activity-feed">
+              {#each activityFeed as it}
+                <div class="feed-row">
+                  <span class="feed-icon" aria-hidden="true">{@html ICONO_CARD.actividad}</span>
+                  <div class="feed-body">
+                    <span class="feed-title">{it.titulo}</span>
+                    <span class="feed-detail">
+                      {#if esConfigItem(it)}<span class="feed-cat">{categoriaLabel(it.categoria)}</span>{/if}
+                      {activityDetalle(it)}
+                    </span>
+                  </div>
+                  <span class="feed-time">{actividadFecha(it.fecha)}</span>
+                </div>
+              {/each}
+            </div>
+          {:else}
+            <div class="empty-state-sm">
+              <span class="empty-state-ico" aria-hidden="true">{@html ICONO_CARD.correo}</span>
+              <span>{t('dash.act.sinCambios')}</span>
+            </div>
+          {/if}
+        </div>
+      </div>
+    {/if}
   {/if}
 </div>
-
-{#if detalle}
-  <div
-    class="modal-overlay"
-    use:portalToBody
-    onpointerdown={(event) => { if (event.target === event.currentTarget) detalle = null; }}
-  >
-    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="detalle-titulo" tabindex="-1">
-      <div class="detalle-head">
-        <h3 class="detalle-titulo" id="detalle-titulo">{detalleTitulo}</h3>
-        <button class="modal-x" type="button" aria-label={t('comun.cerrar')} title={t('comun.cerrar')} onclick={() => (detalle = null)}>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
-        </button>
-      </div>
-      <div class="detalle-list">
-        {#if detalle.items.length === 0}
-          <div class="empty-state-sm"><span class="empty-state-ico" aria-hidden="true">{@html ICONO_CARD.correo}</span><span>{t('dash.sinRegistros')}</span></div>
-        {:else}
-          {#each detalle.items as it}
-            <div class="detalle-row">
-              <div style="min-width:0">
-                <div class="det-nombre">{it.nombre}</div>
-                {#if it.colegio}<div class="det-sub">{it.colegio}</div>{/if}
-              </div>
-              <span class="det-fecha" title={t('dash.ultimaModificacion')}>{it.actualizado || '—'}</span>
-            </div>
-          {/each}
-        {/if}
-      </div>
-      <button class="detalle-cerrar" onclick={() => (detalle = null)}>{t('comun.cerrar')}</button>
-    </div>
-  </div>
-{/if}
 
 {#if studentStatsLoading || studentStats || studentStatsError}
   <div
     class="modal-overlay student-stats-overlay"
     use:portalToBody
+    role="presentation"
     onpointerdown={(event) => {
       if (event.target === event.currentTarget) {
         closeStudentStats();
@@ -606,6 +668,7 @@
       role="dialog"
       aria-modal="true"
       aria-labelledby="student-stats-title"
+      tabindex="-1"
       onkeydown={(event) => { if (event.key === 'Escape') closeStudentStats(); }}
     >
       {#if studentStatsLoading}
@@ -835,6 +898,16 @@
   }
   .dashboard-subtitle { font-size: 0.8rem; color: var(--text-secondary); margin: 0.25rem 0 0 0; }
   .dashboard-subtitle strong { color: var(--text-primary); font-weight: 600; }
+  .header-right { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+  .year-chip {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    padding: 0.35rem 0.6rem; border-radius: var(--radius-sm);
+    border: 1px solid color-mix(in srgb, var(--primary-color) 35%, var(--border));
+    background: var(--primary-light); color: var(--text-primary);
+    font-size: 0.76rem; white-space: nowrap;
+  }
+  .year-chip-label { color: var(--text-secondary); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.03em; }
+  .year-chip strong { color: var(--primary-color); font-weight: 700; font-variant-numeric: tabular-nums; }
   .dashboard-select {
     background: var(--input-bg);
     border: 1px solid var(--input-border);
@@ -1028,6 +1101,46 @@
   }
   .empty-state-ico { display: flex; color: var(--text-muted); }
 
+  /* ------------------------------------------------- actividad reciente */
+  .activity-section { display: flex; flex-direction: column; gap: 0.75rem; }
+  .section-header {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 0.75rem; flex-wrap: wrap;
+  }
+  .section-title {
+    margin: 0; font-size: 0.95rem; font-weight: 600; letter-spacing: -0.01em;
+    color: var(--text-primary);
+  }
+  .section-hint { font-size: 0.72rem; color: var(--text-muted); font-weight: 500; }
+  .activity-feed-card { padding: 1rem 1.1rem; }
+  .activity-feed { display: flex; flex-direction: column; gap: 0.15rem; }
+  .feed-row {
+    display: flex; align-items: center; gap: 0.65rem; padding: 0.45rem 0.4rem;
+    border-radius: var(--radius-sm); transition: background 0.15s ease;
+  }
+  .feed-row:hover { background: var(--bg-tertiary); }
+  .feed-icon {
+    width: 28px; height: 28px; flex-shrink: 0; display: flex;
+    align-items: center; justify-content: center; border-radius: var(--radius-sm);
+    background: var(--bg-tertiary); color: var(--primary-color);
+  }
+  .feed-icon :global(svg) { width: 16px; height: 16px; }
+  .feed-body { display: flex; flex-direction: column; gap: 0.05rem; min-width: 0; flex: 1; }
+  .feed-title {
+    font-size: 0.82rem; font-weight: 600; color: var(--text-primary);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .feed-detail {
+    font-size: 0.71rem; color: var(--text-secondary);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .feed-cat {
+    display: inline-block; margin-right: 0.3rem; padding: 0 0.35rem;
+    border-radius: 4px; background: var(--bg-tertiary); color: var(--text-muted);
+    font-size: 0.65rem; font-weight: 600;
+  }
+  .feed-time { font-size: 0.66rem; color: var(--text-muted); white-space: nowrap; flex-shrink: 0; }
+
   /* ------------------------------------------------------------ modal */
   .modal-overlay {
     position: fixed;
@@ -1133,17 +1246,6 @@
   .student-stats-error h3, .student-stats-error p { margin: 0; text-align: center; }
   @keyframes modal-in { from { opacity: 0; transform: translateY(-8px) scale(0.98); } to { opacity: 1; transform: none; } }
   @keyframes sheet-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
-  .detalle-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem; }
-  .detalle-titulo { margin: 0; font-size: 13px; font-weight: 600; color: var(--text-primary); }
-  .detalle-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 0.35rem; }
-  .detalle-row {
-    display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
-    padding: 0.55rem 0.7rem; border-radius: var(--radius-sm);
-    background: var(--bg-tertiary); border: 1px solid var(--border-light);
-  }
-  .det-nombre { font-size: 0.85rem; font-weight: 600; color: var(--text-primary); }
-  .det-sub { font-size: 0.68rem; color: var(--text-muted); margin-top: 1px; }
-  .det-fecha { font-size: 0.65rem; color: var(--text-muted); white-space: nowrap; flex-shrink: 0; }
   .modal-x {
     display: flex; align-items: center; justify-content: center;
     width: 28px; height: 28px; flex-shrink: 0;

@@ -1789,7 +1789,7 @@ $effect(() => {
     // merge the drafts over the server rows, so the new student shows up right away
     // and the marks the user already made stay intact.
     const u2 = bridge.on("student-updated", () => { if (!pageVisible) return; clearTimeout(at); at = setTimeout(() => { refreshingSilent = true; if (selectedColegio && selectedAno) fetchGrados(); triggerRefresh(); }, 500); });
-    const u3 = bridge.on("catalog-updated", () => { if (!pageVisible || hasUnsavedChanges) return; clearTimeout(at); at = setTimeout(() => { fetchCatalogs(); fetchColegioConfig(); if (selectedColegio && selectedAno) fetchGrados(); refreshingSilent = true; triggerRefresh(); }, 500); });
+    const u3 = bridge.on("catalog-updated", () => { if (!pageVisible || hasUnsavedChanges) return; clearTimeout(at); at = setTimeout(async () => { await fetchCatalogs(); fetchColegioConfig(); if (selectedColegio && selectedAno) fetchGrados(); refreshingSilent = true; triggerRefresh(); }, 500); });
     const u4 = bridge.on("subjects-updated", () => { if (hasUnsavedChanges) return; fetchColegioConfig(); });
     fetchCatalogs();
     return () => {

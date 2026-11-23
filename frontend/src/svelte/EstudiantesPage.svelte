@@ -129,6 +129,8 @@ import SelectChip from "./SelectChip.svelte";
   let esRetirados = $derived(modo === "retirados");
   let reactivando = $state(false);
   let anos: CategoryItem[] = $state([]);
+  /** Last active school year seen, to detect a year change made elsewhere. */
+  let lastActiveAnoId = 0;
   let grados: CategoryItem[] = $state([]);
   let secciones: CategoryItem[] = $state([]);
   let colegios: CategoryItem[] = $state([]);
@@ -560,6 +562,7 @@ async function fetchData(preserveFilters = false) {
     anos = aData; colegios = colData; students = sData; allGrados = gData; allSecciones = secData;
     const activeYear = aData.find(a => a.activo) || aData[0];
     const activeYearId = activeYear?.id ?? 0;
+    lastActiveAnoId = activeYearId;
     const activeColegio = primerColegio(colData);
     const activeColegioId = activeColegio?.id ?? 0;
     if (!preserveFilters) {
@@ -1035,7 +1038,15 @@ function cambiarModo(id: string) {
 
   // Refresca lista y dropdowns (grado/sección) ante cualquier cambio de catálogo, estudiante o sync
   async function refreshAll() {
+    // A school-year change made elsewhere (banner/Settings) must move the
+    // filters to the newly active year; other catalog edits keep the selection.
+    const prevActiveAnoId = lastActiveAnoId;
     await fetchData(true);
+    const activeAnoId = anos.find(a => a.activo)?.id ?? 0;
+    if (activeAnoId && activeAnoId !== prevActiveAnoId) {
+      filters = { ...filters, anoLectivoId: activeAnoId, gradoId: 0, seccionId: 0 };
+      await fetchData(true);
+    }
     if (filters.colegioId > 0 && filters.anoLectivoId > 0) {
       grados = await fetchGrados(filters.colegioId, filters.anoLectivoId);
     }

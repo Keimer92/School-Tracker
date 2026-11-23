@@ -7,7 +7,6 @@
     hideDefault?: boolean;
     noAdd?: boolean;
     ocultarToggleSiUnico?: boolean;
-    soloElMayor?: boolean;
   }
 </script>
 
@@ -330,21 +329,10 @@
 
   // ---- Toggles (buffered) ----
 
-  /** Año calendario de un item del catálogo, o null si el nombre no es un año. */
-  function anioDe(nombre: string): number | null {
-    const m = nombre.trim().match(/^(19|20)\d{2}$/);
-    return m ? parseInt(m[0], 10) : null;
-  }
-
-  /** Item con el MAYOR año calendario. Los que no son año van al final. */
-  function itemMayorAnio(lista: CategoryItem[]): CategoryItem | undefined {
-    return [...lista]
-      .sort((a, b) => (anioDe(b.nombre) ?? -1) - (anioDe(a.nombre) ?? -1))[0];
-  }
-
   /**
-   * Activación EXCLUSIVA e irreversible: el catálogo siempre queda con uno
-   * activo.
+   * Activación EXCLUSIVA: el catálogo siempre queda con uno activo. Cualquier
+   * año puede activarse, incluidos los anteriores (para análisis); el banner
+   * global avisa cuando el activo no es el más reciente.
    *
    * Antes el toggle era bidireccional (`i.id === id ? !yaActivo : false`), así
    * que se podía dejar el catálogo sin ningún activo. Eso no lo persistía
@@ -364,18 +352,6 @@
         type: 'info',
       });
       return;
-    }
-
-    // Año Lectivo: el activo tiene que ser el de mayor año calendario.
-    if (config.soloElMayor) {
-      const mayor = itemMayorAnio(items);
-      if (mayor && mayor.id !== item.id) {
-        bridge.emit('show-toast', {
-          message: t('cat.anioMayor', { n: mayor.nombre }),
-          type: 'info',
-        });
-        return;
-      }
     }
 
     items = items.map(i => ({ ...i, activo: i.id === id }));

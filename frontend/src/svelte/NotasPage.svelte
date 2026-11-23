@@ -1835,7 +1835,12 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     } catch (error) { console.error("[fetchMultiplicadores] Error:", error); }
   }
 
-  async function fetchCatalogs() {
+  /**
+   * `followActiveAno` is used when the catalog changed elsewhere (the school
+   * year banner or Settings): the selected year must jump to the newly active
+   * one so every dependent dropdown reloads for it.
+   */
+  async function fetchCatalogs(followActiveAno = false) {
     try {
       const [anosData, cortesData, colegiosData] = await Promise.all([
         bridge.invoke<CategoryItem[]>("get_anos"),
@@ -1849,7 +1854,8 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       anos = anosData;
       cortes = cortesData;
       colegios = colegiosData;
-      if (!selectedAno) selectedAno = activeAno;
+      if (followActiveAno) selectedAno = activeAno;
+      else if (!selectedAno) selectedAno = activeAno;
       if (!selectedCorte) selectedCorte = activeCorte;
       if (!selectedColegio) selectedColegio = activeColegio;
     } catch (error) { console.error("Error fetching catalogs:", error); }
@@ -2640,7 +2646,9 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     const u3 = bridge.on("catalog-updated", () => {
       if (hasUnsavedRef) { pendingRefreshOnSave = true; return; }
       clearTimeout(catalogTimeout);
-      catalogTimeout = setTimeout(() => {
+      catalogTimeout = setTimeout(async () => {
+        // Follow the newly activated school year before refreshing the table.
+        await fetchCatalogs(true);
         nextRefreshSilent = true;
         refreshTrigger++;
       }, 500);

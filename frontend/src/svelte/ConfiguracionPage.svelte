@@ -66,7 +66,7 @@
   const CATEGORIES: CategoryConfig[] = [
     // Año Lectivo: el toggle solo aparece si hay más de un año, y el activo
     // queda obligado a ser el MAYOR año calendario (ver handleSetActive).
-    { title: "Año Lectivo", table: "ano_lectivo", endpoints: { get: "get_anos", add: "add_ano", update: "update_ano", delete: "delete_ano", setActive: "set_active_ano" }, ocultarToggleSiUnico: true, soloElMayor: true },
+    { title: "Año Lectivo", table: "ano_lectivo", endpoints: { get: "get_anos", add: "add_ano", update: "update_ano", delete: "delete_ano", setActive: "set_active_ano" }, ocultarToggleSiUnico: true },
     { title: "Corte Evaluativo", table: "corte_evaluativo", endpoints: { get: "get_cortes", add: "add_corte", update: "update_corte", delete: "delete_corte", setActive: "set_active_corte" }, noAdd: true },
     // Colegio SIN `setActive`: ya no existe un colegio "predeterminado".
     // Asistencia se autoelige por días hábiles (`get_recommended_colegio`, que
