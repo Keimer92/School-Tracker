@@ -1907,21 +1907,6 @@ export const es = {
   'd1m.usage.timeout': 'La consulta tardó demasiado. Revisa la conexión del Worker e inténtalo de nuevo.',
   'd1m.usage.error': 'No se pudo consultar la cuota: {error}',
   'd1m.usage.reintentar': 'Actualizar consumo',
-'dbg.update.titulo': 'Actualizaciones',
-  'dbg.update.comprobar': 'Comprobar si hay actualizaciones disponibles',
-  'dbg.update.comprobando': 'Comprobando actualizaciones...',
-  'dbg.update.version_nueva': 'Versión nueva:',
-  'dbg.update.play': 'En Android las actualizaciones las publica Google Play: buscá "School Tracker" en la Play Store para actualizarla.',
-  'dbg.update.disponible': 'Actualización disponible para {plataforma}',
-  'dbg.update.no_disponible': 'No hay actualización disponible para esta plataforma',
-  'dbg.update.en_progreso': 'Descargando actualización...',
-  'dbg.update.descargando': 'Descargando...',
-  'dbg.update.actualizar': 'Actualizar ahora',
-  'dbg.update.ignorar': 'Ignorar esta versión',
-  'dbg.update.error': 'Error al comprobar actualizaciones: {error}',
-  'dbg.update.error_descarga': 'error al descargar la actualización',
-  'dbg.update.error_inicio_descarga': 'no se pudo iniciar la descarga',
-  'dbg.update.error_desconocido': 'Error desconocido',
 
   // ── Actualizaciones (sección propia; el aviso global y su modal) ──
   'upd.titulo': 'Actualizaciones',
@@ -1946,6 +1931,8 @@ export const es = {
   'upd.instaladorAbierto': 'Se abrió el instalador de Android: confirmá ahí para terminar de actualizar.',
   'upd.cerrar': 'Cerrar',
   'upd.error': 'No se pudo comprobar: {error}',
+  'upd.errorDescarga': 'error al descargar la actualización',
+  'upd.errorInicioDescarga': 'no se pudo iniciar la descarga',
   'upd.play': 'En Android las actualizaciones las publica Google Play: buscá «School Tracker» en la Play Store para actualizarla.',
   'upd.sinAsset': 'Esta versión no trae un instalador para esta plataforma.',
   'upd.permisoInstalar': 'Permití «Instalar apps desconocidas» para School Tracker (ya abrimos el ajuste) y volvé a pulsar «Actualizar ahora».',
@@ -1956,12 +1943,6 @@ export const es = {
   // Diagnóstico de sesión de Google Drive. Distingue "hay que re-loguear" de
   // "se renueva solo", que es la confusión que dejó al usuario creyendo que
   // perdía la sesión cuando en realidad solo venció el access token.
-  'dbg.askWipeTitulo': '🚨 Purgar Perfil (Nube + Local)',
-  'dbg.askWipeOk': 'Sí, purgar todo',
-  'dbg.askWipeMsg': '¡ATENCIÓN MÁXIMA! Esto dejará en CERO el perfil actual:\n\n1️⃣ Borrará TODOS los datos de la NUBE (Cloudflare D1) de esta cuenta.\n2️⃣ Reiniciará la base de datos LOCAL (con datos semilla por defecto).\n\nLos demás dispositivos sincronizados también perderán los datos.\nDespués podrás importar tu base de datos buena.\n\n¿Continuar?',
-  'dbg.toast.wipeOk': '✅ Perfil purgado (nube + local en cero). Ahora importa tu base buena. Recargando…',
-  'dbg.toast.wipeWarn': '⚠️ Local reiniciada; la nube NO se purgó (D1 sin configurar). Recargando…',
-  'dbg.toast.wipeErr': '❌ Error al purgar perfil: {e}',
   'dbg.toast.importOk': '✅ Base importada, migrada y sincronizada ({n} filas en la nube). Reinicie la app si algo no responde.',
   'dbg.toast.importErr': '❌ Error al importar: {e}',
   'dbg.toast.backupCada': 'Backup automático cada {h} h',

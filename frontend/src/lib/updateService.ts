@@ -11,12 +11,11 @@
  *
  * Ahora todo eso lo hace el `pkg/updater` de Wails v3, en Go
  * (`internal/updater`): descarga, verifica el digest, reemplaza el binario y
- * reinicia la app. El frontend solo pide cuatro cosas:
+ * reinicia la app. El frontend solo pide tres cosas:
  *
  *   updater_check    → ¿hay actualización? (versión, notas, URL de descarga)
  *   updater_download → empieza la descarga en segundo plano (con progreso)
  *   updater_install  → aplica la actualización y reinicia la app
- *   updater_cancel   → cancela la descarga en curso
  *
  * El progreso y el final de la descarga llegan por eventos emitidos desde Go:
  *
@@ -234,7 +233,7 @@ export async function descargarYInstalar(
     resolver?.({ ok: true });
   });
   const offError = await bridge.on('updater:error', (e: DetalleActualizacion) => {
-    resolver?.({ ok: false, motivo: e?.mensaje || t('dbg.update.error_descarga') });
+    resolver?.({ ok: false, motivo: e?.mensaje || t('upd.errorDescarga') });
   });
 
   const limpiar = () => {
@@ -247,7 +246,7 @@ export async function descargarYInstalar(
     const r = await bridge.invoke<{ iniciado: boolean; mensaje?: string }>('updater_download');
     if (!r?.iniciado) {
       limpiar();
-      return { ok: false, motivo: r?.mensaje || t('dbg.update.error_inicio_descarga') };
+      return { ok: false, motivo: r?.mensaje || t('upd.errorInicioDescarga') };
     }
   } catch (e) {
     limpiar();
@@ -283,22 +282,6 @@ export async function descargarYInstalar(
   }
 
   return { ok: true };
-}
-
-/**
- * Cancela la descarga en curso (si la hay).
- *
- * La UI de Ajustes no tiene botón de cancelar: la función queda exportada
- * para cuando haga falta.
- */
-export async function cancelarDescarga(): Promise<boolean> {
-  try {
-    await bridge.invoke('updater_cancel');
-    return true;
-  } catch (e) {
-    console.warn('[Update] no se pudo cancelar la descarga:', e);
-    return false;
-  }
 }
 
 /** Texto legible del progreso de descarga. */

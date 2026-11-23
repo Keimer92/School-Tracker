@@ -531,10 +531,3 @@ func (s *Service) Cancelar() error {
 	cancel()
 	return nil
 }
-
-// Descargando dice si hay una descarga en curso.
-func (s *Service) Descargando() bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.descarga
-}
