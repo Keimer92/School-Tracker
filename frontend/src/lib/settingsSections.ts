@@ -116,6 +116,13 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     catalog: 'colegio',
   },
   {
+    id: 'actualizaciones',
+    labelKey: 'cfg.sec.actualizaciones',
+    group: 'Sistema',
+    icon: '<path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/>',
+    color: '#38bdf8',
+  },
+  {
     id: 'debug',
     labelKey: 'cfg.sec.debug',
     group: 'Sistema',

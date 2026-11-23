@@ -2,14 +2,16 @@
 /**
  * DebugPage — gestion de datos de la app.
  *
- * Cuatro tarjetas y un pie:
+ * Tres tarjetas y un pie:
  *   1. Copia de seguridad: un solo respaldo manual (`crearRespaldo` resuelve
  *      escritorio vs Android), el respaldo automático y la restauración.
  *   2. Google Drive: estado del respaldo; los tokens viven en "Detalles
  *      técnicos" (<details>).
- *   3. Actualizaciones.
- *   4. Avanzado (<details>): reparar notas, reiniciar la app y purgar el
+ *   3. Avanzado (<details>): reparar notas, reiniciar la app y purgar el
  *      perfil. Lo destructivo no compite por atención con lo de todos los días.
+ *
+ * Las actualizaciones ya NO viven acá: tienen su propia sección de Ajustes
+ * (`configuracion/app/AppUpdates.svelte`) y el aviso global `UpdatePrompt`.
  *
  * El pie lleva versión y ruta de la base; la versión ya se muestra en "Acerca
  * de", así que no hay tarjeta de sistema.
@@ -17,9 +19,8 @@
 import { bridge } from "../../lib/bridge";
 import { untrack } from "svelte";
 import { portalToBody } from "../../lib/portalToBody";
-import { t, getLocale } from "../../lib/i18n.svelte";
+import { t } from "../../lib/i18n.svelte";
 import { onDataChange } from "../../lib/autoSync";
-import { consultarActualizacion, descargarYInstalar, ignorarVersion, soporteActualizacion, type InfoActualizacion } from "../../lib/updateService";
 
   const isAndroid = /Android/i.test(navigator.userAgent);
 
@@ -38,7 +39,6 @@ import { consultarActualizacion, descargarYInstalar, ignorarVersion, soporteActu
     bug: SVG('<rect x="8.5" y="6.5" width="7" height="13" rx="3.5"/><path d="M8.5 12H4.5M19.5 12h-4M9.8 8 7.5 5.7M14.2 8l2.3-2.3M9.8 16l-2.3 2.3M14.2 16l2.3 2.3"/>', 22),
     exportar: SVG('<path d="M12 15.5V4"/><path d="m7.5 8.5 4.5-4.5 4.5 4.5"/><path d="M4.5 15.5v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/>'),
     reloj: SVG('<circle cx="12" cy="12" r="8.4"/><path d="M12 7.4V12l3 1.8"/>'),
-    actualizar: SVG('<path d="M20 11.5a8 8 0 1 0-.6 4.5"/><path d="M20.5 5.5v5h-5"/>'),
     llave: SVG('<circle cx="8.2" cy="15.8" r="3.7"/><path d="m10.9 13.1 7.6-7.6"/><path d="m16 8 2 2"/><path d="m14 10 2 2"/>'),
     chevron: SVG('<path d="m9 6 6 6-6 6"/>', 16),
   };
@@ -57,55 +57,7 @@ let isWipingProfile = $state(false);
 let isReparandoNotas = $state(false);
 
 // ── Actualizaciones ──
-// En Android las actualizaciones las publica Google Play: la app no se
-// actualiza sola, así que la caja lo dice en vez de ofrecer una descarga.
-const esPlayStore = soporteActualizacion() === 'play';
-
-let updateInfo = $state<InfoActualizacion | null>(null);
-let checkingUpdate = $state(false);
-let downloadingUpdate = $state(false);
-let downloadPct = $state(0);
-let downloadText = $state("");
-let updateError = $state("");
-
-const checkForUpdate = async () => {
-  checkingUpdate = true;
-  updateError = "";
-  try {
-    updateInfo = await consultarActualizacion(getLocale());
-  } catch (e) {
-    updateError = String(e);
-  } finally {
-    checkingUpdate = false;
-  }
-};
-
-const handleUpdate = async () => {
-  if (!updateInfo) return;
-  downloadingUpdate = true;
-  downloadPct = 0;
-  downloadText = "";
-  try {
-    const res = await descargarYInstalar(updateInfo, (pct, texto) => {
-      downloadPct = pct;
-      downloadText = texto;
-    });
-    if (!res.ok) {
-      updateError = res.motivo || t('dbg.update.error_desconocido');
-    }
-  } catch (e) {
-    updateError = String(e);
-  } finally {
-    downloadingUpdate = false;
-  }
-};
-
-const handleIgnoreUpdate = () => {
-  if (updateInfo) {
-    ignorarVersion(updateInfo.version);
-  }
-  updateInfo = null;
-};
+// Se mudaron a su propia sección de Ajustes (AppUpdates.svelte) + UpdatePrompt.
 
   // ── Traspaso del dispositivo ──
   // Vivía en la página "Cuenta", que se eliminó al quedar la nube de un solo
@@ -483,49 +435,6 @@ bridge.app.getVersion().then(v => appVersion = v).catch(() => appVersion = "");
         <div class="dbg-hint">{t('dbg.importar.hint')}</div>
       </div>
 
-      <!-- ACTUALIZACIONES -->
-      <div class="dbg-box">
-        <div class="dbg-box-head"><span class="dbg-box-ico" aria-hidden="true">{@html ICONO.actualizar}</span><h5>{t('dbg.update.titulo')}</h5></div>
-        {#if esPlayStore}
-          <p class="dbg-desc">{t('dbg.update.play')}</p>
-        {:else if checkingUpdate}
-          <p class="dbg-desc">{t('dbg.update.comprobando')}</p>
-        {:else if updateInfo}
-          <div class="dbg-update-info">
-            <p><strong>{t('dbg.update.version_nueva')}: {updateInfo.version}</strong></p>
-            {#if updateInfo.notas}
-              <p class="dbg-desc">{updateInfo.notas}</p>
-            {/if}
-            {#if updateInfo.asset}
-              <p>{t('dbg.update.disponible', { plataforma: 'Windows' })}</p>
-            {:else}
-              <p>{t('dbg.update.no_disponible')}</p>
-            {/if}
-          </div>
-          {#if updateInfo.asset}
-            <div class="dbg-update-actions">
-              {#if !downloadingUpdate}
-                <button onclick={handleUpdate} class="dbg-btn dbg-btn-verde">
-                  {downloadPct > 0 ? t('dbg.update.descargando') : t('dbg.update.actualizar')}
-                </button>
-                <button onclick={handleIgnoreUpdate} class="dbg-btn">{t('dbg.update.ignorar')}</button>
-              {:else}
-                <p class="dbg-desc">{downloadText || t('dbg.update.en_progreso')}</p>
-              {/if}
-            </div>
-          {/if}
-        {:else}
-          <div class="dbg-update-actions">
-            <button onclick={checkForUpdate} class="dbg-btn">
-              {t('dbg.update.comprobar')}
-            </button>
-          </div>
-        {/if}
-        {#if updateError}
-          <p class="dbg-desc" style="color:var(--danger);">{updateError}</p>
-        {/if}
-      </div>
-
       <!-- AVANZADO: soporte y acciones de riesgo, detrás de un clic. -->
       <details class="dbg-box dbg-avanzado">
         <summary class="dbg-avz-head">
@@ -744,27 +653,6 @@ bridge.app.getVersion().then(v => appVersion = v).catch(() => appVersion = "");
      background: var(--bg-tertiary); border: 1px solid var(--border); color: var(--text-primary);
    }
    .dbg-btn-ghost:hover { background: var(--bg-hover); }
-
-   .dbg-update-info {
-     margin: 0.5rem 0;
-     padding: 0.7rem;
-     background: var(--bg-tertiary);
-     border-radius: var(--radius-sm);
-     border: 1px solid var(--border-light);
-   }
-   .dbg-update-info p {
-     margin: 0.3rem 0;
-     color: var(--text-secondary);
-     font-size: 0.85rem;
-   }
-   .dbg-update-info p:first-child { margin-top: 0; }
-   .dbg-update-info p:last-child { margin-bottom: 0; }
-   .dbg-update-actions {
-     display: flex;
-     flex-direction: column;
-     gap: 0.5rem;
-     margin-top: 0.7rem;
-   }
 
    .dbg-peligro-titulo { color: var(--danger) !important; }
   .dbg-desc { margin: 0 0 0.9rem; color: var(--text-secondary); font-size: 0.82rem; line-height: 1.5; }

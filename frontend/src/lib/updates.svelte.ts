@@ -1,0 +1,145 @@
+/**
+ * Global state for the in-app updater.
+ *
+ * One store feeds every surface — the startup check, the floating pill, the
+ * "what's new" modal and the Settings section — so a manual check updates all
+ * of them at once.
+ *
+ * Rules that keep it unobtrusive:
+ *  · The check runs ~4 s after launch (the sync already competes for the
+ *    network at startup) and again on window focus, throttled to 6 h.
+ *  · Failures are silent unless the user asked for the check.
+ *  · The version the user chose to ignore is filtered out by
+ *    `updateService`; only a manual check shows it again.
+ *  · Android has no self-update: `actualizacionSoportada` is false and nothing
+ *    runs.
+ *
+ * The state is a module-level `$state` object on purpose: a class with rune
+ * fields gets compiled to `__publicField(...)` in the constructor and Vite
+ * rejects it.
+ */
+import {
+  consultarActualizacion,
+  descargarYInstalar,
+  ignorarVersion,
+  soporteActualizacion,
+  type InfoActualizacion,
+} from './updateService';
+
+/** Last successful check (ms since epoch), to throttle the automatic ones. */
+const CLAVE_CHEQUEO = 'stp_actualizacion_chequeo';
+const INTERVALO_MS = 6 * 60 * 60 * 1000;
+/** Delay before the first check, so it does not race the startup sync. */
+const ARRANQUE_MS = 4000;
+
+/** False on Android, where Google Play owns updates. */
+export const actualizacionSoportada = soporteActualizacion() === 'propia';
+
+export const updates = $state({
+  /** A newer version exists and was not installed yet. */
+  disponible: false,
+  info: null as InfoActualizacion | null,
+  comprobando: false,
+  descargando: false,
+  /** 0..100 while downloading. */
+  progreso: 0,
+  textoProgreso: '',
+  error: '',
+  /** The "what's new" modal is open. */
+  modalAbierto: false,
+  /** The user pressed "Later": hides the pill until the next launch. */
+  pospuesta: false,
+  /** At least one check finished (lets Settings say "you are up to date"). */
+  chequeado: false,
+});
+
+let iniciado = false;
+
+/** Schedules the first check and re-checks when the window regains focus. */
+export function initUpdates(): void {
+  if (!actualizacionSoportada || iniciado) return;
+  iniciado = true;
+  setTimeout(() => { void checkUpdates(); }, ARRANQUE_MS);
+  window.addEventListener('focus', () => { void checkUpdates(); });
+}
+
+/**
+ * Queries the manifest. `manual` bypasses the 6 h throttle, surfaces errors
+ * and shows a version the user had ignored.
+ */
+export async function checkUpdates(opciones: { manual?: boolean } = {}): Promise<void> {
+  if (!actualizacionSoportada || updates.comprobando) return;
+  const manual = opciones.manual === true;
+  if (!manual && !tocaComprobar()) return;
+
+  updates.comprobando = true;
+  if (manual) updates.error = '';
+  try {
+    const info = await consultarActualizacion(undefined, { incluirIgnorada: manual });
+    marcarChequeo();
+    updates.chequeado = true;
+    updates.info = info;
+    updates.disponible = !!info;
+    if (info) updates.pospuesta = false;
+  } catch (e) {
+    if (manual) updates.error = e instanceof Error ? e.message : String(e);
+    console.warn('[Update] no se pudo comprobar:', e);
+  } finally {
+    updates.comprobando = false;
+  }
+}
+
+export function abrirModalActualizacion(): void { updates.modalAbierto = true; }
+export function cerrarModalActualizacion(): void { updates.modalAbierto = false; }
+
+/** Hides the pill for the rest of this session. */
+export function posponerActualizacion(): void {
+  updates.pospuesta = true;
+  updates.modalAbierto = false;
+}
+
+/** Never offers this version again (until the next release). */
+export function ignorarActualizacion(): void {
+  if (updates.info) ignorarVersion(updates.info.version);
+  updates.info = null;
+  updates.disponible = false;
+  updates.modalAbierto = false;
+  updates.pospuesta = false;
+}
+
+/** Downloads, verifies and installs; the app restarts when it succeeds. */
+export async function instalarActualizacion(): Promise<void> {
+  const info = updates.info;
+  if (!info || updates.descargando) return;
+
+  updates.descargando = true;
+  updates.error = '';
+  updates.progreso = 0;
+  updates.textoProgreso = '';
+  try {
+    const res = await descargarYInstalar(info, (pct, texto) => {
+      updates.progreso = pct;
+      updates.textoProgreso = texto;
+    });
+    if (!res.ok) updates.error = res.motivo || '';
+  } catch (e) {
+    updates.error = e instanceof Error ? e.message : String(e);
+  } finally {
+    updates.descargando = false;
+  }
+}
+
+function tocaComprobar(): boolean {
+  try {
+    const ultimo = Number(localStorage.getItem(CLAVE_CHEQUEO) || 0);
+    return !ultimo || Date.now() - ultimo >= INTERVALO_MS;
+  } catch {
+    return true;
+  }
+}
+
+function marcarChequeo(): void {
+  try {
+    localStorage.setItem(CLAVE_CHEQUEO, String(Date.now()));
+  } catch { /* sin localStorage */ }
+}

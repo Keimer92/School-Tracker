@@ -126,8 +126,15 @@ export function soporteActualizacion(): SoporteActualizacion {
  * Devuelve la info de la nueva versión, o null si no hay nada que avisar.
  *
  * `idioma` solo afecta al formato de la fecha de publicación.
+ *
+ * `opciones.incluirIgnorada` salta el filtro de "el usuario ya descartó esta
+ * versión": lo usa la comprobación manual de Ajustes, donde ocultarla haría
+ * creer que no hay nada nuevo.
  */
-export async function consultarActualizacion(idioma: IdiomaFecha = 'es'): Promise<InfoActualizacion | null> {
+export async function consultarActualizacion(
+  idioma: IdiomaFecha = 'es',
+  opciones: { incluirIgnorada?: boolean } = {}
+): Promise<InfoActualizacion | null> {
   // En Android no hay nada que comprobar: manda Google Play.
   if (soporteActualizacion() === 'play') return null;
 
@@ -138,9 +145,11 @@ export async function consultarActualizacion(idioma: IdiomaFecha = 'es'): Promis
   if (!version) return null;
 
   // El usuario ya despachó esta versión: no volver a molestar con ella.
-  try {
-    if (localStorage.getItem(CLAVE_IGNORADA) === version) return null;
-  } catch { /* sin localStorage (privado/strict) */ }
+  if (!opciones.incluirIgnorada) {
+    try {
+      if (localStorage.getItem(CLAVE_IGNORADA) === version) return null;
+    } catch { /* sin localStorage (privado/strict) */ }
+  }
 
   return {
     version,

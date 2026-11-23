@@ -5,6 +5,11 @@
 //   node scripts/publicar-release.mjs --version 0.1.1 --exe bin/school-tracker.exe
 //   node scripts/publicar-release.mjs --version 0.1.1 --exe bin/school-tracker.exe \
 //        --notes "Fixed the backup on shutdown"
+//   node scripts/publicar-release.mjs --version 0.1.1 --exe bin/school-tracker.exe \
+//        --notes-file notas.md
+//
+// Normalmente lo llama `scripts/release.mjs`, que además valida los espejos de
+// versión, compila y verifica lo que quedó publicado.
 //
 // What it does:
 //   1. Uploads the binary under the KV key `file:<name>`.
@@ -70,7 +75,18 @@ function guard(valor, nombre, patron) {
 
 const version = arg('version');
 const exePath = arg('exe');
-const notas = arg('notes', '');
+// `--notes-file` exists for `scripts/release.mjs`: release notes are usually
+// markdown with quotes and newlines, which do not survive a shell argument.
+const notasPath = arg('notes-file');
+let notas = arg('notes', '');
+if (notasPath) {
+  const rutaNotas = resolve(notasPath);
+  if (!existsSync(rutaNotas)) {
+    console.error(`notes file not found: ${rutaNotas}`);
+    process.exit(1);
+  }
+  notas = readFileSync(rutaNotas, 'utf8').trim();
+}
 const workerDir = resolve(arg('worker-dir', DEFAULT_WORKER_DIR));
 // --dry-run resolves the KV binding, the worker URL and the manifest, then
 // stops before any upload (used to check the wiring against production).

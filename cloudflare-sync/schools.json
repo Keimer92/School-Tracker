@@ -1,9 +1,0 @@
-{
-  "schools": [
-    {
-      "name": "Instalación School Tracker",
-      "slug": "nube",
-      "notes": "Única base D1 compartida por todos los dispositivos (modelo por año lectivo, no por colegio)"
-    }
-  ]
-}

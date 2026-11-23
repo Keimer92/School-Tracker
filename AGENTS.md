@@ -86,6 +86,7 @@ node scripts/curriculum-criteria.mjs export --all    # teacher criteria workbook
 node scripts/curriculum-criteria.mjs import <xlsx>   # merge criteria into the curriculum JSON
 node scripts/curriculum-criteria.mjs watch           # import every workbook save automatically
 node scripts/publicar-release.mjs --version x.y.z --exe bin/school-tracker.exe [--dry-run]
+node scripts/release.mjs --notes "…"            # mirrors + build + publish + verify
 
 # Cloud side (sync-kit; D:\Mis Proyectos\Core Station\Cloudflare D1)
 cd <kit>/worker/instances/school-tracker
@@ -456,14 +457,28 @@ separate from this app).
 
 1. Bump the version with the Compass Version card (or all mirrors by hand if
    Compass is not at hand; gotcha 15).
-2. `wails3 build`.
-3. Publish with
-   `node scripts/publicar-release.mjs --version x.y.z --exe bin/school-tracker.exe`
-   (`--dry-run` first: it resolves the `RELEASES` KV id and worker URL from the
-   kit instance). The worker serves `release.json` + the binary from KV
-   `RELEASES`.
-4. Live test:
+2. Publish with `node scripts/release.mjs --notes "…"` (or `--notes-file`).
+   It validates every version mirror against `main.go` and refuses to build
+   when one disagrees, runs `wails3 build`, uploads the binary + manifest to
+   the worker's KV `RELEASES` through `publicar-release.mjs`, and then
+   verifies what production serves (`/release.json` version, `sha256`, `size`
+   and the artifact's `HEAD`). `--dry-run` only prints the plan;
+   `--skip-build` reuses an existing `bin/school-tracker.exe`.
+   The channel is the Cloudflare Worker, **not GitHub**: `/release.json` is the
+   manifest and `/release/<file>` the binary.
+3. Live test:
    `SCHOOLTRACKER_TEST_UPDATER_LIVE=1 go test -run TestProviderCheckLive ./internal/updater/`.
+
+Installed apps see a release on the next launch (check deferred ~4 s, then
+throttled to 6 h and re-run on window focus) through
+`frontend/src/lib/updates.svelte.ts`, which drives the floating
+`UpdatePrompt` pill/modal. Settings → Actualizaciones shows the installed
+version, a manual check and the same modal; the Debug page no longer has an
+update card. Android is untouched: Google Play owns updates there.
+
+**Rollback**: the Wails updater only moves forward (`version > current`), so
+republishing an older version never reaches clients that already updated. A
+rollback is a **new, higher version** built from the old code.
 
 ## Verification
 

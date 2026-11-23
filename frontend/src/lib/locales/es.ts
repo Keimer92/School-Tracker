@@ -946,6 +946,7 @@ export const es = {
   'cfg.sec.bloqueo': 'Bloqueo',
   'cfg.sec.notificaciones': 'Notif. Asistencia',
   'cfg.sec.debug': 'Debug',
+  'cfg.sec.actualizaciones': 'Actualizaciones',
   'cfg.sec.info': 'Info',
   'cfg.sec.adminAccounts': 'Cuentas (admin)',
   'cfg.desc.ano-lectivo':
@@ -1951,6 +1952,29 @@ export const es = {
   'dbg.update.error_descarga': 'error al descargar la actualización',
   'dbg.update.error_inicio_descarga': 'no se pudo iniciar la descarga',
   'dbg.update.error_desconocido': 'Error desconocido',
+
+  // ── Actualizaciones (sección propia; el aviso global y su modal) ──
+  'upd.titulo': 'Actualizaciones',
+  'upd.desc': 'La app busca versiones nuevas en el servidor del colegio y las instala sin salir del programa.',
+  'upd.pill': 'Actualización {version} disponible',
+  'upd.versionActual': 'Versión instalada',
+  'upd.versionNueva': 'Versión nueva',
+  'upd.publicado': 'Publicada el {fecha}',
+  'upd.notas': 'Novedades',
+  'upd.comprobar': 'Buscar actualizaciones',
+  'upd.comprobando': 'Buscando actualizaciones…',
+  'upd.alDia': 'Tenés la última versión instalada.',
+  'upd.hayNueva': 'Hay una versión nueva disponible: {version}.',
+  'upd.sinComprobar': 'Todavía no se comprobó.',
+  'upd.actualizar': 'Actualizar ahora',
+  'upd.verNovedades': 'Ver novedades',
+  'upd.masTarde': 'Más tarde',
+  'upd.ignorar': 'Ignorar esta versión',
+  'upd.descargando': 'Descargando… {pct} %',
+  'upd.reinicio': 'La app se reinicia sola al terminar la instalación.',
+  'upd.error': 'No se pudo comprobar: {error}',
+  'upd.play': 'En Android las actualizaciones las publica Google Play: buscá «School Tracker» en la Play Store para actualizarla.',
+  'upd.sinAsset': 'Esta versión no trae un instalador para esta plataforma.',
   'dbg.info.cargando': 'Cargando…',
   // Diagnóstico de sesión de Google Drive. Distingue "hay que re-loguear" de
   // "se renueva solo", que es la confusión que dejó al usuario creyendo que

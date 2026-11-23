@@ -32,6 +32,8 @@
   import { touchShield } from "./lib/touchShield.svelte";
   import ModalNubeD1 from "./svelte/modales/ModalNubeD1.svelte";
   import ModalNubeDrive from "./svelte/modales/ModalNubeDrive.svelte";
+  import UpdatePrompt from "./svelte/UpdatePrompt.svelte";
+  import { initUpdates } from "./lib/updates.svelte";
 
   import type { Tab } from "./lib/types";
 
@@ -521,6 +523,9 @@
     void bridge.invoke("set_keep_screen_awake", { enabled: true }).catch(error => {
       console.warn("[KeepAwake] No se pudo mantener la pantalla encendida:", error);
     });
+    // Busca versiones nuevas en segundo plano (diferido y con throttle; ver
+    // `lib/updates.svelte.ts`). En Android no hace nada: actualiza Play.
+    initUpdates();
     // El listener se registra acá, en la parte SINCRÓNICA del onMount, y el
     // cleanup se devuelve como retorno. Antes se deregistraba desde dentro de
     // `iniciar()` con `onDestroy(...)`, lo cual solo funcionaba por casualidad:
@@ -876,6 +881,9 @@
       {/if}
     </div>
   {/if}
+
+  <!-- Aviso de versión nueva + modal de novedades (estado en lib/updates). -->
+  <UpdatePrompt />
 
   {#if initialized && isAndroid && appLock.locked}
     <LockScreen />
