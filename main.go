@@ -25,7 +25,7 @@ var assets embed.FS
 //
 // Es también la versión que se publica en el manifiesto del auto-actualizador
 // (ver `scripts/publicar-release.mjs`).
-const version = "1.1.0"
+const version = "1.1.1"
 
 func main() {
 	apiService := api.New()

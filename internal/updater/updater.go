@@ -257,8 +257,8 @@ func Configure(app *application.App, version string) error {
 // con nombres propios (y un payload estable).
 func (s *Service) suscribirEventos(app *application.App) {
 	app.Event.On(wailsupdater.EventDownloadProgress, func(e *application.CustomEvent) {
-		p, ok := e.Data.(*wailsupdater.Progress)
-		if !ok || p == nil {
+		p, ok := progresoDeEvento(e)
+		if !ok {
 			return
 		}
 		pct := 0
@@ -277,9 +277,9 @@ func (s *Service) suscribirEventos(app *application.App) {
 	})
 
 	app.Event.On(wailsupdater.EventUpdateReady, func(e *application.CustomEvent) {
-		rel, _ := e.Data.(*wailsupdater.Release)
+		rel, ok := releaseDeEvento(e)
 		version := ""
-		if rel != nil {
+		if ok && rel != nil {
 			version = rel.Version
 		}
 		s.emitir(EventoListo, DetalleEvento{
@@ -290,8 +290,8 @@ func (s *Service) suscribirEventos(app *application.App) {
 	})
 
 	app.Event.On(wailsupdater.EventError, func(e *application.CustomEvent) {
-		info, ok := e.Data.(*wailsupdater.ErrorInfo)
-		if !ok || info == nil {
+		info, ok := errorDeEvento(e)
+		if !ok {
 			return
 		}
 		mensaje := info.Message
@@ -305,6 +305,65 @@ func (s *Service) suscribirEventos(app *application.App) {
 			Mensaje: mensaje,
 		})
 	})
+}
+
+// ---------------------------------------------------------------------------
+// Lectura de los payloads del `pkg/updater`
+// ---------------------------------------------------------------------------
+//
+// OJO con el tipo: el updater NO es consistente. `Progress` y `ErrorInfo` los
+// emite POR VALOR (`Emit(EventDownloadProgress, Progress{...})`), mientras que
+// `Release` viaja como PUNTERO (`Emit(EventUpdateReady, pending)`).
+//
+// Asumir puntero en `Progress` hacía que la aserción fallara en silencio y la
+// barra de progreso se quedara en 0 % aunque la actualización funcionara.
+// Los tres helpers aceptan las dos formas para no volver a romperse si el
+// updater cambia de criterio en una versión futura.
+
+// progresoDeEvento extrae el `Progress` de un evento `EventDownloadProgress`.
+func progresoDeEvento(e *application.CustomEvent) (wailsupdater.Progress, bool) {
+	if e == nil {
+		return wailsupdater.Progress{}, false
+	}
+	switch v := e.Data.(type) {
+	case wailsupdater.Progress:
+		return v, true
+	case *wailsupdater.Progress:
+		if v != nil {
+			return *v, true
+		}
+	}
+	return wailsupdater.Progress{}, false
+}
+
+// releaseDeEvento extrae el `Release` de `EventUpdateReady`.
+func releaseDeEvento(e *application.CustomEvent) (*wailsupdater.Release, bool) {
+	if e == nil {
+		return nil, false
+	}
+	switch v := e.Data.(type) {
+	case *wailsupdater.Release:
+		return v, v != nil
+	case wailsupdater.Release:
+		return &v, true
+	}
+	return nil, false
+}
+
+// errorDeEvento extrae el `ErrorInfo` de `EventError`.
+func errorDeEvento(e *application.CustomEvent) (wailsupdater.ErrorInfo, bool) {
+	if e == nil {
+		return wailsupdater.ErrorInfo{}, false
+	}
+	switch v := e.Data.(type) {
+	case wailsupdater.ErrorInfo:
+		return v, true
+	case *wailsupdater.ErrorInfo:
+		if v != nil {
+			return *v, true
+		}
+	}
+	return wailsupdater.ErrorInfo{}, false
 }
 
 // esCancelacion detecta el mensaje de cancelación del `pkg/updater`.

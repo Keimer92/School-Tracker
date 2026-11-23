@@ -439,3 +439,47 @@ func TestServiceComprobar(t *testing.T) {
 		t.Errorf("url pública: se obtuvo %q", estado.URLPublica)
 	}
 }
+
+// TestProgresoDeEvento: el `pkg/updater` emite `Progress` POR VALOR. Cuando el
+// handler solo aceptaba `*Progress`, la aserción fallaba en silencio y la barra
+// de progreso se quedaba clavada en 0 % aunque la actualización funcionara.
+func TestProgresoDeEvento(t *testing.T) {
+	valor := wailsupdater.Progress{Written: 512, Total: 1024, Rate: 2048}
+
+	if p, ok := progresoDeEvento(&application.CustomEvent{Data: valor}); !ok || p.Written != 512 {
+		t.Fatalf("payload por valor: ok=%v p=%+v", ok, p)
+	}
+	if p, ok := progresoDeEvento(&application.CustomEvent{Data: &valor}); !ok || p.Written != 512 {
+		t.Fatalf("payload por puntero: ok=%v p=%+v", ok, p)
+	}
+	if _, ok := progresoDeEvento(&application.CustomEvent{Data: "otra cosa"}); ok {
+		t.Fatal("un payload desconocido no debería aceptarse")
+	}
+	if _, ok := progresoDeEvento(nil); ok {
+		t.Fatal("un evento nil no debería aceptarse")
+	}
+}
+
+// TestErrorDeEvento: `ErrorInfo` también viaja por valor.
+func TestErrorDeEvento(t *testing.T) {
+	valor := wailsupdater.ErrorInfo{Stage: wailsupdater.StageVerify, Message: "digest mismatch"}
+
+	if info, ok := errorDeEvento(&application.CustomEvent{Data: valor}); !ok || info.Message != "digest mismatch" {
+		t.Fatalf("payload por valor: ok=%v info=%+v", ok, info)
+	}
+	if info, ok := errorDeEvento(&application.CustomEvent{Data: &valor}); !ok || info.Message != "digest mismatch" {
+		t.Fatalf("payload por puntero: ok=%v info=%+v", ok, info)
+	}
+}
+
+// TestReleaseDeEvento: `Release` viaja como puntero.
+func TestReleaseDeEvento(t *testing.T) {
+	rel := &wailsupdater.Release{Version: "1.1.1"}
+
+	if got, ok := releaseDeEvento(&application.CustomEvent{Data: rel}); !ok || got.Version != "1.1.1" {
+		t.Fatalf("payload por puntero: ok=%v rel=%+v", ok, got)
+	}
+	if got, ok := releaseDeEvento(&application.CustomEvent{Data: *rel}); !ok || got.Version != "1.1.1" {
+		t.Fatalf("payload por valor: ok=%v rel=%+v", ok, got)
+	}
+}

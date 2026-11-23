@@ -173,6 +173,38 @@ export function ignorarVersion(version: string): void {
 }
 
 /**
+ * Notas de la versión que se está instalando.
+ *
+ * El proceso muere al reiniciarse, así que el único sitio donde sobreviven es
+ * `localStorage`. Al arrancar, `updates.svelte.ts` compara la versión guardada
+ * con la que está corriendo y muestra el modal una sola vez.
+ */
+const CLAVE_NOVEDADES = 'stp_novedades_pendientes';
+
+function guardarNovedades(info: InfoActualizacion): void {
+  try {
+    localStorage.setItem(CLAVE_NOVEDADES, JSON.stringify(info));
+  } catch { /* sin localStorage */ }
+}
+
+/** Notas guardadas por la última instalación (no las borra). */
+export function leerNovedadesPendientes(): InfoActualizacion | null {
+  try {
+    const crudo = localStorage.getItem(CLAVE_NOVEDADES);
+    return crudo ? (JSON.parse(crudo) as InfoActualizacion) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Olvida las notas pendientes: ya se mostraron. */
+export function limpiarNovedadesPendientes(): void {
+  try {
+    localStorage.removeItem(CLAVE_NOVEDADES);
+  } catch { /* idem */ }
+}
+
+/**
  * Descarga la actualización, la instala y reinicia la app.
  *
  * `onProgreso` recibe 0..100 y la cantidad legible; el caller lo pinta.
@@ -229,6 +261,9 @@ export async function descargarYInstalar(
   // Aplicar la actualización: en Windows el `pkg/updater` lanza un proceso
   // ayudante que reemplaza el binario y vuelve a arrancar la app.
   //
+  // Las notas se guardan ANTES: el proceso se cierra al instalar, así que este
+  // es el último momento en que se pueden persistir para el siguiente arranque.
+  guardarNovedades(info);
   // OJO: `updater_install` reinicia la app, así que la respuesta puede no
   // llegar nunca (la ventana se cierra mientras se espera). Ese error no es un
   // fallo de la actualización: la app se está reiniciando.

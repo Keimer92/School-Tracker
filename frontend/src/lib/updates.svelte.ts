@@ -23,9 +23,12 @@ import {
   consultarActualizacion,
   descargarYInstalar,
   ignorarVersion,
+  leerNovedadesPendientes,
+  limpiarNovedadesPendientes,
   type InfoActualizacion,
   type SoporteActualizacion,
 } from './updateService';
+import { bridge } from './bridge';
 import { esAndroid } from './platform';
 
 /** Last successful check (ms since epoch), to throttle the automatic ones. */
@@ -54,6 +57,8 @@ export const updates = $state({
   chequeado: false,
   /** Who updates the app; "" until the first check answers. */
   soporte: '' as '' | SoporteActualizacion,
+  /** Notes of the version that was just installed, shown once on startup. */
+  novedades: null as InfoActualizacion | null,
 });
 
 let iniciado = false;
@@ -62,8 +67,38 @@ let iniciado = false;
 export function initUpdates(): void {
   if (iniciado) return;
   iniciado = true;
+  void cargarNovedades();
   setTimeout(() => { void checkUpdates(); }, ARRANQUE_MS);
   window.addEventListener('focus', () => { void checkUpdates(); });
+}
+
+/**
+ * Shows the "what's new" modal once after an update.
+ *
+ * `descargarYInstalar` saves the release notes in localStorage just before the
+ * app restarts. Here they are compared against the version that is actually
+ * running: if the installation was cancelled the versions differ and nothing
+ * is shown.
+ */
+async function cargarNovedades(): Promise<void> {
+  const pendiente = leerNovedadesPendientes();
+  if (!pendiente?.version) return;
+
+  let actual = '';
+  try {
+    actual = (await bridge.app.getVersion()) ?? '';
+  } catch {
+    actual = '';
+  }
+  if (!actual || pendiente.version !== actual) return;
+
+  updates.novedades = pendiente;
+}
+
+/** Closes the "what's new" modal and forgets the stored notes. */
+export function cerrarNovedades(): void {
+  updates.novedades = null;
+  limpiarNovedadesPendientes();
 }
 
 /**

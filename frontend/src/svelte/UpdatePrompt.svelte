@@ -17,6 +17,7 @@
     updates,
     abrirModalActualizacion,
     cerrarModalActualizacion,
+    cerrarNovedades,
     ignorarActualizacion,
     posponerActualizacion,
     instalarActualizacion,
@@ -37,7 +38,7 @@
   const info = $derived(updates.info);
 </script>
 
-{#if updates.disponible && info && !updates.pospuesta && !updates.modalAbierto}
+{#if updates.disponible && info && !updates.pospuesta && !updates.modalAbierto && !updates.novedades}
   <button type="button" class="upd-pill" onclick={() => abrirModalActualizacion()}>
     <span class="upd-pill-ico" aria-hidden="true">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
@@ -138,6 +139,41 @@
   {/if}
 </ModalBase>
 
+<!-- "What's new" after an update: the release notes are stored right before the
+     app restarts, so this is the first thing the user sees on the new version. -->
+<ModalBase
+  abierto={!!updates.novedades}
+  titulo={t('upd.novedadesTitulo')}
+  subtitulo={updates.novedades ? `v${updates.novedades.version}` : ''}
+  ancho="560px"
+  onCerrar={() => cerrarNovedades()}
+>
+  {#if updates.novedades}
+    <div class="upd-cuerpo">
+      <p class="upd-intro">{t('upd.novedadesIntro', { version: updates.novedades.version })}</p>
+
+      {#if updates.novedades.publicado}
+        <p class="upd-fecha">{t('upd.publicado', { fecha: updates.novedades.publicado })}</p>
+      {/if}
+
+      {#if updates.novedades.notas}
+        <div class="upd-notas">
+          <h4>{t('upd.notas')}</h4>
+          <p>{updates.novedades.notas}</p>
+        </div>
+      {/if}
+
+      <div class="upd-acciones">
+        <div class="upd-acciones-der">
+          <button type="button" class="btn-mac btn-primary" onclick={() => cerrarNovedades()}>
+            {t('upd.entendido')}
+          </button>
+        </div>
+      </div>
+    </div>
+  {/if}
+</ModalBase>
+
 <style>
   .upd-pill {
     position: fixed;
@@ -201,6 +237,7 @@
   .upd-flecha { color: var(--text-muted); font-size: 1rem; }
 
   .upd-fecha { margin: 0; color: var(--text-secondary); font-size: 0.76rem; }
+  .upd-intro { margin: 0; color: var(--text-primary); font-size: 0.86rem; line-height: 1.55; }
 
   .upd-notas h4 {
     margin: 0 0 0.35rem;
