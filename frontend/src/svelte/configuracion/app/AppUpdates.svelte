@@ -11,7 +11,6 @@
   import { bridge } from '../../../lib/bridge';
   import {
     updates,
-    actualizacionSoportada,
     checkUpdates,
     abrirModalActualizacion,
   } from '../../../lib/updates.svelte';
@@ -38,7 +37,7 @@
       <span class="upd-val">{versionActual || '—'}</span>
     </div>
 
-    {#if !actualizacionSoportada}
+    {#if updates.soporte === 'play'}
       <p class="upd-nota">{t('upd.play')}</p>
     {:else}
       <div class="upd-estado">

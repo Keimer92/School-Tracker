@@ -23,6 +23,7 @@
   } from '../lib/updates.svelte';
   import { t } from '../lib/i18n.svelte';
   import { bridge } from '../lib/bridge';
+  import { esAndroid } from '../lib/platform';
   import ModalBase from './modales/ModalBase.svelte';
 
   let versionActual = $state('');
@@ -92,29 +93,45 @@
             {t('upd.descargando', { pct: updates.progreso })}
             {#if updates.textoProgreso}<span class="upd-progreso-bytes">{updates.textoProgreso}</span>{/if}
           </p>
-          <p class="upd-aviso">{t('upd.reinicio')}</p>
+          <p class="upd-aviso">
+            {esAndroid() ? t('upd.reinicioAndroid') : t('upd.reinicio')}
+          </p>
         </div>
       {/if}
 
+      {#if updates.instaladorAbierto}
+        <p class="upd-aviso upd-instalador">{t('upd.instaladorAbierto')}</p>
+      {/if}
+
       {#if updates.error}
-        <p class="upd-error">{updates.error}</p>
+        <p class="upd-error">
+          {updates.error === 'needs_permission' ? t('upd.permisoInstalar') : updates.error}
+        </p>
       {/if}
 
       {#if !updates.descargando}
         <div class="upd-acciones">
-          <button type="button" class="btn-mac btn-ghost" onclick={() => ignorarActualizacion()}>
-            {t('upd.ignorar')}
-          </button>
-          <div class="upd-acciones-der">
-            <button type="button" class="btn-mac" onclick={() => posponerActualizacion()}>
-              {t('upd.masTarde')}
-            </button>
-            {#if info.asset}
-              <button type="button" class="btn-mac btn-primary" onclick={() => instalarActualizacion()}>
-                {t('upd.actualizar')}
+          {#if updates.instaladorAbierto}
+            <div class="upd-acciones-der">
+              <button type="button" class="btn-mac" onclick={() => cerrarModalActualizacion()}>
+                {t('upd.cerrar')}
               </button>
-            {/if}
-          </div>
+            </div>
+          {:else}
+            <button type="button" class="btn-mac btn-ghost" onclick={() => ignorarActualizacion()}>
+              {t('upd.ignorar')}
+            </button>
+            <div class="upd-acciones-der">
+              <button type="button" class="btn-mac" onclick={() => posponerActualizacion()}>
+                {t('upd.masTarde')}
+              </button>
+              {#if info.asset}
+                <button type="button" class="btn-mac btn-primary" onclick={() => instalarActualizacion()}>
+                  {t('upd.actualizar')}
+                </button>
+              {/if}
+            </div>
+          {/if}
         </div>
       {/if}
     </div>
@@ -203,6 +220,14 @@
   }
 
   .upd-aviso { margin: 0; color: var(--text-secondary); font-size: 0.75rem; }
+  .upd-instalador {
+    padding: 0.5rem 0.65rem;
+    border: 1px solid color-mix(in srgb, var(--success) 40%, transparent);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--success) 12%, transparent);
+    color: var(--text-primary);
+    font-size: 0.8rem;
+  }
   .upd-error {
     margin: 0;
     padding: 0.5rem 0.65rem;

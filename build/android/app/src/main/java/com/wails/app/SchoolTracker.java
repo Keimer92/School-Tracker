@@ -2,10 +2,13 @@ package com.wails.app;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Environment;
 import android.util.Log;
+
+import androidx.core.content.FileProvider;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -120,6 +123,10 @@ public class SchoolTracker {
                     return ok(shareFile(in));
                 case "printFile":
                     return ok(printFile(in));
+                case "installerSource":
+                    return ok(installerSource());
+                case "installApk":
+                    return ok(installApk(in));
                 case "startGoogleSignIn":
                     return ok(startGoogleSignIn(in));
                 case "takeLastGoogleResult":
@@ -451,6 +458,71 @@ public class SchoolTracker {
         String path = in.optString("path", "");
         ShareFile.print(act, path);
         return "";
+    }
+
+    /**
+     * Quien instalo la app: "play" si vino de Google Play, "sideload" si no.
+     *
+     * En una copia de Play la app NO puede auto-actualizarse (politica de
+     * Google), asi que el actualizador solo ofrece la descarga directa cuando
+     * el origen es sideload.
+     */
+    private static String installerSource() {
+        try {
+            Context ctx = requireContext();
+            android.content.pm.PackageManager pm = ctx.getPackageManager();
+            String pkg = ctx.getPackageName();
+            String instalador;
+            if (Build.VERSION.SDK_INT >= 30) {
+                instalador = pm.getInstallSourceInfo(pkg).getInstallingPackageName();
+            } else {
+                instalador = pm.getInstallerPackageName(pkg);
+            }
+            return "com.android.vending".equals(instalador) ? "play" : "sideload";
+        } catch (Throwable t) {
+            Log.w(TAG, "no pude leer el origen de instalacion: " + t);
+            return "sideload";
+        }
+    }
+
+    /**
+     * Abre el instalador del sistema con el APK ya descargado por Go.
+     *
+     * Devuelve "started" o "needs_permission": desde Android 8 hay que
+     * autorizar "instalar apps desconocidas" por app, y la primera vez se
+     * abre el ajuste correspondiente en vez de fallar en silencio.
+     */
+    private static String installApk(JSONObject in) {
+        String ruta = in.optString("path", "");
+        if (ruta.isEmpty()) {
+            throw new IllegalArgumentException("installApk sin path");
+        }
+        File apk = new File(ruta);
+        if (!apk.exists() || apk.length() == 0) {
+            throw new IllegalArgumentException("el APK no existe o esta vacio: " + ruta);
+        }
+
+        Context ctx = requireContext();
+        if (Build.VERSION.SDK_INT >= 26 && !ctx.getPackageManager().canRequestPackageInstalls()) {
+            try {
+                Intent ajuste = new Intent(
+                        android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        android.net.Uri.parse("package:" + ctx.getPackageName()));
+                ajuste.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(ajuste);
+            } catch (Throwable t) {
+                Log.e(TAG, "no pude abrir el ajuste de instalar apps desconocidas: " + t);
+            }
+            return "needs_permission";
+        }
+
+        android.net.Uri uri = FileProvider.getUriForFile(
+                ctx, ctx.getPackageName() + ".fileprovider", apk);
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setDataAndType(uri, "application/vnd.android.package-archive");
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        ctx.startActivity(intent);
+        return "started";
     }
 
     private static String startGoogleSignIn(JSONObject in) {

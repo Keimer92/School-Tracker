@@ -2,10 +2,13 @@ package updater
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -253,15 +256,123 @@ func TestProviderCheckVersionVieja(t *testing.T) {
 	}
 }
 
-// TestComprobarEnAndroid: en Android el error es explícito.
-func TestComprobarEnAndroid(t *testing.T) {
+// TestComprobarEnAndroidPlayStore: si la app vino de Google Play, no se ofrece
+// auto-actualización (la política lo prohíbe).
+func TestComprobarEnAndroidPlayStore(t *testing.T) {
 	plataformaAndroid = true
 	defer func() { plataformaAndroid = false }()
 
+	anterior := origenInstaladorAndroid
+	origenInstaladorAndroid = func() (string, error) { return "play", nil }
+	defer func() { origenInstaladorAndroid = anterior }()
+
 	if _, err := defaultService.Comprobar(context.Background()); err == nil {
-		t.Fatal("se esperaba un error en Android")
+		t.Fatal("se esperaba un error en Android con Play")
 	} else if err != ErrAndroidPlayStore {
 		t.Errorf("se esperaba ErrAndroidPlayStore, se obtuvo %v", err)
+	}
+}
+
+// TestComprobarEnAndroidSideload: un APK instalado a mano sí recibe la oferta
+// de actualización, y se elige el artefacto android.
+func TestComprobarEnAndroidSideload(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{
+			"version": "9.9.9",
+			"artifacts": [
+				{"url": "https://example.org/school-tracker.exe", "filename": "school-tracker.exe",
+				 "platform": "windows", "arch": "amd64", "size": 10},
+				{"url": "https://example.org/school-tracker.apk", "filename": "school-tracker.apk",
+				 "platform": "android", "arch": "arm64", "size": 20}
+			]
+		}`))
+	}))
+	defer srv.Close()
+
+	plataformaAndroid = true
+	defer func() { plataformaAndroid = false }()
+
+	anteriorOrigen := origenInstaladorAndroid
+	origenInstaladorAndroid = func() (string, error) { return "sideload", nil }
+	defer func() { origenInstaladorAndroid = anteriorOrigen }()
+
+	prov, err := NewProvider(srv.URL)
+	if err != nil {
+		t.Fatalf("NewProvider: %v", err)
+	}
+	anteriorProv, anteriorVersion := defaultService.prov, defaultService.version
+	defaultService.prov = prov
+	defaultService.version = "1.0.0"
+	defer func() {
+		defaultService.prov = anteriorProv
+		defaultService.version = anteriorVersion
+	}()
+
+	estado, err := defaultService.Comprobar(context.Background())
+	if err != nil {
+		t.Fatalf("Comprobar: %v", err)
+	}
+	if !estado.Disponible || estado.Version != "9.9.9" {
+		t.Fatalf("estado inesperado: %+v", estado)
+	}
+	if estado.Soporte != "propia" || estado.Plataforma != "android" {
+		t.Fatalf("soporte/plataforma: %q/%q", estado.Soporte, estado.Plataforma)
+	}
+	if estado.Asset == nil || estado.Asset.Nombre != "school-tracker.apk" {
+		t.Fatalf("se esperaba el artefacto android, se obtuvo %+v", estado.Asset)
+	}
+}
+
+// TestDescargarAPKVerificaSHA: el APK se escribe solo si el sha256 coincide, y
+// un digest distinto no deja ni el archivo final ni el parcial.
+func TestDescargarAPKVerificaSHA(t *testing.T) {
+	contenido := []byte("APK de prueba")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(contenido)
+	}))
+	defer srv.Close()
+
+	prov, err := NewProvider(srv.URL)
+	if err != nil {
+		t.Fatalf("NewProvider: %v", err)
+	}
+	suma := sha256.Sum256(contenido)
+
+	rel := &wailsupdater.Release{
+		Version:  "2.0.0",
+		Artifact: wailsupdater.Artifact{Filename: "school-tracker.apk", Size: int64(len(contenido))},
+		Metadata: map[string]any{claveURLArtifacto: srv.URL + "/school-tracker.apk"},
+		Verification: &wailsupdater.Verification{
+			DigestAlgo: "sha256",
+			Digest:     suma[:],
+		},
+	}
+
+	dir := t.TempDir()
+	destino := filepath.Join(dir, "school-tracker.apk")
+	if err := descargarAPK(context.Background(), prov, rel, destino, nil); err != nil {
+		t.Fatalf("descargarAPK: %v", err)
+	}
+	datos, err := os.ReadFile(destino)
+	if err != nil {
+		t.Fatalf("leyendo el APK: %v", err)
+	}
+	if string(datos) != string(contenido) {
+		t.Fatalf("contenido inesperado: %q", datos)
+	}
+
+	// Digest incorrecto: no queda nada en disco. Se usa otra ruta para no
+	// confundir el archivo bueno de la descarga anterior.
+	rel.Verification.Digest = []byte("otro digest")
+	destinoMalo := filepath.Join(dir, "malo.apk")
+	if err := descargarAPK(context.Background(), prov, rel, destinoMalo, nil); err == nil {
+		t.Fatal("se esperaba un error de verificación")
+	}
+	if _, err := os.Stat(destinoMalo); !os.IsNotExist(err) {
+		t.Fatalf("el APK inválido no se borró: %v", err)
+	}
+	if _, err := os.Stat(destinoMalo + ".part"); !os.IsNotExist(err) {
+		t.Fatalf("el .part no se borró: %v", err)
 	}
 }
 

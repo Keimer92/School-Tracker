@@ -240,7 +240,10 @@ with an Excel workbook filled by teachers (no programming knowledge required).
     The About page (`InfoPage.svelte`) reads the version at runtime through
     `bridge.app.getVersion()` — never hardcode it in locale strings.
 16. **Updater artifact is the raw `.exe`**, never the NSIS installer; KV rejects
-    values >25 MB.
+    values >25 MB. The Android artifact is a **single-ABI APK** (`arm64-v8a`
+    only, ~21 MB): the `abiFilters` in `custom/app/build.gradle` default to
+    arm64 and the Taskfile passes `-Pabi` (universal = `package:fat`, emulator
+    = `ARCH=amd64`). A fat APK (~32 MB) is rejected by the KV limit.
 17. **App always starts on the Dashboard**; Android back goes to the Dashboard,
     then asks before `finish_app`. `App.Quit()` is a no-op on Android.
 18. **Android `update:build-assets` overwrites** `MainActivity`, manifest,
@@ -456,7 +459,10 @@ separate from this app).
 ## Release checklist
 
 1. Bump the version with the Compass Version card (or all mirrors by hand if
-   Compass is not at hand; gotcha 15).
+   Compass is not at hand; gotcha 15). For Android also bump `versionCode` in
+   **both** `build/android/app/build.gradle` and
+   `build/android/custom/app/build.gradle`: Android rejects an APK whose
+   `versionCode` is not higher than the installed one.
 2. Publish with `node scripts/release.mjs --notes "…"` (or `--notes-file`).
    It validates every version mirror against `main.go` and refuses to build
    when one disagrees, runs `wails3 build`, uploads the binary + manifest to
@@ -466,7 +472,13 @@ separate from this app).
    `--skip-build` reuses an existing `bin/school-tracker.exe`.
    The channel is the Cloudflare Worker, **not GitHub**: `/release.json` is the
    manifest and `/release/<file>` the binary.
-3. Live test:
+3. `--android` (or `--apk <ruta>` with a prebuilt APK) adds the Android
+   artifact: it runs `wails3 task android:package` (arm64 only, ~21 MB),
+   refuses to publish when the two `versionCode` copies disagree or when the
+   number is not greater than the published one, and verifies both artifacts
+   afterwards. The APK must be signed with the **same key** as the installed
+   one or the system installer rejects it.
+4. Live test:
    `SCHOOLTRACKER_TEST_UPDATER_LIVE=1 go test -run TestProviderCheckLive ./internal/updater/`.
 
 Installed apps see a release on the next launch (check deferred ~4 s, then
@@ -474,7 +486,17 @@ throttled to 6 h and re-run on window focus) through
 `frontend/src/lib/updates.svelte.ts`, which drives the floating
 `UpdatePrompt` pill/modal. Settings → Actualizaciones shows the installed
 version, a manual check and the same modal; the Debug page no longer has an
-update card. Android is untouched: Google Play owns updates there.
+update card.
+
+**Android** updates through the same manifest, but the flow is different
+(`internal/updater/android.go`): Go downloads the APK to the app cache,
+verifies the manifest's `sha256`, then hands it to the system installer via
+`FileProvider` (`SchoolTracker.installApk`) — the user confirms, the app is
+replaced. If the copy came from Google Play (`installerSource` ==
+`com.android.vending`) nothing is offered: Play policy forbids self-updates.
+The first sideload install needs the "install unknown apps" permission; Java
+opens that setting and Go returns `needs_permission`, which the UI translates
+(`upd.permisoInstalar`).
 
 **Rollback**: the Wails updater only moves forward (`version > current`), so
 republishing an older version never reaches clients that already updated. A

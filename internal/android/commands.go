@@ -314,6 +314,26 @@ func PrintFile(path string) error {
 	return err
 }
 
+// InstallerSource dice quién instaló la app: "play" cuando vino de Google Play
+// y "sideload" en cualquier otro caso (APK descargado, adb, etc.).
+//
+// El actualizador lo usa para no ofrecer una auto-actualización en una copia
+// instalada desde Play, donde la política prohíbe que la app se reemplace sola.
+func InstallerSource() (string, error) {
+	return callJavaRaw("installerSource", "{}")
+}
+
+// InstallApk abre el instalador de paquetes del sistema con el APK descargado.
+//
+// Devuelve "started" cuando el instalador ya está en pantalla, o
+// "needs_permission" cuando el usuario todavía no permitió "instalar apps
+// desconocidas" para School Tracker (Java abre el ajuste correspondiente).
+func InstallApk(path string) (string, error) {
+	return callJavaRaw("installApk", mustJSON(map[string]any{
+		"path": path,
+	}))
+}
+
 // StartGoogleSignIn arranca el Sign-In nativo de Google.
 //
 // `serverClientId` es el ID de cliente OAuth de tipo "servidor" (el que

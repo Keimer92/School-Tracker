@@ -25,11 +25,12 @@
 //
 // ── Android ──
 //
-// En Android NO hay auto-actualización: las actualizaciones las publica Google
-// Play y la app no puede reemplazarse a sí misma (sin root ni instalador
-// privilegiado, Android ignora una reinstalación automática). `Comprobar`
-// devuelve un error explícito y el frontend muestra el mensaje de Play Store
-// en vez de intentar instalar un APK a mano.
+// Android no permite que la app se reemplace a sí misma en silencio, pero sí
+// puede entregarle un APK al instalador del sistema. El flujo vive en
+// `android.go`: `Comprobar` elige el artefacto android/arm64, `Descargar` baja
+// el APK y verifica el sha256 del manifiesto, e `Instalar` abre el instalador
+// (el usuario confirma). Si la app vino de Google Play no se ofrece nada: la
+// política prohíbe la auto-actualización y Play ya la gestiona.
 
 package updater
 
@@ -149,6 +150,9 @@ type Estado struct {
 	Mensaje string `json:"mensaje"`
 	// Plataforma: "windows", "android", …
 	Plataforma string `json:"plataforma"`
+	// Soporte: "propia" (la app se actualiza sola) o "play" (Android instalado
+	// desde Google Play, donde la política prohíbe la auto-actualización).
+	Soporte string `json:"soporte"`
 }
 
 // InicioDescarga es la respuesta de `updater_download`: la descarga arranca en
@@ -185,9 +189,13 @@ var plataformaAndroid = runtime.GOOS == "android"
 type Service struct {
 	mu       sync.Mutex
 	app      *application.App
+	prov     *Provider
 	version  string
 	cancel   context.CancelFunc
 	descarga bool
+	// apkPath es el APK descargado y verificado, listo para `Instalar` (solo
+	// Android: en escritorio lo que se reemplaza es el binario).
+	apkPath string
 }
 
 // defaultService es el servicio que usan los comandos registrados.
@@ -215,23 +223,32 @@ func Configure(app *application.App, version string) error {
 		return err
 	}
 
-	if err := app.Updater.Init(wailsupdater.Config{
-		CurrentVersion: version,
-		Providers:      []wailsupdater.Provider{prov},
-		// La UI la pone el frontend (página de Ajustes → Depuración), así que
-		// el actualizador no abre ninguna ventana propia.
-		Window: wailsupdater.WindowNone,
-	}); err != nil {
-		return err
+	// El `pkg/updater` de Wails reemplaza el binario en disco y lo relanza: eso
+	// no existe en Android, donde el APK se entrega al instalador del sistema
+	// (ver `android.go`). Ahí solo hace falta el proveedor del manifiesto, así
+	// que no se inicializa el actualizador de Wails ni se escuchan sus eventos.
+	if !plataformaAndroid {
+		if err := app.Updater.Init(wailsupdater.Config{
+			CurrentVersion: version,
+			Providers:      []wailsupdater.Provider{prov},
+			// La UI la pone el frontend (Ajustes → Actualizaciones), así que el
+			// actualizador no abre ninguna ventana propia.
+			Window: wailsupdater.WindowNone,
+		}); err != nil {
+			return err
+		}
 	}
 
 	s := defaultService
 	s.mu.Lock()
 	s.app = app
+	s.prov = prov
 	s.version = version
 	s.mu.Unlock()
 
-	s.suscribirEventos(app)
+	if !plataformaAndroid {
+		s.suscribirEventos(app)
+	}
 	log.Printf("[Updater] configurado: versión %s, manifiesto %s", version, ReleaseURL())
 	return nil
 }
@@ -312,11 +329,12 @@ func (s *Service) emitir(nombre string, datos any) {
 
 // Comprobar consulta el manifiesto y devuelve el estado de la actualización.
 //
-// En Android devuelve `ErrAndroidPlayStore`: las actualizaciones las gestiona
-// Google Play y la app no puede reemplazarse a sí misma.
+// En Android depende del origen de instalación: si la app vino de Google Play
+// devuelve `ErrAndroidPlayStore` (la política prohíbe que se reemplace sola);
+// si es un APK sideload, ofrece la descarga igual que en escritorio.
 func (s *Service) Comprobar(ctx context.Context) (*Estado, error) {
 	if plataformaAndroid {
-		return nil, ErrAndroidPlayStore
+		return s.comprobarAndroid(ctx)
 	}
 	s.mu.Lock()
 	app := s.app
@@ -329,40 +347,44 @@ func (s *Service) Comprobar(ctx context.Context) (*Estado, error) {
 	if err != nil {
 		return nil, fmt.Errorf("no se pudo comprobar si hay actualizaciones: %w", err)
 	}
-
-	estado := &Estado{
-		Plataforma: runtime.GOOS,
-		Mensaje:    "no hay actualizaciones disponibles",
-	}
 	if rel == nil {
-		return estado, nil
+		return &Estado{
+			Plataforma: runtime.GOOS,
+			Soporte:    "propia",
+			Mensaje:    "no hay actualizaciones disponibles",
+		}, nil
 	}
+	return estadoDesdeRelease(rel, runtime.GOOS), nil
+}
 
-	estado.Disponible = true
-	estado.Version = rel.Version
-	estado.Nombre = rel.Name
-	estado.Notas = rel.Notes
-	estado.Mensaje = "hay una actualización disponible"
+// estadoDesdeRelease traduce la release del proveedor al estado que consume el
+// frontend. Es el mismo mapeo en escritorio y en Android.
+func estadoDesdeRelease(rel *wailsupdater.Release, plataforma string) *Estado {
+	estado := &Estado{
+		Disponible: true,
+		Version:    rel.Version,
+		Nombre:     rel.Name,
+		Notas:      rel.Notes,
+		Mensaje:    "hay una actualización disponible",
+		Plataforma: plataforma,
+		Soporte:    "propia",
+	}
 	if !rel.PublishedAt.IsZero() {
 		estado.Publicado = rel.PublishedAt.Format("2006-01-02T15:04:05Z07:00")
 	}
-	if rel.Metadata != nil {
-		estado.URLPublica, _ = rel.Metadata[claveURLRelease].(string)
-	}
+	estado.URLPublica, _ = rel.Metadata[claveURLRelease].(string)
 
 	// El artefacto va aparte: si la release no trae uno para esta plataforma,
 	// el frontend lo dice ("no hay actualización para esta plataforma") en vez
 	// de ofrecer una descarga que va a fallar.
-	url, _ := rel.Metadata[claveURLArtifacto].(string)
-	if url != "" {
+	if url, _ := rel.Metadata[claveURLArtifacto].(string); url != "" {
 		estado.Asset = &Asset{
 			Nombre: rel.Artifact.Filename,
 			URL:    url,
 			Tam:    rel.Artifact.Size,
 		}
 	}
-
-	return estado, nil
+	return estado
 }
 
 // Descargar empieza la descarga de la actualización en segundo plano.
@@ -371,7 +393,7 @@ func (s *Service) Comprobar(ctx context.Context) (*Estado, error) {
 // final por `updater:listo` (o `updater:error`).
 func (s *Service) Descargar(ctx context.Context) error {
 	if plataformaAndroid {
-		return ErrAndroidPlayStore
+		return s.descargarAndroid(ctx)
 	}
 	s.mu.Lock()
 	app := s.app
@@ -421,10 +443,11 @@ func (s *Service) Descargar(ctx context.Context) error {
 // Instalar aplica la actualización descargada y reinicia la app.
 //
 // En Windows el `pkg/updater` lanza un proceso ayudante que espera a que esta
-// app salga, reemplaza el binario y vuelve a arrancar la versión nueva.
+// app salga, reemplaza el binario y vuelve a arrancar la versión nueva. En
+// Android abre el instalador del sistema con el APK ya verificado.
 func (s *Service) Instalar(ctx context.Context) error {
 	if plataformaAndroid {
-		return ErrAndroidPlayStore
+		return s.instalarAndroid(ctx)
 	}
 	s.mu.Lock()
 	app := s.app

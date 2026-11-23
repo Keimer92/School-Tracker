@@ -19,9 +19,18 @@ android {
         versionCode 4
         versionName "1.0.0"
 
-        // Configure supported ABIs
+        // ABI(s) a empaquetar. Por defecto solo arm64-v8a: es la que cubre
+        // prácticamente todos los dispositivos reales y la única que deja el
+        // APK por debajo del límite de 25 MB del KV del updater. El Taskfile
+        // pasa -Pabi=<lista> para el APK universal (package:fat) o para el
+        // emulador (ARCH=amd64).
+        def abiPedida = project.findProperty('abi')
         ndk {
-            abiFilters 'arm64-v8a', 'x86_64'
+            if (abiPedida) {
+                abiFilters abiPedida.split(',')
+            } else {
+                abiFilters 'arm64-v8a'
+            }
         }
     }
 

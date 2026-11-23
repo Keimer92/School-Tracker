@@ -164,6 +164,8 @@ tasks:
           ARCH: '{{.ARCH | default "arm64"}}'
     cmds:
       - task: assemble:apk:release
+        vars:
+          ABI: '{{if eq (.ARCH | default "arm64") "amd64"}}x86_64{{else}}arm64-v8a{{end}}'
 
   package:fat:
     summary: Packages a production build for all architectures (fat APK)
@@ -178,6 +180,8 @@ tasks:
           ARCH: amd64
           PRODUCTION: "true"
       - task: assemble:apk:release
+        vars:
+          ABI: 'arm64-v8a,x86_64'
 
   bundle:
     summary: Packages a production AAB (Android App Bundle) for Play Store submission
@@ -191,6 +195,8 @@ tasks:
           ARCH: '{{.ARCH | default "arm64"}}'
     cmds:
       - task: assemble:aab:release
+        vars:
+          ABI: '{{if eq (.ARCH | default "arm64") "amd64"}}x86_64{{else}}arm64-v8a{{end}}'
 
   bundle:fat:
     summary: Packages a production AAB for all architectures
@@ -205,6 +211,8 @@ tasks:
           ARCH: amd64
           PRODUCTION: "true"
       - task: assemble:aab:release
+        vars:
+          ABI: 'arm64-v8a,x86_64'
 
   assemble:apk:
     preconditions:
@@ -235,13 +243,13 @@ tasks:
           # The exec bit is lost when gradlew is extracted from the embedded
           # build assets, so restore it before invoking the wrapper.
           chmod +x ./gradlew
-          ./gradlew assembleRelease
+          ./gradlew assembleRelease -Pabi={{.ABI | default "arm64-v8a"}}
           cp app/build/outputs/apk/release/app-release.apk "../../{{.BIN_DIR}}/{{.APP_NAME}}.apk"
           echo "Release APK created: {{.BIN_DIR}}/{{.APP_NAME}}.apk"
         platforms: [linux, darwin]
       - cmd: |
           cd build/android
-          cmd.exe /c gradlew.bat assembleRelease
+          cmd.exe /c gradlew.bat assembleRelease -Pabi={{.ABI | default "arm64-v8a"}}
           powershell -NoProfile -Command "Copy-Item -Force 'app/build/outputs/apk/release/app-release.apk' '../../{{.BIN_DIR}}/{{.APP_NAME}}.apk'"
           echo "Release APK created: {{.BIN_DIR}}/{{.APP_NAME}}.apk"
         platforms: [windows]
@@ -281,7 +289,7 @@ tasks:
           # The exec bit is lost when gradlew is extracted from the embedded
           # build assets, so restore it before invoking the wrapper.
           chmod +x ./gradlew
-          ./gradlew bundleRelease
+          ./gradlew bundleRelease -Pabi={{.ABI | default "arm64-v8a"}}
           cp app/build/outputs/bundle/release/app-release.aab "../../{{.BIN_DIR}}/{{.APP_NAME}}.aab"
           echo "Release AAB created: {{.BIN_DIR}}/{{.APP_NAME}}.aab"
         platforms: [linux, darwin]
@@ -290,7 +298,7 @@ tasks:
             echo "WARNING: ANDROID_KEYSTORE_FILE is not set, so this AAB will be"
           fi
           cd build/android
-          cmd.exe /c gradlew.bat bundleRelease
+          cmd.exe /c gradlew.bat bundleRelease -Pabi={{.ABI | default "arm64-v8a"}}
           powershell -NoProfile -Command "Copy-Item -Force 'app/build/outputs/bundle/release/app-release.aab' '../../{{.BIN_DIR}}/{{.APP_NAME}}.aab'"
           echo "Release AAB created: {{.BIN_DIR}}/{{.APP_NAME}}.aab"
         platforms: [windows]
@@ -458,11 +466,11 @@ tasks:
           DEV: "true"
       - cmd: |
           cd build/android
-          cmd.exe /c gradlew.bat assembleDebug
+          cmd.exe /c gradlew.bat assembleDebug -Pabi={{.ANDROID_ABI}}
         platforms: [windows]
       - cmd: |
           cd build/android
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug -Pabi={{.ANDROID_ABI}}
         platforms: [linux, darwin]
       - echo "Publicando el puerto de Vite en el teléfono (adb reverse)..."
       - '"{{.ADB}}" reverse tcp:{{.VITE_PORT}} tcp:{{.VITE_PORT}}'

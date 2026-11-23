@@ -1948,9 +1948,13 @@ export const en: Record<Clave, string> = {
   'upd.ignorar': 'Skip this version',
   'upd.descargando': 'Downloading… {pct} %',
   'upd.reinicio': 'The app restarts by itself when the installation finishes.',
+  'upd.reinicioAndroid': 'When it finishes, Android opens the installer and asks you to confirm.',
+  'upd.instaladorAbierto': 'The Android installer is open: confirm there to finish updating.',
+  'upd.cerrar': 'Close',
   'upd.error': 'Could not check: {error}',
   'upd.play': 'On Android, updates are published by Google Play: search for "School Tracker" in the Play Store to update it.',
   'upd.sinAsset': 'This version has no installer for this platform.',
+  'upd.permisoInstalar': 'Allow "Install unknown apps" for School Tracker (the setting is already open) and press "Update now" again.',
   // Google Drive session diagnostic.
   'dbg.askWipeTitulo': '🚨 Purge Profile (Cloud + Local)',
   'dbg.askWipeOk': 'Yes, purge everything',

@@ -7,9 +7,13 @@
 //        --notes "Fixed the backup on shutdown"
 //   node scripts/publicar-release.mjs --version 0.1.1 --exe bin/school-tracker.exe \
 //        --notes-file notas.md
+//   node scripts/publicar-release.mjs --version 0.1.1 --exe bin/school-tracker.exe \
+//        --apk bin/school-tracker.apk
 //
-// Normalmente lo llama `scripts/release.mjs`, que además valida los espejos de
-// versión, compila y verifica lo que quedó publicado.
+// `--apk` adds an android/arm64 artifact to the same manifest, so the Android
+// app (sideload) can update itself too. Normalmente lo llama
+// `scripts/release.mjs`, que además valida los espejos de versión, compila y
+// verifica lo que quedó publicado.
 //
 // What it does:
 //   1. Uploads the binary under the KV key `file:<name>`.
@@ -153,10 +157,58 @@ if (tam > 25 * 1024 * 1024) {
 }
 const sha256 = createHash('sha256').update(bytes).digest('hex');
 
+// ── APK opcional (Android) ─────────────────────────────────────────────────
+// El APK se publica en el MISMO namespace: el manifiesto lleva un artefacto
+// `platform: android` y la app sideload lo descarga desde /release/<archivo>.
+// KV corta en 25 MB, así que el APK tiene que ser arm64-only (ver
+// `wails3 task android:package`, que limpia las otras ABI).
+const apkPath = arg('apk');
+let apk = null;
+if (apkPath) {
+  const ruta = resolve(apkPath);
+  if (!existsSync(ruta)) {
+    console.error(`APK not found: ${ruta}`);
+    process.exit(1);
+  }
+  const nombreApk = basename(ruta);
+  guard(nombreApk, 'APK name', 'file');
+  const bytesApk = readFileSync(ruta);
+  const tamApk = bytesApk.length;
+  if (tamApk > 25 * 1024 * 1024) {
+    console.error(
+      `the APK is ${(tamApk / 1024 / 1024).toFixed(1)} MB and KV rejects values over 25 MB.\n` +
+      '  Build it arm64-only: wails3 task android:package (cleans the other ABIs).',
+    );
+    process.exit(1);
+  }
+  apk = {
+    ruta,
+    nombre: nombreApk,
+    tam: tamApk,
+    sha256: createHash('sha256').update(bytesApk).digest('hex'),
+  };
+}
+
+// versionCode del APK: Android lo compara para permitir la instalación, y el
+// manifiesto lo guarda para que `release.mjs` detecte un olvido de bump.
+const versionCode = (() => {
+  try {
+    const gradle = readFileSync(
+      join(RAIZ, 'build', 'android', 'custom', 'app', 'build.gradle'), 'utf8');
+    return Number(gradle.match(/versionCode\s+(\d+)/)?.[1] || 0);
+  } catch {
+    return 0;
+  }
+})();
+
 console.log(`Release ${version}`);
 console.log(`  worker:  ${workerUrl} (KV RELEASES ${releasesId})`);
 console.log(`  binary:  ${exe} (${(statSync(exe).size / 1024 / 1024).toFixed(1)} MB)`);
 console.log(`  sha256:  ${sha256}`);
+if (apk) {
+  console.log(`  APK:     ${apk.ruta} (${(apk.tam / 1024 / 1024).toFixed(1)} MB, versionCode ${versionCode})`);
+  console.log(`  sha256:  ${apk.sha256}`);
+}
 
 function kvPut(clave, rutaArchivo) {
   // `execSync` (with a shell) instead of `execFileSync`: on Windows `npx` is a
@@ -167,23 +219,36 @@ function kvPut(clave, rutaArchivo) {
 }
 
 const publicado = new Date().toISOString();
+const artefactos = [
+  {
+    url: `${workerUrl}/release/${nombre}`,
+    filename: nombre,
+    platform: 'windows',
+    arch: 'amd64',
+    size: tam,
+    sha256,
+  },
+];
+if (apk) {
+  artefactos.push({
+    url: `${workerUrl}/release/${apk.nombre}`,
+    filename: apk.nombre,
+    platform: 'android',
+    arch: 'arm64',
+    size: apk.tam,
+    sha256: apk.sha256,
+  });
+}
+
 const manifiesto = {
   version,
   name: 'School Tracker ' + version,
   notes: notas,
   publishedAt: publicado,
   url: `${workerUrl}/release/${nombre}`,
-  artifacts: [
-    {
-      url: `${workerUrl}/release/${nombre}`,
-      filename: nombre,
-      platform: 'windows',
-      arch: 'amd64',
-      size: tam,
-      sha256,
-    },
-  ],
+  artifacts: artefactos,
 };
+if (apk && versionCode > 0) manifiesto.versionCode = versionCode;
 
 // The manifest travels by `--path` (temp file): passing it as a command-line
 // argument breaks on the JSON's quotes.
@@ -193,18 +258,26 @@ writeFileSync(manifiestoPath, JSON.stringify(manifiesto, null, 2), 'utf8');
 if (DRY_RUN) {
   console.log('\n--dry-run: nothing uploaded. Plan:');
   console.log(`  kv put file:${nombre}  <- ${exe}`);
+  if (apk) console.log(`  kv put file:${apk.nombre}  <- ${apk.ruta}`);
   console.log(`  kv put manifest       <- ${manifiestoPath}`);
   console.log(JSON.stringify(manifiesto, null, 2));
   process.exit(0);
 }
 
-console.log('\n1/2  uploading the binary...');
+const pasos = apk ? 3 : 2;
+console.log(`\n1/${pasos}  uploading the binary...`);
 kvPut(`file:${nombre}`, exe);
 
-console.log('\n2/2  uploading the manifest...');
+if (apk) {
+  console.log(`\n2/${pasos}  uploading the APK...`);
+  kvPut(`file:${apk.nombre}`, apk.ruta);
+}
+
+console.log(`\n${pasos}/${pasos}  uploading the manifest...`);
 kvPut('manifest', manifiestoPath);
 
 console.log('\nDone.');
 console.log(`  manifest: ${workerUrl}/release.json`);
 console.log(`  binary:   ${workerUrl}/release/${nombre}`);
+if (apk) console.log(`  APK:      ${workerUrl}/release/${apk.nombre}`);
 console.log('\nInstalled apps pick it up in Settings > Updates (or on launch).');

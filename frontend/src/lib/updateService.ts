@@ -26,22 +26,20 @@
  *
  * ── Android ──
  *
- * En Android NO hay auto-actualización: las actualizaciones las publica
- * Google Play. La app no puede reemplazarse a sí misma (sin root ni
- * instalador privilegiado, Android ignora una reinstalación automática), así
- * que acá no se intenta instalar ningún APK a mano: `soporteActualizacion()`
- * devuelve "play" y la UI lo dice.
+ * Android no permite que una app se reemplace a sí misma en silencio, así que
+ * el flujo cambia: Go descarga el APK, verifica el sha256 y abre el instalador
+ * del sistema (el usuario confirma). Funciona en copias sideload; si la app
+ * vino de Google Play, Go devuelve `soporte: "play"` y la UI no ofrece nada,
+ * porque la política de Play prohíbe la auto-actualización.
  *
  * ── Seguridad ──
  *
  * La URL de descarga no la construye el frontend: la lee del manifiesto que
  * publica el repo, que es el mismo que usa Go. El nombre del archivo también
- * viene de ahí, y el `pkg/updater` verifica el digest (sha256) antes de
- * instalar nada.
+ * viene de ahí, y Go verifica el digest (sha256) antes de instalar nada.
  */
 
 import { bridge } from './bridge';
-import { esAndroid } from './platform';
 import { fmtFechaNica, type IdiomaFecha } from './fecha';
 import { t } from './i18n.svelte';
 
@@ -79,8 +77,11 @@ export interface ResultadoDescarga {
 /**
  * Quién se encarga de las actualizaciones en esta plataforma.
  *
- *   "propia" → la app se actualiza sola (escritorio: Windows/macOS/Linux).
- *   "play"   → las publica Google Play; la app no se actualiza sola.
+ *   "propia" → la app se actualiza sola (escritorio, y Android sideload).
+ *   "play"   → Google Play la instaló; la política prohíbe auto-actualizarse.
+ *
+ * En Android no se puede saber de antemano: lo resuelve Go leyendo el origen
+ * de instalación (`installerSource`) y lo devuelve en `updater_check`.
  */
 export type SoporteActualizacion = 'propia' | 'play';
 
@@ -95,6 +96,13 @@ interface EstadoActualizacion {
   asset: AssetPlataforma | null;
   mensaje: string;
   plataforma: string;
+  soporte: SoporteActualizacion;
+}
+
+/** Resultado de una consulta: quién actualiza + la versión, si la hay. */
+export interface ConsultaActualizacion {
+  soporte: SoporteActualizacion;
+  info: InfoActualizacion | null;
 }
 
 /** Payload de `updater:progreso`. */
@@ -113,17 +121,8 @@ interface DetalleActualizacion {
 }
 
 /**
- * ¿Quién actualiza la app en esta plataforma?
- *
- * En Android la respuesta es siempre "play": Google Play publica las
- * actualizaciones y la app no puede instalarse a sí misma.
- */
-export function soporteActualizacion(): SoporteActualizacion {
-  return esAndroid() ? 'play' : 'propia';
-}
-
-/**
- * Devuelve la info de la nueva versión, o null si no hay nada que avisar.
+ * Consulta el manifiesto. Devuelve quién actualiza la app y, si hay una
+ * versión nueva, su info.
  *
  * `idioma` solo afecta al formato de la fecha de publicación.
  *
@@ -134,30 +133,33 @@ export function soporteActualizacion(): SoporteActualizacion {
 export async function consultarActualizacion(
   idioma: IdiomaFecha = 'es',
   opciones: { incluirIgnorada?: boolean } = {}
-): Promise<InfoActualizacion | null> {
-  // En Android no hay nada que comprobar: manda Google Play.
-  if (soporteActualizacion() === 'play') return null;
-
+): Promise<ConsultaActualizacion> {
   const estado = await bridge.invoke<EstadoActualizacion>('updater_check');
-  if (!estado?.disponible) return null;
+  const soporte: SoporteActualizacion = estado?.soporte === 'play' ? 'play' : 'propia';
+
+  // En una copia de Play no hay nada que ofrecer (y no es un error).
+  if (soporte === 'play' || !estado?.disponible) return { soporte, info: null };
 
   const version = estado.version || '';
-  if (!version) return null;
+  if (!version) return { soporte, info: null };
 
   // El usuario ya despachó esta versión: no volver a molestar con ella.
   if (!opciones.incluirIgnorada) {
     try {
-      if (localStorage.getItem(CLAVE_IGNORADA) === version) return null;
+      if (localStorage.getItem(CLAVE_IGNORADA) === version) return { soporte, info: null };
     } catch { /* sin localStorage (privado/strict) */ }
   }
 
   return {
-    version,
-    nombre: estado.nombre || version,
-    notas: estado.notas || '',
-    urlPublica: estado.urlPublica || '',
-    publicado: estado.publicado ? fmtFechaNica(estado.publicado, idioma) : '',
-    asset: estado.asset ?? null,
+    soporte,
+    info: {
+      version,
+      nombre: estado.nombre || version,
+      notas: estado.notas || '',
+      urlPublica: estado.urlPublica || '',
+      publicado: estado.publicado ? fmtFechaNica(estado.publicado, idioma) : '',
+      asset: estado.asset ?? null,
+    },
   };
 }
 
@@ -183,9 +185,6 @@ export async function descargarYInstalar(
   info: InfoActualizacion,
   onProgreso?: (pct: number, texto: string) => void
 ): Promise<ResultadoDescarga> {
-  if (soporteActualizacion() === 'play') {
-    return { ok: false, motivo: 'play_store' };
-  }
   if (!info?.version) {
     return { ok: false, motivo: 'sin_version' };
   }
@@ -237,6 +236,11 @@ export async function descargarYInstalar(
     await bridge.invoke('updater_install');
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
+    // Android: el usuario todavía no autorizó instalar apps desconocidas.
+    // Java ya abrió el ajuste, así que la UI muestra cómo seguir.
+    if (msg.includes('needs_permission')) {
+      return { ok: false, motivo: 'needs_permission' };
+    }
     if (!/clos|reinici|cancel|disconnect/i.test(msg)) {
       return { ok: false, motivo: `instalar: ${msg}` };
     }
@@ -253,7 +257,6 @@ export async function descargarYInstalar(
  * para cuando haga falta.
  */
 export async function cancelarDescarga(): Promise<boolean> {
-  if (soporteActualizacion() === 'play') return false;
   try {
     await bridge.invoke('updater_cancel');
     return true;

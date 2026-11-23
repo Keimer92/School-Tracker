@@ -1972,9 +1972,13 @@ export const es = {
   'upd.ignorar': 'Ignorar esta versión',
   'upd.descargando': 'Descargando… {pct} %',
   'upd.reinicio': 'La app se reinicia sola al terminar la instalación.',
+  'upd.reinicioAndroid': 'Al terminar, Android abre el instalador y te pide confirmar la instalación.',
+  'upd.instaladorAbierto': 'Se abrió el instalador de Android: confirmá ahí para terminar de actualizar.',
+  'upd.cerrar': 'Cerrar',
   'upd.error': 'No se pudo comprobar: {error}',
   'upd.play': 'En Android las actualizaciones las publica Google Play: buscá «School Tracker» en la Play Store para actualizarla.',
   'upd.sinAsset': 'Esta versión no trae un instalador para esta plataforma.',
+  'upd.permisoInstalar': 'Permití «Instalar apps desconocidas» para School Tracker (ya abrimos el ajuste) y volvé a pulsar «Actualizar ahora».',
   'dbg.info.cargando': 'Cargando…',
   // Diagnóstico de sesión de Google Drive. Distingue "hay que re-loguear" de
   // "se renueva solo", que es la confusión que dejó al usuario creyendo que

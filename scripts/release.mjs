@@ -3,7 +3,12 @@
 //
 //   node scripts/release.mjs --notes "Fixed the attendance report"
 //   node scripts/release.mjs --notes-file notas.md --skip-build
+//   node scripts/release.mjs --android --notes "Android self-update"
+//   node scripts/release.mjs --apk bin/school-tracker.apk --skip-build
 //   node scripts/release.mjs --dry-run
+//
+// `--android` builds the APK (`wails3 task android:package`, arm64 only) and
+// publishes it as an android artifact; `--apk` publishes one already built.
 //
 // Why this exists: publishing used to be "bump every mirror by hand, build,
 // then run publicar-release.mjs and hope". A mirror left behind ships a binary
@@ -40,10 +45,13 @@ function arg(nombre, porDefecto) {
 
 const DRY_RUN = process.argv.includes('--dry-run');
 const SKIP_BUILD = process.argv.includes('--skip-build');
+// `--android` builds the APK too; `--apk <ruta>` publishes an APK already built.
+const CON_ANDROID = process.argv.includes('--android');
 const notasArg = arg('notes', '');
 const notasFile = arg('notes-file');
 const workerDir = resolve(arg('worker-dir', DEFAULT_WORKER_DIR));
 const exeArg = arg('exe', join('bin', 'school-tracker.exe'));
+const apkArg = arg('apk', join('bin', 'school-tracker.apk'));
 
 function fallar(mensaje) {
   console.error(`\n✖ ${mensaje}`);
@@ -118,18 +126,25 @@ console.log('  ✓ todos los espejos coinciden');
 
 // ── 3. Build ───────────────────────────────────────────────────────────────
 const exe = resolve(RAIZ, exeArg);
+const apk = resolve(RAIZ, apkArg);
 
 if (DRY_RUN) {
   console.log('\n--dry-run: no se compila ni se publica. Plan:');
   console.log(`  wails3 build${SKIP_BUILD ? ' (omitido por --skip-build)' : ''}`);
+  if (CON_ANDROID) console.log('  wails3 task android:package');
   console.log(`  publicar ${exe}`);
-  console.log('  verificar /release.json y /release/<archivo>');
+  if (CON_ANDROID) console.log(`  publicar ${apk} (android/arm64)`);
+  console.log('  verificar /release.json y cada artefacto');
   process.exit(0);
 }
 
 if (!SKIP_BUILD) {
   console.log('\n1/4  wails3 build...');
   execSync('wails3 build', { cwd: RAIZ, stdio: 'inherit' });
+  if (CON_ANDROID) {
+    console.log('\n     wails3 task android:package...');
+    execSync('wails3 task android:package', { cwd: RAIZ, stdio: 'inherit' });
+  }
 } else {
   console.log('\n1/4  build omitido (--skip-build)');
 }
@@ -142,7 +157,7 @@ if (!existsSync(exe)) {
   );
 }
 
-// ── 4. Publish ─────────────────────────────────────────────────────────────
+// ── 4. Publicar ────────────────────────────────────────────────────────────
 const bytes = readFileSync(exe);
 const tam = bytes.length;
 const sha256 = createHash('sha256').update(bytes).digest('hex');
@@ -155,12 +170,57 @@ if (tam > 25 * 1024 * 1024) {
   );
 }
 
+// El worker sirve el manifiesto y los binarios; se resuelve antes de publicar
+// para poder comparar contra la release anterior.
+const configPath = join(workerDir, 'sync-project.json');
+if (!existsSync(configPath)) fallar(`no existe ${configPath}: no puedo verificar la publicación`);
+const workerUrl = String(JSON.parse(readFileSync(configPath, 'utf8')).workerUrl || '').replace(/\/+$/, '');
+if (!workerUrl) fallar(`workerUrl vacío en ${configPath}`);
+
+if (CON_ANDROID) {
+  if (!existsSync(apk)) {
+    fallar(`no existe el APK ${apk}. Corré \`wails3 task android:package\` o pasá --apk <ruta>.`);
+  }
+
+  // versionCode: Android rechaza una instalación con un código menor o igual
+  // al instalado. Las dos copias del build.gradle tienen que coincidir, y el
+  // número tiene que subir respecto de la última release publicada.
+  const leerVersionCode = (ruta) => {
+    try {
+      return Number(readFileSync(ruta, 'utf8').match(/versionCode\s+(\d+)/)?.[1] || 0);
+    } catch {
+      return 0;
+    }
+  };
+  const codeFuente = leerVersionCode(join(RAIZ, 'build/android/custom/app/build.gradle'));
+  const codeGenerado = leerVersionCode(join(RAIZ, 'build/android/app/build.gradle'));
+  if (codeFuente > 0 && codeGenerado > 0 && codeFuente !== codeGenerado) {
+    fallar(
+      `versionCode desincronizado: custom/app/build.gradle=${codeFuente}, app/build.gradle=${codeGenerado}.\n` +
+      '  Copiá el valor nuevo a las dos (o usá la tarjeta Version de Compass).',
+    );
+  }
+
+  const previo = await fetch(`${workerUrl}/release.json`, { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
+  if (previo && Number(previo.versionCode) > 0 && codeFuente <= Number(previo.versionCode)) {
+    fallar(
+      `versionCode ${codeFuente} no es mayor que el publicado (${previo.versionCode}).\n` +
+      '  Android rechaza la instalación ("app no instalada"). Subí versionCode en\n' +
+      '  build/android/{app,custom/app}/build.gradle antes de publicar.',
+    );
+  }
+  console.log(`       APK ${basename(apk)} · versionCode ${codeFuente} · ${(statSync(apk).size / 1024 / 1024).toFixed(1)} MB`);
+}
+
 const argsPublicar = [
   join(RAIZ, 'scripts', 'publicar-release.mjs'),
   '--version', version,
   '--exe', exe,
   '--worker-dir', workerDir,
 ];
+if (CON_ANDROID) argsPublicar.push('--apk', apk);
 if (notasFile) {
   argsPublicar.push('--notes-file', resolve(notasFile));
 } else if (notasArg) {
@@ -170,12 +230,7 @@ if (notasFile) {
 console.log('\n3/4  publicando en el worker...');
 execFileSync(process.execPath, argsPublicar, { cwd: RAIZ, stdio: 'inherit' });
 
-// ── 5. Verify what production serves ───────────────────────────────────────
-const configPath = join(workerDir, 'sync-project.json');
-if (!existsSync(configPath)) fallar(`no existe ${configPath}: no puedo verificar la publicación`);
-const workerUrl = String(JSON.parse(readFileSync(configPath, 'utf8')).workerUrl || '').replace(/\/+$/, '');
-if (!workerUrl) fallar(`workerUrl vacío en ${configPath}`);
-
+// ── 5. Verificar lo que sirve producción ───────────────────────────────────
 console.log(`\n4/4  verificando ${workerUrl}/release.json ...`);
 
 const manifiestoRes = await fetch(`${workerUrl}/release.json`, { cache: 'no-store' });
@@ -186,24 +241,46 @@ if (String(manifiesto.version) !== version) {
   fallar(`el manifiesto publicado dice ${manifiesto.version} y se publicó ${version} (¿caché del worker?)`);
 }
 
-const artefacto = Array.isArray(manifiesto.artifacts) ? manifiesto.artifacts[0] : null;
-if (!artefacto) fallar('el manifiesto no trae artefactos');
-if (String(artefacto.sha256 || '').toLowerCase() !== sha256) {
-  fallar('el sha256 del manifiesto no coincide con el binario que se subió');
-}
-if (Number(artefacto.size) !== tam) {
-  fallar(`el manifiesto declara ${artefacto.size} bytes y el binario tiene ${tam}`);
+const artefactos = Array.isArray(manifiesto.artifacts) ? manifiesto.artifacts : [];
+if (artefactos.length === 0) fallar('el manifiesto no trae artefactos');
+
+const esperados = [{ plataforma: 'windows', nombre: basename(exe), tam, sha256 }];
+if (CON_ANDROID) {
+  const bytesApk = readFileSync(apk);
+  esperados.push({
+    plataforma: 'android',
+    nombre: basename(apk),
+    tam: bytesApk.length,
+    sha256: createHash('sha256').update(bytesApk).digest('hex'),
+  });
 }
 
-const artefactoRes = await fetch(artefacto.url, { method: 'HEAD' });
-if (!artefactoRes.ok) fallar(`el binario publicado respondió ${artefactoRes.status} en ${artefacto.url}`);
-const largo = Number(artefactoRes.headers.get('content-length') || 0);
-if (largo && largo !== tam) {
-  fallar(`el binario servido tiene ${largo} bytes y se subieron ${tam}`);
+for (const esperado of esperados) {
+  const artefacto = artefactos.find((a) => a.platform === esperado.plataforma);
+  if (!artefacto) fallar(`el manifiesto no trae un artefacto para ${esperado.plataforma}`);
+  if (String(artefacto.filename) !== esperado.nombre) {
+    fallar(`el artefacto ${esperado.plataforma} se llama ${artefacto.filename} y se subió ${esperado.nombre}`);
+  }
+  if (String(artefacto.sha256 || '').toLowerCase() !== esperado.sha256) {
+    fallar(`el sha256 del artefacto ${esperado.plataforma} no coincide con el archivo subido`);
+  }
+  if (Number(artefacto.size) !== esperado.tam) {
+    fallar(`el manifiesto declara ${artefacto.size} bytes para ${esperado.plataforma} y el archivo tiene ${esperado.tam}`);
+  }
+
+  const res = await fetch(artefacto.url, { method: 'HEAD' });
+  if (!res.ok) fallar(`el artefacto ${esperado.plataforma} respondió ${res.status} en ${artefacto.url}`);
+  const largo = Number(res.headers.get('content-length') || 0);
+  if (largo && largo !== esperado.tam) {
+    fallar(`el artefacto ${esperado.plataforma} servido tiene ${largo} bytes y se subieron ${esperado.tam}`);
+  }
+  console.log(`       ✓ ${esperado.plataforma}: ${artefacto.url}`);
 }
 
 console.log('\n✓ Release publicada y verificada.');
 console.log(`  manifiesto: ${workerUrl}/release.json`);
-console.log(`  binario:    ${artefacto.url}`);
 console.log(`  versión:    ${version}`);
 console.log('\nLas apps instaladas la ven en el próximo arranque (o al abrir Ajustes > Actualizaciones).');
+if (CON_ANDROID) {
+  console.log('Android: la primera vez el usuario debe permitir «Instalar apps desconocidas» para School Tracker.');
+}

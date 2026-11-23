@@ -11,8 +11,9 @@
  *  · Failures are silent unless the user asked for the check.
  *  · The version the user chose to ignore is filtered out by
  *    `updateService`; only a manual check shows it again.
- *  · Android has no self-update: `actualizacionSoportada` is false and nothing
- *    runs.
+ *  · On Android the updater only works for sideloaded builds: if Go reports
+ *    the app came from Google Play, `soporte` is "play" and no download is
+ *    offered (Play policy forbids self-updates).
  *
  * The state is a module-level `$state` object on purpose: a class with rune
  * fields gets compiled to `__publicField(...)` in the constructor and Vite
@@ -22,18 +23,16 @@ import {
   consultarActualizacion,
   descargarYInstalar,
   ignorarVersion,
-  soporteActualizacion,
   type InfoActualizacion,
+  type SoporteActualizacion,
 } from './updateService';
+import { esAndroid } from './platform';
 
 /** Last successful check (ms since epoch), to throttle the automatic ones. */
 const CLAVE_CHEQUEO = 'stp_actualizacion_chequeo';
 const INTERVALO_MS = 6 * 60 * 60 * 1000;
 /** Delay before the first check, so it does not race the startup sync. */
 const ARRANQUE_MS = 4000;
-
-/** False on Android, where Google Play owns updates. */
-export const actualizacionSoportada = soporteActualizacion() === 'propia';
 
 export const updates = $state({
   /** A newer version exists and was not installed yet. */
@@ -49,15 +48,19 @@ export const updates = $state({
   modalAbierto: false,
   /** The user pressed "Later": hides the pill until the next launch. */
   pospuesta: false,
+  /** Android only: the APK was downloaded and the system installer is open. */
+  instaladorAbierto: false,
   /** At least one check finished (lets Settings say "you are up to date"). */
   chequeado: false,
+  /** Who updates the app; "" until the first check answers. */
+  soporte: '' as '' | SoporteActualizacion,
 });
 
 let iniciado = false;
 
 /** Schedules the first check and re-checks when the window regains focus. */
 export function initUpdates(): void {
-  if (!actualizacionSoportada || iniciado) return;
+  if (iniciado) return;
   iniciado = true;
   setTimeout(() => { void checkUpdates(); }, ARRANQUE_MS);
   window.addEventListener('focus', () => { void checkUpdates(); });
@@ -68,19 +71,20 @@ export function initUpdates(): void {
  * and shows a version the user had ignored.
  */
 export async function checkUpdates(opciones: { manual?: boolean } = {}): Promise<void> {
-  if (!actualizacionSoportada || updates.comprobando) return;
+  if (updates.comprobando) return;
   const manual = opciones.manual === true;
   if (!manual && !tocaComprobar()) return;
 
   updates.comprobando = true;
   if (manual) updates.error = '';
   try {
-    const info = await consultarActualizacion(undefined, { incluirIgnorada: manual });
+    const res = await consultarActualizacion(undefined, { incluirIgnorada: manual });
     marcarChequeo();
     updates.chequeado = true;
-    updates.info = info;
-    updates.disponible = !!info;
-    if (info) updates.pospuesta = false;
+    updates.soporte = res.soporte;
+    updates.info = res.info;
+    updates.disponible = !!res.info;
+    if (res.info) updates.pospuesta = false;
   } catch (e) {
     if (manual) updates.error = e instanceof Error ? e.message : String(e);
     console.warn('[Update] no se pudo comprobar:', e);
@@ -89,7 +93,12 @@ export async function checkUpdates(opciones: { manual?: boolean } = {}): Promise
   }
 }
 
-export function abrirModalActualizacion(): void { updates.modalAbierto = true; }
+export function abrirModalActualizacion(): void {
+  updates.modalAbierto = true;
+  // Si el usuario canceló el instalador de Android y vuelve a abrir el aviso,
+  // tiene que poder reintentar en vez de ver el mensaje de "instalador abierto".
+  updates.instaladorAbierto = false;
+}
 export function cerrarModalActualizacion(): void { updates.modalAbierto = false; }
 
 /** Hides the pill for the rest of this session. */
@@ -116,12 +125,17 @@ export async function instalarActualizacion(): Promise<void> {
   updates.error = '';
   updates.progreso = 0;
   updates.textoProgreso = '';
+  updates.instaladorAbierto = false;
   try {
     const res = await descargarYInstalar(info, (pct, texto) => {
       updates.progreso = pct;
       updates.textoProgreso = texto;
     });
     if (!res.ok) updates.error = res.motivo || '';
+    // Android no se reinicia solo: se abrió el instalador del sistema y el
+    // usuario tiene que confirmar. La UI lo dice en vez de mostrar otra vez
+    // el botón como si nada hubiera pasado.
+    else if (esAndroid()) updates.instaladorAbierto = true;
   } catch (e) {
     updates.error = e instanceof Error ? e.message : String(e);
   } finally {
