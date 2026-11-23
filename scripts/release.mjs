@@ -233,12 +233,35 @@ execFileSync(process.execPath, argsPublicar, { cwd: RAIZ, stdio: 'inherit' });
 // ── 5. Verificar lo que sirve producción ───────────────────────────────────
 console.log(`\n4/4  verificando ${workerUrl}/release.json ...`);
 
-const manifiestoRes = await fetch(`${workerUrl}/release.json`, { cache: 'no-store' });
-if (!manifiestoRes.ok) fallar(`/release.json respondió ${manifiestoRes.status}`);
-const manifiesto = await manifiestoRes.json();
+// KV es EVENTUALMENTE consistente: después del `kv put`, otro PoP puede
+// seguir sirviendo el manifiesto anterior hasta ~60 s (pasó en la 1.1.0: la
+// subida fue correcta y la verificación falló por leer el manifiesto viejo).
+// Se reintenta con espera en vez de abortar.
+const esperarManifiesto = async (intentos = 24, esperaMs = 5000) => {
+  let ultimo = null;
+  for (let i = 0; i < intentos; i++) {
+    const res = await fetch(`${workerUrl}/release.json`, { cache: 'no-store' });
+    if (res.ok) {
+      ultimo = await res.json();
+      if (String(ultimo.version) === version) return ultimo;
+    }
+    if (i < intentos - 1) {
+      process.stdout.write(
+        `       esperando a que KV propague la versión ${version}… (${((i + 1) * esperaMs) / 1000}s)\r`,
+      );
+      await new Promise((r) => setTimeout(r, esperaMs));
+    }
+  }
+  return ultimo;
+};
 
+const manifiesto = await esperarManifiesto();
+if (!manifiesto) fallar('/release.json no respondió');
 if (String(manifiesto.version) !== version) {
-  fallar(`el manifiesto publicado dice ${manifiesto.version} y se publicó ${version} (¿caché del worker?)`);
+  fallar(
+    `el manifiesto publicado sigue diciendo ${manifiesto.version} y se publicó ${version}.\n` +
+    '  La subida no llegó al KV que sirve el worker: revisá el namespace y el deploy.',
+  );
 }
 
 const artefactos = Array.isArray(manifiesto.artifacts) ? manifiesto.artifacts : [];
@@ -268,11 +291,27 @@ for (const esperado of esperados) {
     fallar(`el manifiesto declara ${artefacto.size} bytes para ${esperado.plataforma} y el archivo tiene ${esperado.tam}`);
   }
 
-  const res = await fetch(artefacto.url, { method: 'HEAD' });
-  if (!res.ok) fallar(`el artefacto ${esperado.plataforma} respondió ${res.status} en ${artefacto.url}`);
-  const largo = Number(res.headers.get('content-length') || 0);
-  if (largo && largo !== esperado.tam) {
-    fallar(`el artefacto ${esperado.plataforma} servido tiene ${largo} bytes y se subieron ${esperado.tam}`);
+  // Se descarga el artefacto servido y se compara byte a byte: es la única
+  // comprobación que no depende de cómo responda el worker. `HEAD` NO sirve
+  // acá: `/release/<archivo>` solo atiende GET y devuelve 404 para HEAD.
+  // Reintentos porque un artefacto recién subido puede tardar unos segundos en
+  // aparecer en el PoP que atiende esta petición.
+  let res = null;
+  for (let i = 0; i < 10; i++) {
+    res = await fetch(artefacto.url);
+    if (res.ok) break;
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+  if (!res || !res.ok) {
+    fallar(`el artefacto ${esperado.plataforma} respondió ${res ? res.status : 'sin respuesta'} en ${artefacto.url}`);
+  }
+  const servido = Buffer.from(await res.arrayBuffer());
+  if (servido.length !== esperado.tam) {
+    fallar(`el artefacto ${esperado.plataforma} servido tiene ${servido.length} bytes y se subieron ${esperado.tam}`);
+  }
+  const shaServido = createHash('sha256').update(servido).digest('hex');
+  if (shaServido !== esperado.sha256) {
+    fallar(`el sha256 del artefacto ${esperado.plataforma} servido no coincide con el archivo subido (¿caché del CDN?)`);
   }
   console.log(`       ✓ ${esperado.plataforma}: ${artefacto.url}`);
 }

@@ -467,8 +467,10 @@ separate from this app).
    It validates every version mirror against `main.go` and refuses to build
    when one disagrees, runs `wails3 build`, uploads the binary + manifest to
    the worker's KV `RELEASES` through `publicar-release.mjs`, and then
-   verifies what production serves (`/release.json` version, `sha256`, `size`
-   and the artifact's `HEAD`). `--dry-run` only prints the plan;
+   verifies what production serves (`/release.json` version, plus every
+   artifact downloaded and hashed — `/release/<file>` only answers GET, so a
+   `HEAD` check would 404). KV is eventually consistent, so the verification
+   retries for up to ~2 min before failing. `--dry-run` only prints the plan;
    `--skip-build` reuses an existing `bin/school-tracker.exe`.
    The channel is the Cloudflare Worker, **not GitHub**: `/release.json` is the
    manifest and `/release/<file>` the binary.

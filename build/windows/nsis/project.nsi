@@ -39,7 +39,7 @@ Unicode true
 ##   - el manifiesto publicado en el worker (`publicar-release.mjs`).
 !define INFO_COMPANYNAME "Keimer Labs"
 !define INFO_PRODUCTNAME "School Tracker"
-!define INFO_PRODUCTVERSION "1.0.0"
+!define INFO_PRODUCTVERSION "1.1.0"
 !define INFO_COPYRIGHT "c 2026, Keimer Labs"
 
 ####
