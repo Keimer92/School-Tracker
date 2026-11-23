@@ -34,7 +34,7 @@
   const isAndroid = /Android/i.test(navigator.userAgent);
 
   // Real app version from the Go side (same value the updater compares and
-  // DebugPage shows). The locale strings use a `{version}` placeholder, so they
+  // DataPage shows). The locale strings use a `{version}` placeholder, so they
   // can never drift from `const version` in main.go again.
   let appVersion = $state("");
   bridge.app.getVersion().then(v => { appVersion = v ?? ""; }).catch(() => { appVersion = ""; });

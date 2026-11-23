@@ -8,7 +8,7 @@
   import { getAppSettings, saveAppSettings, loadAppSettings, onAppSettingsChange } from "../lib/appSettings";
   import type { CategoryConfig, CategoryItem } from "./CategoryTabContent.svelte";
   import ColegioConfigModal from "./globales/ColegioConfigModal.svelte";
-  import DebugPage from "./ajustes/DebugPage.svelte";
+  import DataPage from "./ajustes/DataPage.svelte";
   import InfoPage from "./ajustes/InfoPage.svelte";
   import AdminAccounts from "./ajustes/AdminAccounts.svelte";
   import { getPerfilLocal, onCloudPerfilChange } from "../lib/cloudAuth";
@@ -26,7 +26,6 @@
   import AppLanguage from "./configuracion/app/AppLanguage.svelte";
   import AppNotifications from "./configuracion/app/AppNotifications.svelte";
   import AppLockSettings from "./configuracion/app/AppLockSettings.svelte";
-  import AppUpdates from "./configuracion/app/AppUpdates.svelte";
   import EvaluacionesConfig from "./configuracion/academico/Evaluaciones.svelte";
   import NotasConfig from "./configuracion/academico/Notas.svelte";
   import PlantillasAcademicas from "./configuracion/academico/Plantillas.svelte";
@@ -131,8 +130,7 @@
     'ano-lectivo': AnoLectivoConfig,
     corte: CorteEvaluativoConfig,
     colegios: ColegioConfig,
-    actualizaciones: AppUpdates,
-    debug: DebugPage,
+    datos: DataPage,
     'admin-accounts': AdminAccounts,
     info: InfoPage,
   };

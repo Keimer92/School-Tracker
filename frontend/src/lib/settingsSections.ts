@@ -116,18 +116,13 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     catalog: 'colegio',
   },
   {
-    id: 'actualizaciones',
-    labelKey: 'cfg.sec.actualizaciones',
+    // Backup + updates share one page: they are both "housekeeping" and were
+    // two nearly empty sections side by side in the rail.
+    id: 'datos',
+    labelKey: 'cfg.sec.datos',
     group: 'Sistema',
-    icon: '<path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/>',
+    icon: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
     color: '#38bdf8',
-  },
-  {
-    id: 'debug',
-    labelKey: 'cfg.sec.debug',
-    group: 'Sistema',
-    icon: '<rect x="8.5" y="6.5" width="7" height="13" rx="3.5"/><path d="M8.5 12H4.5M19.5 12h-4M9.8 8 7.5 5.7M14.2 8l2.3-2.3M9.8 16l-2.3 2.3M14.2 16l2.3 2.3"/>',
-    color: '#ef4444',
   },
   {
     id: 'admin-accounts',
