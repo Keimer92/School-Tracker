@@ -3846,25 +3846,15 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       {t('rep.copiar.btn')}
     </button>
   {:else}
-  <div style="position:relative;flex-shrink:0">
-    <button bind:this={clipboardBtn} onclick={(e) => toggleClipboardMenu(e.currentTarget)} disabled={filteredReporte.length === 0 || repLoading}
-      style="height:{compacto || repIsMobile ? '32px' : 'var(--btn-h, 42px)'};padding:0 {compacto || repIsMobile ? '0.55rem' : 'var(--btn-pad, 1rem)'};font-size:{compacto || repIsMobile ? '0.64rem' : 'var(--btn-fs, 0.85rem)'};background:color-mix(in srgb, var(--primary-color) 12%, transparent);border:1px solid color-mix(in srgb, var(--primary-color) 28%, transparent);color:var(--primary-color);border-radius:var(--radius-sm);display:flex;align-items:center;gap:{compacto ? '0.45rem' : '9px'};font-weight:700;cursor:{filteredReporte.length === 0 || repLoading ? 'default' : 'pointer'};transition:all 0.2s ease;flex-shrink:0;white-space:nowrap;opacity:{filteredReporte.length === 0 || repLoading ? 0.6 : 1}"
-      onmouseenter={(e) => { if (filteredReporte.length > 0 && !repLoading) (e.currentTarget as HTMLElement).style.background = 'color-mix(in srgb, var(--primary-color) 20%, transparent)'; }}
-      onmouseleave={(e) => { (e.currentTarget as HTMLElement).style.background = 'color-mix(in srgb, var(--primary-color) 12%, transparent)'; }}
-      title={t('rep.copiar.title')}>
-      <span style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:var(--radius-sm);background:color-mix(in srgb, var(--primary-color) 35%, transparent);color:var(--primary-color);flex-shrink:0">
-        <svg width="{compacto ? '13' : '12'}" height="{compacto ? '13' : '12'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-      </span>
-      {#if compacto}
-        <span>{t('rep.copiar.btn')}</span>
-      {:else}
-        <span>{t('rep.copiar.btn')}</span>
-      {/if}
-      {#if showClipboardMenu}
-        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="margin-left:2px;transform:rotate(180deg);flex-shrink:0"><polyline points="6 9 12 15 18 9"/></svg>
-      {/if}
-    </button>
-  </div>
+  <!-- Desktop: same `BotonMod` chip as the rest of the report rail; the ref is
+       what anchors the copy menu to the button. -->
+  <BotonMod opts={{
+    onclick: () => { if (clipboardBtn) toggleClipboardMenu(clipboardBtn); },
+    disabled: filteredReporte.length === 0 || repLoading,
+    icono: '📋', etiqueta: t('rep.copiar.btn'), tono: 'pizarra',
+    title: t('rep.copiar.title'),
+    compacto: true,
+  }} bind:ref={clipboardBtn} />
   {/if}
 {/snippet}
 
@@ -4107,53 +4097,37 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
               placeholder={repAsignaturas.length === 0 ? t('rep.sinAsignaturas') : '—'}
               options={repAsignaturas.map(a => ({ value: a.id, label: a.nombre }))} />
           </FilterGroup>
-          <div style="display:flex;gap:var(--actions-gap,0.5rem);align-items:flex-end;margin-left:var(--actions-gap,0.5rem);flex:{isMobile ? '1 1 100%' : '0 0 auto'};{isMobile ? 'flex-wrap:wrap;' : ''}">
-            {#if !repIsAndroid}
-            {/if}
-            <button onclick={() => pedirPeriodo('preview')} disabled={filteredReporte.length === 0 || repLoading}
-              style="height:{repIsMobile ? '32px' : 'var(--btn-h, 42px)'};padding:0 var(--btn-pad, 0.95rem);display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid var(--border);border-radius:var(--radius-sm);background:color-mix(in srgb, var(--primary-color) 18%, transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--primary-color);font-weight:700;font-size:{repIsMobile ? '0.64rem' : 'var(--btn-fs, 0.8rem)'};cursor:{filteredReporte.length === 0 || repLoading ? 'default' : 'pointer'};box-shadow:0 4px 14px color-mix(in srgb, var(--primary-color) 20%, transparent);white-space:nowrap;opacity:{filteredReporte.length === 0 || repLoading ? 0.65 : 1};transition:transform 0.15s ease,box-shadow 0.2s ease">
-              {t('rep.btn.vistaPrevia')}
-            </button>
-            <button onclick={() => pedirPeriodo('pdf')} disabled={exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura}
-              title={exportandoMasivo ? progresoMasivo : t('rep.btn.pdfColegioTitle')}
-              style="height:var(--btn-h, 42px);padding:0 {repIsMobile ? '0.55rem' : 'var(--btn-pad, 0.95rem)'};display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid color-mix(in srgb, var(--danger) 50%, transparent);border-radius:var(--radius-sm);background:linear-gradient(135deg,color-mix(in srgb, var(--danger) 26%, transparent),color-mix(in srgb, var(--warning) 20%, transparent));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--danger);font-weight:700;font-size:{repIsMobile ? '0.78rem' : 'var(--btn-fs, 0.8rem)'};cursor:{exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura ? 'default' : 'pointer'};box-shadow:0 6px 18px color-mix(in srgb, var(--danger) 26%, transparent);white-space:nowrap;opacity:{exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura ? 0.65 : 1};transition:transform 0.15s ease,box-shadow 0.2s ease"
-              onmouseenter={(e) => { if (!exportandoMasivo) e.currentTarget.style.transform = 'translateY(-1px)'; }}
-              onmouseleave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
-              onmousedown={(e) => e.currentTarget.style.transform = 'translateY(1px)'}
-              onmouseup={(e) => e.currentTarget.style.transform = 'translateY(-1px)'}>
-              <span style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:var(--radius-sm);background:color-mix(in srgb, var(--danger) 40%, transparent);color:var(--danger);flex-shrink:0">
-                {#if exportandoMasivo}
-                  <span class="btn-spinner"></span>
-                {:else}
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
-                {/if}
-              </span>
-                {#if repIsMobile}
-                  <span>PDF</span>
-                {:else}
-                  <span>{t('rep.btn.pdfColegio')}</span>
-                {/if}
-            </button>
-            <button onclick={() => pedirPeriodo('todos')} disabled={exportandoMasivo || !repSelectedAno || !repSelectedAsignatura}
-              title={exportandoMasivo ? progresoMasivo : t('rep.btn.exportarTodoTitle')}
-              style="height:var(--btn-h, 42px);padding:0 {repIsMobile ? '0.55rem' : 'var(--btn-pad, 0.95rem)'};display:flex;align-items:center;gap:0.5rem;flex-shrink:0;border:1px solid color-mix(in srgb, var(--primary-color) 50%, transparent);border-radius:var(--radius-sm);background:linear-gradient(135deg,color-mix(in srgb, var(--primary-color) 28%, transparent),color-mix(in srgb, var(--info) 22%, transparent));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--info);font-weight:700;font-size:{repIsMobile ? '0.78rem' : 'var(--btn-fs, 0.8rem)'};cursor:{exportandoMasivo || !repSelectedAno || !repSelectedAsignatura ? 'default' : 'pointer'};box-shadow:0 6px 18px color-mix(in srgb, var(--primary-color) 28%, transparent);white-space:nowrap;opacity:{exportandoMasivo || !repSelectedAno || !repSelectedAsignatura ? 0.65 : 1};transition:transform 0.15s ease,box-shadow 0.2s ease"
-              onmouseenter={(e) => { if (!exportandoMasivo) e.currentTarget.style.transform = 'translateY(-1px)'; }}
-              onmouseleave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
-              onmousedown={(e) => e.currentTarget.style.transform = 'translateY(1px)'}
-              onmouseup={(e) => e.currentTarget.style.transform = 'translateY(-1px)'}>
-              <span style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:var(--radius-sm);background:color-mix(in srgb, var(--primary-color) 45%, transparent);color:var(--info);flex-shrink:0">
-                {#if exportandoMasivo}
-                  <span class="btn-spinner"></span>
-                {:else}
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="13" height="13" aria-hidden="true"><path d="M4.5 19.2A2.7 2.7 0 0 1 7.2 16.5h12.3"/><path d="M7.2 3.5h12.3v17H7.2a2.7 2.7 0 0 1-2.7-2.7V6.2a2.7 2.7 0 0 1 2.7-2.7z"/></svg>
-                {/if}
-              </span>
-                {#if repIsMobile}
-                  <span>{t('rep.btn.todo')}</span>
-                {:else}
-                  <span>{t('inf.btn.exportarTodo')}</span>
-                {/if}
-            </button>
+          <div style="display:flex;gap:var(--actions-gap,0.3rem);align-items:flex-end;margin-left:var(--actions-gap,0.3rem);flex:{isMobile ? '1 1 100%' : '0 0 auto'};{isMobile ? 'flex-wrap:wrap;' : ''}">
+            <!--
+              Mismo lenguaje que la barra del modo registro: `BotonMod` (chip de
+              42px con icono + etiqueta y su tono). Antes eran botones con
+              gradientes y `translateY` propios, que rompían la barra.
+            -->
+            <BotonMod opts={{
+              onclick: () => pedirPeriodo('preview'),
+              disabled: filteredReporte.length === 0 || repLoading,
+              icono: '👁', etiqueta: t('rep.btn.vistaPrevia'), tono: 'azul',
+              title: t('rep.btn.vistaPrevia'),
+              compacto: true,
+            }} />
+            <BotonMod opts={{
+              onclick: () => pedirPeriodo('pdf'),
+              disabled: exportandoMasivo || !repSelectedColegio || !repSelectedAno || !repSelectedAsignatura,
+              icono: exportandoMasivo ? 'spinner' : '📄',
+              etiqueta: repIsMobile ? 'PDF' : t('rep.btn.pdfColegio'),
+              tono: 'rojo',
+              title: exportandoMasivo ? progresoMasivo : t('rep.btn.pdfColegioTitle'),
+              compacto: true,
+            }} />
+            <BotonMod opts={{
+              onclick: () => pedirPeriodo('todos'),
+              disabled: exportandoMasivo || !repSelectedAno || !repSelectedAsignatura,
+              icono: exportandoMasivo ? 'spinner' : '📊',
+              etiqueta: repIsMobile ? t('rep.btn.todo') : t('inf.btn.exportarTodo'),
+              tono: 'verde',
+              title: exportandoMasivo ? progresoMasivo : t('rep.btn.exportarTodoTitle'),
+              compacto: true,
+            }} />
             {@render botonCopiar(false)}
           </div>
         </FilterContainer>

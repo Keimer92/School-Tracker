@@ -75,6 +75,10 @@
     '✨': `${SVG_OPEN}<path d="M11 3.5 12.6 8 17 9.5 12.6 11 11 15.5 9.4 11 5 9.5 9.4 8z"/><path d="M18 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>${SVG_CLOSE}`,
     // Eliminar
     '🗑': `${SVG_OPEN}<path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6.5 7l1 13h9l1-13"/><path d="M10.5 11v6"/><path d="M13.5 11v6"/>${SVG_CLOSE}`,
+    // Vista previa
+    '👁': `${SVG_OPEN}<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3.1"/>${SVG_CLOSE}`,
+    // Documento / PDF
+    '📄': `${SVG_OPEN}<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 16.5h4"/>${SVG_CLOSE}`,
   };
 
   const ICONO_GENERICO = `${SVG_OPEN}<circle cx="12" cy="12" r="8.5"/><path d="M12 11v6"/><path d="M12 7.5h.01"/>${SVG_CLOSE}`;

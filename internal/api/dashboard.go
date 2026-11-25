@@ -1123,8 +1123,11 @@ func dashboardTopPerformers(limite int) (performersResponse, error) {
 		return resp, err
 	}
 
+	// Top and bottom come from the same window-function pass: the CTE is
+	// materialized once and both ranks are read from it, so the notes table is
+	// aggregated a single time instead of once per ranking.
 	ranked := `
-		WITH student_averages AS (
+		WITH student_averages AS MATERIALIZED (
 			SELECT e.id AS estudiante_id, e.nombre,
 				e.colegio_id, e.grado_id, e.seccion_id,
 				COALESCE(c.nombre, '') AS colegio,
@@ -1138,7 +1141,7 @@ func dashboardTopPerformers(limite int) (performersResponse, error) {
 			JOIN nota n ON n.estudiante_id = e.id
 			GROUP BY e.id
 		),
-		ranked AS (
+		ranked AS MATERIALIZED (
 			SELECT *,
 				ROW_NUMBER() OVER (
 					PARTITION BY colegio_id, grado_id, seccion_id
@@ -1149,38 +1152,33 @@ func dashboardTopPerformers(limite int) (performersResponse, error) {
 					ORDER BY promedio ASC, estudiante_id
 				) AS bottom_rank
 			FROM student_averages
-		)`
-	readRanked := func(rankColumn string) ([]performer, error) {
-		query := ranked + `
-			SELECT estudiante_id, nombre, colegio, grado, seccion, promedio
-			FROM ranked
-			WHERE ` + rankColumn + ` <= ?
-			ORDER BY colegio, grado, seccion, ` + rankColumn + `, estudiante_id`
-		rows, err := conn.Query(query, limite)
-		if err != nil {
-			return nil, err
-		}
-		defer rows.Close()
-		result := []performer{}
-		for rows.Next() {
-			var p performer
-			if err := rows.Scan(&p.EstudianteID, &p.Nombre, &p.Colegio, &p.Grado, &p.Seccion, &p.Promedio); err != nil {
-				return nil, err
-			}
-			result = append(result, p)
-		}
-		if err := rows.Err(); err != nil {
-			return nil, err
-		}
-		return result, nil
-	}
-
-	resp.Top, err = readRanked("top_rank")
+		)
+		SELECT 'top', estudiante_id, nombre, colegio, grado, seccion, promedio, top_rank
+		FROM ranked WHERE top_rank <= ?
+		UNION ALL
+		SELECT 'bottom', estudiante_id, nombre, colegio, grado, seccion, promedio, bottom_rank
+		FROM ranked WHERE bottom_rank <= ?
+		ORDER BY 1, 4, 5, 6, 8, 2`
+	rows2, err := conn.Query(ranked, limite, limite)
 	if err != nil {
 		return resp, err
 	}
-	resp.Bottom, err = readRanked("bottom_rank")
-	if err != nil {
+	defer rows2.Close()
+	for rows2.Next() {
+		var (
+			tipo string
+			p    performer
+		)
+		if err := rows2.Scan(&tipo, &p.EstudianteID, &p.Nombre, &p.Colegio, &p.Grado, &p.Seccion, &p.Promedio, new(int64)); err != nil {
+			return resp, err
+		}
+		if tipo == "top" {
+			resp.Top = append(resp.Top, p)
+		} else {
+			resp.Bottom = append(resp.Bottom, p)
+		}
+	}
+	if err := rows2.Err(); err != nil {
 		return resp, err
 	}
 	return resp, nil

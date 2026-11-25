@@ -137,6 +137,10 @@
   let performersExpanded = $state(false);
   let performerLimit = $state(5);
   let performersLoading = $state(false);
+  // The query aggregates every grade, so it is never run twice at once: a
+  // request with the same limit is reused, and a newer limit is queued.
+  let performersEnCurso: number | null = null;
+  let performersEnEspera = false;
 
   let notifications = $state<NotificationItem[]>([]);
   let notificationsError = $state("");
@@ -272,20 +276,33 @@
   }
 
   async function loadPerformers() {
+    if (performersLoading) {
+      if (performersEnCurso !== performerLimit) performersEnEspera = true;
+      return;
+    }
+    performersEnCurso = performerLimit;
     performersLoading = true;
     try {
-      performers = await bridge.invoke<PerformersData>('get_top_performers', { limite: performerLimit });
+      performers = await bridge.invoke<PerformersData>('get_top_performers', { limite: performersEnCurso });
     } catch (e) {
       console.error('Error cargando rendimiento:', e);
       performers = { gradeSections: [], top: [], bottom: [] };
     } finally {
       performersLoading = false;
+      performersEnCurso = null;
+      if (performersEnEspera) {
+        performersEnEspera = false;
+        void loadPerformers();
+      }
     }
   }
 
   function togglePerformers() {
     performersExpanded = !performersExpanded;
-    if (performersExpanded) void loadPerformers();
+    if (!performersExpanded) return;
+    if (performers.gradeSections.length === 0 && performers.top.length === 0 && performers.bottom.length === 0) {
+      void loadPerformers();
+    }
   }
 
   let attendanceStateLabel = $derived<Record<StudentAttendance['estado'], string>>({
@@ -489,6 +506,11 @@
 
     loadColegios().then(() => loadStats());
     void loadStudentSearchItems();
+    // Warm the performance card after the first paint: expanding it then shows
+    // the ranking immediately instead of waiting on the aggregate query.
+    const calentarRendimiento = window.setTimeout(() => {
+      if (!performersExpanded) void loadPerformers();
+    }, 2000);
     void (async () => {
       try { allGrados = await bridge.invoke<{ id: number; nombre: string }[]>('get_grados') || []; } catch (e) { console.error(e); }
       try { allSecciones = await bridge.invoke<{ id: number; nombre: string }[]>('get_secciones') || []; } catch (e) { console.error(e); }
@@ -508,6 +530,7 @@
     return () => {
       window.removeEventListener('pointerdown', dismissStudentSearch);
       window.removeEventListener("schooltracker-sync", handleEvent);
+      clearTimeout(calentarRendimiento);
       unsubs.forEach((unsub) => unsub());
     };
   });
@@ -535,18 +558,25 @@
         </p>
       </div>
       <div class="header-right">
-        <span class="year-chip" title={t('dash.anoLectivo')}>
-          <span class="year-chip-label">{t('dash.year')}</span>
-          <strong>{stats.anoActivo || '—'}</strong>
-        </span>
-        <SelectChip
-          clase="dashboard-select"
-          value={selectedColegio}
-          onchange={(v) => { selectedColegio = v === null ? null : Number(v); loadStats(); }}
-          options={[
-            { value: null, label: t('rep.subtitulo.todosColegios') },
-            ...colegios.map(c => ({ value: c.id as string | number | null, label: c.nombre })),
-          ]} />
+        <!-- One segmented control: year badge and school picker share the same
+             border so they never look like two loose blocks stacked. -->
+        <div class="header-controls">
+          <span class="year-chip" title={t('dash.anoLectivo')}>
+            <span class="year-chip-label">{t('dash.year')}</span>
+            <strong>{stats.anoActivo || '—'}</strong>
+          </span>
+          <span class="header-divider" aria-hidden="true"></span>
+          <div class="header-select">
+            <SelectChip
+              clase="dashboard-select"
+              value={selectedColegio}
+              onchange={(v) => { selectedColegio = v === null ? null : Number(v); loadStats(); }}
+              options={[
+                { value: null, label: t('rep.subtitulo.todosColegios') },
+                ...colegios.map(c => ({ value: c.id as string | number | null, label: c.nombre })),
+              ]} />
+          </div>
+        </div>
       </div>
     </div>
 
@@ -1072,33 +1102,42 @@
   }
   .dashboard-subtitle { font-size: 0.8rem; color: var(--text-secondary); margin: 0.25rem 0 0 0; }
   .dashboard-subtitle strong { color: var(--text-primary); font-weight: 600; }
-  .header-right { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-  .year-chip {
-    display: inline-flex; align-items: center; gap: 0.4rem;
-    padding: 0.35rem 0.6rem; border-radius: var(--radius-sm);
-    border: 1px solid color-mix(in srgb, var(--primary-color) 35%, var(--border));
-    background: var(--primary-light); color: var(--text-primary);
-    font-size: 0.76rem; white-space: nowrap;
-  }
-  .year-chip-label { color: var(--text-secondary); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.03em; }
-  .year-chip strong { color: var(--primary-color); font-weight: 700; font-variant-numeric: tabular-nums; }
-  .dashboard-select {
-    background: var(--input-bg);
-    border: 1px solid var(--input-border);
-    color: var(--text-primary);
-    padding: 0.4rem 0.75rem;
-    border-radius: var(--radius-sm);
-    font-family: inherit;
-    font-size: 0.85rem;
-    outline: none;
+  .header-right { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+  .header-controls {
+    display: inline-flex; align-items: stretch; min-width: 0;
+    border: 1px solid var(--input-border); border-radius: var(--radius-sm);
+    background: var(--input-bg); overflow: hidden;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
-    cursor: pointer;
   }
-  .dashboard-select:hover { border-color: var(--border-hover); }
-  .dashboard-select:focus-visible {
+  .header-controls:hover { border-color: var(--border-hover); }
+  .header-controls:focus-within {
     border-color: var(--input-focus-border);
     box-shadow: 0 0 0 3.5px var(--primary-light);
   }
+  .year-chip {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    padding: 0.42rem 0.7rem; border: 0; border-radius: 0;
+    background: transparent; color: var(--text-primary);
+    font-size: 0.78rem; white-space: nowrap;
+  }
+  .year-chip-label {
+    color: var(--text-muted); font-size: 0.62rem; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.05em;
+  }
+  .year-chip strong { color: var(--primary-color); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .header-divider { width: 1px; flex: 0 0 auto; background: var(--input-border); }
+  .header-select { display: flex; align-items: stretch; min-width: 0; max-width: 220px; }
+  .header-select :global(> div) { width: auto !important; min-width: 0; display: flex; }
+  .header-select :global(.dashboard-select) {
+    width: auto !important; min-width: 0; height: 100%;
+    padding: 0.42rem 0.7rem !important;
+    border: 0 !important; border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    font-size: 0.78rem !important;
+    font-weight: 500;
+  }
+  .header-select :global(.dashboard-select:hover) { background: var(--bg-hover) !important; }
 
   .dash-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
 
@@ -1532,6 +1571,9 @@
     .dashboard { padding: 0.75rem 0.5rem; gap: 0.85rem; }
     .dash-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
     .glass-card { padding: 0.9rem 0.7rem; }
+    .header-right { width: 100%; }
+    .header-controls { width: 100%; }
+    .header-select { flex: 1 1 auto; max-width: none; }
     .notif-list { grid-template-columns: 1fr; }
     .perf-rank { grid-template-columns: 1fr; }
     .perf-sections { grid-template-columns: 1fr; }
