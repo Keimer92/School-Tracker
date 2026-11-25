@@ -22,6 +22,16 @@
     colegioActivo: string;
   }
 
+  /**
+   * School performance: the average of every grade/section plus the students
+   * with the highest and lowest averages. Loaded only when the card is
+   * expanded, because it runs several aggregate queries.
+   */
+  interface GradeSectionPerf { colegio: string; grado: string; seccion: string; promedio: number; totalEstudiantes: number; totalNotas: number; }
+  interface Performer { estudianteId: number; nombre: string; colegio: string; grado: string; seccion: string; promedio: number; }
+  interface PerformersData { gradeSections: GradeSectionPerf[]; top: Performer[]; bottom: Performer[]; }
+  interface PerformerGroup { key: string; label: string; students: Performer[]; }
+
   interface AttendanceGap {
     colegioId: number;
     colegio: string;
@@ -123,6 +133,11 @@
   });
 
   let actividad = $state<ActivityData | null>(null);
+  let performers = $state<PerformersData>({ gradeSections: [], top: [], bottom: [] });
+  let performersExpanded = $state(false);
+  let performerLimit = $state(5);
+  let performersLoading = $state(false);
+
   let notifications = $state<NotificationItem[]>([]);
   let notificationsError = $state("");
   let studentSearchItems = $state<StudentSearchItem[]>([]);
@@ -210,6 +225,40 @@
     return it.detalle;
   }
 
+  /** Groups a ranking by school + grade + section, keeping the backend order. */
+  let performerGroups = $derived.by(() => {
+    const group = (students: Performer[]): PerformerGroup[] => {
+      const groups = new Map<string, PerformerGroup>();
+      for (const student of students) {
+        if (!Number.isFinite(student.promedio)) continue;
+        const key = JSON.stringify([student.colegio, student.grado, student.seccion]);
+        let section = groups.get(key);
+        if (!section) {
+          section = {
+            key,
+            label: [student.colegio, student.grado, student.seccion].filter(Boolean).join(' · '),
+            students: [],
+          };
+          groups.set(key, section);
+        }
+        section.students.push(student);
+      }
+      return [...groups.values()];
+    };
+    return { top: group(performers.top), bottom: group(performers.bottom) };
+  });
+
+  let maxSectionAverage = $derived(
+    Math.max(...performers.gradeSections.map((section) =>
+      Number.isFinite(section.promedio) ? Math.max(0, section.promedio) : 0
+    ), 0)
+  );
+
+  function sectionAverageWidth(value: number): number {
+    if (!Number.isFinite(value) || maxSectionAverage <= 0) return 0;
+    return Math.min(100, Math.max(0, (value / maxSectionAverage) * 100));
+  }
+
   async function loadActividad() {
     try {
       actividad = await bridge.invoke<ActivityData>('get_dashboard_recent_activity', {
@@ -220,6 +269,23 @@
     } catch (e) {
       console.error('Error cargando la actividad reciente:', e);
     }
+  }
+
+  async function loadPerformers() {
+    performersLoading = true;
+    try {
+      performers = await bridge.invoke<PerformersData>('get_top_performers', { limite: performerLimit });
+    } catch (e) {
+      console.error('Error cargando rendimiento:', e);
+      performers = { gradeSections: [], top: [], bottom: [] };
+    } finally {
+      performersLoading = false;
+    }
+  }
+
+  function togglePerformers() {
+    performersExpanded = !performersExpanded;
+    if (performersExpanded) void loadPerformers();
   }
 
   let attendanceStateLabel = $derived<Record<StudentAttendance['estado'], string>>({
@@ -369,6 +435,7 @@
       stats = data;
       void loadAttendanceReport(fecha);
       void loadActividad();
+      if (performersExpanded) void loadPerformers();
       void loadNotifications();
     } catch (e) {
       error = String(e);
@@ -615,6 +682,110 @@
           {/each}
         </ul>
       {/if}
+      </div>
+
+      <!-- School performance: collapsible because it runs aggregate queries
+           and expands into a wide two-column ranking. -->
+      <div class="glass-card performers-card">
+        <button
+          class="performers-toggle"
+          type="button"
+          aria-expanded={performersExpanded}
+          aria-controls="dashboard-performers-content"
+          onclick={togglePerformers}
+        >
+          <span class="dashboard-card-icon performance-icon" aria-hidden="true">{@html ICONO_CARD.grados}</span>
+          <span class="performers-toggle-copy">
+            <span class="card-title">{t('dash.performers.titulo')}</span>
+            <span class="performers-toggle-hint">{t(performersExpanded ? 'dash.performers.collapse' : 'dash.performers.expand')}</span>
+          </span>
+          <svg class="performers-chevron" class:expanded={performersExpanded} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m7 10 5 5 5-5" />
+          </svg>
+        </button>
+
+        {#if performersExpanded}
+          <div class="performers-content" id="dashboard-performers-content">
+            <div class="performers-limit">
+              <span class="performers-limit-label">{t('dash.performers.limit')}</span>
+              <SelectChip
+                clase="performers-limit-select"
+                label={t('dash.performers.limit')}
+                value={performerLimit}
+                onchange={(value) => {
+                  const limit = Number(value);
+                  if ([5, 8, 10].includes(limit)) {
+                    performerLimit = limit;
+                    void loadPerformers();
+                  }
+                }}
+                options={[5, 8, 10].map((count) => ({ value: count, label: String(count) }))}
+              />
+            </div>
+
+            {#if performersLoading}
+              <p class="placeholder-text">{t('dash.performers.cargando')}</p>
+            {:else if performers.gradeSections.length === 0 && performers.top.length === 0 && performers.bottom.length === 0}
+              <p class="placeholder-text">{t('dash.performers.proximamente')}</p>
+            {:else}
+              {#if performers.gradeSections.length > 0}
+                <div class="perf-sections">
+                  {#each performers.gradeSections as p}
+                    <div class="perf-section-card">
+                      <div class="psc-head">
+                        <span class="psc-name">{p.colegio} · {p.grado} · {p.seccion}</span>
+                        <span class="psc-avg">{p.promedio.toFixed(2)}</span>
+                      </div>
+                      <div class="psc-bar" aria-hidden="true"><div class="psc-fill" style="width: {sectionAverageWidth(p.promedio)}%"></div></div>
+                      <div class="psc-meta">{t('dash.performers.meta', { est: p.totalEstudiantes, notas: p.totalNotas })}</div>
+                    </div>
+                  {/each}
+                </div>
+              {/if}
+
+              <div class="perf-rank">
+                {#if performerGroups.top.length > 0}
+                  <div class="perf-col perf-col-top">
+                    <h3 class="perf-sub"><span class="medal gold" aria-hidden="true">↑</span> {t('dash.performers.top')}</h3>
+                    {#each performerGroups.top as section (section.key)}
+                      <div class="rank-section">
+                        <h4 class="rank-section-title">{section.label}</h4>
+                        {#each section.students as p, i}
+                          <div class="rank-row">
+                            <span class="rank-pos">{i + 1}</span>
+                            <div class="rank-info">
+                              <span class="rank-name">{p.nombre}</span>
+                            </div>
+                            <span class="rank-avg">{p.promedio.toFixed(2)}</span>
+                          </div>
+                        {/each}
+                      </div>
+                    {/each}
+                  </div>
+                {/if}
+                {#if performerGroups.bottom.length > 0}
+                  <div class="perf-col perf-col-low">
+                    <h3 class="perf-sub"><span class="medal red" aria-hidden="true">↓</span> {t('dash.performers.bottom')}</h3>
+                    {#each performerGroups.bottom as section (section.key)}
+                      <div class="rank-section">
+                        <h4 class="rank-section-title">{section.label}</h4>
+                        {#each section.students as p, i}
+                          <div class="rank-row">
+                            <span class="rank-pos low">{i + 1}</span>
+                            <div class="rank-info">
+                              <span class="rank-name">{p.nombre}</span>
+                            </div>
+                            <span class="rank-avg low">{p.promedio.toFixed(2)}</span>
+                          </div>
+                        {/each}
+                      </div>
+                    {/each}
+                  </div>
+                {/if}
+              </div>
+            {/if}
+          </div>
+        {/if}
       </div>
       </div>
 
@@ -1117,6 +1288,94 @@
   .activity-head .card-title { margin: 0; }
   .section-hint { font-size: 0.72rem; color: var(--text-muted); font-weight: 500; }
   .activity-feed-card { padding: 1rem 1.1rem; }
+
+  /* ---------------------------------------------------- rendimiento escolar */
+  .performers-toggle {
+    display: flex; align-items: center; gap: 0.65rem; width: 100%;
+    padding: 0; border: 0; background: transparent; color: var(--text-primary);
+    font: inherit; text-align: left; cursor: pointer;
+  }
+  .performers-toggle:focus-visible {
+    outline: 2px solid var(--input-focus-border); outline-offset: 4px;
+    border-radius: var(--radius-sm);
+  }
+  .performers-toggle-copy { display: flex; flex: 1; flex-direction: column; gap: 0.2rem; min-width: 0; }
+  .performers-toggle-copy .card-title { margin: 0; }
+  .performers-toggle-hint { color: var(--text-muted); font-size: 0.68rem; }
+  .performers-chevron {
+    flex: 0 0 auto; width: 18px; height: 18px;
+    color: var(--text-secondary); transition: transform 0.18s ease;
+  }
+  .performers-chevron.expanded { transform: rotate(180deg); }
+  .dashboard-card-icon {
+    width: 34px; height: 34px; flex: 0 0 auto; display: inline-flex;
+    align-items: center; justify-content: center;
+    border: 1px solid var(--border-light); border-radius: var(--radius-sm);
+    background: var(--bg-tertiary);
+  }
+  .performance-icon { color: var(--primary-color); }
+  .dashboard-card-icon :global(svg) { width: 19px; height: 19px; }
+  .performers-content {
+    display: flex; flex-direction: column; gap: 0.85rem;
+    margin-top: 0.9rem; padding-top: 0.85rem;
+    border-top: 1px solid var(--border-light);
+  }
+  .performers-limit { display: flex; align-items: center; gap: 0.55rem; align-self: flex-end; }
+  .performers-limit-label { color: var(--text-secondary); font-size: 0.72rem; white-space: nowrap; }
+  .performers-limit :global(> div) { width: 64px !important; }
+  .performers-limit :global(.performers-limit-select) {
+    min-height: 32px; padding: 0.35rem 0.5rem;
+    border-radius: var(--radius-sm); font-size: 0.78rem;
+  }
+  .perf-sections { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0.65rem; }
+  .perf-section-card {
+    min-width: 0; background: var(--surface);
+    backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+    border: 1px solid var(--border-light); border-radius: var(--radius);
+    padding: 0.75rem 0.8rem;
+  }
+  .psc-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.55rem; }
+  .psc-name { min-width: 0; font-size: 0.75rem; color: var(--text-primary); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .psc-avg { font-size: 0.9rem; font-weight: 700; color: var(--primary-color); font-variant-numeric: tabular-nums; }
+  .psc-bar { height: 5px; background: var(--bg-tertiary); border-radius: 999px; overflow: hidden; margin-bottom: 0.45rem; }
+  .psc-fill { height: 100%; background: var(--primary-color); border-radius: 999px; transition: width 0.3s ease; }
+  .psc-meta { font-size: 0.68rem; color: var(--text-secondary); }
+  .perf-rank { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+  .perf-col {
+    display: flex; flex-direction: column; gap: 0.4rem; min-width: 0;
+    padding: 0.8rem; background: var(--surface);
+    backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+    border: 1px solid var(--border-light); border-radius: var(--radius);
+  }
+  .perf-sub { display: flex; align-items: center; gap: 0.4rem; font-size: 0.78rem; margin: 0 0 0.2rem; color: var(--text-primary); }
+  .medal {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; border-radius: var(--radius-sm);
+    font-size: 0.76rem; font-weight: 700; margin-right: 0.1rem;
+  }
+  .medal.gold { color: var(--success); background: color-mix(in srgb, var(--success) 14%, transparent); }
+  .medal.red { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+  .rank-row {
+    display: flex; align-items: center; gap: 0.55rem; min-width: 0;
+    padding: 0.5rem 0.45rem; background: var(--card-bg);
+    border: 1px solid var(--border-light); border-radius: var(--radius-sm);
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .rank-row:hover { background: var(--bg-hover); border-color: var(--border-hover); }
+  .rank-pos {
+    width: 22px; height: 22px; border-radius: 7px; background: var(--bg-tertiary);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.68rem; font-weight: 600; color: var(--text-secondary);
+    flex-shrink: 0; font-variant-numeric: tabular-nums;
+  }
+  .rank-pos.low { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
+  .rank-section { display: flex; flex-direction: column; gap: 0.35rem; }
+  .rank-section + .rank-section { margin-top: 0.35rem; padding-top: 0.65rem; border-top: 1px solid var(--border-light); }
+  .rank-section-title { margin: 0 0 0.1rem; color: var(--text-secondary); font-size: 0.68rem; font-weight: 600; }
+  .rank-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .rank-name { font-size: 0.8rem; font-weight: 500; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rank-avg { font-size: 0.85rem; font-weight: 700; color: var(--primary-color); flex-shrink: 0; font-variant-numeric: tabular-nums; }
+  .rank-avg.low { color: var(--danger); }
   .activity-feed { display: flex; flex-direction: column; gap: 0.15rem; }
   .feed-row {
     display: flex; align-items: center; gap: 0.65rem; padding: 0.45rem 0.4rem;
@@ -1274,6 +1533,8 @@
     .dash-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
     .glass-card { padding: 0.9rem 0.7rem; }
     .notif-list { grid-template-columns: 1fr; }
+    .perf-rank { grid-template-columns: 1fr; }
+    .perf-sections { grid-template-columns: 1fr; }
     .student-search-result { align-items: flex-start; gap: 0.5rem; padding: 0.55rem 0.5rem; }
     .search-result-avatar { flex: 0 0 auto; margin-top: 0.1rem; }
     .search-result-meta { font-size: 0.66rem; line-height: 1.4; }
