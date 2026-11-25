@@ -15,6 +15,7 @@
   interface DashboardStats {
     totalEstudiantes: number;
     totalNotas: number;
+    totalGrados: number;
     totalSecciones: number;
     totalColegios: number;
     anoActivo: string;
@@ -93,6 +94,7 @@
   interface KpiCard { label: string; value: number; icon: string; accent: string; }
   let kpis = $derived.by<KpiCard[]>(() => stats ? [
     { label: 'dash.card.estudiantes', value: stats.totalEstudiantes, icon: 'estudiantes', accent: 'var(--primary-color)' },
+    { label: 'dash.card.grados', value: stats.totalGrados, icon: 'grados', accent: 'var(--info)' },
     { label: 'dash.card.secciones', value: stats.totalSecciones, icon: 'secciones', accent: 'var(--warning)' },
     { label: 'dash.card.colegios', value: stats.totalColegios, icon: 'colegios', accent: 'var(--purple)' },
   ] : []);
@@ -263,6 +265,7 @@
 
   const ICONO_CARD: Record<string, string> = {
     estudiantes: SVG('<circle cx="9.3" cy="8.2" r="3.1"/><path d="M3.6 19.6a5.7 5.7 0 0 1 11.4 0"/><path d="M16.1 5.6a3.1 3.1 0 0 1 0 5.9M17.6 19.6a5.6 5.6 0 0 0-2.3-4.5"/>'),
+    grados: SVG('<path d="M12 3.9 3.4 8.1 12 12.3l8.6-4.2z"/><path d="m3.4 12.1 8.6 4.2 8.6-4.2"/><path d="m3.4 16.1 8.6 4.2 8.6-4.2"/>'),
     secciones: SVG('<path d="M20.4 13.1 12.9 20.6a2 2 0 0 1-2.8 0l-5.7-5.7a2 2 0 0 1-.6-1.5l.3-7a2 2 0 0 1 1.9-1.9l7-.3a2 2 0 0 1 1.5.6l5.9 5.5a2 2 0 0 1 0 2.8z"/><path d="M7.6 7.6h.01"/>'),
     colegios: SVG('<path d="M3.5 10.6 12 4l8.5 6.6"/><path d="M5.6 9.4V19h12.8V9.4"/><path d="M9.8 19v-5.2h4.4V19"/>'),
     vacio: SVG('<circle cx="9.3" cy="8.2" r="3.1"/><path d="M3.6 19.6a5.7 5.7 0 0 1 11.4 0"/><path d="M16.1 5.6a3.1 3.1 0 0 1 0 5.9M17.6 19.6a5.6 5.6 0 0 0-2.3-4.5"/>', 24),
@@ -513,8 +516,10 @@
       {/each}
     </div>
 
-    <div class="dash-toolbar">
-      <div class="search-shortcut">
+    <div class="dash-content">
+      <div class="dash-main">
+        <div class="dash-toolbar">
+          <div class="search-shortcut">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input
           type="search"
@@ -610,45 +615,43 @@
           {/each}
         </ul>
       {/if}
-    </div>
-
-    <!-- Recent activity: the last 30 days of changes, newest first. -->
-    {#if actividad}
-      <div class="activity-section">
-        <div class="section-header">
-          <h2 class="section-title">{t('dash.act.titulo')}</h2>
-          <span class="section-hint">{t('dash.act.periodo', { n: actividad.dias })}</span>
-        </div>
-
-        <div class="glass-card activity-feed-card">
-          <div class="section-header">
-            <h2 class="card-title">{t('dash.act.recientes')}</h2>
-          </div>
-          {#if activityFeed.length > 0}
-            <div class="activity-feed">
-              {#each activityFeed as it}
-                <div class="feed-row">
-                  <span class="feed-icon" aria-hidden="true">{@html ICONO_CARD.actividad}</span>
-                  <div class="feed-body">
-                    <span class="feed-title">{it.titulo}</span>
-                    <span class="feed-detail">
-                      {#if esConfigItem(it)}<span class="feed-cat">{categoriaLabel(it.categoria)}</span>{/if}
-                      {activityDetalle(it)}
-                    </span>
-                  </div>
-                  <span class="feed-time">{actividadFecha(it.fecha)}</span>
-                </div>
-              {/each}
-            </div>
-          {:else}
-            <div class="empty-state-sm">
-              <span class="empty-state-ico" aria-hidden="true">{@html ICONO_CARD.correo}</span>
-              <span>{t('dash.act.sinCambios')}</span>
-            </div>
-          {/if}
-        </div>
       </div>
-    {/if}
+      </div>
+
+      <aside class="dash-side">
+        <!-- Recent activity: the last 30 days of changes, newest first. -->
+        {#if actividad}
+          <div class="glass-card activity-feed-card">
+            <div class="activity-head">
+              <h2 class="card-title">{t('dash.act.titulo')}</h2>
+              <span class="section-hint">{t('dash.act.periodo', { n: actividad.dias })}</span>
+            </div>
+            {#if activityFeed.length > 0}
+              <div class="activity-feed">
+                {#each activityFeed as it}
+                  <div class="feed-row">
+                    <span class="feed-icon" aria-hidden="true">{@html ICONO_CARD.actividad}</span>
+                    <div class="feed-body">
+                      <span class="feed-title">{it.titulo}</span>
+                      <span class="feed-detail">
+                        {#if esConfigItem(it)}<span class="feed-cat">{categoriaLabel(it.categoria)}</span>{/if}
+                        {activityDetalle(it)}
+                      </span>
+                    </div>
+                    <span class="feed-time">{actividadFecha(it.fecha)}</span>
+                  </div>
+                {/each}
+              </div>
+            {:else}
+              <div class="empty-state-sm">
+                <span class="empty-state-ico" aria-hidden="true">{@html ICONO_CARD.correo}</span>
+                <span>{t('dash.act.sinCambios')}</span>
+              </div>
+            {/if}
+          </div>
+        {/if}
+      </aside>
+    </div>
   {/if}
 </div>
 
@@ -927,13 +930,18 @@
   }
 
   .dash-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
-  .dash-toolbar {
+
+  /* Two balanced columns: work on the left, activity on the right. The left
+     column carries the search, pending work and notices; the right one the
+     feed, so neither side is a lonely full-width strip. */
+  .dash-content {
     display: grid;
-    grid-template-columns: minmax(260px, 380px);
-    justify-content: end;
-    align-items: center;
-    gap: 0.75rem;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 1rem;
+    align-items: start;
   }
+  .dash-main, .dash-side { display: flex; flex-direction: column; gap: 0.85rem; min-width: 0; }
+  .dash-toolbar { display: block; }
   .kpi-card {
     background: var(--card-bg);
     backdrop-filter: var(--blur);
@@ -1102,15 +1110,11 @@
   .empty-state-ico { display: flex; color: var(--text-muted); }
 
   /* ------------------------------------------------- actividad reciente */
-  .activity-section { display: flex; flex-direction: column; gap: 0.75rem; }
-  .section-header {
+  .activity-head {
     display: flex; align-items: baseline; justify-content: space-between;
-    gap: 0.75rem; flex-wrap: wrap;
+    gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.6rem;
   }
-  .section-title {
-    margin: 0; font-size: 0.95rem; font-weight: 600; letter-spacing: -0.01em;
-    color: var(--text-primary);
-  }
+  .activity-head .card-title { margin: 0; }
   .section-hint { font-size: 0.72rem; color: var(--text-muted); font-weight: 500; }
   .activity-feed-card { padding: 1rem 1.1rem; }
   .activity-feed { display: flex; flex-direction: column; gap: 0.15rem; }
@@ -1263,11 +1267,11 @@
 
   @media (max-width: 1024px) {
     .dash-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dash-content { grid-template-columns: 1fr; }
   }
   @media (max-width: 768px) {
     .dashboard { padding: 0.75rem 0.5rem; gap: 0.85rem; }
     .dash-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
-    .dash-toolbar { grid-template-columns: 1fr; }
     .glass-card { padding: 0.9rem 0.7rem; }
     .notif-list { grid-template-columns: 1fr; }
     .student-search-result { align-items: flex-start; gap: 0.5rem; padding: 0.55rem 0.5rem; }
