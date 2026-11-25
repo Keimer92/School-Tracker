@@ -1218,41 +1218,33 @@ function cambiarModo(id: string) {
           onclick: () => selectedIds.size > 0 ? reactivarSeleccionados() : reactivarTodos(),
           disabled: reactivando,
           icono: reactivando ? '⏳' : '', etiqueta: t('est.retirado.reactivar'), tono: 'verde',
-          sub: selectedIds.size > 0
-            ? t('est.sub.seleccionados', { a: selectedIds.size, b: stats.total })
-            : t('est.sub.delFiltro', { n: filteredStudents.length }),
           title: t('est.retirado.reactivarTodos'), compacto: true
         }} />
         <BotonMod opts={{
           onclick: clearSelection,
           icono: '', etiqueta: t('est.btn.deseleccionar'), tono: 'ambar',
-          sub: t('est.sub.quitarSel'),
           title: t('est.title.deseleccionar'), compacto: true
         }} />
       {:else if selectedIds.size > 0}
         <BotonMod opts={{
           onclick: deleteSelected, disabled: isDeletingSelected,
           icono: isDeletingSelected ? '⏳' : '', etiqueta: t('est.retirado.btn'), tono: 'ambar',
-          sub: t('est.sub.seleccionados', { a: selectedIds.size, b: stats.total }),
           title: t('est.title.eliminarSel'), compacto: true
         }} />
         <BotonMod opts={{
           onclick: clearSelection,
           icono: '', etiqueta: t('est.btn.deseleccionar'), tono: 'ambar',
-          sub: t('est.sub.quitarSel'),
           title: t('est.title.deseleccionar'), compacto: true
         }} />
       {:else}
         <BotonMod opts={{
           onclick: selectAllFiltered,
           icono: '', etiqueta: t('est.btn.seleccionar'), tono: 'azul',
-          sub: t('est.sub.enFiltro', { n: stats.total }),
           title: t('est.title.seleccionar'), compacto: true
         }} />
         <BotonMod opts={{
           onclick: handleBatchDelete, disabled: isDeleting,
           icono: isDeleting ? '⏳' : '', etiqueta: t('est.btn.retirarTodos'), tono: 'ambar',
-          sub: t('est.sub.delFiltro', { n: filteredStudents.length }),
           title: t('est.title.eliminarFiltro'), compacto: true
         }} />
       {/if}
@@ -1479,37 +1471,34 @@ function cambiarModo(id: string) {
         <BotonMod opts={{
           onclick: abrirModalExport, disabled: exportando,
           icono: exportando ? 'spinner' : '', etiqueta: t('est.btn.exportar'), tono: 'azul',
-          sub: t('est.sub.estudiantes', { n: stats.total }),
           title: t('est.title.exportar'),
         }} />
       {:else}
         <BotonMod opts={{
           onclick: openAddModal,
           icono: '', etiqueta: t('est.btn.nuevo'), tono: 'azul',
-          sub: t('est.sub.enFiltro', { n: stats.total }), title: t('est.title.agregar'),
+          title: t('est.title.agregar'),
         }} />
         <BotonMod opts={{
           onclick: handleImportExcel, disabled: isImporting,
           icono: isImporting ? 'spinner' : '',
           etiqueta: t('est.btn.importar'), tono: 'verde',
-          sub: t('est.sub.enBase', { n: students.length }),
           title: t('est.title.importarExcel'),
         }} />
         <BotonMod opts={{
           onclick: handleDownloadTemplate,
           icono: '', etiqueta: t('est.btn.plantilla'), tono: 'violeta',
-          sub: t('est.sub.formato'), title: t('est.title.plantilla'),
+          title: t('est.title.plantilla'),
         }} />
         <BotonMod opts={{
           onclick: abrirModalExport, disabled: exportando,
           icono: exportando ? 'spinner' : '', etiqueta: t('est.btn.exportar'), tono: 'azul',
-          sub: t('est.sub.estudiantes', { n: stats.total }),
           title: t('est.title.exportar'),
         }} />
         <BotonMod opts={{
           onclick: () => showImportHelp = true,
           icono: '', etiqueta: t('est.btn.ayuda'), tono: 'ambar',
-          sub: t('est.sub.formatoExcel'), title: t('est.title.ayuda'),
+          title: t('est.title.ayuda'),
         }} />
       {/if}
       <!-- Acciones masivas: van aqui, con los filtros, no en una fila aparte. -->

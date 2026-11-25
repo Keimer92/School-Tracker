@@ -4472,7 +4472,6 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
               onclick: handleGuardarNotas,
               disabled: !hasUnsavedChanges || saving || estudiantes.length === 0,
               icono: saving ? '⏳' : '', etiqueta: saving ? t('notas.btn.guardando') : t('notas.btn.guardarCorto'), tono: 'verde',
-              sub: saving ? t('notas.guardado.escribiendo') : (hasUnsavedChanges ? t('notas.cambiosPendientes', { n: cambiosPendientes }) : t('notas.guardado.limpio')),
               title: t('notas.btn.guardar'),
             }} />
           </div>

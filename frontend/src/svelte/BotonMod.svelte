@@ -7,7 +7,6 @@
       disabled?: boolean;
       icono: string;
       etiqueta: string;
-      sub?: string;
       tono: Tono;
       title?: string;
       compacto?: boolean;
@@ -100,8 +99,9 @@
 <!--
   Botón "moderno e informativo" con estética macOS: superficie translúcida
   (`--bg-tertiary` + `--blur`), borde de 1px, radio 12px y sombra suave; el
-  ícono vive en un chip circular y la etiqueta va en dos líneas (acción + dato
-  útil del estado actual). `compacto` aprieta el padding para las barras
+  ícono vive en un chip y la etiqueta va en UNA línea: no hay subtítulo de
+  detalle (ni fechas, ni conteos). Ese dato, si importa, va en el `title` o en
+  el contenido de la página. `compacto` aprieta el padding para las barras
   horizontales de móvil.
 
   La API (props, `tono`, `compacto`) no cambia: solo el aspecto. Los tonos de
@@ -123,7 +123,6 @@
   {/if}
   <span class="txt">
     <span>{opts.etiqueta}</span>
-    {#if opts.sub}<span class="sub">{opts.sub}</span>{/if}
   </span>
 </button>
 
@@ -154,12 +153,6 @@
   .btn-mod .txt > span:first-child {
     font-weight: 600;
     color: var(--text-primary);
-  }
-  .btn-mod .sub {
-    font-size: var(--btn-mod-sub-fs, 0.6rem);
-    font-weight: 500;
-    color: var(--text-secondary);
-    line-height: 1.1;
   }
   .btn-mod.btn-compacto {
     padding: 0 0.55rem;

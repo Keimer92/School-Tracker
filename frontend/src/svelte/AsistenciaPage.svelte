@@ -292,11 +292,6 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     icono: saving ? '⏳' : '',
     etiqueta: saving ? t('asis.btn.guardandoCorto') : t('comun.guardar'),
     tono: 'verde' as const,
-    sub: saving
-      ? t('asis.guardado.escribiendo')
-      : hasUnsavedChanges
-        ? t('asis.guardado.sinGuardar')
-        : t('asis.guardado.limpio'),
     title: t('asis.btn.guardar'),
   });
   let pageVisible = $state(true);
@@ -2534,13 +2529,6 @@ $effect(() => {
       ? `Semana ${semanaActiva} ${nombreMesEs(mesSeleccionado)}`
       : nombreMesEs(mesSeleccionado)
   );
-  /** Etiqueta corta del período, para mostrar debajo del botón de exportar. */
-  let resumenPeriodo = $derived(
-    periodoEfectivo === 'semanal'
-      ? t('asis.sinClases.semanaN', { n: semanaActiva })
-      : `${mesesOptions.find(m => m.value === mesSeleccionado)?.label ?? ''} ${anoSeleccionado}`
-  );
-
   /** Columnas de fechas para imprimir/exportar: hábiles del período, sin los sin clases. */
   let fechasColumnas = $derived(fechasVisibles.filter(fv => !fv.sinClases).map(fv => fv.fecha));
 
@@ -3483,10 +3471,7 @@ $effect(() => {
                 {#if isMobile}
                   <span>PDF</span>
                 {:else}
-                  <span style="display:flex;flex-direction:column;align-items:flex-start;line-height:1.15;gap:1px;min-width:0">
-                    <span>{t('inf.btn.exportarTodo')}</span>
-                    <span style="font-size:var(--btn-mod-sub-fs,0.6rem);font-weight:600;color:var(--text-secondary);letter-spacing:0.2px;max-width:150px;overflow:hidden;text-overflow:ellipsis">{resumenPeriodo}</span>
-                  </span>
+                  <span>{t('inf.btn.exportarTodo')}</span>
                 {/if}
               </button>
                {/if}
@@ -3515,7 +3500,6 @@ $effect(() => {
               icono: sinClasesActivo ? '' : '',
               etiqueta: t('asis.sinClases.chip'),
               tono: sinClasesActivo ? 'ambar' : 'pizarra',
-              sub: sinClasesActivo ? t('asis.sinClases.todoPeriodo') : fmtDM(selectedFecha),
               title: t('asis.sinClases.descPeriodo'),
             }} />
           </div>
@@ -3525,7 +3509,6 @@ $effect(() => {
               onclick: () => { if (popLimpiarBtnEl) togglePopSel(popLimpiarBtnEl, 'limpiar'); },
               disabled: getActiveStudentCount() === 0 || !hayLimpables,
               icono: popSel?.modo === 'limpiar' ? '' : '', etiqueta: t('asis.btn.limpiar'), tono: 'pizarra',
-              sub: !hayLimpables ? t('asis.limpiar.mensual') : t('asis.limpiar.marcadas', { n: totalMarcadasPeriodo }),
               title: t('asis.limpiar.diarioDesc'),
               compacto: false,
             }} />
@@ -3535,7 +3518,6 @@ $effect(() => {
               icono: popSel ? '' : '',
               etiqueta: t('asis.btn.rellenar'),
               tono: 'violeta',
-              sub: !hayPendientes ? t('asis.masivo.completo') : t('asis.rellenar.sinMarcar', { n: totalPendientes }),
               title: t('asis.masivo.todosDesc'),
             }} />
             <BotonMod opts={optsGuardar} />

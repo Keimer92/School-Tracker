@@ -41,6 +41,10 @@ lives in the `sync-kit` repo (see "D1 sync invariants").
   gradient fills, JS-driven hover (`onmouseenter` mutating `style`) or
   `translateY` lift on a button. If a page needs a new tone, add it to the
   shared classes, not to the page.
+  - **One label per button.** No secondary line under the text — no dates, no
+    counts, no "November 2026". `BotonMod` has no `sub` prop on purpose; that
+    detail belongs in the button's `title` or in the page body. Do not
+    hand-roll a second `<span>`/`<small>` inside a button to bring it back.
 - **i18n**: `src/lib/locales/es.ts` is the source of truth
   (`Clave = keyof typeof es`); `en.ts` is `Record<Clave, string>`, so a missing
   key breaks the build. `t()` must be `$derived`, never `const`. Do not
