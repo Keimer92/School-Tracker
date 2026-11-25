@@ -22,7 +22,6 @@ import SelectChip from "./SelectChip.svelte";
   import AndroidFilterBar from "./AndroidFilterBar.svelte";
   import PageLayout from "./PageLayout.svelte";
   import FilterSelect from "./FilterSelect.svelte";
-  import SelectMac from "./SelectMac.svelte";
   import SummaryCard from "./SummaryCard.svelte";
   import ModalBase from "./modales/ModalBase.svelte";
   /* ------------------------------------------------------------------ *
@@ -247,7 +246,10 @@ import SelectChip from "./SelectChip.svelte";
   // ── Exportar estudiantes a Excel (1 libro por colegio) ──
   let showExportModal = $state(false);
   let exportAno = $state(0);
-  /** Vacío = todos los colegios. */
+  /** Colegios marcados. La selección es explícita: al abrir el modal arranca
+   *  con todos, así que vacío significa "ninguno" y no "todos" (antes el mismo
+   *  array vacío quería decir las dos cosas, que es lo que hacía confuso el
+   *  modal: desmarcar un colegio lo borraba de la lista). */
   let exportColegioIds = $state<number[]>([]);
   let exportIncluirGradosVacios = $state(false);
   let exportando = $state(false);
@@ -259,16 +261,17 @@ import SelectChip from "./SelectChip.svelte";
     }
   });
 
-  /** Colegios a exportar: todos o los marcados en el modal. */
+  /** Colegios marcados en el modal. */
   function colegiosExportables(): CategoryItem[] {
-    if (exportColegioIds.length === 0) return [...colegios];
     return colegios.filter(c => exportColegioIds.includes(c.id));
   }
 
   function abrirModalExport() {
     const activo = anos.find(a => a.activo) || anos[0];
     exportAno = filters.anoLectivoId || activo?.id || 0;
-    exportColegioIds = [];
+    // Arranca con todos marcados: es el caso normal (exportar el año completo)
+    // y deja claro que desmarcar es una excepción, no el estado por defecto.
+    exportColegioIds = colegios.map(c => c.id);
     exportIncluirGradosVacios = false;
     exportUltimaCarpeta = "";
     showExportModal = true;
@@ -280,16 +283,32 @@ import SelectChip from "./SelectChip.svelte";
       : [...exportColegioIds, id];
   }
 
-  /** Conteo por colegio para la vista previa del modal. */
+  /** Todos / ninguno: el estado se lee de la selección, no de un chip aparte. */
+  let exportTodosMarcados = $derived(
+    colegios.length > 0 && exportColegioIds.length === colegios.length
+  );
+
+  function toggleExportTodos() {
+    exportColegioIds = exportTodosMarcados ? [] : colegios.map(c => c.id);
+  }
+
+  /** Conteo por colegio del año elegido. Se calcula para TODOS los colegios
+   *  (no solo los marcados) porque la lista tiene que seguir mostrando los que
+   *  están sin marcar para poder volver a marcarlos. */
   let exportResumen = $derived.by(() => {
     const ano = exportAno || 0;
-    return colegiosExportables().map(c => {
-      const n = students.filter(s => Number(s.anoLectivoId) === ano && Number(s.colegioId) === c.id).length;
-      const grados = new Set(students.filter(s => Number(s.anoLectivoId) === ano && Number(s.colegioId) === c.id).map(s => Number(s.gradoId)));
-      return { colegio: c, estudiantes: n, grados: grados.size };
+    return colegios.map(c => {
+      const delColegio = students.filter(s => Number(s.anoLectivoId) === ano && Number(s.colegioId) === c.id);
+      return { colegio: c, estudiantes: delColegio.length, grados: new Set(delColegio.map(s => Number(s.gradoId))).size };
     });
   });
-  let exportTotal = $derived(exportResumen.reduce((a, b) => a + b.estudiantes, 0));
+  /** Totales de la selección, no de la lista completa. */
+  let exportTotal = $derived(
+    exportResumen.filter(r => exportColegioIds.includes(r.colegio.id)).reduce((a, b) => a + b.estudiantes, 0)
+  );
+  let exportArchivos = $derived(
+    exportResumen.filter(r => exportColegioIds.includes(r.colegio.id) && r.estudiantes > 0).length
+  );
 
   /**
    * Genera un archivo .xlsx POR COLEGIO en la carpeta elegida.
@@ -2084,38 +2103,52 @@ function cambiarModo(id: string) {
     ancho="620px"
     onCerrar={() => { if (!exportando) showExportModal = false; }}
   >
-    <div class="exp-bloque">
-      <span class="exp-label">{t('est.export.ano')}</span>
-      <div style="min-width:0;">
-        <SelectMac
-          label=""
-          disabled={exportando}
-          value={String(exportAno)}
-          options={anosOpciones}
-          onchange={(v) => { exportAno = Number(v); }} />
+    <!-- 1 · Año lectivo. Pastillas en vez de desplegable: el desplegable
+         marcaba el año con un "✓ (Activo)" heredado de los filtros, que acá
+         sobra — en este modal el año activo solo se resalta como etiqueta. -->
+    <section class="exp-sec">
+      <h4 class="exp-sec-titulo">{t('est.export.ano')}</h4>
+      <div class="exp-anos">
+        {#each anos as a (a.id)}
+          <button
+            type="button"
+            class="exp-ano"
+            class:on={exportAno === a.id}
+            disabled={exportando}
+            aria-pressed={exportAno === a.id}
+            onclick={() => { exportAno = a.id; }}
+          >
+            <span class="exp-ano-nombre">{a.nombre}</span>
+            {#if a.activo}<span class="exp-ano-tag">{t('est.activo')}</span>{/if}
+          </button>
+        {/each}
       </div>
-    </div>
+    </section>
 
-    <div class="exp-bloque">
-      <div class="exp-label-row">
-        <span class="exp-label">{t('est.export.colegios')}</span>
-        <div class="exp-chips">
-          <button
-            type="button"
-            class="chip-btn"
-            class:on={exportColegioIds.length === 0}
-            disabled={exportando}
-            onclick={() => exportColegioIds = []}
-          >{t('est.export.todos')}</button>
-          <button
-            type="button"
-            class="chip-btn"
-            class:on={exportColegioIds.length === colegios.length}
-            disabled={exportando}
-            onclick={() => exportColegioIds = colegios.map(c => c.id)}
-          >{t('est.export.todosMarcados')}</button>
-        </div>
+    <!-- 2 · Colegios. La lista muestra TODOS los colegios del año y cada uno se
+         enciende o apaga con su switch; el contador del encabezado dice cuántos
+         van, así que no hacen falta los chips "Todos / Todos marcados". -->
+    <section class="exp-sec">
+      <div class="exp-sec-head">
+        <h4 class="exp-sec-titulo">{t('est.export.colegios')}</h4>
+        <span class="exp-sec-meta">{exportColegioIds.length} / {colegios.length}</span>
       </div>
+
+      <button
+        type="button"
+        class="exp-todos"
+        class:on={exportTodosMarcados}
+        role="switch"
+        aria-checked={exportTodosMarcados}
+        disabled={exportando || colegios.length === 0}
+        onclick={toggleExportTodos}
+      >
+        <span class="mswitch" class:on={exportTodosMarcados} aria-hidden="true">
+          <span class="mswitch-knob"></span>
+        </span>
+        <span class="exp-todos-txt">{t('est.export.seleccionarTodos')}</span>
+      </button>
+
       <div class="exp-lista">
         {#each exportResumen as r (r.colegio.id)}
           {@const marcado = exportColegioIds.includes(r.colegio.id)}
@@ -2125,18 +2158,24 @@ function cambiarModo(id: string) {
             class:on={marcado}
             onclick={() => toggleExportColegio(r.colegio.id)}
             disabled={exportando}
+            aria-pressed={marcado}
             title={marcado ? t('est.export.quitar') : t('est.export.anadir')}
           >
             <span class="mswitch" class:on={marcado} aria-hidden="true">
               <span class="mswitch-knob"></span>
             </span>
             <span class="exp-item-name">{r.colegio.nombre}</span>
-            <span class="exp-item-sub">{r.grados === 1 ? t('est.export.resumenUno', { n: r.estudiantes, g: r.grados }) : t('est.export.resumenN', { n: r.estudiantes, g: r.grados })}</span>
+            <span class="exp-item-sub">
+              {r.estudiantes === 0
+                ? t('est.export.sinEstudiantes')
+                : (r.grados === 1 ? t('est.export.resumenUno', { n: r.estudiantes, g: r.grados }) : t('est.export.resumenN', { n: r.estudiantes, g: r.grados }))}
+            </span>
           </button>
         {/each}
       </div>
-    </div>
+    </section>
 
+    <!-- 3 · Detalle del libro -->
     <div class="exp-switch-row">
       <button
         type="button"
@@ -2159,7 +2198,15 @@ function cambiarModo(id: string) {
     <div class="exp-resumen">
       <span class="exp-resumen-ico" aria-hidden="true">{@html ICON.carpeta}</span>
       <div class="exp-resumen-txt">
-        {t('est.export.generarA')}<strong>{exportResumen.filter(r => r.estudiantes > 0).length}</strong>{t('est.export.generarB')}<strong>{exportTotal}</strong>{t('est.export.generarC')}{anos.find(a => a.id === exportAno)?.nombre || '—'}.
+        {#if exportArchivos === 0}
+          <strong class="exp-resumen-alerta">{t('est.export.nadaQueExportar')}</strong>
+        {:else}
+          {t('est.export.resumenFinal', {
+            n: exportArchivos,
+            m: exportTotal,
+            ano: anos.find(a => a.id === exportAno)?.nombre || '—',
+          })}
+        {/if}
         {#if isAndroid}
           <span class="exp-resumen-sub">{t('est.export.guardarAndroid')}</span>
         {:else if exportUltimaCarpeta}
@@ -3026,53 +3073,109 @@ function cambiarModo(id: string) {
     margin-top: 1.4rem;
   }
 
-  /* ---------- Modal de exportación ---------- */
-  .exp-bloque { margin-bottom: 0.9rem; }
+  /* ---------- Modal de exportación ----------
+     Tres bloques en vertical: año (pastillas), colegios (lista con switches) y
+     el detalle del libro. Cada bloque lleva su título arriba y el contador a la
+     derecha, sin chips "Todos / Todos marcados" que dupliquen el estado. */
+  .exp-sec { margin-bottom: 1.1rem; }
 
-  .exp-label {
-    display: block;
-    margin-bottom: 0.35rem;
+  .exp-sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.45rem;
+  }
+
+  .exp-sec-titulo {
+    margin: 0 0 0.45rem;
     font-size: 0.68rem;
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--text-muted);
   }
 
-  .exp-label-row {
+  .exp-sec-head .exp-sec-titulo { margin-bottom: 0; }
+
+  .exp-sec-meta {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* Año lectivo: pastillas del mismo alto que un control de filtro. */
+  .exp-anos {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
+    gap: 0.35rem;
     flex-wrap: wrap;
   }
 
-  .exp-label-row .exp-label { margin-bottom: 0; }
-
-  .exp-chips { display: flex; gap: 0.35rem; }
-
-  .chip-btn {
-    padding: 0.2rem 0.6rem;
+  .exp-ano {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.35rem 0.75rem;
     border-radius: 999px;
     border: 1px solid var(--border);
     background: var(--bg-tertiary);
     color: var(--text-secondary);
     font-family: inherit;
-    font-size: 0.68rem;
+    font-size: 0.8rem;
     font-weight: 600;
     cursor: pointer;
     transition: background 0.13s ease, border-color 0.13s ease, color 0.13s ease;
   }
 
-  .chip-btn:hover:not(:disabled) { background: var(--bg-hover); }
+  .exp-ano:hover:not(:disabled) { background: var(--bg-hover); color: var(--text-primary); }
 
-  .chip-btn.on {
+  .exp-ano.on {
     border-color: color-mix(in srgb, var(--primary-color) 50%, transparent);
     background: color-mix(in srgb, var(--primary-color) 14%, transparent);
     color: var(--primary-color);
   }
 
-  .chip-btn:disabled { opacity: 0.5; cursor: default; }
+  .exp-ano:disabled { opacity: 0.55; cursor: default; }
+
+  .exp-ano-nombre { font-variant-numeric: tabular-nums; }
+
+  .exp-ano-tag {
+    padding: 0 0.35rem;
+    border-radius: 999px;
+    font-size: 0.58rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--success);
+    background: color-mix(in srgb, var(--success) 16%, transparent);
+  }
+
+  /* "Seleccionar todos": una sola fila con switch, no dos chips. */
+  .exp-todos {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    width: 100%;
+    padding: 0.35rem 0.15rem 0.5rem;
+    border: none;
+    border-bottom: 1px solid var(--border-light);
+    background: transparent;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .exp-todos-txt {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  .exp-todos.on .exp-todos-txt { color: var(--text-primary); }
+
+  .exp-todos:disabled { opacity: 0.55; cursor: default; }
 
   .exp-lista {
     display: flex;
@@ -3188,6 +3291,7 @@ function cambiarModo(id: string) {
   .exp-resumen-ico :global(svg) { width: 17px; height: 17px; }
 
   .exp-resumen-txt { font-size: 0.76rem; color: var(--text-secondary); line-height: 1.4; }
+  .exp-resumen-alerta { color: var(--warning); font-weight: 600; }
   .exp-resumen-sub { display: block; color: var(--text-muted); font-size: 0.68rem; margin-top: 2px; }
 
   .exp-acciones {
