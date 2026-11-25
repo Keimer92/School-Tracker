@@ -216,7 +216,7 @@
 {#if hasUnsaved}
   <div class="cc-guardar">
     <span class="cc-guardar-txt">{t('cc_calificaciones.sinGuardar')}</span>
-    <button class="cc-btn-primario" onclick={save} disabled={saving}>
+    <button class="btn-mac btn-primary" onclick={save} disabled={saving}>
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
         <path d="M17 21v-8H7v8M7 3v5h8" />
@@ -385,17 +385,6 @@
     z-index: 5;
   }
   .cc-guardar-txt { font-size: 0.78rem; color: var(--text-secondary); }
-  .cc-btn-primario {
-    display: flex; align-items: center; gap: 0.45rem;
-    padding: 0.55rem 1.1rem;
-    background: var(--primary-color); color: #fff;
-    border: none; border-radius: var(--radius-sm);
-    font-family: inherit; font-size: 0.83rem; font-weight: 600; cursor: pointer;
-    box-shadow: var(--shadow-sm);
-    transition: background 0.15s ease, opacity 0.15s ease;
-  }
-  .cc-btn-primario:hover:not(:disabled) { background: var(--primary-hover); }
-  .cc-btn-primario:disabled { opacity: 0.6; cursor: default; }
 
   /* ── Android: compacto (`.and-card`) ───────────────────────────────────
      La cabecera se conserva (en Android es el único título de la sección);

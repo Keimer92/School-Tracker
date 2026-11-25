@@ -264,6 +264,11 @@
   border-color: color-mix(in srgb, var(--success) 34%, transparent);
 }
 
+.rail-btn.rojo {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 34%, transparent);
+}
+
 .rail-btn.info {
   color: var(--info);
   border-color: color-mix(in srgb, var(--info) 34%, transparent);

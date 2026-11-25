@@ -27,6 +27,20 @@ lives in the `sync-kit` repo (see "D1 sync invariants").
   `:active` may sink 1px.
 - **Buttons**: `.btn-mac` + tone variant (`.btn-primary`…). Page action buttons
   are 42px on desktop, compact on phones. No inline colors/radii for buttons.
+- **One button language, no per-page button styles.** Every action bar/rail is
+  built from the shared components, never from a page-local button class:
+  - **Desktop action rails** → `BotonMod` (`icono` + `etiqueta` + `tono` +
+    `compacto`) in `Notas`, `Asistencia`, `Estudiantes` and any new page.
+    Icons travel as the historical emoji prop and `BotonMod` maps it to inline
+    SVG — add the glyph to its `ICONOS` map instead of inlining an SVG.
+  - **Android action rails** → `.rail-btn` + tone (`azul`, `verde`, `rojo`,
+    `ambar`, `violeta`, `info`, `icono`) from `styles/utilities.css`.
+  - **Forms, dialogs and settings cards** → `.btn-mac` + tone. There is no
+    filled/solid primary: `.btn-primary` is outline + accent text.
+  Never reintroduce `dbg-btn`, `pl-btn*`, `cc-btn-primario`, `cc-btn-sec`,
+  gradient fills, JS-driven hover (`onmouseenter` mutating `style`) or
+  `translateY` lift on a button. If a page needs a new tone, add it to the
+  shared classes, not to the page.
 - **i18n**: `src/lib/locales/es.ts` is the source of truth
   (`Clave = keyof typeof es`); `en.ts` is `Record<Clave, string>`, so a missing
   key breaks the build. `t()` must be `$derived`, never `const`. Do not

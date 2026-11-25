@@ -1436,15 +1436,15 @@
         {#if filtroEsAsignatura}
           <span class="pl-barra-resumen">{t('pl.filtro.aplican', { n: plantillasVisibles.length, p: presetsVisibles.length })}</span>
         {/if}
-        <button class="pl-btn-asistente" onclick={abrirImportar} title={t('pl.imp.btnTitulo')} type="button">
+        <button class="btn-mac" onclick={abrirImportar} title={t('pl.imp.btnTitulo')} type="button">
           <span class="pl-ico">{@html ICO.upload}</span>
           {t('pl.imp.btn')}
         </button>
-        <button class="pl-btn-asistente" onclick={abrirAsistente} title={t('pl.as.btnTitulo')} type="button">
+        <button class="btn-mac" onclick={abrirAsistente} title={t('pl.as.btnTitulo')} type="button">
           <span class="pl-ico">{@html ICO.puzzle}</span>
           {t('pl.as.btn')}
         </button>
-        <button class="pl-btn-crear" onclick={abrirCrear} type="button">
+        <button class="btn-mac btn-primary" onclick={abrirCrear} type="button">
           <span class="pl-ico">{@html ICO.plus}</span>
           {t('pl.btn.crear')}
         </button>
@@ -1494,7 +1494,7 @@
             {/each}
           </ol>
           <div class="pl-orden-pie">
-            <button class="pl-btn" onclick={restablecerOrden} type="button">
+            <button class="rail-btn" onclick={restablecerOrden} type="button">
               <span class="pl-ico">{@html ICO.undo}</span>{t('pl.orden.restablecer')}
             </button>
           </div>
@@ -1525,10 +1525,10 @@
                 </div>
               </div>
               <div class="pl-acciones">
-                <button class="pl-btn" onclick={() => vistaPrevia(p.def)} title={t('pl.btn.preview')} type="button">
+                <button class="rail-btn" onclick={() => vistaPrevia(p.def)} title={t('pl.btn.preview')} type="button">
                   <span class="pl-ico">{@html ICO.eye}</span>{t('pl.btn.preview')}
                 </button>
-                <button class="pl-btn pl-btn-base" onclick={() => abrirDesdePreset(p)} title={t('pl.presets.usarTitulo')} type="button">
+                <button class="rail-btn azul" onclick={() => abrirDesdePreset(p)} title={t('pl.presets.usarTitulo')} type="button">
                   <span class="pl-ico">{@html ICO.pencil}</span>{t('pl.presets.usar')}
                 </button>
               </div>
@@ -1570,10 +1570,10 @@
                   </div>
                 </div>
                 <div class="pl-acciones">
-                  <button class="pl-btn" onclick={() => vistaPrevia(p.def)} title={t('pl.btn.preview')} type="button">
+                  <button class="rail-btn" onclick={() => vistaPrevia(p.def)} title={t('pl.btn.preview')} type="button">
                     <span class="pl-ico">{@html ICO.eye}</span>{t('pl.btn.preview')}
                   </button>
-                  <button class="pl-btn pl-btn-base" onclick={() => usarDelCatalogo(p)} title={t('pl.catalogo.usarTitulo')} type="button">
+                  <button class="rail-btn azul" onclick={() => usarDelCatalogo(p)} title={t('pl.catalogo.usarTitulo')} type="button">
                     <span class="pl-ico">{@html ICO.plus}</span>{t('pl.catalogo.usar')}
                   </button>
                 </div>
@@ -1615,13 +1615,13 @@
               </div>
             </div>
             <div class="pl-acciones">
-              <button class="pl-btn" onclick={() => vistaPrevia(p.def)} title={t('pl.btn.preview')} type="button">
+              <button class="rail-btn" onclick={() => vistaPrevia(p.def)} title={t('pl.btn.preview')} type="button">
                 <span class="pl-ico">{@html ICO.eye}</span>{t('pl.btn.preview')}
               </button>
-              <button class="pl-btn" onclick={() => abrirEditar(p)} title={t('pl.editar')} type="button">
+              <button class="rail-btn" onclick={() => abrirEditar(p)} title={t('pl.editar')} type="button">
                 <span class="pl-ico">{@html ICO.pencil}</span>{t('pl.btn.editar')}
               </button>
-              <button class="pl-btn pl-btn-rojo" onclick={() => eliminar(p)} disabled={borrandoId === p.id} title={t('comun.eliminar')} type="button">
+              <button class="rail-btn rojo" onclick={() => eliminar(p)} disabled={borrandoId === p.id} title={t('comun.eliminar')} type="button">
                 <span class="pl-ico">{@html ICO.trash}</span>{t('pl.btn.eliminar')}
               </button>
             </div>
@@ -1641,7 +1641,7 @@
           {editandoId ? t('pl.editor.tituloEditar') : t('pl.editor.tituloCrear')}
         </h3>
         <div class="ed-head-acciones">
-          <button class="pl-btn-preview" onclick={() => vistaPrevia(editDef)} type="button">
+          <button class="btn-mac" onclick={() => vistaPrevia(editDef)} type="button">
             <span class="pl-ico">{@html ICO.eye}</span>{t('pl.editor.preview')}
           </button>
           <button class="modal-x" onclick={cerrarEditor} aria-label={t('comun.cerrar')} title={t('comun.cerrar')} type="button">
@@ -1890,8 +1890,8 @@
       {/if}
 
       <div class="ed-pie">
-        <button onclick={cerrarEditor} class="pl-btn-cancelar" type="button">{t('comun.cancelar')}</button>
-        <button onclick={guardar} disabled={guardando} class="pl-btn-guardar" type="button">
+        <button onclick={cerrarEditor} class="btn-mac" type="button">{t('comun.cancelar')}</button>
+        <button onclick={guardar} disabled={guardando} class="btn-mac btn-primary" type="button">
           {guardando ? t('comun.guardando') : t('comun.guardar')}
         </button>
       </div>
@@ -1972,7 +1972,7 @@
         <div class="as-bloque">
           <h4 class="as-h">{t('pl.imp.p1')}</h4>
           <p class="as-ayuda">{t('pl.imp.p1Ayuda')}</p>
-          <button class="pl-btn-crear imp-elegir" onclick={elegirExcel} disabled={impCargando} type="button">
+          <button class="btn-mac btn-primary imp-elegir" onclick={elegirExcel} disabled={impCargando} type="button">
             <span class="pl-ico">{@html ICO.upload}</span>
             {impCargando ? t('comun.cargando') : t('pl.imp.elegir')}
           </button>
@@ -2096,14 +2096,14 @@
       {/if}
 
       <div class="ed-pie">
-        <button class="pl-btn-cancelar" onclick={() => { importando = false; }} type="button">{t('comun.cancelar')}</button>
+        <button class="btn-mac" onclick={() => { importando = false; }} type="button">{t('comun.cancelar')}</button>
         {#if impPaso > 1}
-          <button class="pl-btn-cancelar" onclick={() => { impPaso -= 1; }} type="button">{t('pl.as.atras')}</button>
+          <button class="btn-mac" onclick={() => { impPaso -= 1; }} type="button">{t('pl.as.atras')}</button>
         {/if}
         {#if impPaso < 3}
-          <button class="pl-btn-guardar" onclick={() => { impPaso += 1; }} disabled={!impCruda} type="button">{t('pl.as.siguiente')}</button>
+          <button class="btn-mac btn-primary" onclick={() => { impPaso += 1; }} disabled={!impCruda} type="button">{t('pl.as.siguiente')}</button>
         {:else}
-          <button class="pl-btn-guardar" onclick={importarPlantilla} disabled={!impGrid} type="button">{t('pl.imp.crear')}</button>
+          <button class="btn-mac btn-primary" onclick={importarPlantilla} disabled={!impGrid} type="button">{t('pl.imp.crear')}</button>
         {/if}
       </div>
     </div>
@@ -2215,14 +2215,14 @@
       {/if}
 
       <div class="ed-pie">
-        <button class="pl-btn-cancelar" onclick={() => { asistente = false; }} type="button">{t('comun.cancelar')}</button>
+        <button class="btn-mac" onclick={() => { asistente = false; }} type="button">{t('comun.cancelar')}</button>
         {#if asPaso > 1}
-          <button class="pl-btn-cancelar" onclick={() => { asPaso -= 1; }} type="button">{t('pl.as.atras')}</button>
+          <button class="btn-mac" onclick={() => { asPaso -= 1; }} type="button">{t('pl.as.atras')}</button>
         {/if}
         {#if asPaso < 3}
-          <button class="pl-btn-guardar" onclick={() => { asPaso += 1; }} type="button">{t('pl.as.siguiente')}</button>
+          <button class="btn-mac btn-primary" onclick={() => { asPaso += 1; }} type="button">{t('pl.as.siguiente')}</button>
         {:else}
-          <button class="pl-btn-guardar" onclick={crearDesdeAsistente} type="button">{t('pl.as.crear')}</button>
+          <button class="btn-mac btn-primary" onclick={crearDesdeAsistente} type="button">{t('pl.as.crear')}</button>
         {/if}
       </div>
     </div>
@@ -2480,42 +2480,6 @@
   }
   .pl-filtro-select { flex: 1; max-width: 260px; min-width: 0; }
 
-  .pl-btn-crear {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    padding: 0.55rem 1.1rem;
-    border: none;
-    border-radius: var(--radius-sm);
-    background: var(--primary-color);
-    color: #fff;
-    font-family: inherit;
-    font-size: 0.85rem;
-    font-weight: 600;
-    cursor: pointer;
-    box-shadow: var(--shadow-sm);
-    transition: background 0.13s ease, transform 0.13s ease, box-shadow 0.13s ease;
-  }
-  .pl-btn-crear:hover { background: var(--primary-hover); box-shadow: var(--shadow); }
-  .pl-btn-crear:active { transform: translateY(1px); }
-
-  .pl-btn-asistente {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.55rem 0.95rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    background: var(--bg-tertiary);
-    color: var(--text-primary);
-    font-family: inherit;
-    font-size: 0.82rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background 0.13s ease, border-color 0.13s ease, color 0.13s ease;
-  }
-  .pl-btn-asistente:hover { background: var(--bg-hover); border-color: var(--primary-color); color: var(--primary-color); }
-
   .pl-cargando {
     display: flex;
     align-items: center;
@@ -2605,51 +2569,10 @@
   }
   .pl-chip-tipo { color: var(--primary-color); border-color: var(--border-hover); }
 
+  /* Las acciones de cada fila son chips `.rail-btn`; aquí solo se reparte el
+     ancho para que las tres queden alineadas. */
   .pl-acciones { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-  .pl-btn {
-    flex: 1 1 auto;
-    min-width: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.35rem;
-    padding: 0.45rem 0.6rem;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
-    background: var(--bg-tertiary);
-    color: var(--text-primary);
-    font-family: inherit;
-    font-size: 0.78rem;
-    font-weight: 600;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: background 0.13s ease, border-color 0.13s ease, color 0.13s ease;
-  }
-  .pl-btn:hover { background: var(--bg-hover); border-color: var(--border-hover); }
-  .pl-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-  .pl-btn-rojo { color: var(--danger); }
-  .pl-btn-rojo:hover { background: var(--bg-hover); border-color: var(--danger); }
-  /* "Usar como base": la acción que convierte un preset en plantilla propia. */
-  .pl-btn-base { color: var(--primary-color); border-color: var(--border-hover); }
-  .pl-btn-base:hover { background: var(--primary-light); border-color: var(--primary-color); }
-
-  .pl-btn-preview {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.45rem 0.9rem;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
-    background: var(--bg-tertiary);
-    color: var(--text-primary);
-    font-family: inherit;
-    font-size: 0.78rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background 0.13s ease, border-color 0.13s ease;
-  }
-  .pl-btn-preview:hover { background: var(--bg-hover); border-color: var(--border-hover); }
-  .pl-btn-preview:disabled { opacity: 0.6; cursor: not-allowed; }
+  .pl-acciones > .rail-btn { flex: 1 1 auto; min-width: 0; }
 
   /* Íconos un poco más grandes que el texto: se leen de un vistazo. */
   .pl-ico {
@@ -2933,8 +2856,7 @@
   /* Toolbar más densa: los botones se quedan en menos líneas. */
   .modal-capa.android .gr-toolbar { padding: 0.4rem; gap: 0.3rem; }
   .modal-capa.android .gr-tool { padding: 0.3rem 0.5rem; font-size: 0.68rem; }
-  .modal-capa.android .pl-btn-cancelar,
-  .modal-capa.android .pl-btn-guardar { padding: 0.6rem 1rem; }
+  .modal-capa.android .ed-pie > .btn-mac { padding: 0 1rem; }
   /* Guardar/Cancelar pegados al fondo del modal (que ahora es toda la pantalla
      y scrollea): sin esto quedaban al final del scroll, tras la cuadrícula. */
   .modal-capa.android .ed-pie {
@@ -3223,34 +3145,4 @@
   .gr-celda:focus { background: var(--primary-light); }
   .gr-tabla td.est .gr-celda { color: var(--primary-color); }
   .gr-tabla tr.est td { background: var(--bg-hover); }
-
-  .pl-btn-cancelar {
-    padding: 0.55rem 1.1rem;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
-    background: var(--bg-tertiary);
-    color: var(--text-secondary);
-    font-family: inherit;
-    font-size: 0.8rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background 0.13s ease, color 0.13s ease, border-color 0.13s ease;
-  }
-  .pl-btn-cancelar:hover { background: var(--bg-hover); color: var(--text-primary); border-color: var(--border-hover); }
-  .pl-btn-guardar {
-    padding: 0.55rem 1.4rem;
-    border-radius: var(--radius-sm);
-    border: none;
-    background: var(--primary-color);
-    color: #fff;
-    font-family: inherit;
-    font-size: 0.8rem;
-    font-weight: 600;
-    cursor: pointer;
-    box-shadow: var(--shadow-sm);
-    transition: background 0.13s ease, transform 0.13s ease, box-shadow 0.13s ease;
-  }
-  .pl-btn-guardar:hover { background: var(--primary-hover); box-shadow: var(--shadow); }
-  .pl-btn-guardar:active { transform: translateY(1px); }
-  .pl-btn-guardar:disabled { opacity: 0.6; cursor: not-allowed; }
 </style>

@@ -609,7 +609,7 @@
       />
       <button
         type="button"
-        class="cc-btn-sec"
+        class="btn-mac"
         onclick={() => crearCatalogo(tabla)}
         disabled={catalogoBusy || !nuevoNombre[tabla].trim()}
       >{t('ccm.cat.agregar')}</button>
@@ -639,7 +639,7 @@
     <div class="cc-nombre-row">
       <input class="cc-input" bind:value={nombreEdit} placeholder={t('ccm.ph.nombre')} />
       {#if nombreEdit !== colegio.nombre}
-        <button class="cc-btn-sec" onclick={guardarNombre} disabled={saving}>
+        <button class="btn-mac" onclick={guardarNombre} disabled={saving}>
           {saving ? '...' : t('ccm.btn.renombrar')}
         </button>
       {/if}
@@ -708,7 +708,7 @@
               {/if}
             </button>
           {/each}
-          <button class="cc-btn-primario cc-btn-full" onclick={guardarTipo} disabled={saving}>
+          <button class="btn-mac btn-primary cc-btn-full" onclick={guardarTipo} disabled={saving}>
             {saving ? t('ccm.guardando') : t('ccm.btn.guardarTipo')}
           </button>
         </div>
@@ -732,7 +732,7 @@
             {/each}
           </div>
           {#if diasDirty}
-            <button class="cc-btn-primario cc-btn-full" onclick={guardarDias} disabled={saving}>
+            <button class="btn-mac btn-primary cc-btn-full" onclick={guardarDias} disabled={saving}>
               {saving ? t('ccm.guardando') : t('ccm.btn.guardarDias')}
             </button>
           {/if}
@@ -778,7 +778,7 @@
             {@render altaCatalogo("asignatura", t('ccm.cat.nuevaAsignatura'))}
           {/if}
           {#if asignaturasDirty}
-            <button class="cc-btn-primario cc-btn-full" onclick={guardarAsignaturas} disabled={saving}>
+            <button class="btn-mac btn-primary cc-btn-full" onclick={guardarAsignaturas} disabled={saving}>
               {saving ? t('ccm.guardando') : t('ccm.btn.guardarAsig')}
             </button>
           {/if}
@@ -819,7 +819,7 @@
             {/each}
           </div>
           {#if gradosDirty}
-            <button class="cc-btn-primario cc-btn-full" onclick={guardarGrados} disabled={saving}>
+            <button class="btn-mac btn-primary cc-btn-full" onclick={guardarGrados} disabled={saving}>
               {saving ? t('ccm.guardando') : t('ccm.btn.guardarGrados')}
             </button>
           {/if}
@@ -854,7 +854,7 @@
           </div>
           {@render altaCatalogo("seccion", t('ccm.cat.nuevaSeccion'))}
           {#if seccionesDirty}
-            <button class="cc-btn-primario cc-btn-full" onclick={guardarSecciones} disabled={saving}>
+            <button class="btn-mac btn-primary cc-btn-full" onclick={guardarSecciones} disabled={saving}>
               {saving ? t('ccm.guardando') : t('ccm.btn.guardarSecciones')}
             </button>
           {/if}
@@ -957,28 +957,8 @@
     border-radius: 50%; background: var(--primary-color); color: #fff;
   }
 
-  /* Botones */
-  .cc-btn-primario {
-    padding: 0.55rem 1.1rem;
-    background: var(--primary-color); color: #fff;
-    border: none; border-radius: var(--radius-sm);
-    font-family: inherit; font-size: 0.83rem; font-weight: 600; cursor: pointer;
-    box-shadow: var(--shadow-sm);
-    transition: background 0.15s ease, opacity 0.15s ease;
-  }
-  .cc-btn-primario:hover:not(:disabled) { background: var(--primary-hover); }
-  .cc-btn-primario:disabled { opacity: 0.6; cursor: default; }
+  /* Botones: los del sistema (`.btn-mac`); aquí solo el ancho completo. */
   .cc-btn-full { width: 100%; margin-top: 0.35rem; }
-  .cc-btn-sec {
-    padding: 0.45rem 0.8rem;
-    background: var(--bg-tertiary); color: var(--text-primary);
-    border: 1px solid var(--border); border-radius: var(--radius-sm);
-    font-family: inherit; font-size: 0.78rem; font-weight: 600; cursor: pointer;
-    white-space: nowrap;
-    transition: background 0.15s ease, border-color 0.15s ease;
-  }
-  .cc-btn-sec:hover:not(:disabled) { background: var(--bg-hover); border-color: var(--border-hover); }
-  .cc-btn-sec:disabled { opacity: 0.6; cursor: default; }
 
   /* Acciones masivas */
   .cc-bulk { display: flex; gap: 0.4rem; }

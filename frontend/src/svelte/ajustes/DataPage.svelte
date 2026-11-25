@@ -260,7 +260,7 @@ async function handleImportDB() {
       <div class="dbg-box">
         <div class="dbg-box-head"><span class="dbg-box-ico" aria-hidden="true">{@html ICONO.exportar}</span><h5>{t('dbg.copia.titulo')}</h5></div>
         <p class="dbg-desc">{@html t('dbg.copia.desc', { carpeta: CARPETA_BACKUPS, destino: isAndroid ? t('dbg.copia.descargas') : t('dbg.copia.docs') })}</p>
-        <button onclick={crearRespaldo} disabled={runningBackup} class="dbg-btn dbg-btn-verde">
+        <button onclick={crearRespaldo} disabled={runningBackup} class="btn-mac btn-primary" style="width:100%">
           {runningBackup ? t('dbg.copia.creando') : t('dbg.copia.btn')}
         </button>
 
@@ -310,7 +310,7 @@ async function handleImportDB() {
         {/if}
 
         <div class="dbg-sep"></div>
-        <button onclick={handleImportDB} disabled={isImporting} class="dbg-btn dbg-btn-ghost">
+        <button onclick={handleImportDB} disabled={isImporting} class="btn-mac" style="width:100%">
           {isImporting ? sinEmoji(t('dbg.importar.importando')) : sinEmoji(t('dbg.importar.btn'))}
         </button>
         <div class="dbg-hint">{t('dbg.importar.hint')}</div>
@@ -521,23 +521,7 @@ async function handleImportDB() {
   }
   .dbg-pop-opt:disabled { opacity: 0.6; cursor: not-allowed; }
 
-  .dbg-btn-ghost {
-    background: var(--bg-tertiary); border: 1px solid var(--border); color: var(--text-primary);
-  }
-  .dbg-btn-ghost:hover { background: var(--bg-hover); }
-
   .dbg-desc { margin: 0 0 0.9rem; color: var(--text-secondary); font-size: 0.82rem; line-height: 1.5; }
-
-  .dbg-btn {
-    width: 100%; padding: 0.65rem 1rem; cursor: pointer;
-    border-radius: var(--radius-sm); font-size: 0.9rem; font-weight: 600;
-    font-family: inherit;
-    transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
-  }
-  /* Acción principal: el acento del sistema. */
-  .dbg-btn-verde { background: var(--primary-color); border: none; color: #fff; }
-  .dbg-btn-verde:hover:not(:disabled) { background: var(--primary-hover); }
-  .dbg-btn:disabled { opacity: 0.6; cursor: not-allowed; filter: none; }
 
   .dbg-hint { font-size: 0.78rem; color: var(--text-muted); margin-top: 0.6rem; word-break: break-word; }
 
