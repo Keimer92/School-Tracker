@@ -191,8 +191,13 @@
   });
 
   function resumenCortes(nombre: string): string {
-    const corte = (cortesCfg[nombre] || "").trim();
-    return corte || t("cfg.anio.cortes.sinDefault");
+    const guardado = (cortesCfg[nombre] || "").trim();
+    if (guardado) return guardado;
+    // A year with no stored default really starts on the FIRST grading period
+    // (same fallback as Notas/Evaluaciones), so show that instead of "No
+    // default" — otherwise the row contradicts what the selectors actually use.
+    const primero = (todosCortes[0]?.nombre || "").trim();
+    return primero || t("cfg.anio.cortes.sinDefault");
   }
 </script>
 
