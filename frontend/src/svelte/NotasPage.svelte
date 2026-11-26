@@ -223,10 +223,17 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
    */
   let contextoChips = $derived([
     {
-      clave: 'corte', icon: ICONO.calendario, color: 'var(--purple)', titulo: t('notas.chip.corte'),
+      clave: 'corte', icon: ICONO.calendario, color: 'var(--purple, #bf5af2)', titulo: t('notas.chip.corte'),
       label: cortes.find(c => c.id === selectedCorte)?.nombre || '',
       value: selectedCorte,
-      opciones: cortes.map(c => ({ value: c.id, label: c.nombre })),
+      // Un corte finalizado se ve en la lista pero no se puede elegir: la UI
+      // de ese corte es de solo lectura, así que repartir ahí no haría nada.
+      opciones: cortes.map(c => ({
+        value: c.id,
+        label: c.nombre,
+        disabled: corteCerrado(c.nombre),
+        sub: corteCerrado(c.nombre) ? t('notas.finalizado.cerradoTag') : undefined,
+      })),
     },
     {
       clave: 'colegio', icon: ICONO.colegio, color: 'var(--success)', titulo: t('notas.chip.colegio'),
@@ -279,6 +286,12 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     if (clave === 'grado' && n === selectedGrado) return;
     if (clave === 'seccion' && n === selectedSeccion) return;
     if (clave === 'asignatura' && n === selectedAsignatura) return;
+    // Doble guardia: el ítem ya llega deshabilitado, pero un corte finalizado
+    // nunca debe convertirse en el destino del reparto.
+    if (clave === 'corte') {
+      const nombre = cortes.find(c => c.id === n)?.nombre || '';
+      if (nombre && corteCerrado(nombre)) { avisarCorteCerrado(nombre); return; }
+    }
     limpiarObjetivosDistribuir();
     switch (clave) {
       case 'corte': selectedCorte = n; break;
@@ -290,6 +303,11 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         localStorage.setItem('notas-last-asignatura', String(n));
         break;
     }
+  }
+
+  /** Aviso de corte cerrado: se ve en la lista, pero hay que reabrirlo antes. */
+  function avisarCorteCerrado(nombre: string) {
+    void bridge.emit('show-toast', { message: t('notas.dist.corteCerrado', { corte: nombre }), type: 'warning' });
   }
 
   /**
@@ -1134,6 +1152,38 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   /** Se incrementa al sincronizar para volver a leer el estado desde la nube. */
   let finalizadoVersion = $state(0);
 
+  /**
+   * Cortes finalizados del año actual, por NOMBRE (la misma clave que guarda
+   * `app_settings`). El selector de corte del modal de Distribuir los muestra
+   * atenuados: repartir notas en un corte cerrado no tendría efecto porque la
+   * UI está en solo lectura, así que ahí se bloquea y se invita a reabrirlo.
+   */
+  let cortesCerrados: string[] = $state([]);
+
+  async function cargarCortesCerrados(): Promise<void> {
+    const ano = selectedAno;
+    if (ano <= 0) { cortesCerrados = []; return; }
+    try {
+      const lista = await bridge.invoke<string[]>('get_cortes_finalizados', { anoLectivoId: ano });
+      if (ano !== selectedAno) return;
+      cortesCerrados = Array.isArray(lista) ? lista : [];
+    } catch (e) {
+      console.error('[Notas] No se pudieron leer los cortes finalizados:', e);
+      cortesCerrados = [];
+    }
+  }
+
+  /** ¿Este corte (por nombre) está finalizado? */
+  function corteCerrado(nombre: string): boolean {
+    return cortesCerrados.includes(nombre.trim());
+  }
+
+  $effect(() => {
+    void selectedAno;
+    void finalizadoVersion;
+    void cargarCortesCerrados();
+  });
+
   /** true = la UI no acepta ninguna escritura de notas. */
   let soloLectura = $derived(corteFinalizado && !edicionTemporal);
 
@@ -1203,6 +1253,8 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     corteFinalizado = finalizado;
     corteFinalizadoFecha = fecha;
     edicionTemporal = false;
+    // El selector de corte del modal de Distribuir lee esta lista.
+    void cargarCortesCerrados();
   }
 
   async function finalizarCorte() {
@@ -5800,6 +5852,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                         zIndex={200010}
                         label={chip.titulo}
                         titulo={t('notas.dist.chipTitle', { titulo: chip.titulo, label: chip.label })}
+                        onDisabled={(o) => avisarCorteCerrado(o.label)}
                         onchange={(v) => cambiarFiltroDesdeChip(chip.clave, v)} />
                     {/if}
                   {/each}

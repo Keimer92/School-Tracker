@@ -505,6 +505,8 @@ export const es = {
   'notas.finalizado.temporalTitulo': 'Edición temporal habilitada: {corte}',
   'notas.finalizado.temporalDesc': 'Los cambios volverán a bloquearse al cambiar de corte o cerrar la app.',
   'notas.finalizado.bloquear': 'Bloquear de nuevo',
+  'notas.finalizado.cerradoTag': 'Finalizado',
+  'notas.dist.corteCerrado': '«{corte}» está finalizado. Reábrelo primero para poder repartir notas en él.',
   'notas.historial': '{n} en historial',
   'notas.porRehacer': '{n} por rehacer',
   'notas.corte': 'Corte',

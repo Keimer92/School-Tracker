@@ -492,6 +492,8 @@ export const en: Record<Clave, string> = {
   'notas.finalizado.temporalTitulo': 'Temporary editing enabled: {corte}',
   'notas.finalizado.temporalDesc': 'Changes lock again when you switch terms or close the app.',
   'notas.finalizado.bloquear': 'Lock again',
+  'notas.finalizado.cerradoTag': 'Finalized',
+  'notas.dist.corteCerrado': '“{corte}” is finalized. Reopen it first to distribute grades into it.',
   'notas.historial': '{n} in history',
   'notas.porRehacer': '{n} to redo',
   'notas.corte': 'Term',

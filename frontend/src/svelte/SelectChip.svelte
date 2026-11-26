@@ -30,6 +30,11 @@
     sub?: string;
     /** Encabezado de grupo; los ítems con el mismo valor se agrupan juntos. */
     grupo?: string;
+    /**
+     * El ítem se muestra atenuado y no se puede elegir. Al pulsarlo se llama
+     * `onDisabled` (si existe), que es donde el llamador explica el motivo.
+     */
+    disabled?: boolean;
   }
 
   let {
@@ -45,6 +50,7 @@
     icono = '',
     acento = '',
     zIndex = 99990,
+    onDisabled,
   }: {
     value: string | number | null;
     options: ChipOpcion[];
@@ -63,6 +69,8 @@
     acento?: string;
     /** z-index del panel. Súbelo cuando el chip vive dentro de un modal. */
     zIndex?: number;
+    /** Se llama al pulsar una opción con `disabled: true` (no cambia el valor). */
+    onDisabled?: (o: ChipOpcion) => void;
   } = $props();
 
   const isAndroid = /Android/i.test(navigator.userAgent);
@@ -196,11 +204,13 @@
       <button
         role="option"
         aria-selected={activo}
+        aria-disabled={o.disabled || undefined}
         class="sc-item"
         class:act={activo}
-        onclick={() => elegir(o.value)}
-        onmouseenter={(e) => { if (!activo) e.currentTarget.style.background = 'var(--bg-hover)'; }}
-        onmouseleave={(e) => { if (!activo) e.currentTarget.style.background = ''; }}
+        class:deshabilitado={o.disabled}
+        onclick={() => { if (o.disabled) onDisabled?.(o); else elegir(o.value); }}
+        onmouseenter={(e) => { if (!activo && !o.disabled) e.currentTarget.style.background = 'var(--bg-hover)'; }}
+        onmouseleave={(e) => { if (!activo && !o.disabled) e.currentTarget.style.background = ''; }}
       >
         <span class="sc-label">{o.label}</span>
         {#if o.sub}<span class="sc-sub">{o.sub}</span>{/if}
@@ -334,6 +344,10 @@
     color: var(--text-primary);
     font-weight: 600;
   }
+  /* Opción bloqueada (p. ej. un corte finalizado): visible, pero no elegible. */
+  .sc-item.deshabilitado { opacity: 0.55; cursor: not-allowed; }
+  .sc-item.deshabilitado:hover { background: transparent; }
+  .sc-item.deshabilitado .sc-sub { color: var(--warning); font-weight: 600; }
   .sc-label {
     flex: 1;
     min-width: 0;
