@@ -122,6 +122,13 @@ func registerCatalogActive(s *Service) {
 			if err != nil {
 				return nil, err
 			}
+			// School years must be appended above the current maximum. The
+			// check does not apply to grading periods, which share this handler.
+			if tabla == "ano_lectivo" {
+				if err := db.ValidarAltaAnoLectivo(conn, a.Nombre); err != nil {
+					return nil, err
+				}
+			}
 			return db.AddCatalogActive(conn, tabla, a.Nombre)
 		})
 
@@ -137,6 +144,12 @@ func registerCatalogActive(s *Service) {
 			conn, err := db.Default()
 			if err != nil {
 				return nil, err
+			}
+			// A year with data cannot be renamed, and an empty one only upward.
+			if tabla == "ano_lectivo" {
+				if err := db.ValidarRenombradoAnoLectivo(conn, a.ID, a.Nombre); err != nil {
+					return nil, err
+				}
 			}
 			if err := db.UpdateCatalogActive(conn, tabla, a.ID, a.Nombre, a.Cualitativo); err != nil {
 				return nil, err
@@ -514,6 +527,22 @@ func registerCatalogDependencias(s *Service) {
 			return nil, err
 		}
 		return db.CheckCategoryDependencies(conn, a.Table, a.ID)
+	})
+
+	// Used by the frontend to decide whether a year may be renamed and whether
+	// its deletion needs the typed confirmation.
+	s.Register("ano_lectivo_tiene_datos", func(_ context.Context, args map[string]any) (any, error) {
+		var a struct {
+			ID int64 `json:"id"`
+		}
+		if err := Decode(args, &a); err != nil {
+			return nil, err
+		}
+		conn, err := db.Default()
+		if err != nil {
+			return nil, err
+		}
+		return db.AnoLectivoTieneDatos(conn, a.ID)
 	})
 
 	s.Register("delete_category_force", func(_ context.Context, args map[string]any) (any, error) {

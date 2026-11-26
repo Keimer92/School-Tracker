@@ -158,8 +158,8 @@ func TestCatalogCRUDGrado(t *testing.T) {
 func TestCatalogSetActiveAno(t *testing.T) {
 	svc, conn := setupCatalog(t)
 
-	anoA := mustCallCatalogID(t, svc, "add_ano", map[string]any{"nombre": "2099"})
-	anoB := mustCallCatalogID(t, svc, "add_ano", map[string]any{"nombre": "2098"})
+	anoA := mustCallCatalogID(t, svc, "add_ano", map[string]any{"nombre": "2098"})
+	anoB := mustCallCatalogID(t, svc, "add_ano", map[string]any{"nombre": "2099"})
 
 	mustCallCatalog(t, svc, "set_active_ano", map[string]any{"id": anoA})
 

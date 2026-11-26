@@ -10,6 +10,15 @@
 export interface CatItem { id: number; nombre: string; }
 
 /**
+ * School-year name as a calendar year. Returns 0 for any name that is not a
+ * four-digit year, so callers can both validate and sort with one helper.
+ */
+export function numeroAnioLectivo(nombre: string): number {
+  const m = (nombre || '').trim().match(/^(19|20)\d{2}$/);
+  return m ? Number(m[0]) : 0;
+}
+
+/**
  * Orden alfabético real (español): `localeCompare` con locale `es` para que
  * "Ángel" ordene antes que "Beta" y no después de "Zeta" como hace el comparador
  * por punto de código.

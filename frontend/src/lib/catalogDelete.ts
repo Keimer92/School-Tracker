@@ -28,6 +28,9 @@ export interface DeleteCheckResponse {
   noteCount: number;
   attendanceCount: number;
   linkCount: number;
+  /** Reporting fields for `ano_lectivo` only. */
+  indicadorCount: number;
+  hasConfig: boolean;
 }
 
 export interface DeleteCatalogArgs {
@@ -38,6 +41,12 @@ export interface DeleteCatalogArgs {
   nombre: string;
   /** Título del catálogo, solo para el toast ("Grado eliminado"). */
   titulo: string;
+  /**
+   * School years with data are NOT blocked: the caller may provide a typed
+   * confirmation instead. Returning false cancels the deletion. Other catalogs
+   * keep the original blocking behavior.
+   */
+  confirmarConEscritura?: (check: DeleteCheckResponse) => Promise<boolean>;
 }
 
 /**
@@ -46,7 +55,9 @@ export interface DeleteCatalogArgs {
  * Lanza si el comando falla; el llamador decide qué hacer con el error
  * (normalmente un toast).
  */
-export async function deleteCatalogItem({ table, id, nombre, titulo }: DeleteCatalogArgs): Promise<boolean> {
+export async function deleteCatalogItem({
+  table, id, nombre, titulo, confirmarConEscritura,
+}: DeleteCatalogArgs): Promise<boolean> {
   if (!id) return false;
 
   const check: DeleteCheckResponse = await bridge.invoke("check_category_dependencies", { table, id });
@@ -58,6 +69,13 @@ export async function deleteCatalogItem({ table, id, nombre, titulo }: DeleteCat
   if (check.hasAttendance) bloqueos.push(t("cat.dep.asistencia", { n: check.attendanceCount }));
 
   if (bloqueos.length > 0) {
+    if (table === 'ano_lectivo' && confirmarConEscritura) {
+      // The typed modal IS the confirmation: no second native dialog.
+      if (!(await confirmarConEscritura(check))) return false;
+      await bridge.invoke("delete_category_force", { table, id });
+      await bridge.emit("show-toast", { message: t("cat.eliminadoToast", { x: titulo }), type: "success" });
+      return true;
+    }
     await bridge.dialog.message(
       t("cat.bloqueadoMensaje", { x: nombre, lista: bloqueos.join("\n") }),
       { title: t("cat.bloqueadoTitulo"), kind: "warning", okLabel: t("cat.bloqueadoOk") },

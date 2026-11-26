@@ -4,6 +4,7 @@
   import { t } from "../lib/i18n.svelte";
   import { onDataChange } from "../lib/autoSync";
   import type { CategoryItem } from "./CategoryTabContent.svelte";
+  import { numeroAnioLectivo } from "../lib/catalogo";
 
   /**
    * Global reminder shown whenever the active school year is not the newest
@@ -14,8 +15,7 @@
   let cargando = $state(false);
 
   function anioDe(nombre: string): number {
-    const m = nombre.trim().match(/^(19|20)\d{2}$/);
-    return m ? Number(m[0]) : 0;
+    return numeroAnioLectivo(nombre);
   }
 
   const activo = $derived(anos.find((a) => a.activo));

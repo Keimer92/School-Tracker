@@ -16,8 +16,10 @@
   import { registerBackHandler } from "../lib/androidBack";
   // OJO: `t()` de i18n. Nunca declarar una variable local llamada `t` aquí.
   import { t } from "../lib/i18n.svelte";
-  import { deleteCatalogItem } from "../lib/catalogDelete";
+  import { deleteCatalogItem, type DeleteCheckResponse } from "../lib/catalogDelete";
+  import { numeroAnioLectivo } from "../lib/catalogo";
   import ModalBase from "./modales/ModalBase.svelte";
+  import ConfirmarBorradoAnoModal from "./modales/ConfirmarBorradoAnoModal.svelte";
 
   let { config, onConfigClick, accentColor = 'var(--primary-color)', accentIcon = '', headerExtra, rowExtra }: {
     config: CategoryConfig;
@@ -89,6 +91,9 @@
 
   let saving = $state(false);
   let isDeleting = $state(false);
+  /** Typed confirmation for a school year with data. */
+  let borradoAnio: { item: CategoryItem; check: DeleteCheckResponse } | null = $state(null);
+  let resolverBorradoAnio: ((ok: boolean) => void) | null = null;
   let selectedIds: Set<number> = $state(new Set());
   let draggedItem: CategoryItem | null = $state(null);
   let promptInput: HTMLInputElement | undefined = $state(undefined);
@@ -231,7 +236,11 @@
    * lectivo como año calendario: si vale 2026, la vista mensual muestra 2026.
    */
   function esAnioLectivoValido(name: string): boolean {
-    return /^(19|20)\d{2}$/.test(name);
+    return numeroAnioLectivo(name) > 0;
+  }
+  /** Highest year in a list, 0 when it has none. Draft rows count too. */
+  function maxAnioLectivo(lista: { nombre: string }[]): number {
+    return lista.reduce((max, i) => Math.max(max, numeroAnioLectivo(i.nombre)), 0);
   }
   // `$derived` (no `const`): se lee dentro de handleAdd/handleEdit en el momento
   // del clic, así que tiene que responder al idioma activo.
@@ -302,19 +311,49 @@
         bridge.emit("show-toast", { message: t('cat.existe'), type: "warning" });
         return;
       }
+      if (config.table === 'ano_lectivo') {
+        const max = maxAnioLectivo([...items, ...nuevos]);
+        if (numeroAnioLectivo(name) <= max) {
+          bridge.emit("show-toast", { message: t('cat.anio.altaSuperior', { n: String(max) }), type: "warning" });
+          return;
+        }
+      }
       nuevos = [...nuevos, { tempId: tempCounter--, nombre: name, cualitativo: false }];
     }, placeholder);
   }
 
-  function handleEdit(item: CategoryItem & { esNuevo?: boolean }) {
+  async function handleEdit(item: CategoryItem & { esNuevo?: boolean }) {
     promptEsAlta = false;
     sugerencias = [];
+    // A year with data cannot be renamed. Ask before opening the prompt so the
+    // user does not type a new name that the backend will reject anyway.
+    if (config.table === 'ano_lectivo' && !item.esNuevo && item.id) {
+      try {
+        const conDatos = await bridge.invoke<boolean>('ano_lectivo_tiene_datos', { id: item.id });
+        if (conDatos) {
+          bridge.emit("show-toast", { message: t('cat.anio.renombrarConDatos'), type: "warning" });
+          return;
+        }
+      } catch (error) {
+        console.error("Error comprobando el año lectivo:", error);
+        bridge.emit("show-toast", { message: t('cat.errorConsultarAnio', { msg: String(error) }), type: "error" });
+        return;
+      }
+    }
     openPrompt(t('cat.editarTitulo', { x: titulo }), t('cat.nombre'), item.nombre, (nuevoNombre) => {
       if (!nuevoNombre || !nuevoNombre.trim() || nuevoNombre.trim() === item.nombre) return;
       const name = nuevoNombre.trim();
       if (config.table === 'ano_lectivo' && !esAnioLectivoValido(name)) {
         bridge.emit("show-toast", { message: AVISO_ANIO, type: "warning" });
         return;
+      }
+      if (config.table === 'ano_lectivo') {
+        const otros = [...items.filter(i => i.id !== item.id), ...nuevos];
+        const max = maxAnioLectivo(otros);
+        if (numeroAnioLectivo(name) <= max) {
+          bridge.emit("show-toast", { message: t('cat.anio.renombrarAbajo', { n: String(max) }), type: "warning" });
+          return;
+        }
       }
       if (item.esNuevo) {
         nuevos = nuevos.map(n => n.tempId === item.id ? { ...n, nombre: name } : n);
@@ -423,6 +462,10 @@
         id: item.id,
         nombre: item.nombre,
         titulo,
+        confirmarConEscritura: (check) => new Promise<boolean>((resolve) => {
+          resolverBorradoAnio = resolve;
+          borradoAnio = { item, check };
+        }),
       });
       if (!borrado) return;
       items = items.filter(i => i.id !== item.id);
@@ -434,6 +477,13 @@
       console.error("Error en handleDelete:", error);
       await bridge.emit("show-toast", { message: t('cat.errorEliminar', { msg: String(error) }), type: "error" });
     } finally { isDeleting = false; }
+  }
+
+  function cerrarBorradoAnio(ok: boolean) {
+    borradoAnio = null;
+    const resolver = resolverBorradoAnio;
+    resolverBorradoAnio = null;
+    resolver?.(ok);
   }
 
   function toggleSelectAll() {
@@ -449,7 +499,30 @@
 
   async function handleBatchDelete() {
     if (selectedIds.size === 0) return;
-    const nombres = items.filter(i => selectedIds.has(i.id)).map(i => `"${i.nombre}"`).slice(0, 8).join(", ");
+    const seleccionados = items.filter(i => selectedIds.has(i.id));
+    if (config.table === 'ano_lectivo') {
+      // The batch command would skip the typed confirmation of years with
+      // data. Delete them one by one instead, through the normal flow.
+      let conDatos = false;
+      for (const item of seleccionados) {
+        try {
+          if (await bridge.invoke<boolean>('ano_lectivo_tiene_datos', { id: item.id })) {
+            conDatos = true;
+            break;
+          }
+        } catch (error) {
+          console.error("Error comprobando el año lectivo:", error);
+          conDatos = true;
+          break;
+        }
+      }
+      if (conDatos) {
+        bridge.emit("show-toast", { message: t('cat.anio.loteConDatos'), type: "warning" });
+        for (const item of seleccionados) await handleDelete(item);
+        return;
+      }
+    }
+    const nombres = seleccionados.map(i => `"${i.nombre}"`).slice(0, 8).join(", ");
     const resto = selectedIds.size > 8 ? t('cat.loteResto', { n: selectedIds.size - 8 }) : "";
     const ok = await bridge.dialog.ask(
       t('cat.loteMensaje', { n: selectedIds.size, x: titulo, lista: nombres, resto }),
@@ -495,6 +568,8 @@
       promptOnConfirm = null;
       isDeleting = false;
       saving = false;
+      borradoAnio = null;
+      resolverBorradoAnio = null;
       items = [];
       original = [];
       fetchItems();
@@ -735,6 +810,14 @@
     </div>
   </div>
 </ModalBase>
+
+<ConfirmarBorradoAnoModal
+  abierto={!!borradoAnio}
+  anio={borradoAnio?.item.nombre ?? ''}
+  check={borradoAnio?.check ?? null}
+  onCancelar={() => cerrarBorradoAnio(false)}
+  onConfirmar={() => cerrarBorradoAnio(true)}
+/>
 
 <style>
   /* ══ Tarjeta del catálogo ══ */

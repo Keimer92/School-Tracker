@@ -55,10 +55,10 @@ type CatalogItem struct {
 
 // DeleteCheckResponse = `DeleteCheckResponse` (serde camelCase).
 type DeleteCheckResponse struct {
-	HasStudents     bool  `json:"hasStudents"`
-	HasGrades       bool  `json:"hasGrades"`
-	HasNotes        bool  `json:"hasNotes"`
-	HasAttendance   bool  `json:"hasAttendance"`
+	HasStudents   bool `json:"hasStudents"`
+	HasGrades     bool `json:"hasGrades"`
+	HasNotes      bool `json:"hasNotes"`
+	HasAttendance bool `json:"hasAttendance"`
 	// HasLinks marca asignaciones a colegios (colegio_asignatura /
 	// colegio_grado). No bloquean el borrado: la cascada las limpia con sus
 	// tombstones. Se informan en la confirmación para que el usuario sepa que
@@ -68,6 +68,10 @@ type DeleteCheckResponse struct {
 	NoteCount       int64 `json:"noteCount"`
 	AttendanceCount int64 `json:"attendanceCount"`
 	LinkCount       int64 `json:"linkCount"`
+	// IndicadorCount and HasConfig are only reported for `ano_lectivo`. They
+	// let the UI show exactly what a school-year deletion will remove.
+	IndicadorCount int64 `json:"indicadorCount"`
+	HasConfig      bool  `json:"hasConfig"`
 }
 
 // ---------------------------------------------------------------------------
@@ -661,6 +665,19 @@ func CheckCategoryDependencies(conn *sql.DB, tabla string, id int64) (DeleteChec
 			"SELECT COUNT(*) FROM asistencia WHERE estudiante_id IN (SELECT id FROM estudiante WHERE ano_lectivo_id = ?)", id)
 		res.NoteCount = countRows(conn,
 			"SELECT COUNT(*) FROM nota WHERE estudiante_id IN (SELECT id FROM estudiante WHERE ano_lectivo_id = ?)", id)
+		res.IndicadorCount = countRows(conn,
+			"SELECT COUNT(*) FROM indicador WHERE ano_lectivo_id = ?", id)
+		nombre, _ := NombreAnoLectivo(conn, id)
+		res.HasConfig = countRows(conn,
+			`SELECT COUNT(*) FROM app_settings
+			  WHERE key = ? OR key = ? OR key LIKE ?
+			     OR key IN (SELECT 'estudiante_cortes:' || codigo
+			                FROM estudiante WHERE ano_lectivo_id = ?)`,
+			prefijoAnoCorteDefault+nombre,
+			prefijoPeriodoAno+nombre,
+			prefijoCorteFinalizado+nombre+":%",
+			id,
+		) > 0
 
 	case "corte_evaluativo":
 		res.NoteCount = countRows(conn,
@@ -751,6 +768,28 @@ func DeleteCategoryForceBatch(conn *sql.DB, tabla string, ids []int64) error {
 func deleteCategoryForceTx(tx *sql.Tx, tabla string, id int64) error {
 	switch tabla {
 	case "ano_lectivo":
+		// The per-year settings are keyed by NAME, so read it before the row
+		// disappears. They are neutralized, never DELETEd: app_settings has no
+		// tombstone and a local delete would resurrect on the next pull.
+		var nombre string
+		if err := tx.QueryRow("SELECT nombre FROM ano_lectivo WHERE id = ?", id).Scan(&nombre); err != nil {
+			return err
+		}
+		if err := neutralizarConfigAno(tx, nombre, id); err != nil {
+			return err
+		}
+		if err := deleteIndicadores(tx, "ano_lectivo_id", id); err != nil {
+			return err
+		}
+		// estudiante_retirado has no tombstone in the protocol: clean it locally
+		// BEFORE the students are deleted (foreign keys are OFF here, so there
+		// is no cascade to do it for us).
+		if _, err := tx.Exec(
+			"DELETE FROM estudiante_retirado WHERE estudiante_id IN (SELECT id FROM estudiante WHERE ano_lectivo_id = ?)",
+			id,
+		); err != nil {
+			return err
+		}
 		if err := deleteNotasDeEstudiantes(tx, "ano_lectivo_id", id); err != nil {
 			return err
 		}
@@ -1088,6 +1127,73 @@ func deleteIndicadores(tx *sql.Tx, col string, id int64) error {
 	return err
 }
 
+// neutralizarConfigAno rewrites every `app_settings` row owned by a school year
+// with its neutral ("not configured") value. The rows are DELETEd nowhere:
+// `app_settings` has no tombstone, so a delete would only be local and the next
+// pull would bring the old value back.
+const upsertAppSetting = `INSERT INTO app_settings (key, value, updated_at)
+	 VALUES (?, ?, datetime('now'))
+	 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
+
+func neutralizarConfigAno(tx *sql.Tx, nombre string, id int64) error {
+	for _, n := range []struct{ key, value string }{
+		{prefijoAnoCorteDefault + nombre, `{"corte":""}`},
+		{prefijoPeriodoAno + nombre, `{"inicio":"","fin":""}`},
+	} {
+		if _, err := tx.Exec(upsertAppSetting, n.key, n.value); err != nil {
+			return err
+		}
+	}
+
+	// The suffix is a grading-period NAME. Read the actual keys instead of
+	// assuming the four catalog names (a period could have been renamed).
+	filas, err := tx.Query(
+		"SELECT key FROM app_settings WHERE key LIKE ?",
+		prefijoCorteFinalizado+nombre+":%",
+	)
+	if err != nil {
+		return err
+	}
+	var claves []string
+	for filas.Next() {
+		var clave string
+		if err := filas.Scan(&clave); err != nil {
+			filas.Close()
+			return err
+		}
+		claves = append(claves, clave)
+	}
+	if err := filas.Err(); err != nil {
+		filas.Close()
+		return err
+	}
+	filas.Close()
+	for _, clave := range claves {
+		if _, err := tx.Exec(upsertAppSetting, clave, `{"finalizado":false,"fecha":""}`); err != nil {
+			return err
+		}
+	}
+
+	// estudiante_cortes is keyed by the student's `codigo`, not by the year.
+	codigos, err := queryStringColumnTx(
+		tx, "SELECT codigo FROM estudiante WHERE ano_lectivo_id = ?", id,
+	)
+	if err != nil {
+		return err
+	}
+	for _, codigo := range codigos {
+		if codigo == "" {
+			continue
+		}
+		if _, err := tx.Exec(
+			upsertAppSetting, prefijoEstudianteCortes+codigo, `{"cortes":[]}`,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // ---------------------------------------------------------------------------
 // Helpers de consulta
 // ---------------------------------------------------------------------------
@@ -1152,6 +1258,24 @@ func queryInt64ColumnTx(tx *sql.Tx, query string, args ...any) ([]int64, error) 
 	var out []int64
 	for rows.Next() {
 		var v int64
+		if err := rows.Scan(&v); err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
+// queryStringColumnTx devuelve la primera columna de una consulta como []string.
+func queryStringColumnTx(tx *sql.Tx, query string, args ...any) ([]string, error) {
+	rows, err := tx.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var v string
 		if err := rows.Scan(&v); err != nil {
 			return nil, err
 		}
