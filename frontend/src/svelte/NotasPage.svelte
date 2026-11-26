@@ -1810,9 +1810,10 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       hasUnsavedRef = true;
       bridge.emit("show-toast", { message: t('notas.dist.exito', { n: updatedCount }), type: 'success' });
     }
-    showDistribuirModal = false;
-    distribuirTargets = {};
-    distribuirErrores = {};
+    // El modal se queda ABIERTO después de aplicar, con los objetivos escritos
+    // intactos: así se ve el resultado en la columna de la derecha y se puede
+    // ajustar y volver a aplicar, o cambiar de periodo con los chips de arriba.
+    // Cerrar con la X, Escape, el fondo o "Cancelar".
   }
 
   function calcularNotaCualitativaFinal(notasQual: string[]): string {
