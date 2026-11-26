@@ -25,3 +25,29 @@ export function porNombre<T extends CatItem>(lista: T[]): T[] {
 export function primerColegio<T extends CatItem>(lista: T[]): T | undefined {
   return porNombre(lista)[0];
 }
+
+/**
+ * The selected grading period is remembered per school year: choosing "2do
+ * corte" in one year must not become the default in every other year. The
+ * scope keeps the two screens (Notas, Evaluaciones) from overwriting each
+ * other's choice. Storage is device-local, like the other filter preferences.
+ */
+const CORTE_POR_ANO_KEY = 'school-tracker-last-corte';
+
+export function getTermForYear(
+  yearId: number,
+  cortes: { id: number }[],
+  fallback: number,
+  scope: string,
+): number {
+  if (yearId <= 0) return fallback;
+  const stored = Number(localStorage.getItem(`${CORTE_POR_ANO_KEY}:${scope}:${yearId}`));
+  return Number.isFinite(stored) && stored > 0 && cortes.some(c => c.id === stored)
+    ? stored
+    : fallback;
+}
+
+export function setTermForYear(yearId: number, corteId: number, scope: string): void {
+  if (yearId <= 0 || corteId <= 0) return;
+  localStorage.setItem(`${CORTE_POR_ANO_KEY}:${scope}:${yearId}`, String(corteId));
+}

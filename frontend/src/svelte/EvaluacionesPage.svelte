@@ -3,6 +3,7 @@
   import { bridge } from "../lib/bridge";
   import { syncService } from "../lib/syncService";
   import { onDataChange } from "../lib/autoSync";
+  import { getTermForYear, setTermForYear } from "../lib/catalogo";
 import FilterContainer from "./FilterContainer.svelte";
 import FilterGroup from "./FilterGroup.svelte";
 import SelectChip from "./SelectChip.svelte";
@@ -193,6 +194,18 @@ import FilterSelect from "./FilterSelect.svelte";
     }
   });
 
+  /** Each school year keeps its own corte; fall back to the active one. */
+  function applyTermForYear(yearId: number) {
+    const fallback = cortes.find(c => c.activo)?.id || (cortes.length > 0 ? cortes[0].id : 0);
+    selectedCorte = getTermForYear(yearId, cortes, fallback, 'evaluaciones');
+  }
+
+  /** Every corte selector goes through here so the choice survives year switches. */
+  function selectCorte(corteId: number) {
+    selectedCorte = corteId;
+    setTermForYear(selectedAno, corteId, 'evaluaciones');
+  }
+
   async function fetchCatalogs() {
     try {
       const [gData, cData, aData] = await Promise.all([
@@ -203,12 +216,11 @@ import FilterSelect from "./FilterSelect.svelte";
       grados = gData;
       cortes = cData;
       anos = aData;
-      const activeCorte = cData.find(c => c.activo);
-      if (activeCorte) selectedCorte = activeCorte.id;
-      else if (cData.length > 0) selectedCorte = cData[0].id;
+      const activeCorte = cData.find(c => c.activo)?.id || (cData.length > 0 ? cData[0].id : 0);
       const activeAno = aData.find(a => a.activo);
       if (activeAno) selectedAno = activeAno.id;
       else if (aData.length > 0) selectedAno = aData[0].id;
+      selectedCorte = getTermForYear(selectedAno, cData, activeCorte, 'evaluaciones');
       if (gData.length > 0) { selectedGrado = gData[0].id; isQualitative = gData[0].cualitativo || false; }
     } catch (error) {
       console.error("Error fetching catalogs:", error);
@@ -522,7 +534,7 @@ import FilterSelect from "./FilterSelect.svelte";
               <div title={t('rep.filtro.ano')} style="min-width:0">
                 <FilterSelect
                   value={selectedAno}
-                  onChange={(v) => { selectedAno = Number(v); }}
+                  onChange={(v) => { selectedAno = Number(v); applyTermForYear(selectedAno); }}
                   options={anos} />
               </div>
               <div title={t('inf.filtro.grado')} style="min-width:0">
@@ -540,7 +552,7 @@ import FilterSelect from "./FilterSelect.svelte";
               <div title={t('rep.filtro.corte')} style="min-width:0">
                 <FilterSelect
                   value={selectedCorte}
-                  onChange={(v) => { selectedCorte = Number(v); }}
+                  onChange={(v) => selectCorte(Number(v))}
                   options={cortes} />
               </div>
             </FiltroRail>
@@ -551,7 +563,7 @@ import FilterSelect from "./FilterSelect.svelte";
                   clase="ev-filter-select"
                   label={t('ev.sel.ano')}
                   value={selectedAno}
-                  onchange={(v) => { selectedAno = Number(v); }}
+                  onchange={(v) => { selectedAno = Number(v); applyTermForYear(selectedAno); }}
                   options={anos.map(a => ({ value: a.id, label: a.nombre, sub: a.activo ? 'Active year' : 'School year' }))} />
               </FilterGroup>
               <FilterGroup label={t('inf.filtro.grado')} {isMobile} flex={isMobile ? '1 1 0' : '0 1 auto'}>
@@ -577,7 +589,7 @@ import FilterSelect from "./FilterSelect.svelte";
                   clase="ev-filter-select"
                   label={t('ev.sel.corte')}
                   value={selectedCorte}
-                  onchange={(v) => { selectedCorte = Number(v); }}
+                  onchange={(v) => selectCorte(Number(v))}
                   options={cortes.map(c => ({ value: c.id, label: c.nombre, sub: c.activo ? 'Current period' : 'Grading period' }))} />
               </FilterGroup>
             </div>

@@ -5,7 +5,7 @@
   import { onDataChange } from "../lib/autoSync";
   import { getCurrentEmail } from "../lib/accountProfiles";
   import { loadAppSettings, onAppSettingsChange } from "../lib/appSettings";
-import { primerColegio } from "../lib/catalogo";
+import { primerColegio, getTermForYear, setTermForYear } from "../lib/catalogo";
   import FilterContainer from "./FilterContainer.svelte";
   import BotonMod from "./BotonMod.svelte";
   import FilterGroup from "./FilterGroup.svelte";
@@ -294,7 +294,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     }
     limpiarObjetivosDistribuir();
     switch (clave) {
-      case 'corte': selectedCorte = n; break;
+      case 'corte': selectCorte(n); break;
       case 'colegio': selectedColegio = n; break;
       case 'grado': cambiarGrado(n); break;
       case 'seccion': selectedSeccion = n; break;
@@ -308,6 +308,21 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   /** Aviso de corte cerrado: se ve en la lista, pero hay que reabrirlo antes. */
   function avisarCorteCerrado(nombre: string) {
     void bridge.emit('show-toast', { message: t('notas.dist.corteCerrado', { corte: nombre }), type: 'warning' });
+  }
+
+  /**
+   * Every school year keeps its own selected corte. On the first visit to a
+   * year (or when the stored one was deleted) fall back to the active corte.
+   */
+  function applyTermForYear(yearId: number, list: CategoryItem[] = cortes) {
+    const fallback = list.find(c => c.activo)?.id || (list.length > 0 ? list[0].id : 0);
+    selectedCorte = getTermForYear(yearId, list, fallback, 'notas');
+  }
+
+  /** Single entry point for every corte selector: filter bar and modal chips. */
+  function selectCorte(corteId: number) {
+    selectedCorte = corteId;
+    setTermForYear(selectedAno, corteId, 'notas');
   }
 
   /**
@@ -2182,7 +2197,6 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         bridge.invoke<CategoryItem[]>("get_colegios"),
       ]);
       const activeAno = anosData.find(a => a.activo)?.id || (anosData.length > 0 ? anosData[0].id : 0);
-      const activeCorte = cortesData.find(c => c.activo)?.id || (cortesData.length > 0 ? cortesData[0].id : 0);
       // Colegio: no hay predeterminado, se toma el primero alfabético.
       const activeColegio = primerColegio(colegiosData)?.id || 0;
       anos = anosData;
@@ -2190,7 +2204,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       colegios = colegiosData;
       if (followActiveAno) selectedAno = activeAno;
       else if (!selectedAno) selectedAno = activeAno;
-      if (!selectedCorte) selectedCorte = activeCorte;
+      applyTermForYear(selectedAno, cortesData);
       if (!selectedColegio) selectedColegio = activeColegio;
     } catch (error) { console.error("Error fetching catalogs:", error); }
   }
@@ -4883,7 +4897,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         <FilterGroup label={t('notas.filtro.anoLectivo')} {isMobile}>
           <SelectChip
             value={selectedAno}
-            onchange={(v) => { selectedAno = Number(v); }}
+            onchange={(v) => { selectedAno = Number(v); applyTermForYear(selectedAno); }}
             options={anos.map(a => ({ value: a.id, label: a.nombre }))} />
         </FilterGroup>
         {/if}
@@ -4891,7 +4905,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         <FilterGroup label={t('notas.filtro.corte')} {isMobile}>
           <SelectChip
             value={selectedCorte}
-            onchange={(v) => { selectedCorte = Number(v); }}
+            onchange={(v) => selectCorte(Number(v))}
             options={cortes.map(c => ({ value: c.id, label: c.nombre }))} />
         </FilterGroup>
 
@@ -5031,14 +5045,14 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
               <div title={t('notas.filtro.anoLectivo')} style="min-width:0">
                 <FilterSelect
                   value={selectedAno}
-                  onChange={(v) => { selectedAno = Number(v); }}
+                  onChange={(v) => { selectedAno = Number(v); applyTermForYear(selectedAno); }}
                   options={anos} />
               </div>
             {/if}
             <div title={t('notas.filtro.corte')} style="min-width:0">
               <FilterSelect
                 value={selectedCorte}
-                onChange={(v) => { selectedCorte = Number(v); }}
+                onChange={(v) => selectCorte(Number(v))}
                 options={cortes} />
             </div>
             <div title={t('notas.filtro.colegio')} style="min-width:0">
