@@ -318,7 +318,8 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
    * corte, matching the historical behavior.
    */
   function applyTermForYear(yearId: number, list: CategoryItem[] = cortes) {
-    const fallback = list.find(c => c.activo)?.id || (list.length > 0 ? list[0].id : 0);
+    // A year without a configured default starts on the FIRST period.
+    const fallback = list.length > 0 ? list[0].id : 0;
     const anioNombre = anos.find(a => a.id === yearId)?.nombre || '';
     selectedCorte = corteDefaultDeAno(list, cortesCfg, anioNombre, fallback);
   }

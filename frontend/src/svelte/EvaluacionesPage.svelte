@@ -205,7 +205,8 @@ import FilterSelect from "./FilterSelect.svelte";
 
   /** Each school year has its own default corte; fall back to the active one. */
   function applyTermForYear(yearId: number) {
-    const fallback = cortes.find(c => c.activo)?.id || (cortes.length > 0 ? cortes[0].id : 0);
+    // A year without a configured default starts on the FIRST period.
+    const fallback = cortes.length > 0 ? cortes[0].id : 0;
     const anioNombre = anos.find(a => a.id === yearId)?.nombre || '';
     selectedCorte = corteDefaultDeAno(cortes, cortesCfg, anioNombre, fallback);
   }

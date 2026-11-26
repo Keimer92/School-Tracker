@@ -5,17 +5,9 @@
   import { getPerfilLocal, onCloudPerfilChange, type CloudPerfil } from "../lib/cloudAuth";
   import { getUserAvatarSrc, onAvatarChange } from "../lib/userAvatar";
   import AvatarPickerModal from "./modales/AvatarPickerModal.svelte";
-  import {
-    SETTINGS_SECTIONS,
-    SETTINGS_GROUP_LABEL_KEY,
-    visibleSettingsSections,
-    groupSettingsSections,
-  } from "../lib/settingsSections";
   import appIcon from '../assets/app-icon.png';
   import CloudCards from './CloudCards.svelte';
 
-  const isAndroid = /Android/i.test(navigator.userAgent);
-  const isWindows = /Windows/i.test(navigator.userAgent);
   let sidebarWidth = $state(Math.min(Math.max(220, Math.floor(Number(window.innerWidth) * 0.16)), 260));
 
   // Nube y Cuenta ya no son tabs ni secciones: la nube se abre en modales desde
@@ -40,40 +32,6 @@
     toggleDrawer: () => void;
     onDrawerClose: () => void;
   }>();
-
-  /**
-   * Settings menu: unfolds IN the sidebar, right below the gear button.
-   * It is a normal flow element (not a popover), so it never overlaps the
-   * content and needs no measuring or viewport clamping. The nav column
-   * scrolls when the list is taller than the available room.
-   */
-  let ajustesAbierto = $state(false);
-  let ajustesWrapEl: HTMLDivElement | null = $state(null);
-  let ultimaSeccionSeleccionada: string | null = $state(null);
-
-  onMount(() => {
-    const alPulsarFuera = (event: PointerEvent) => {
-      if (ajustesWrapEl && !ajustesWrapEl.contains(event.target as Node)) ajustesAbierto = false;
-    };
-    const alPulsarEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") ajustesAbierto = false;
-    };
-    document.addEventListener("pointerdown", alPulsarFuera);
-    window.addEventListener("keydown", alPulsarEscape);
-    return () => {
-      document.removeEventListener("pointerdown", alPulsarFuera);
-      window.removeEventListener("keydown", alPulsarEscape);
-    };
-  });
-
-  /**
-   * Glifo de una sección de Configuración: caja 24×24 y trazo `currentColor`
-   * (nada de emojis). El DIBUJO viene de `lib/settingsSections.ts`, así que el
-   * acordeón ⚙️ y la página de Ajustes muestran el mismo ícono; acá solo se
-   * elige el tamaño del desplegable (17px).
-   */
-  const SVG = (paths: string) =>
-    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="17" height="17" aria-hidden="true">${paths}</svg>`;
 
   let perfilAdmin = $state<CloudPerfil | null>(getPerfilLocal());
   let avatarAdmin = $state<string | null>(getUserAvatarSrc(perfilAdmin?.email));
@@ -116,52 +74,7 @@
     };
   });
 
-  /**
-   * Secciones del acordeón ⚙️. La lista, el orden, los íconos y la visibilidad
-   * salen de `lib/settingsSections.ts`, la misma fuente que usa la página de
-   * Ajustes. Mantener dos listas a mano fue lo que hizo que el acordeón siguiera
-   * ofreciendo "General" en Android (donde es de escritorio) y nunca mostrara
-   * Apariencia, Colores, Idioma ni Bloqueo.
-   */
-  const SECCIONES_AJUSTES = $derived(
-    groupSettingsSections(
-      visibleSettingsSections(SETTINGS_SECTIONS, { android: isAndroid, admin: esAdmin })
-        .filter((section) => section.id !== "admin-accounts")
-    ).map((g) => ({
-      grupo: t(SETTINGS_GROUP_LABEL_KEY[g.group]),
-      items: g.items.map((s) => ({
-        id: s.id,
-        label: t(s.labelKey),
-        icono: SVG(s.icon),
-        color: "var(--primary-color)",
-      })),
-    }))
-  );
-
-  /** Get the color for a section ID */
-  function getSectionColor(sectionId: string): string {
-    for (const grupo of SECCIONES_AJUSTES) {
-      for (const item of grupo.items) {
-        if (item.id === sectionId) {
-          return item.color;
-        }
-      }
-    }
-    return 'var(--primary-color)'; // fallback color
-  }
-
-  /** Pick a section: navigate and close the submenu right away. */
-  function irASeccion(id: string) {
-    ajustesAbierto = false;
-    ultimaSeccionSeleccionada = id;
-    bridge.emit('open-ajustes', { section: id });
-  }
-
-
   function irAPagina(tab: Tab) {
-    // Leaving Settings closes the submenu: outside Configuración it would just
-    // sit on top of the sidebar content.
-    if (tab !== 'ajustes') ajustesAbierto = false;
     onTabChange(tab);
   }
 
@@ -228,49 +141,14 @@
 
     <div class="sidebar-section-header">{t('sb.generales')}</div>
 
-    <!-- Settings menu unfolds below the button, inside the sidebar itself. -->
-    <div class="acc-wrap" bind:this={ajustesWrapEl}>
-      <button
-        class="sidebar-button {activeTab === 'ajustes' ? 'active' : ''}"
-        aria-expanded={ajustesAbierto}
-        class:acc-abierto={ajustesAbierto}
-        class:acc-sel={!!ultimaSeccionSeleccionada}
-        style="--acento: {getSectionColor(ultimaSeccionSeleccionada ?? '')}"
-        onclick={() => {
-          // A click both toggles the accordion and enters Settings on its
-          // default section: one gesture for the common "I want Settings".
-          if (activeTab !== 'ajustes') { ajustesAbierto = true; onTabChange('ajustes'); }
-          else { ajustesAbierto = !ajustesAbierto; }
-        }}
-        type="button"
-      >
-        <span class="nav-ico" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
-            <circle cx="12" cy="12" r="3.1" />
-            <path d="M19.2 14.6a1.5 1.5 0 0 0 .3 1.7l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.5 1.5 0 0 0-1.7-.3 1.5 1.5 0 0 0-.9 1.4v.2a1.9 1.9 0 1 1-3.8 0v-.1a1.5 1.5 0 0 0-1-1.4 1.5 1.5 0 0 0-1.7.3l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.5 1.5 0 0 0 .3-1.7 1.5 1.5 0 0 0-1.4-.9h-.2a1.9 1.9 0 1 1 0-3.8h.1a1.5 1.5 0 0 0 1.4-1 1.5 1.5 0 0 0-.3-1.7l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.5 1.5 0 0 0 1.7.3h.1a1.5 1.5 0 0 0 .9-1.4v-.2a1.9 1.9 0 1 1 3.8 0v.1a1.5 1.5 0 0 0 .9 1.4 1.5 1.5 0 0 0 1.7-.3l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.5 1.5 0 0 0-.3 1.7v.1a1.5 1.5 0 0 0 1.4.9h.2a1.9 1.9 0 1 1 0 3.8h-.1a1.5 1.5 0 0 0-1.4.9z" />
-          </svg>
-        </span><span class="nav-txt">{t('sb.configuracion')}</span>
-        <span class="acc-flecha" class:acc-flecha-on={ajustesAbierto} aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" width="14" height="14">
-            <path d="m6 9 6 6 6-6" />
-          </svg>
-        </span>
-      </button>
-
-      {#if ajustesAbierto}
-        <div class="acc-lista">
-          {#each SECCIONES_AJUSTES as grupo (grupo.grupo)}
-            <div class="acc-grupo">{grupo.grupo}</div>
-            {#each grupo.items as s (s.id)}
-              <button class="acc-item {ultimaSeccionSeleccionada === s.id ? 'acc-item-activa' : ''}" style="--acento:{s.color}" onclick={() => irASeccion(s.id)} type="button" title={s.label}>
-                <span class="acc-icono">{@html s.icono}</span>
-                <span class="acc-label">{s.label}</span>
-              </button>
-            {/each}
-          {/each}
-        </div>
-      {/if}
-    </div>
+    <button class="sidebar-button {activeTab === 'ajustes' ? 'active' : ''}" onclick={() => irAPagina('ajustes')} type="button">
+      <span class="nav-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
+          <circle cx="12" cy="12" r="3.1" />
+          <path d="M19.2 14.6a1.5 1.5 0 0 0 .3 1.7l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.5 1.5 0 0 0-1.7-.3 1.5 1.5 0 0 0-.9 1.4v.2a1.9 1.9 0 1 1-3.8 0v-.1a1.5 1.5 0 0 0-1-1.4 1.5 1.5 0 0 0-1.7.3l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.5 1.5 0 0 0 .3-1.7 1.5 1.5 0 0 0-1.4-.9h-.2a1.9 1.9 0 1 1 0-3.8h.1a1.5 1.5 0 0 0 1.4-1 1.5 1.5 0 0 0-.3-1.7l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.5 1.5 0 0 0 1.7.3h.1a1.5 1.5 0 0 0 .9-1.4v-.2a1.9 1.9 0 1 1 3.8 0v.1a1.5 1.5 0 0 0 .9 1.4 1.5 1.5 0 0 0 1.7-.3l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.5 1.5 0 0 0-.3 1.7v.1a1.5 1.5 0 0 0 1.4.9h.2a1.9 1.9 0 1 1 0 3.8h-.1a1.5 1.5 0 0 0-1.4.9z" />
+        </svg>
+      </span><span class="nav-txt">{t('sb.configuracion')}</span>
+    </button>
   </div>
 
   <!--
@@ -539,98 +417,11 @@
     padding-top: 4px;
   }
 
-  /* ----------------------------------------------- acordeón de ajustes */
-  .acc-wrap { position: relative; }
-
-  .acc-flecha {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-left: auto;
-    color: var(--text-muted);
-    opacity: 0.8;
-    transition: transform 0.15s ease, opacity 0.15s ease;
-  }
-  .acc-flecha-on { transform: rotate(180deg); opacity: 1; }
-  .sidebar .sidebar-button.acc-abierto { border-color: var(--border-light); }
-
-  /* Filete de acento eliminado: el activo se marca solo con el relleno azul. */
-
-  /* In-flow list: opens downward inside the sidebar. `.sidebar-nav` is the
-     scroller, so a short window simply scrolls; nothing overlaps the page. */
-  .acc-lista {
-    width: 100%;
-    max-height: min(46vh, 420px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    margin: 4px 0 2px;
-    padding: 6px;
-    background: color-mix(in srgb, var(--bg-elevated) 72%, var(--bg-secondary));
-    backdrop-filter: var(--blur);
-    -webkit-backdrop-filter: var(--blur);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow-sm);
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    animation: acc-aparece 0.15s ease;
-  }
-  @keyframes acc-aparece {
-    from { opacity: 0; transform: translateY(-4px); }
-    to   { opacity: 1; transform: translateY(0); }
-  }
   /* Kept for the account menu at the bottom of the sidebar. */
   @keyframes acc-aparece-arriba {
     from { opacity: 0; transform: translateY(4px); }
     to   { opacity: 1; transform: translateY(0); }
   }
-
-  .acc-grupo {
-    font-size: 0.6rem;
-    text-transform: uppercase;
-    letter-spacing: 0.07em;
-    color: var(--text-muted);
-    padding: 7px 8px 3px;
-    font-weight: 700;
-  }
-
-  .acc-item {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    padding: 6px 8px;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--text-secondary);
-    font-family: inherit;
-    font-size: 0.78rem;
-    text-align: left;
-    cursor: pointer;
-    transition: background 0.12s ease, color 0.12s ease;
-    min-width: 0;
-  }
-  .acc-item:hover { background: var(--bg-hover); color: var(--text-primary); }
-  .acc-item-activa {
-    background: rgba(var(--primary-rgb), 0.14);
-    color: var(--primary-color);
-    box-shadow: inset 2px 0 0 var(--acento, var(--primary-color));
-  }
-
-  .acc-icono {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 18px;
-    height: 18px;
-    flex-shrink: 0;
-    color: inherit;
-  }
-  .acc-icono :global(svg) { width: 17px; height: 17px; }
-
-  .acc-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* Animación de entrada escalonada (Fase 3). */
   .sidebar .sidebar-button,

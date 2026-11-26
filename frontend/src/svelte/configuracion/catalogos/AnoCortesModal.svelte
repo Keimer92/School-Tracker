@@ -40,8 +40,8 @@
         if (cancelado) return;
         todosCortes = cat;
         const guardado = (cfg.find(r => r.nombre.trim() === a.nombre.trim())?.corte || "").trim();
-        // No configured default: preselect the active period, else the first.
-        const fallback = (cat.find(c => c.activo)?.nombre || cat[0]?.nombre || "").trim();
+        // No configured default: preselect the FIRST period (catalog order).
+        const fallback = (cat[0]?.nombre || "").trim();
         seleccion = guardado || fallback;
         original = seleccion;
       })
