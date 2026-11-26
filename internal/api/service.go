@@ -48,6 +48,7 @@ func New() *Service {
 	registerDomain(s)
 	registerCatalog(s)
 	registerPeriodoAnoLectivo(s)
+	registerAnoCortes(s)
 	registerStudents(s)
 	registerEstudianteCortes(s)
 	registerAppCmds(s)

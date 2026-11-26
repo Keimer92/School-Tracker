@@ -941,7 +941,6 @@ export const es = {
   'cfg.sec.notas': 'Notas',
   'cfg.sec.plantillas': 'Instrumentos',
   'cfg.sec.ano-lectivo': 'Año Lectivo',
-  'cfg.sec.corte': 'Corte Evaluativo',
   'cfg.sec.colegios': 'Colegio',
   'cfg.sec.general': 'General',
   'cfg.sec.apariencia': 'Apariencia',
@@ -954,8 +953,6 @@ export const es = {
   'cfg.sec.adminAccounts': 'Cuentas (admin)',
   'cfg.desc.ano-lectivo':
     'Años lectivos del centro. Se ingresan como año calendario de 4 dígitos (2026, 2027) y el sistema los usa como tales para la vista mensual.',
-  'cfg.desc.corte':
-    'Períodos de evaluación (1er, 2do, 3er, 4to corte) contra los que se capturan y reportan notas.',
   'cfg.desc.asignaturas':
     'Catálogo de materias. De aquí sale el selector de asignatura en Notas y Reportes.',
   'cfg.desc.colegios':
@@ -1003,6 +1000,17 @@ export const es = {
     'Revisa las fechas: el inicio no puede ser posterior al fin.',
   'cfg.anio.periodo.nota':
     'Configura el periodo en cada año: fuera de esas fechas la app no pide asistencias.',
+  'cfg.anio.cortes.titulo': 'Cortes evaluativos del año',
+  'cfg.anio.cortes.boton': 'Configurar cortes evaluativos',
+  'cfg.anio.cortes.desc':
+    'Elige qué cortes usa este año lectivo. Los demás años no se ven afectados; las notas de un corte desactivado se conservan.',
+  'cfg.anio.cortes.todos': 'Activar todos',
+  'cfg.anio.cortes.ninguno': 'Desactivar todos',
+  'cfg.anio.cortes.resumen': '{n}/{total} cortes',
+  'cfg.anio.cortes.guardando': 'Guardando…',
+  'cfg.anio.cortes.guardado': 'Cortes del año actualizados',
+  'cfg.anio.cortes.error': 'No se pudieron guardar los cortes: {e}',
+  'cfg.anio.cortes.sinCortes': 'Activa al menos un corte evaluativo.',
 
   // Modo de ingreso de notas en la tabla de Notas (escritorio).
   'cfg.notasInput.titulo': 'Ingreso de notas',
@@ -1016,7 +1024,6 @@ export const es = {
 
   // Títulos de categoría (usan `config.table`, que es dominio y NO se traduce)
   'cfg.cat.ano_lectivo': 'Año Lectivo',
-  'cfg.cat.corte_evaluativo': 'Corte Evaluativo',
   'cfg.cat.asignatura': 'Asignatura',
   'cfg.cat.colegio': 'Colegio',
   'cfg.cat.grado': 'Grado',
@@ -1089,7 +1096,6 @@ export const es = {
   'cat.editar': 'Editar',
   'cat.cambiosSinGuardar': '⚠️ {n} cambio(s) sin guardar',
   'cat.descartar': 'Descartar',
-  'cat.definidosSistema': 'Están definidos por el sistema (4 cortes evaluativos).',
   'cat.clicA': 'Haz clic en "',
   'cat.clicB': '" para crear uno nuevo',
   'cat.aceptar': 'Aceptar',

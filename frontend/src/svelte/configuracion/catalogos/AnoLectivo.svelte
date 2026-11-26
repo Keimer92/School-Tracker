@@ -7,6 +7,8 @@
   import { bridge } from "../../../lib/bridge";
   import { onDataChange } from "../../../lib/autoSync";
   import { getLocale, t } from "../../../lib/i18n.svelte";
+  import { cortesDelAno, type CortesPorAno } from "../../../lib/catalogo";
+  import AnoCortesModal from "./AnoCortesModal.svelte";
 
   let { config, onConfigClick, headerExtra, accentColor }: {
     config: CategoryConfig;
@@ -157,21 +159,68 @@
 
   const CALENDARIO =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 9.8h17M8.2 3.2v3.4M15.8 3.2v3.4"/></svg>';
+  const CORTE =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" aria-hidden="true"><circle cx="6.5" cy="6.5" r="2.8"/><circle cx="6.5" cy="17.5" r="2.8"/><path d="M20 4.5 8.8 15.4M20 19.5 8.8 8.6"/></svg>';
+
+  // ── Grading periods enabled per year ────────────────────────────────
+  // The four system cortes are global; each year stores by NAME which ones it
+  // uses. `app_settings` carries the rows, so no schema or sync change.
+  interface CorteItem { id: number; nombre: string }
+  let todosCortes = $state<CorteItem[]>([]);
+  let cortesCfg = $state<CortesPorAno>({});
+  let cortesAno = $state<CorteItem | null>(null);
+
+  async function recargarCortes() {
+    try {
+      const [catalogo, configurados] = await Promise.all([
+        bridge.invoke<CorteItem[]>("get_cortes"),
+        bridge.invoke<{ nombre: string; cortes: string[] }[]>("get_cortes_ano_lectivo"),
+      ]);
+      todosCortes = catalogo;
+      cortesCfg = Object.fromEntries(configurados.map(r => [r.nombre, r.cortes]));
+    } catch (cause) {
+      console.error("Could not load the school-year grading periods:", cause);
+    }
+  }
+
+  onMount(() => {
+    void recargarCortes();
+    const unsub = bridge.on("cortes-ano-updated", () => { void recargarCortes(); });
+    return () => unsub();
+  });
+
+  function resumenCortes(nombre: string): string {
+    return t("cfg.anio.cortes.resumen", {
+      n: cortesDelAno(todosCortes, cortesCfg, nombre).length,
+      total: todosCortes.length,
+    });
+  }
 </script>
 
-{#snippet periodoFila(item: CategoryItem)}
-  <button
-    type="button"
-    class="btn-mac btn-ghost periodo-btn"
-    onclick={() => abrirEditor(item)}
-    title={t("cfg.anio.periodo.boton")}
-  >
-    <span class="periodo-btn-ico" aria-hidden="true">{@html CALENDARIO}</span>
-    <span class="periodo-btn-txt">{resumen(item.nombre)}</span>
-  </button>
+{#snippet anoFilaExtra(item: CategoryItem)}
+  <div class="ano-fila-extra">
+    <button
+      type="button"
+      class="btn-mac btn-ghost periodo-btn"
+      onclick={() => abrirEditor(item)}
+      title={t("cfg.anio.periodo.boton")}
+    >
+      <span class="periodo-btn-ico" aria-hidden="true">{@html CALENDARIO}</span>
+      <span class="periodo-btn-txt">{resumen(item.nombre)}</span>
+    </button>
+    <button
+      type="button"
+      class="btn-mac btn-ghost periodo-btn"
+      onclick={() => cortesAno = { id: item.id, nombre: item.nombre }}
+      title={t("cfg.anio.cortes.boton")}
+    >
+      <span class="periodo-btn-ico" aria-hidden="true">{@html CORTE}</span>
+      <span class="periodo-btn-txt">{resumenCortes(item.nombre)}</span>
+    </button>
+  </div>
 {/snippet}
 
-<CategoryTabContent {config} {onConfigClick} {headerExtra} {accentColor} rowExtra={periodoFila} />
+<CategoryTabContent {config} {onConfigClick} {headerExtra} {accentColor} rowExtra={anoFilaExtra} />
 
 <ModalBase
   abierto={editorOpen}
@@ -225,7 +274,10 @@
   </div>
 </ModalBase>
 
+<AnoCortesModal ano={cortesAno} onClose={() => cortesAno = null} />
+
 <style>
+  .ano-fila-extra { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
   /* Compact ghost button for a catalog row. Only the sizing tokens change: the
      colors and radius stay in `.btn-mac` (design-system rule). */
   .periodo-btn {

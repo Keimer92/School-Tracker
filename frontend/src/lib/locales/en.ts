@@ -942,7 +942,6 @@ export const en: Record<Clave, string> = {
   'cfg.sec.notas': 'Grades',
   'cfg.sec.plantillas': 'Instruments',
   'cfg.sec.ano-lectivo': 'School Year',
-  'cfg.sec.corte': 'Grading Period',
   'cfg.sec.colegios': 'School',
   'cfg.sec.general': 'General',
   'cfg.sec.apariencia': 'Appearance',
@@ -955,8 +954,6 @@ export const en: Record<Clave, string> = {
   'cfg.sec.adminAccounts': 'Accounts (admin)',
   'cfg.desc.ano-lectivo':
     'School years of the school. They are entered as a 4-digit calendar year (2026, 2027) and the system uses them as such for the monthly view.',
-  'cfg.desc.corte':
-    'Grading periods (1st, 2nd, 3rd, 4th) against which grades are entered and reported.',
   'cfg.desc.asignaturas':
     'Subject catalog. The subject selector in Grades and Reports comes from here.',
   'cfg.desc.colegios':
@@ -1004,6 +1001,17 @@ export const en: Record<Clave, string> = {
     'Check the dates: the start cannot be after the end.',
   'cfg.anio.periodo.nota':
     'Set the period for each year: outside those dates the app does not ask for attendance.',
+  'cfg.anio.cortes.titulo': 'Grading periods of the year',
+  'cfg.anio.cortes.boton': 'Configure grading periods',
+  'cfg.anio.cortes.desc':
+    'Choose which grading periods this school year uses. Other years are not affected; grades in a disabled period are preserved.',
+  'cfg.anio.cortes.todos': 'Enable all',
+  'cfg.anio.cortes.ninguno': 'Disable all',
+  'cfg.anio.cortes.resumen': '{n}/{total} periods',
+  'cfg.anio.cortes.guardando': 'Saving…',
+  'cfg.anio.cortes.guardado': 'Year grading periods updated',
+  'cfg.anio.cortes.error': 'Could not save the grading periods: {e}',
+  'cfg.anio.cortes.sinCortes': 'Enable at least one grading period.',
 
   // Grade-entry mode for the desktop Notas table.
   'cfg.notasInput.titulo': 'Grade entry',
@@ -1017,7 +1025,6 @@ export const en: Record<Clave, string> = {
 
   // Category titles (they use `config.table`, a domain value that stays untranslated)
   'cfg.cat.ano_lectivo': 'School Year',
-  'cfg.cat.corte_evaluativo': 'Grading Period',
   'cfg.cat.asignatura': 'Subject',
   'cfg.cat.colegio': 'School',
   'cfg.cat.grado': 'Grade',
@@ -1090,7 +1097,6 @@ export const en: Record<Clave, string> = {
   'cat.editar': 'Edit',
   'cat.cambiosSinGuardar': '⚠️ {n} unsaved change(s)',
   'cat.descartar': 'Discard',
-  'cat.definidosSistema': 'They are defined by the system (4 grading periods).',
   'cat.clicA': 'Click "',
   'cat.clicB': '" to create a new one',
   'cat.aceptar': 'Accept',

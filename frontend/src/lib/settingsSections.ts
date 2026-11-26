@@ -43,7 +43,7 @@ export interface SettingsSection {
    * index into its `CATEGORIES` array, which broke silently whenever an entry
    * was removed; the table name is stable.
    */
-  catalog?: 'ano_lectivo' | 'corte_evaluativo' | 'colegio';
+  catalog?: 'ano_lectivo' | 'colegio';
   androidOnly?: boolean;
   desktopOnly?: boolean;
   adminOnly?: boolean;
@@ -96,15 +96,6 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     color: '#818cf8',
     counter: 'get_anos',
     catalog: 'ano_lectivo',
-  },
-  {
-    id: 'corte',
-    labelKey: 'cfg.sec.corte',
-    group: 'Académico',
-    icon: '<circle cx="6.5" cy="6.5" r="2.8"/><circle cx="6.5" cy="17.5" r="2.8"/><path d="M20 4.5 8.8 15.4M20 19.5 8.8 8.6"/>',
-    color: '#f472b6',
-    counter: 'get_cortes',
-    catalog: 'corte_evaluativo',
   },
   {
     id: 'colegios',

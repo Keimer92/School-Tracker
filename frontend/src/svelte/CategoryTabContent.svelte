@@ -5,7 +5,6 @@
     table: string;
     endpoints: { get: string; add: string; update: string; delete: string; setActive?: string; updateOrder?: string };
     hideDefault?: boolean;
-    noAdd?: boolean;
     ocultarToggleSiUnico?: boolean;
   }
 </script>
@@ -46,7 +45,6 @@
    */
   const CAT_TITULOS = $derived<Record<string, string>>({
     'ano_lectivo': t('cfg.cat.ano_lectivo'),
-    'corte_evaluativo': t('cfg.cat.corte_evaluativo'),
     'asignatura': t('cfg.cat.asignatura'),
     'colegio': t('cfg.cat.colegio'),
     'grado': t('cfg.cat.grado'),
@@ -63,7 +61,6 @@
 
   const ICONO_CAT: Record<string, string> = {
     ano_lectivo: SVG('<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 9.8h17M8.2 3.2v3.4M15.8 3.2v3.4"/>'),
-    corte_evaluativo: SVG('<circle cx="6.5" cy="6.5" r="2.8"/><circle cx="6.5" cy="17.5" r="2.8"/><path d="M20 4.5 8.8 15.4M20 19.5 8.8 8.6"/>'),
     asignatura: SVG('<path d="M4.5 19.2A2.7 2.7 0 0 1 7.2 16.5h12.3"/><path d="M7.2 3.5h12.3v17H7.2a2.7 2.7 0 0 1-2.7-2.7V6.2a2.7 2.7 0 0 1 2.7-2.7z"/>'),
     colegio: SVG('<path d="M3.5 10.6 12 4l8.5 6.6"/><path d="M5.6 9.4V19h12.8V9.4"/><path d="M9.8 19v-5.2h4.4V19"/>'),
     grado: SVG('<path d="M4 3.5v16.5h16"/><path d="M8.5 16.5v-5M12.5 16.5V7.5M16.5 16.5v-8"/>'),
@@ -536,7 +533,7 @@
       {#if hasUnsavedChanges}
         <span class="cat-dot" title={t('cat.sinCambiosTitulo')}></span>
       {/if}
-      {#if items.length > 0 && config.title !== "Corte Evaluativo" && config.title !== "Grado"}
+      {#if items.length > 0 && config.title !== "Grado"}
         <button
           class="cat-select-all"
           class:active={selectedIds.size > 0}
@@ -567,12 +564,10 @@
         </div>
       {/if}
     </div>
-    {#if !config.noAdd}
-      <button onclick={handleAdd} class="cat-btn-add" type="button">
-        <span class="cat-ico">{@html ICO.mas}</span>
-        {t('cat.agregar', { x: titulo })}
-      </button>
-    {/if}
+    <button onclick={handleAdd} class="cat-btn-add" type="button">
+      <span class="cat-ico">{@html ICO.mas}</span>
+      {t('cat.agregar', { x: titulo })}
+    </button>
   </div>
 
   {#if headerExtra}
@@ -584,11 +579,7 @@
       <div class="cat-vacia">
         <span class="cat-vacia-ico">{@html icono}</span>
         <p class="cat-vacia-txt">{t('cat.vacio', { x: titulo })}</p>
-        {#if config.noAdd}
-          <p class="cat-vacia-sub">{t('cat.definidosSistema')}</p>
-        {:else}
-          <p class="cat-vacia-sub">{t('cat.clicA')}<strong>{t('cat.agregar', { x: titulo })}</strong>{t('cat.clicB')}</p>
-        {/if}
+        <p class="cat-vacia-sub">{t('cat.clicA')}<strong>{t('cat.agregar', { x: titulo })}</strong>{t('cat.clicB')}</p>
       </div>
     {:else}
       {#each vista as item (item.id)}
@@ -602,7 +593,7 @@
           ondrop={(e) => handleDrop(e, item)}
           draggable={!!config.endpoints.updateOrder && !isAndroid}>
           <div class="cat-item-izq">
-            {#if !item.esNuevo && config.title !== "Corte Evaluativo"}
+            {#if !item.esNuevo}
               <button
                 class="cat-check"
                 class:checked={selectedIds.has(item.id)}
@@ -677,7 +668,7 @@
                 {@html ICO.lapiz}
               </button>
             {/if}
-            {#if config.title !== "Corte Evaluativo" && config.title !== "Grado"}
+            {#if config.title !== "Grado"}
               <button onclick={() => handleDelete(item)} disabled={isDeleting} title={t('cat.eliminar')} class="cat-btn-icon cat-btn-peligro" type="button">
                 {@html ICO.papelera}
               </button>

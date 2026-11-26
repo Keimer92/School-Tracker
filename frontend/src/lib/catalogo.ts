@@ -51,3 +51,21 @@ export function setTermForYear(yearId: number, corteId: number, scope: string): 
   if (yearId <= 0 || corteId <= 0) return;
   localStorage.setItem(`${CORTE_POR_ANO_KEY}:${scope}:${yearId}`, String(corteId));
 }
+
+/**
+ * Terms enabled for one school year, keyed by the year NAME (the sync
+ * protocol reconciles catalogs by name, never by id). An absent or empty
+ * entry means "every term", matching the historical behavior.
+ */
+export type CortesPorAno = Record<string, string[]>;
+
+export function cortesDelAno<T extends { id: number; nombre: string }>(
+  cortes: T[],
+  config: CortesPorAno,
+  yearName: string,
+): T[] {
+  const habilitados = config[(yearName || '').trim()];
+  if (!habilitados || habilitados.length === 0) return cortes;
+  const nombres = new Set(habilitados.map(n => n.trim()));
+  return cortes.filter(c => nombres.has(c.nombre.trim()));
+}

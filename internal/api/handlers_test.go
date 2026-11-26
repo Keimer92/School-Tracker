@@ -38,7 +38,7 @@ func TestSmoke(t *testing.T) {
 		args    map[string]any
 	}{
 		{"is_app_initialized", nil},
-		{"get_anos", nil},{"get_periodos_ano_lectivo", nil},
+		{"get_anos", nil}, {"get_periodos_ano_lectivo", nil}, {"get_cortes_ano_lectivo", nil},
 		{"get_colegios", nil},
 		{"get_grados", nil},
 		{"get_grados_by_colegio", map[string]any{"colegioId": 1, "anoLectivoId": 1}},
@@ -83,6 +83,18 @@ func TestSmoke(t *testing.T) {
 		t.Fatalf("get_app_settings: %v", err)
 	}
 	fmt.Printf("%-32s -> %v\n", "get_app_settings (tras set)", out)
+
+	// Per-year grading periods: the write command must be registered.
+	var anoNombre string
+	_ = conn.QueryRow("SELECT nombre FROM ano_lectivo ORDER BY nombre LIMIT 1").Scan(&anoNombre)
+	if anoNombre != "" {
+		if _, err := svc.Call(api.Request{
+			Command: "set_cortes_ano_lectivo",
+			Args:    map[string]any{"nombre": anoNombre, "cortes": []string{"1er corte evaluativo"}},
+		}); err != nil {
+			t.Fatalf("set_cortes_ano_lectivo: %v", err)
+		}
+	}
 
 	if _, err := svc.Call(api.Request{Command: "set_app_initialized"}); err != nil {
 		t.Fatalf("set_app_initialized: %v", err)
