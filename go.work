@@ -1,9 +1,8 @@
-go 1.26.0
+go 1.27.3
 
-// Permite compilar contra el kit D1 local mientras se edita, sin tocar go.mod.
-// Es de desarrollo: no se versiona. Para builds normales basta el modulo
-// versionado de GitHub.
-use (
-	.
-	../Core Station/Kit D1/go/syncengine
-)
+// Desarrollo: compila contra el kit D1 local sin fijar rutas en go.mod.
+// No se versiona. Cuando el modulo publicado en GitHub tenga su tag,
+// puedes borrar este archivo y el build usara la version del proxy.
+use .
+
+replace github.com/Keimer92/kit-d1/go/syncengine => "D:/Mis Proyectos/Go + Wails v3/Core Station/Kit D1/go/syncengine"
