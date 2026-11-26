@@ -186,7 +186,7 @@
   onMount(() => {
     void recargarCortes();
     const unsub = bridge.on("cortes-ano-updated", () => { void recargarCortes(); });
-    return () => unsub();
+    return () => { unsub.then(f => f()); };
   });
 
   function resumenCortes(nombre: string): string {
