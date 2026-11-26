@@ -423,9 +423,11 @@ extracted it (phases, decisions, rollout) is kept in
 
 - **Engine** (`client/registry/collect/sync`) + **School Tracker manifest**
   (the 22 `TableSpec` + DDL) live in the kit at
-  `D:\Mis Proyectos\Core Station\Cloudflare D1\go\syncengine` (module
-  `synckit/syncengine`). The app pulls it in through `go.mod`:
-  `replace synckit/syncengine => "../../Core Station/Cloudflare D1/go/syncengine"`.
+  `D:\Mis Proyectos\Go + Wails v3\Core Station\Kit D1\go\syncengine` (module
+  `github.com/Keimer92/kit-d1/go/syncengine`). The app pulls it in through
+  `go.mod`: `require github.com/Keimer92/kit-d1/go/syncengine v0.1.0`. The
+  local `go.work` (not committed) replaces it with the kit folder while
+  editing.
 - `internal/syncschema` is a **pure facade** (`New`/`Must` → `schoolschema.Must()`);
   it holds no specs. Editing sync behavior there does nothing — the real
   source is the kit's `go/syncengine/example/school`.
@@ -463,8 +465,7 @@ So: a fix to the protocol, an engine strategy, or the table contract is made
 **in the kit** and then flows here via `replace` + to the worker via
 `gen-manifest` → `build-instance` → parity → deploy. Only the Wails/UI glue
 (`internal/api/d1.go`, `d1_config`, events) is edited in this repo. The kit is
-its own git repo (`origin` = private
-`https://github.com/Keimer92/Kit-Cloudflare-D1`; commits and pushes there are
+its own git repo (`origin` = `https://github.com/Keimer92/Kit-D1`; commits and pushes there are
 separate from this app).
 
 ### Protocol invariants
