@@ -608,7 +608,9 @@
       {#if hasUnsavedChanges}
         <span class="cat-dot" title={t('cat.sinCambiosTitulo')}></span>
       {/if}
-      {#if items.length > 0 && config.title !== "Grado"}
+      <!-- School years are deleted one at a time with a typed confirmation, so
+           there is no "All" shortcut for this catalog. -->
+      {#if items.length > 0 && config.title !== "Grado" && config.table !== 'ano_lectivo'}
         <button
           class="cat-select-all"
           class:active={selectedIds.size > 0}
