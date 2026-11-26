@@ -1,5 +1,5 @@
-github.com/Keimer92/Compass-Go/Kit-D1/go/syncengine v0.1.0 h1:IK3LjF/uA3YgoahvXx1uWtnaP2z+sdl9LVQIvRNLmRs=
-github.com/Keimer92/Compass-Go/Kit-D1/go/syncengine v0.1.0/go.mod h1:SrWHq6dTkolX+EqP4D48ydWJyXiiy90MX1Xw7zGXZks=
+github.com/Keimer92/Compass-Go/Kit-D1/go/syncengine v0.1.0 h1:4Bzj9PQr649Wxviw+QwLNFaBhrFmdAiVahfgtlxvyVI=
+github.com/Keimer92/Compass-Go/Kit-D1/go/syncengine v0.1.0/go.mod h1:w6X9AAGSxcpWSBeX5tn/L0eKhtdifa89zkgYh/XjVDU=
 github.com/adrg/xdg v0.5.3 h1:xRnxJXne7+oWDatRhR1JLnvuccuIeCoBu2rtuLqQB78=
 github.com/adrg/xdg v0.5.3/go.mod h1:nlTsY+NNiCBGCK2tpm09vRqfVzrc2fLmXGpBLF0zlTQ=
 github.com/coder/websocket v1.8.14 h1:9L0p0iKiNOibykf283eHkKUHHrpG7f65OE3BhhO7v9g=

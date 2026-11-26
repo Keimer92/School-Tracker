@@ -13,7 +13,7 @@ import (
 	"context"
 	"errors"
 
-	d1 "github.com/Keimer92/Compass-Go/kit-d1/go/syncengine"
+	d1 "github.com/Keimer92/Compass-Go/Kit-D1/go/syncengine"
 	"schooltracker/internal/db"
 	"schooltracker/internal/syncschema"
 )

@@ -9,8 +9,8 @@
 package syncschema
 
 import (
-	d1 "github.com/Keimer92/Compass-Go/kit-d1/go/syncengine"
-	schoolschema "github.com/Keimer92/Compass-Go/kit-d1/go/syncengine/example/school"
+	d1 "github.com/Keimer92/Compass-Go/Kit-D1/go/syncengine"
+	schoolschema "github.com/Keimer92/Compass-Go/Kit-D1/go/syncengine/example/school"
 )
 
 // New builds the kit's registry, validating the contract.
