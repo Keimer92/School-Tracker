@@ -369,6 +369,19 @@ one:
 reading old or cloud-synced data; this rule only forbids **entering** it. Route
 every new grade-entry path through `notaEsPermitida()`.
 
+### Distribution search is global, never greedy
+
+`elegirCombos()` must find the closest **achievable global total**, not the best
+combo per indicator. The old greedy version carried the error into the next
+indicator and left up to 1 point unspent even when an exact combination existed
+(typing 84 % with five 20-point indicators previewed and applied 83). It now
+enumerates every achievable total per indicator (monotonic combos only, one
+representative combo per total) and runs a DP over the global sum. The target is
+passed **unrounded** (`(pct / 100) * maxTotal`, e.g. 84 % of 60 = 50.4), and the
+tie-break is: closest total, then the larger total (same as `Math.round`), then
+the most balanced spread (smallest summed deviation against each indicator's
+proportional target). Do not reintroduce `runningError` or pre-round the target.
+
 ### Finalized term: grades are read-only
 
 `NotasPage` can finalize a term ("Finalizar corte"). While finalized, **no UI
