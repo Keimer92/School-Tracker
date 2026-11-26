@@ -62,6 +62,11 @@ export interface FilaNotaPdf {
   nota: string;
   /** Color hexadecimal de la nota, o undefined para usar el gris neutro. */
   color?: string;
+  /**
+   * Una celda por columna de `MetaPdfNotas.columnas` (modo "todos los
+   * periodos"). Si existe, `nota`/`color` se ignoran.
+   */
+  valores?: { texto: string; color?: string }[];
 }
 
 export interface MetaPdfNotas {
@@ -76,6 +81,11 @@ export interface MetaPdfNotas {
   totalEstudiantes: number;
   promedio: string;
   filas: FilaNotaPdf[];
+  /**
+   * Cabeceras de las columnas de nota. Si se omite, la hoja lleva una sola
+   * columna llamada "Nota Final" (el comportamiento de siempre).
+   */
+  columnas?: string[];
   /** Fecha de emisión; si se omite se usa la de hoy. */
   fecha?: string;
 }
@@ -112,9 +122,24 @@ export async function generarPdfNotas(meta: MetaPdfNotas): Promise<Uint8Array> {
 
   // Sin columna "Sexo": el nombre ya va teñido con el color de sexo, así que la
   // columna repetía la información y consumía ancho en la hoja.
-  const est = estiloPara(3, meta.filas.length);
-  const headers = ["No.", "Estudiante", "Nota Final"];
-  const body = meta.filas.map((f, i) => [i + 1, f.nombre, f.nota]);
+  // Con `columnas` la hoja lleva una columna por periodo (cortes, semestres y
+  // NF); sin él mantiene la columna única de siempre.
+  const columnas = meta.columnas && meta.columnas.length > 0 ? meta.columnas : ["Nota Final"];
+  const est = estiloPara(2 + columnas.length, meta.filas.length);
+  const headers = ["No.", "Estudiante", ...columnas];
+  const body = meta.filas.map((f, i) => [
+    i + 1,
+    f.nombre,
+    ...(f.valores && f.valores.length > 0 ? f.valores.map(v => v.texto) : [f.nota]),
+  ]);
+
+  const columnStyles: Record<number, any> = {
+    0: { cellWidth: 12, halign: "center", fontStyle: "bold" },
+    1: { cellWidth: "auto", minCellWidth: columnas.length > 1 ? 38 : 50, fontStyle: "bold", halign: "left" },
+  };
+  for (let i = 2; i < 2 + columnas.length; i++) {
+    columnStyles[i] = { halign: "center", fontStyle: "bold" };
+  }
 
   autoTable(doc, {
     startY: y,
@@ -144,11 +169,7 @@ export async function generarPdfNotas(meta: MetaPdfNotas): Promise<Uint8Array> {
     },
     alternateRowStyles: { fillColor: [247, 253, 250] },
     tableLineWidth: GROSOR_LINEA_TABLA,
-    columnStyles: {
-      0: { cellWidth: 12, halign: "center", fontStyle: "bold" },
-      1: { cellWidth: "auto", minCellWidth: 50, fontStyle: "bold", halign: "left" },
-      2: { cellWidth: 30, halign: "center", fontStyle: "bold" },
-    },
+    columnStyles,
     rowPageBreak: "avoid",
     didParseCell: (data: any) => {
       // El nombre se tiñe con el color de sexo elegido en Ajustes, para que el
@@ -162,10 +183,15 @@ export async function generarPdfNotas(meta: MetaPdfNotas): Promise<Uint8Array> {
         data.cell.styles.fontStyle = "bold";
         data.cell.styles.halign = "left";
       }
-      if (data.section === "body" && data.column.index === 2) {
+      if (data.section === "body" && data.column.index >= 2) {
         const fila = meta.filas[data.row.index];
-        if (fila?.color) {
-          const [r, g, b] = hexToRgb(fila.color);
+        // Modo multi-columna: el color es el de ESA celda; en el de una sola
+        // columna, el de la fila.
+        const color = fila?.valores?.length
+          ? fila.valores[data.column.index - 2]?.color
+          : fila?.color;
+        if (color) {
+          const [r, g, b] = hexToRgb(color);
           data.cell.styles.textColor = [r, g, b];
         } else {
           data.cell.styles.textColor = [100, 116, 139];

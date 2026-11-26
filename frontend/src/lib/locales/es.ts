@@ -1359,7 +1359,7 @@ export const es = {
   'rep.corte.n': 'Corte {n}',
   'rep.corte.todos': 'Todos los periodos',
   'rep.periodo.titulo': '¿Qué periodo?',
-  'rep.periodo.desc': 'La tabla muestra todos los periodos, pero el archivo lleva una sola columna. Elige cuál.',
+  'rep.periodo.desc': 'La tabla muestra todos los periodos. Elige si el archivo lleva la tabla completa o una sola columna.',
   'rep.copiar.btn': 'Copiar',
   'rep.copiar.title': 'Copiar al portapapeles: estudiante con su nota final, o solo las notas',
   'rep.copiar.resumen': '{n} estudiantes · 2 formatos',

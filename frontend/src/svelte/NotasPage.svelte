@@ -3185,6 +3185,14 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   const PERIODO_VACIO: PeriodoValor = { valor: 0, label: '-', max: 0, tiene: false };
 
   /**
+   * Periodo especial: la tabla COMPLETA del panel (todos los cortes + los
+   * semestres + la nota final). Es la única opción que usa la vista previa y
+   * una opción más al exportar/copiar, para que el archivo se vea igual que la
+   * pantalla.
+   */
+  const PERIODO_TODOS = 'TODOS';
+
+  /**
    * Cortes que forman un semestre. Se resuelven por NOMBRE («1er», «2do»…) y no
    * por posición porque el catálogo es editable y el orden de las filas no
    * garantiza nada.
@@ -3227,6 +3235,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 
   /** Cortes que cubre un periodo (para exportar solo esa columna). */
   function cortesDePeriodo(id: string): number[] {
+    if (id === PERIODO_TODOS) return repCortes.map(c => c.id);
     if (id === '1S') return idsSemestre('1S');
     if (id === '2S') return idsSemestre('2S');
     if (id === 'NF') return repCortes.map(c => c.id);
@@ -3297,8 +3306,9 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     return 'AI';
   }
 
-  /** Nombre legible de un periodo (`c:<id>`, `1S`, `2S`, `NF`). */
+  /** Nombre legible de un periodo (`c:<id>`, `1S`, `2S`, `NF`, `TODOS`). */
   function nombrePeriodo(id: string): string {
+    if (id === PERIODO_TODOS) return t('rep.corte.todos');
     return repPeriodos.find(p => p.id === id)?.nombre || '';
   }
 
@@ -3684,6 +3694,9 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       return;
     }
     const periodoNombre = nombrePeriodo(periodo);
+    // "Todos los periodos": el archivo lleva las mismas columnas del panel
+    // (cortes + semestres + NF) en vez de una sola.
+    const esTodosPeriodos = periodo === PERIODO_TODOS;
 
     try {
       exportandoMasivo = true;
@@ -3810,7 +3823,10 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
               ? calcularNotaCualitativaFinal(con.map(v => v.label))
               : getQualitativeLabel(getPorcentajeFinal(prom, maxPtsPar));
           }
-          return { ...est, notaFinal, notaFinalQual };
+          const valores = esTodosPeriodos
+            ? celdasTodosPeriodos(porCorte, cortesIds, esCualitativo, maxPtsPar, notaFinal, notaFinalQual)
+            : undefined;
+          return { ...est, notaFinal, notaFinalQual, valores };
         });
 
         const colorDeFila = (i: number) => {
@@ -3843,6 +3859,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
           cualitativo: esCualitativo,
           totalEstudiantes: reporteData.length,
           promedio: promedioText,
+          columnas: esTodosPeriodos ? repPeriodos.map(p => p.nombre) : undefined,
           filas: reporteData.map((est: any, i: number) => ({
             nombre: est.nombre,
             sexo: est.sexo,
@@ -3850,6 +3867,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
               : esCualitativo ? est.notaFinalQual
                 : `${Math.round(est.notaFinal)}${est.notaFinalQual ? ` (${est.notaFinalQual})` : ''}`,
             color: colorDeFila(i),
+            valores: est.valores,
           })),
         });
         const fileName = `Notas ${sanitize(pair.colegioNombre)} ${sanitize(pair.gradoNombre)} - Seccion ${sanitize(pair.seccionNombre)}.pdf`;
@@ -3936,6 +3954,9 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 
   function pedirPeriodo(accion: AccionPeriodo) {
     if (filteredReporte.length === 0) return;
+    // La vista previa ya no pregunta el periodo: reproduce la tabla completa
+    // (todos los cortes, semestres y nota final) tal como se ve en el panel.
+    if (accion === 'preview') { verReporteHtml(PERIODO_TODOS); return; }
     periodoDlg = accion;
   }
 
@@ -3959,6 +3980,17 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
    * que lo que se ve sea lo que sale impreso. Si cambia `pdfChrome`, hay que
    * cambiar estas constantes a la par.
    */
+  /**
+   * `getNoteColor` devuelve a veces tokens del tema (`var(--success)`), que no
+   * existen dentro del iframe de la previa ni en el PDF: se resuelven a hex.
+   */
+  const VAR_HEX: Record<string, string> = {
+    'var(--success)': '#22c55e', 'var(--danger)': '#ef4444',
+    'var(--warning)': '#eab308', 'var(--info)': '#3b82f6',
+    'var(--primary-color)': '#007aff', 'var(--text-muted)': '#64748b',
+  };
+  const aHex = (c: string) => (c?.startsWith('#') ? c : (VAR_HEX[c] ?? '#64748b'));
+
   function verReporteHtml(periodo: string) {
     if (filteredReporte.length === 0) return;
     reporteZoom = 1;
@@ -3979,23 +4011,29 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       rosa:      { bg: '#fdf2f8', bd: '#f4c2d9', tx: '#9f1239' },
     };
 
-    // `getNoteColor` devuelve tokens del tema (`var(--success)`), que no existen
-    // dentro del iframe de la previa: se resuelven a hex.
-    const VAR_HEX: Record<string, string> = {
-      'var(--success)': '#22c55e', 'var(--danger)': '#ef4444',
-      'var(--warning)': '#eab308', 'var(--info)': '#3b82f6',
-      'var(--primary-color)': '#007aff', 'var(--text-muted)': '#64748b',
-    };
-    const aHex = (c: string) => (c?.startsWith('#') ? c : (VAR_HEX[c] ?? '#64748b'));
+    // Columnas de la hoja: con `TODOS` son las mismas del panel (cortes +
+    // semestres + NF) en una sola tabla; con un periodo, solo esa columna.
+    const esTodos = periodo === PERIODO_TODOS;
+    const cols = esTodos ? repPeriodos : repPeriodos.filter(p => p.id === periodo);
 
-    const filas = filteredReporte.map(est => {
-      const p = valorDePeriodo(est, periodo);
-      const nota = !p.tiene ? '-' : (repIsQualitative ? p.label : `${Math.round(p.valor)}${p.label && p.label !== '-' ? ` (${p.label})` : ''}`);
-      const color = p.tiene ? aHex(getNoteColor(repIsQualitative ? 0 : p.valor, p.label, p.max)) : '#64748b';
-      return { nombre: est.nombre, sexo: est.sexo, nota, color };
-    });
+    const textoCelda = (p: PeriodoValor) =>
+      !p.tiene ? '-' : (repIsQualitative ? p.label : `${Math.round(p.valor)}${p.label && p.label !== '-' ? ` (${p.label})` : ''}`);
+    const colorCelda = (p: PeriodoValor) =>
+      p.tiene ? aHex(getNoteColor(repIsQualitative ? 0 : p.valor, p.label, p.max)) : '#64748b';
 
-    const conNotas = filteredReporte.map(est => valorDePeriodo(est, periodo)).filter(p => p.tiene);
+    const filas = filteredReporte.map(est => ({
+      nombre: est.nombre,
+      sexo: est.sexo,
+      valores: cols.map(col => {
+        const p = valorDePeriodo(est, col.id);
+        return { texto: textoCelda(p), color: colorCelda(p) };
+      }),
+    }));
+
+    // Promedio grupal: siempre sobre la NOTA FINAL, que es el número que
+    // resume el año (con un solo periodo es esa misma columna).
+    const colPromedio = esTodos ? 'NF' : periodo;
+    const conNotas = filteredReporte.map(est => valorDePeriodo(est, colPromedio)).filter(p => p.tiene);
     let promedioText = '-';
     if (conNotas.length > 0) {
       if (repIsQualitative) {
@@ -4008,9 +4046,10 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     }
 
     // Escala tipográfica del PDF: más filas → letra más chica (mínimo 6.5pt).
+    // Con muchas columnas se recorta un poco más para que los números entren.
     const n = filas.length;
     const porFilas = n > 44 ? 0.8 : n >= 28 ? 0.86 : n >= 22 ? 0.9 : 1;
-    const fsTabla = Math.max(6.5, Math.round(10 * porFilas * 10) / 10);
+    const fsTabla = Math.max(6.5, Math.round(10 * porFilas * (cols.length > 5 ? 0.8 : 1) * 10) / 10);
     const padTabla = Math.max(0.7, Math.round(1.4 * porFilas * 10) / 10);
 
     const chips: { texto: string; c: typeof CHIP.principal }[] = [
@@ -4048,6 +4087,9 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       td.num { width: 12mm; text-align: center; font-weight: 700 }
       td.nom { text-align: left; font-weight: 700; overflow-wrap: anywhere }
       td.nota { width: 30mm; text-align: center; font-weight: 700 }
+      /* Con varias columnas el nombre cede ancho y las notas lo reparten. */
+      table.ancha td.nom { width: 30% }
+      table.ancha td.nota { width: auto }
       /* Cajas de resumen: 42×13mm, fondo #ecfdf5, borde #6ee7b7. */
       .resumen { display: flex; gap: 4mm; margin-top: 6mm }
       .caja { width: 42mm; height: 13mm; border: .5mm solid #6ee7b7; border-radius: 2mm;
@@ -4068,10 +4110,10 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         <div class="chips">
           ${chips.map(ch => `<span class="chip" style="background:${ch.c.bg};border-color:${ch.c.bd};color:${ch.c.tx}">${esc(ch.texto)}</span>`).join('')}
         </div>
-        <table>
-          <thead><tr><th>No.</th><th>Estudiante</th><th>Nota Final</th></tr></thead>
+        <table class:ancha={cols.length > 1}>
+          <thead><tr><th>No.</th><th>Estudiante</th>${cols.map(c => `<th>${esc(c.nombre)}</th>`).join('')}</tr></thead>
           <tbody>
-            ${filas.map((f, i) => `<tr><td class="num">${i + 1}</td><td class="nom" style="color:${colorSexoExport(f.sexo)}">${esc(f.nombre)}</td><td class="nota" style="color:${f.color}">${esc(f.nota)}</td></tr>`).join('')}
+            ${filas.map((f, i) => `<tr><td class="num">${i + 1}</td><td class="nom" style="color:${colorSexoExport(f.sexo)}">${esc(f.nombre)}</td>${f.valores.map(v => `<td class="nota"${v.color ? ` style="color:${v.color}"` : ''}>${esc(v.texto)}</td>`).join('')}</tr>`).join('')}
           </tbody>
         </table>
         <div class="resumen">
@@ -4082,6 +4124,51 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       </div>
     </body></html>`;
     mostrarReporteHtml = true;
+  }
+
+  /**
+   * Celdas de una fila para el modo "todos los periodos": una por columna de
+   * `repPeriodos` (cortes, semestres y nota final), con el mismo texto que el
+   * panel. `porCorte` viene alineado con `cortesIds`.
+   *
+   * Se usa al exportar el PDF masivo (que recorre otros grados y secciones) y
+   * al copiar la tabla completa: ahí no existe el objeto `EstudianteReporte`
+   * del panel, solo los valores por corte.
+   */
+  function celdasTodosPeriodos(
+    porCorte: PeriodoValor[],
+    cortesIds: number[],
+    esCualitativo: boolean,
+    maxPtsPar: number,
+    notaFinal: number,
+    notaFinalQual: string,
+  ): { texto: string; color?: string }[] {
+    const porId = new Map<string, PeriodoValor>();
+    cortesIds.forEach((cId, i) => { if (porCorte[i]) porId.set(`c:${cId}`, porCorte[i]); });
+
+    /** Promedio de los cortes con nota (misma fórmula que la columna del panel). */
+    const promedio = (ids: number[]): PeriodoValor => {
+      const con = ids.map(id => porId.get(`c:${id}`)).filter((v): v is PeriodoValor => !!v && v.tiene);
+      if (con.length === 0) return { valor: 0, max: maxPtsPar, label: '-', tiene: false };
+      const val = con.reduce((s, v) => s + v.valor, 0) / con.length;
+      const label = esCualitativo
+        ? calcularNotaCualitativaFinal(con.map(v => v.label))
+        : getQualitativeLabel(getPorcentajeFinal(val, maxPtsPar));
+      return { valor: esCualitativo ? val : Math.round(val), max: esCualitativo ? 100 : maxPtsPar, label, tiene: true };
+    };
+    porId.set('1S', promedio(idsSemestre('1S')));
+    porId.set('2S', promedio(idsSemestre('2S')));
+    porId.set('NF', { valor: notaFinal, max: maxPtsPar, label: notaFinalQual, tiene: notaFinal >= 0 });
+
+    const texto = (p: PeriodoValor) => {
+      if (!p.tiene) return '-';
+      if (esCualitativo) return p.label;
+      return `${Math.round(p.valor)}${p.label && p.label !== '-' ? ` (${p.label})` : ''}`;
+    };
+    return repPeriodos.map(col => {
+      const p = porId.get(col.id) ?? PERIODO_VACIO;
+      return { texto: texto(p), color: p.tiene ? aHex(getNoteColor(esCualitativo ? 0 : p.valor, p.label, p.max)) : undefined };
+    });
   }
 
   /** Texto de una celda del periodo para copiar/exportar. */
@@ -4110,10 +4197,17 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
    */
   async function copyFullTable(periodo: string) {
     if (filteredReporte.length === 0) return;
-    const headers = ['Estudiante', nombrePeriodo(periodo)];
-    const rows = filteredReporte.map(est =>
-      [est.nombre, textoPeriodoExport(est, periodo)].join('\t')
-    );
+    // "Todos los periodos": la misma tabla del panel (nombre + cada columna).
+    const cols = periodo === PERIODO_TODOS ? repPeriodos : null;
+    const headers = cols
+      ? ['Estudiante', ...cols.map(c => c.nombre)]
+      : ['Estudiante', nombrePeriodo(periodo)];
+    const rows = filteredReporte.map(est => {
+      const celdas = cols
+        ? cols.map(c => textoPeriodoExport(est, c.id))
+        : [textoPeriodoExport(est, periodo)];
+      return [est.nombre, ...celdas].join('\t');
+    });
     const tsv = [headers.join('\t'), ...rows].join('\n');
     try {
       await navigator.clipboard.writeText(tsv);
@@ -4126,7 +4220,9 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 
   async function copyFinalGradesOnly(periodo: string) {
     if (filteredReporte.length === 0) return;
-    const values = filteredReporte.map(est => textoPeriodoExport(est, periodo)).join('\n');
+    // Con "todos" la columna de notas es la NF: es la que resume el año.
+    const col = periodo === PERIODO_TODOS ? 'NF' : periodo;
+    const values = filteredReporte.map(est => textoPeriodoExport(est, col)).join('\n');
     try {
       await navigator.clipboard.writeText(values);
       await bridge.emit('show-toast', { message: t('rep.copiar.okNotas', { n: filteredReporte.length }), type: 'success' });
@@ -4710,7 +4806,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         <h3 style="margin:0;font-size:1rem;font-weight:700;color:var(--text-primary)">{t('rep.periodo.titulo')}</h3>
         <p style="margin:0.3rem 0 0;font-size:0.76rem;line-height:1.45;color:var(--text-secondary)">{t('rep.periodo.desc')}</p>
         <div style="display:flex;flex-direction:column;gap:0.4rem;margin-top:0.9rem;">
-          {#each repPeriodos as p (p.id)}
+          {#each [{ id: PERIODO_TODOS, nombre: t('rep.corte.todos'), color: 'var(--primary-color)' }, ...repPeriodos] as p (p.id)}
             <button type="button" onclick={() => ejecutarConPeriodo(p.id)}
               style="display:flex;align-items:center;gap:0.6rem;width:100%;padding:0.55rem 0.7rem;border:1px solid var(--border);border-left:4px solid {p.color};border-radius:var(--radius-sm);background:color-mix(in srgb, {p.color} 7%, transparent);color:var(--text-primary);font-family:inherit;font-size:0.82rem;font-weight:600;text-align:left;cursor:pointer;transition:background 0.13s ease,border-color 0.13s ease;"
               onmouseenter={(e) => e.currentTarget.style.background = `color-mix(in srgb, ${p.color} 16%, transparent)`}

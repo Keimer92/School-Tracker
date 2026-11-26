@@ -1359,7 +1359,7 @@ export const en: Record<Clave, string> = {
   'rep.corte.n': 'Period {n}',
   'rep.corte.todos': 'All periods',
   'rep.periodo.titulo': 'Which period?',
-  'rep.periodo.desc': 'The table shows every period, but the file carries a single column. Pick one.',
+  'rep.periodo.desc': 'The table shows every period. Choose whether the file carries the full table or a single column.',
   'rep.copiar.btn': 'Copy',
   'rep.copiar.title': 'Copy to clipboard: students with their final grade, or grades only',
   'rep.copiar.resumen': '{n} students · 2 formats',
