@@ -608,9 +608,10 @@
       {#if hasUnsavedChanges}
         <span class="cat-dot" title={t('cat.sinCambiosTitulo')}></span>
       {/if}
-      <!-- School years are deleted one at a time with a typed confirmation, so
-           there is no "All" shortcut for this catalog. -->
-      {#if items.length > 0 && config.title !== "Grado" && config.table !== 'ano_lectivo'}
+      <!-- School years are deleted one at a time with a typed confirmation;
+           schools are managed per school in ColegioConfigModal. Neither has an
+           "All" deletion shortcut. -->
+      {#if items.length > 0 && config.title !== "Grado" && config.table !== 'ano_lectivo' && config.table !== 'colegio'}
         <button
           class="cat-select-all"
           class:active={selectedIds.size > 0}
