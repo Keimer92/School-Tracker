@@ -41,8 +41,8 @@ type Session struct {
 }
 
 // fixturePath resolves the kit's protocol fixture relative to this package.
-// The kit now lives inside Compass Go UX (Kit D1/), so from here we climb to
-// "Go + Wails v3" and descend into Compass Go UX/Kit D1/protocol/fixtures.
+// The kit now lives inside Compass Go UX (kit-d1/), so from here we climb to
+// "Go + Wails v3" and descend into Compass Go UX/kit-d1/protocol/fixtures.
 // It is the single source of truth for the Go replay and for the worker's
 // parity harness (Phase 2); the copy under cloudflare-sync/fixtures is the
 // frozen legacy recording of the pre-kit worker.
@@ -51,7 +51,7 @@ func fixturePath() string {
 	return filepath.Join(
 		filepath.Dir(here),
 		"..", "..", "..",
-		"Compass Go UX", "Kit D1", "protocol", "fixtures", "wire-session.json",
+		"Compass Go UX", "kit-d1", "protocol", "fixtures", "wire-session.json",
 	)
 }
 

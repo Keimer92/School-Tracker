@@ -24,4 +24,4 @@ require (
 	modernc.org/memory v1.12.1 // indirect
 )
 
-require github.com/Keimer92/kit-d1/go/syncengine v0.1.0
+require github.com/Keimer92/Compass-Go/kit-d1/go/syncengine v0.1.0

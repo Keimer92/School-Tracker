@@ -5,4 +5,4 @@ go 1.27.3
 // El kit vive dentro de Compass Go UX/Kit D1 (subtree).
 use .
 
-replace github.com/Keimer92/kit-d1/go/syncengine => "../Compass Go UX/Kit D1/go/syncengine"
+replace github.com/Keimer92/Compass-Go/kit-d1/go/syncengine => "../Compass Go UX/kit-d1/go/syncengine"
