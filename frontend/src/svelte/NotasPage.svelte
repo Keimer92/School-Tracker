@@ -5,7 +5,7 @@
   import { onDataChange } from "../lib/autoSync";
   import { getCurrentEmail } from "../lib/accountProfiles";
   import { loadAppSettings, onAppSettingsChange } from "../lib/appSettings";
-import { primerColegio, getTermForYear, setTermForYear, cortesDelAno, type CortesPorAno } from "../lib/catalogo";
+import { primerColegio, corteDefaultDeAno, type CorteDefaultPorAno } from "../lib/catalogo";
   import FilterContainer from "./FilterContainer.svelte";
   import BotonMod from "./BotonMod.svelte";
   import FilterGroup from "./FilterGroup.svelte";
@@ -104,10 +104,9 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   }
 
   let anos: CategoryItem[] = $state([]);
-  /** Full grading-period catalog; `cortes` is its per-year filtered view. */
-  let cortesTodos: CategoryItem[] = $state([]);
-  /** Enabled period names per school year (keyed by year name). */
-  let cortesCfg: CortesPorAno = $state({});
+  let cortes: CategoryItem[] = $state([]);
+  /** Default period name per school year (keyed by year name). */
+  let cortesCfg: CorteDefaultPorAno = $state({});
   let colegios: CategoryItem[] = $state([]);
   let asignaturas: CategoryItem[] = $state([]);
   let grados: CategoryItem[] = $state([]);
@@ -126,17 +125,6 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   let selectedSeccion = $state(0);
   let selectedSexo = $state("");
   let searchTerm = $state("");
-
-  /**
-   * Grading periods enabled for the selected school year. Every UI that lists
-   * cortes (filters, modal chips, prior-term comparison, report columns) reads
-   * this filtered view, so disabling a period in one year never hides it in
-   * another. `cortesTodos` stays as the full catalog for index-based numbering
-   * (a disabled middle period must not renumber the curriculum units).
-   */
-  let cortes: CategoryItem[] = $derived(
-    cortesDelAno(cortesTodos, cortesCfg, anos.find(a => a.id === selectedAno)?.nombre || '')
-  );
 
   let indicadores: Indicador[] = $state([]);
 
@@ -325,18 +313,41 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   }
 
   /**
-   * Every school year keeps its own selected corte. On the first visit to a
-   * year (or when the stored one was deleted) fall back to the active corte.
+   * Every school year has its own default corte, synced in `app_settings`.
+   * On load (or when the configured name is gone) fall back to the active
+   * corte, matching the historical behavior.
    */
   function applyTermForYear(yearId: number, list: CategoryItem[] = cortes) {
     const fallback = list.find(c => c.activo)?.id || (list.length > 0 ? list[0].id : 0);
-    selectedCorte = getTermForYear(yearId, list, fallback, 'notas');
+    const anioNombre = anos.find(a => a.id === yearId)?.nombre || '';
+    selectedCorte = corteDefaultDeAno(list, cortesCfg, anioNombre, fallback);
   }
 
-  /** Single entry point for every corte selector: filter bar and modal chips. */
+  /**
+   * Single entry point for every corte selector: filter bar and modal chips.
+   * The choice is the year's synced default (single source of truth).
+   */
   function selectCorte(corteId: number) {
     selectedCorte = corteId;
-    setTermForYear(selectedAno, corteId, 'notas');
+    void guardarCorteDefault(selectedAno, corteId);
+  }
+
+  /** Persists the chosen corte as the default of the year (synced). */
+  async function guardarCorteDefault(yearId: number, corteId: number) {
+    const anio = anos.find(a => a.id === yearId);
+    const corte = cortes.find(c => c.id === corteId);
+    if (!anio || !corte) return;
+    if ((cortesCfg[anio.nombre] || '').trim() === corte.nombre.trim()) return;
+    // Optimistic local update so the selectors and chips reflect it at once.
+    cortesCfg = { ...cortesCfg, [anio.nombre]: corte.nombre };
+    try {
+      await bridge.invoke("set_corte_default_ano", { nombre: anio.nombre, corte: corte.nombre });
+      onDataChange("app_settings", { immediate: true });
+      await bridge.emit("cortes-ano-updated");
+    } catch (e) {
+      console.error("[Notas] No se pudo guardar el corte predeterminado:", e);
+      await bridge.emit("show-toast", { message: t('cfg.anio.cortes.error', { e: String(e) }), type: 'error' });
+    }
   }
 
   /**
@@ -2209,38 +2220,35 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         bridge.invoke<CategoryItem[]>("get_anos"),
         bridge.invoke<CategoryItem[]>("get_cortes"),
         bridge.invoke<CategoryItem[]>("get_colegios"),
-        bridge.invoke<{ nombre: string; cortes: string[] }[]>("get_cortes_ano_lectivo"),
+        bridge.invoke<{ nombre: string; corte: string }[]>("get_corte_default_ano"),
       ]);
       const activeAno = anosData.find(a => a.activo)?.id || (anosData.length > 0 ? anosData[0].id : 0);
       // Colegio: no hay predeterminado, se toma el primero alfabético.
       const activeColegio = primerColegio(colegiosData)?.id || 0;
       anos = anosData;
-      cortesTodos = cortesData;
-      cortesCfg = Object.fromEntries(cortesCfgData.map(r => [r.nombre, r.cortes]));
+      cortes = cortesData;
+      cortesCfg = Object.fromEntries(cortesCfgData.filter(r => r.corte).map(r => [r.nombre, r.corte]));
       colegios = colegiosData;
       if (followActiveAno) selectedAno = activeAno;
       else if (!selectedAno) selectedAno = activeAno;
-      const anioNombre = anosData.find(a => a.id === selectedAno)?.nombre || '';
-      applyTermForYear(selectedAno, cortesDelAno(cortesData, cortesCfg, anioNombre));
+      applyTermForYear(selectedAno);
       if (!selectedColegio) selectedColegio = activeColegio;
     } catch (error) { console.error("Error fetching catalogs:", error); }
   }
 
   /**
-   * Re-reads the per-year enabled periods (they travel in `app_settings`, so
-   * another device may have changed them) and re-validates the selection: if
-   * the chosen corte was disabled, it falls back to an enabled one.
+   * Re-reads the per-year default corte (it travels in `app_settings`, so
+   * another device may have changed it) and re-validates the selection: if the
+   * configured name is gone, it falls back to the active corte.
    */
   async function recargarCortesDelAno() {
     try {
-      const rows = await bridge.invoke<{ nombre: string; cortes: string[] }[]>("get_cortes_ano_lectivo");
-      const next = Object.fromEntries(rows.map(r => [r.nombre, r.cortes]));
-      // A new object would invalidate the `cortes`/`repCortes` derived arrays
-      // and force a report refetch even when nothing changed.
+      const rows = await bridge.invoke<{ nombre: string; corte: string }[]>("get_corte_default_ano");
+      const next = Object.fromEntries(rows.filter(r => r.corte).map(r => [r.nombre, r.corte]));
       if (JSON.stringify(next) !== JSON.stringify(cortesCfg)) cortesCfg = next;
       applyTermForYear(selectedAno);
     } catch (e) {
-      console.error("[Notas] No se pudieron recargar los cortes del año:", e);
+      console.error("[Notas] No se pudo recargar el corte predeterminado:", e);
     }
   }
 
@@ -2309,9 +2317,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     if (!data.some(i => !i.unidadNumero || i.unidadNumero <= 0)) return data;
     const gradeName = grados.find(g => g.id === gradoId)?.nombre || '';
     const subjectName = asignaturas.find(a => a.id === asignaturaId)?.nombre || '';
-    // Numbering comes from the FULL catalog: disabling a middle period for a
-    // year must not shift the curriculum unit of the remaining ones.
-    const corteNum = cortesTodos.findIndex(c => c.id === corteId) + 1;
+    const corteNum = cortes.findIndex(c => c.id === corteId) + 1;
     if (!gradeName || !subjectName || corteNum <= 0) return data;
     const units = unitByOrden(await loadCurriculum(gradeName, subjectName), corteNum);
     if (units.size === 0) return data;
@@ -3165,7 +3171,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 
 
   let repAnos: CategoryItem[] = $state([]);
-  let repCortesTodos: CategoryItem[] = $state([]);
+  let repCortes: CategoryItem[] = $state([]);
   let repColegios: CategoryItem[] = $state([]);
   let repAsignaturas: CategoryItem[] = $state([]);
   let repGrados: CategoryItem[] = $state([]);
@@ -3177,15 +3183,6 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   let repSelectedGrado = $state(0);
   let repSelectedSeccion = $state(0);
   let repSelectedSexo = $state("");
-
-  /**
-   * Report columns use the grading periods enabled for the report's year.
-   * Shares `cortesCfg` with the grade-entry half, so a config change updates
-   * both halves at once.
-   */
-  let repCortes: CategoryItem[] = $derived(
-    cortesDelAno(repCortesTodos, cortesCfg, repAnos.find(a => a.id === repSelectedAno)?.nombre || '')
-  );
 
   let repEstudiantes: EstudianteReporte[] = $state([]);
   let configIndicadores: Indicador[] = $state([]);
@@ -3567,18 +3564,16 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 
   async function fetchInitialCatalogs() {
     try {
-      const [anosData, cortesData, colegiosData, configsData, cortesCfgData] = await Promise.all([
+      const [anosData, cortesData, colegiosData, configsData] = await Promise.all([
         bridge.invoke<CategoryItem[]>("get_anos"),
         bridge.invoke<CategoryItem[]>("get_cortes"),
         bridge.invoke<CategoryItem[]>("get_colegios"),
         bridge.invoke<{ id: string; nombre: string; color: string; minimo: number }[]>("get_grade_configs"),
-        bridge.invoke<{ nombre: string; cortes: string[] }[]>("get_cortes_ano_lectivo"),
       ]);
       const activeAno = anosData.length > 0 ? (anosData.find(a => a.activo)?.id || anosData[0].id) : 0;
       const activeColegio = primerColegio(colegiosData)?.id || 0;
       repAnos = anosData;
-      repCortesTodos = cortesData;
-      cortesCfg = Object.fromEntries(cortesCfgData.map(r => [r.nombre, r.cortes]));
+      repCortes = cortesData;
       repColegios = colegiosData;
       gradeConfigs = configsData;
       try { multiplicadores = await bridge.invoke<{ id: string; multiplicador: number }[]>("get_multiplicadores"); } catch (e) { console.error("Error fetching multiplicadores:", e); }

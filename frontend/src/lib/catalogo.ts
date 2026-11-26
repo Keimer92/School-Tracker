@@ -27,45 +27,27 @@ export function primerColegio<T extends CatItem>(lista: T[]): T | undefined {
 }
 
 /**
- * The selected grading period is remembered per school year: choosing "2do
- * corte" in one year must not become the default in every other year. The
- * scope keeps the two screens (Notas, Evaluaciones) from overwriting each
- * other's choice. Storage is device-local, like the other filter preferences.
+ * Default grading period of one school year, keyed by the year NAME (the sync
+ * protocol reconciles catalogs by name, never by id). The four grading
+ * periods are always available in the selectors; this only decides which one
+ * they preselect. An absent or empty entry means "no default", and the caller
+ * falls back to the active period (the historical behavior).
  */
-const CORTE_POR_ANO_KEY = 'school-tracker-last-corte';
-
-export function getTermForYear(
-  yearId: number,
-  cortes: { id: number }[],
-  fallback: number,
-  scope: string,
-): number {
-  if (yearId <= 0) return fallback;
-  const stored = Number(localStorage.getItem(`${CORTE_POR_ANO_KEY}:${scope}:${yearId}`));
-  return Number.isFinite(stored) && stored > 0 && cortes.some(c => c.id === stored)
-    ? stored
-    : fallback;
-}
-
-export function setTermForYear(yearId: number, corteId: number, scope: string): void {
-  if (yearId <= 0 || corteId <= 0) return;
-  localStorage.setItem(`${CORTE_POR_ANO_KEY}:${scope}:${yearId}`, String(corteId));
-}
+export type CorteDefaultPorAno = Record<string, string>;
 
 /**
- * Terms enabled for one school year, keyed by the year NAME (the sync
- * protocol reconciles catalogs by name, never by id). An absent or empty
- * entry means "every term", matching the historical behavior.
+ * Resolves the id of the default grading period for a school year, falling
+ * back to `fallback` when the year has no default or the stored name is no
+ * longer in the catalog.
  */
-export type CortesPorAno = Record<string, string[]>;
-
-export function cortesDelAno<T extends { id: number; nombre: string }>(
-  cortes: T[],
-  config: CortesPorAno,
+export function corteDefaultDeAno(
+  cortes: { id: number; nombre: string }[],
+  config: CorteDefaultPorAno,
   yearName: string,
-): T[] {
-  const habilitados = config[(yearName || '').trim()];
-  if (!habilitados || habilitados.length === 0) return cortes;
-  const nombres = new Set(habilitados.map(n => n.trim()));
-  return cortes.filter(c => nombres.has(c.nombre.trim()));
+  fallback: number,
+): number {
+  const nombre = (config[(yearName || '').trim()] || '').trim();
+  if (!nombre) return fallback;
+  const found = cortes.find(c => c.nombre.trim() === nombre);
+  return found ? found.id : fallback;
 }

@@ -10,7 +10,7 @@
   // runtime apunta a la línea equivocada.
   import { t, getLocale } from "../lib/i18n.svelte";
   import { fmtFechaNica } from "../lib/fecha";
-import { primerColegio, cortesDelAno, type CortesPorAno } from "../lib/catalogo";
+import { primerColegio } from "../lib/catalogo";
   import { destinoParaToast, subcarpetaRelativa } from "../lib/carpetasExport";
 import ModoToggle from "./ModoToggle.svelte";
   import { colorSexo } from "../lib/coloresSexo.svelte";
@@ -135,16 +135,15 @@ import SelectChip from "./SelectChip.svelte";
    * means "every term", which is the default for existing students.
    */
   let cortes: CategoryItem[] = $state([]);
-  /** Enabled period names per school year (keyed by year name). */
-  let cortesCfg: CortesPorAno = $state({});
   let cortesVisibles = $state<string[]>([]);
   let cortesFinalizados = $state<string[]>([]);
-
-  /** Periods enabled for a given school year (falls back to the full catalog). */
-  function cortesDeAno(anoId: number): CategoryItem[] {
-    const nombre = anos.find(a => a.id === anoId)?.nombre || '';
-    return cortesDelAno(cortes, cortesCfg, nombre);
-  }
+  let cortesAbiertos = $derived(cortes.filter(c => !cortesFinalizados.includes(c.nombre)));
+  let coincideAbiertos = $derived(
+    cortes.length > 0
+    && cortesVisibles.length === cortesAbiertos.length
+    && cortesAbiertos.every(c => cortesVisibles.includes(c.nombre))
+  );
+  let coincideTodos = $derived(cortes.length > 0 && cortesVisibles.length === cortes.length);
   /** Last active school year seen, to detect a year change made elsewhere. */
   let lastActiveAnoId = 0;
   let grados: CategoryItem[] = $state([]);
@@ -447,19 +446,6 @@ import SelectChip from "./SelectChip.svelte";
   const emptyStudent: Student = { nombre: "", codigo: "", sexo: "M", anoLectivoId: 0, gradoId: 0, seccionId: 0, colegioId: 0 };
   let formData: Student = $state({ ...emptyStudent });
 
-  /**
-   * Periods shown in the student modal: only those enabled for the year being
-   * edited/added. A disabled period is not offered for visibility selection.
-   */
-  let cortesModal = $derived(cortesDeAno(formData.anoLectivoId));
-  let cortesAbiertos = $derived(cortesModal.filter(c => !cortesFinalizados.includes(c.nombre)));
-  let coincideAbiertos = $derived(
-    cortesModal.length > 0
-    && cortesVisibles.length === cortesAbiertos.length
-    && cortesAbiertos.every(c => cortesVisibles.includes(c.nombre))
-  );
-  let coincideTodos = $derived(cortesModal.length > 0 && cortesVisibles.length === cortesModal.length);
-
   let filteredStudents = $derived.by(() => {
     let result = students;
     if (filters.anoLectivoId > 0) result = result.filter(s => s.anoLectivoId === filters.anoLectivoId);
@@ -589,7 +575,7 @@ import SelectChip from "./SelectChip.svelte";
 
 async function fetchData(preserveFilters = false) {
   try {
-    const [sData, aData, colData, gData, secData, corData, cortesCfgData] = await Promise.all([
+    const [sData, aData, colData, gData, secData, corData] = await Promise.all([
       // Activos y retirados salen de comandos distintos: los activos excluyen a
       // los retirados en el backend (vista `estudiante_activo`), y los
       // retirados se piden con los mismos filtros para que la lista tenga la
@@ -608,13 +594,8 @@ async function fetchData(preserveFilters = false) {
       bridge.invoke<CategoryItem[]>("get_grados"),
       bridge.invoke<CategoryItem[]>("get_secciones"),
       bridge.invoke<CategoryItem[]>("get_cortes"),
-      bridge.invoke<{ nombre: string; cortes: string[] }[]>("get_cortes_ano_lectivo"),
     ]);
     anos = aData; colegios = colData; students = sData; allGrados = gData; allSecciones = secData; cortes = corData;
-    // Only swap the per-year config when it actually changed: a new object on
-    // every refresh would reset the chip selection of an open student modal.
-    const nextCortesCfg = Object.fromEntries(cortesCfgData.map(r => [r.nombre, r.cortes]));
-    if (JSON.stringify(nextCortesCfg) !== JSON.stringify(cortesCfg)) cortesCfg = nextCortesCfg;
     const activeYear = aData.find(a => a.activo) || aData[0];
     const activeYearId = activeYear?.id ?? 0;
     lastActiveAnoId = activeYearId;
@@ -882,7 +863,7 @@ function cambiarModo(id: string) {
   }
 
   function aplicarCortesTodos() {
-    cortesVisibles = cortesModal.map(c => c.nombre);
+    cortesVisibles = cortes.map(c => c.nombre);
   }
 
   function toggleCorteVisible(nombre: string) {
@@ -900,9 +881,8 @@ function cambiarModo(id: string) {
     // Otra apertura/cierre del modal mientras viajaba la respuesta: descartar.
     if (!isModalOpen || !isEditing || formData.codigo !== codigo) return;
     cortesFinalizados = fin;
-    const lista = cortesDeAno(anoId);
-    const validos = vis.filter(n => lista.some(c => c.nombre === n));
-    cortesVisibles = validos.length > 0 ? validos : lista.map(c => c.nombre);
+    const validos = vis.filter(n => cortes.some(c => c.nombre === n));
+    cortesVisibles = validos.length > 0 ? validos : cortes.map(c => c.nombre);
   }
 
   /**
@@ -911,29 +891,26 @@ function cambiarModo(id: string) {
    * Re-runs when the year changes inside the modal.
    */
   $effect(() => {
-    if (!isModalOpen || isEditing) return;
+    if (!isModalOpen || isEditing || cortes.length === 0) return;
     const anoId = formData.anoLectivoId;
     if (!anoId) return;
-    // Synchronous read so the effect tracks `cortes`/`cortesCfg`/`anos`.
-    const lista = cortesDeAno(anoId);
-    if (lista.length === 0) return;
     void (async () => {
       const fin = await leerCortesFinalizados(anoId);
       if (!isModalOpen || isEditing || formData.anoLectivoId !== anoId) return;
       cortesFinalizados = fin;
       cortesVisibles = fin.length > 0
-        ? lista.filter(c => !fin.includes(c.nombre)).map(c => c.nombre)
-        : lista.map(c => c.nombre);
+        ? cortes.filter(c => !fin.includes(c.nombre)).map(c => c.nombre)
+        : cortes.map(c => c.nombre);
     })();
   });
 
   /** Persists the selected terms of one student (`[]` = every term). */
   async function guardarCortesVisibles(codigo: string) {
-    if (!codigo || cortesModal.length === 0) return;
-    const seleccion = cortesModal.filter(c => cortesVisibles.includes(c.nombre)).map(c => c.nombre);
+    if (!codigo || cortes.length === 0) return;
+    const seleccion = cortes.filter(c => cortesVisibles.includes(c.nombre)).map(c => c.nombre);
     // "Todos" se guarda como lista vacía: si mañana se crea otro corte, el
     // estudiante sigue apareciendo sin tener que reconfigurarlo.
-    const valor = seleccion.length === cortesModal.length ? [] : seleccion;
+    const valor = seleccion.length === cortes.length ? [] : seleccion;
     await bridge.invoke("set_estudiante_cortes", { codigo, cortes: valor });
     onDataChange('app_settings', { immediate: true });
   }
@@ -952,9 +929,9 @@ function cambiarModo(id: string) {
       seccionId: filters.seccionId || 0,
     };
     modalGrados = []; modalSecciones = [];
-    // Provisional: los cortes del año elegido. El efecto de arriba los ajusta
-    // y, si hay cortes finalizados, deja solo los abiertos.
-    cortesVisibles = cortesDeAno(formData.anoLectivoId).map(c => c.nombre);
+    // Provisional: todos los cortes. El efecto de arriba los ajusta al año
+    // elegido y, si hay cortes finalizados, deja solo los abiertos.
+    cortesVisibles = cortes.map(c => c.nombre);
     cortesFinalizados = [];
     isModalOpen = true;
   }
@@ -964,7 +941,7 @@ function cambiarModo(id: string) {
     formData = { ...student, nombre: toTitleCase(student.nombre) };
     photoPreview = student.foto || null;
     modalGrados = []; modalSecciones = [];
-    cortesVisibles = cortesDeAno(student.anoLectivoId).map(c => c.nombre);
+    cortesVisibles = cortes.map(c => c.nombre);
     cortesFinalizados = [];
     void cargarCortesDeEdicion(student.codigo, student.anoLectivoId);
     isModalOpen = true;
@@ -973,7 +950,7 @@ function cambiarModo(id: string) {
   async function handleSubmit(e: Event) {
     e.preventDefault();
     const esEdicion = isEditing;
-    if (cortesModal.length > 0 && cortesVisibles.length === 0) {
+    if (cortes.length > 0 && cortesVisibles.length === 0) {
       await bridge.emit("show-toast", { message: t('est.cortes.alMenosUno'), type: 'warning' });
       return;
     }
@@ -1346,14 +1323,12 @@ function cambiarModo(id: string) {
     window.addEventListener('resize', checkMobile);
     const u1 = bridge.on("catalog-updated", () => refreshAll());
     const u2 = bridge.on("student-updated", () => refreshAll());
-    // Enabled periods per year changed in Settings: reload the catalogs.
-    const u3 = bridge.on("cortes-ano-updated", () => refreshAll());
     const onSync = () => refreshAll();
     window.addEventListener('schooltracker-sync', onSync);
     return () => {
       window.removeEventListener('resize', checkMobile);
       window.removeEventListener('schooltracker-sync', onSync);
-      u1.then(f => f()); u2.then(f => f()); u3.then(f => f());
+      u1.then(f => f()); u2.then(f => f());
     };
   });
 </script>
@@ -2225,7 +2200,7 @@ function cambiarModo(id: string) {
           options={modalSecciones.map(s => ({ id: s.id, nombre: s.nombre }))} />
       </div>
 
-      {#if cortesModal.length > 0}
+      {#if cortes.length > 0}
         <div class="campo-ancho cortes-bloque">
           <span class="campo-label">{t('est.cortes.label')}</span>
           <p class="cortes-ayuda">{t('est.cortes.ayuda')}</p>
@@ -2258,7 +2233,7 @@ function cambiarModo(id: string) {
           {/if}
 
           <div class="cortes-chips">
-            {#each cortesModal as c (c.id)}
+            {#each cortes as c (c.id)}
               {@const sel = cortesVisibles.includes(c.nombre)}
               {@const fin = cortesFinalizados.includes(c.nombre)}
               <button

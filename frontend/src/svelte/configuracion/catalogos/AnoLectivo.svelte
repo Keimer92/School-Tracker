@@ -7,7 +7,7 @@
   import { bridge } from "../../../lib/bridge";
   import { onDataChange } from "../../../lib/autoSync";
   import { getLocale, t } from "../../../lib/i18n.svelte";
-  import { cortesDelAno, type CortesPorAno } from "../../../lib/catalogo";
+  import { type CorteDefaultPorAno } from "../../../lib/catalogo";
   import AnoCortesModal from "./AnoCortesModal.svelte";
 
   let { config, onConfigClick, headerExtra, accentColor }: {
@@ -162,24 +162,25 @@
   const CORTE =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" aria-hidden="true"><circle cx="6.5" cy="6.5" r="2.8"/><circle cx="6.5" cy="17.5" r="2.8"/><path d="M20 4.5 8.8 15.4M20 19.5 8.8 8.6"/></svg>';
 
-  // ── Grading periods enabled per year ────────────────────────────────
-  // The four system cortes are global; each year stores by NAME which ones it
-  // uses. `app_settings` carries the rows, so no schema or sync change.
+  // ── Default grading period per year ─────────────────────────────────
+  // The four system cortes are always available; each year stores by NAME
+  // which one is preselected. `app_settings` carries the rows, so no schema
+  // or sync change.
   interface CorteItem { id: number; nombre: string }
   let todosCortes = $state<CorteItem[]>([]);
-  let cortesCfg = $state<CortesPorAno>({});
+  let cortesCfg = $state<CorteDefaultPorAno>({});
   let cortesAno = $state<CorteItem | null>(null);
 
   async function recargarCortes() {
     try {
       const [catalogo, configurados] = await Promise.all([
         bridge.invoke<CorteItem[]>("get_cortes"),
-        bridge.invoke<{ nombre: string; cortes: string[] }[]>("get_cortes_ano_lectivo"),
+        bridge.invoke<{ nombre: string; corte: string }[]>("get_corte_default_ano"),
       ]);
       todosCortes = catalogo;
-      cortesCfg = Object.fromEntries(configurados.map(r => [r.nombre, r.cortes]));
+      cortesCfg = Object.fromEntries(configurados.filter(r => r.corte).map(r => [r.nombre, r.corte]));
     } catch (cause) {
-      console.error("Could not load the school-year grading periods:", cause);
+      console.error("Could not load the school-year default grading period:", cause);
     }
   }
 
@@ -190,10 +191,8 @@
   });
 
   function resumenCortes(nombre: string): string {
-    return t("cfg.anio.cortes.resumen", {
-      n: cortesDelAno(todosCortes, cortesCfg, nombre).length,
-      total: todosCortes.length,
-    });
+    const corte = (cortesCfg[nombre] || "").trim();
+    return corte || t("cfg.anio.cortes.sinDefault");
   }
 </script>
 

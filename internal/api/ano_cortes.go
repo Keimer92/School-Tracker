@@ -1,10 +1,11 @@
 package api
 
-// Commands for the grading periods enabled in each school year.
+// Commands for the default grading period of each school year.
 //
-// The four system terms stay in `corte_evaluativo`; only the per-year subset
-// changes, stored in `app_settings` (see internal/db/ano_cortes.go). The
-// settings travel through the existing sync protocol with no worker change.
+// The four system terms stay in `corte_evaluativo` and are always available in
+// the selectors; only the per-year default changes, stored in `app_settings`
+// (see internal/db/ano_cortes.go). The choice travels through the existing sync
+// protocol with no worker change.
 
 import (
 	"context"
@@ -13,19 +14,19 @@ import (
 	"schooltracker/internal/db"
 )
 
-type anoCortesYear struct {
-	Nombre string   `json:"nombre"`
-	Cortes []string `json:"cortes"`
+type anoCorteDefaultYear struct {
+	Nombre string `json:"nombre"`
+	Corte  string `json:"corte"`
 }
 
 func registerAnoCortes(s *Service) {
-	// One row per school year, with an empty list meaning "every term".
-	s.Register("get_cortes_ano_lectivo", func(_ context.Context, _ map[string]any) (any, error) {
+	// One row per school year; an empty `corte` means "no default configured".
+	s.Register("get_corte_default_ano", func(_ context.Context, _ map[string]any) (any, error) {
 		conn, err := db.Default()
 		if err != nil {
 			return nil, err
 		}
-		configurados, err := db.ListarCortesAno(conn)
+		configurados, err := db.ListarCortesDefaultAno(conn)
 		if err != nil {
 			return nil, err
 		}
@@ -35,13 +36,13 @@ func registerAnoCortes(s *Service) {
 		}
 		defer filas.Close()
 
-		out := []anoCortesYear{}
+		out := []anoCorteDefaultYear{}
 		for filas.Next() {
 			var nombre string
 			if err := filas.Scan(&nombre); err != nil {
 				return nil, fmt.Errorf("reading a school year: %w", err)
 			}
-			out = append(out, anoCortesYear{Nombre: nombre, Cortes: configurados[nombre]})
+			out = append(out, anoCorteDefaultYear{Nombre: nombre, Corte: configurados[nombre]})
 		}
 		if err := filas.Err(); err != nil {
 			return nil, fmt.Errorf("listing school years: %w", err)
@@ -49,10 +50,10 @@ func registerAnoCortes(s *Service) {
 		return out, nil
 	})
 
-	s.Register("set_cortes_ano_lectivo", func(_ context.Context, args map[string]any) (any, error) {
+	s.Register("set_corte_default_ano", func(_ context.Context, args map[string]any) (any, error) {
 		var a struct {
-			Nombre string   `json:"nombre"`
-			Cortes []string `json:"cortes"`
+			Nombre string `json:"nombre"`
+			Corte  string `json:"corte"`
 		}
 		if err := Decode(args, &a); err != nil {
 			return nil, err
@@ -61,7 +62,7 @@ func registerAnoCortes(s *Service) {
 		if err != nil {
 			return nil, err
 		}
-		if err := db.SetCortesAno(conn, a.Nombre, a.Cortes); err != nil {
+		if err := db.SetCorteDefaultAno(conn, a.Nombre, a.Corte); err != nil {
 			return nil, err
 		}
 		return nil, nil

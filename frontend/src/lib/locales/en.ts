@@ -1001,17 +1001,15 @@ export const en: Record<Clave, string> = {
     'Check the dates: the start cannot be after the end.',
   'cfg.anio.periodo.nota':
     'Set the period for each year: outside those dates the app does not ask for attendance.',
-  'cfg.anio.cortes.titulo': 'Grading periods of the year',
-  'cfg.anio.cortes.boton': 'Configure grading periods',
+  'cfg.anio.cortes.titulo': 'Default grading period',
+  'cfg.anio.cortes.boton': 'Choose the default grading period',
   'cfg.anio.cortes.desc':
-    'Choose which grading periods this school year uses. Other years are not affected; grades in a disabled period are preserved.',
-  'cfg.anio.cortes.todos': 'Enable all',
-  'cfg.anio.cortes.ninguno': 'Disable all',
-  'cfg.anio.cortes.resumen': '{n}/{total} periods',
+    'Choose which grading period is preselected in Grades and Evaluations for this year. All four periods remain available; this only changes which one appears by default.',
   'cfg.anio.cortes.guardando': 'Saving…',
-  'cfg.anio.cortes.guardado': 'Year grading periods updated',
-  'cfg.anio.cortes.error': 'Could not save the grading periods: {e}',
-  'cfg.anio.cortes.sinCortes': 'Enable at least one grading period.',
+  'cfg.anio.cortes.guardado': 'Default grading period updated',
+  'cfg.anio.cortes.error': 'Could not save the default grading period: {e}',
+  'cfg.anio.cortes.sinCortes': 'There are no grading periods in the system.',
+  'cfg.anio.cortes.sinDefault': 'No default',
 
   // Grade-entry mode for the desktop Notas table.
   'cfg.notasInput.titulo': 'Grade entry',

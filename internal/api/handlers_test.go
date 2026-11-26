@@ -38,7 +38,7 @@ func TestSmoke(t *testing.T) {
 		args    map[string]any
 	}{
 		{"is_app_initialized", nil},
-		{"get_anos", nil}, {"get_periodos_ano_lectivo", nil}, {"get_cortes_ano_lectivo", nil},
+		{"get_anos", nil}, {"get_periodos_ano_lectivo", nil}, {"get_corte_default_ano", nil},
 		{"get_colegios", nil},
 		{"get_grados", nil},
 		{"get_grados_by_colegio", map[string]any{"colegioId": 1, "anoLectivoId": 1}},
@@ -84,15 +84,15 @@ func TestSmoke(t *testing.T) {
 	}
 	fmt.Printf("%-32s -> %v\n", "get_app_settings (tras set)", out)
 
-	// Per-year grading periods: the write command must be registered.
+	// Per-year default grading period: the write command must be registered.
 	var anoNombre string
 	_ = conn.QueryRow("SELECT nombre FROM ano_lectivo ORDER BY nombre LIMIT 1").Scan(&anoNombre)
 	if anoNombre != "" {
 		if _, err := svc.Call(api.Request{
-			Command: "set_cortes_ano_lectivo",
-			Args:    map[string]any{"nombre": anoNombre, "cortes": []string{"1er corte evaluativo"}},
+			Command: "set_corte_default_ano",
+			Args:    map[string]any{"nombre": anoNombre, "corte": "1er corte evaluativo"},
 		}); err != nil {
-			t.Fatalf("set_cortes_ano_lectivo: %v", err)
+			t.Fatalf("set_corte_default_ano: %v", err)
 		}
 	}
 

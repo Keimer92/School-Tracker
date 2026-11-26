@@ -1000,17 +1000,15 @@ export const es = {
     'Revisa las fechas: el inicio no puede ser posterior al fin.',
   'cfg.anio.periodo.nota':
     'Configura el periodo en cada año: fuera de esas fechas la app no pide asistencias.',
-  'cfg.anio.cortes.titulo': 'Cortes evaluativos del año',
-  'cfg.anio.cortes.boton': 'Configurar cortes evaluativos',
+  'cfg.anio.cortes.titulo': 'Corte evaluativo predeterminado',
+  'cfg.anio.cortes.boton': 'Elegir corte predeterminado',
   'cfg.anio.cortes.desc':
-    'Elige qué cortes usa este año lectivo. Los demás años no se ven afectados; las notas de un corte desactivado se conservan.',
-  'cfg.anio.cortes.todos': 'Activar todos',
-  'cfg.anio.cortes.ninguno': 'Desactivar todos',
-  'cfg.anio.cortes.resumen': '{n}/{total} cortes',
+    'Elige qué corte se preselecciona en Notas y Evaluaciones para este año. Los cuatro cortes siguen disponibles; esto solo cambia cuál aparece por defecto.',
   'cfg.anio.cortes.guardando': 'Guardando…',
-  'cfg.anio.cortes.guardado': 'Cortes del año actualizados',
-  'cfg.anio.cortes.error': 'No se pudieron guardar los cortes: {e}',
-  'cfg.anio.cortes.sinCortes': 'Activa al menos un corte evaluativo.',
+  'cfg.anio.cortes.guardado': 'Corte predeterminado actualizado',
+  'cfg.anio.cortes.error': 'No se pudo guardar el corte predeterminado: {e}',
+  'cfg.anio.cortes.sinCortes': 'No hay cortes evaluativos en el sistema.',
+  'cfg.anio.cortes.sinDefault': 'Sin predeterminado',
 
   // Modo de ingreso de notas en la tabla de Notas (escritorio).
   'cfg.notasInput.titulo': 'Ingreso de notas',
