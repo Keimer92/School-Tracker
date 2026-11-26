@@ -2,7 +2,7 @@ go 1.27.3
 
 // Desarrollo: compila contra el kit D1 local sin fijar rutas en go.mod.
 // No se versiona. Cuando el modulo publicado en GitHub tenga su tag,
-// puedes borrar este archivo y el build usara la version del proxy.
+// El kit vive dentro de Compass Go UX/Kit D1 (subtree).
 use .
 
-replace github.com/Keimer92/kit-d1/go/syncengine => "D:/Mis Proyectos/Go + Wails v3/Core Station/Kit D1/go/syncengine"
+replace github.com/Keimer92/kit-d1/go/syncengine => "../Compass Go UX/Kit D1/go/syncengine"
