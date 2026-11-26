@@ -1466,31 +1466,37 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   }
 
   /**
-   * Elige, por indicador, el combo de letras (C1, C2 y C3) que más se acerca al
-   * total objetivo. Si `incluirC3` es false, C3 queda fijo en AA (comportamiento
-   * anterior, donde solo C1 y C2 eran distribuibles). El error se acumula entre
-   * indicadores para que la suma global sea lo más cercana posible a la meta.
+   * Elige, por indicador, el combo de letras (C1, C2 y C3) cuyo total global
+   * quede lo más cerca posible de la meta. Si `incluirC3` es false, C3 queda
+   * fijo en AA (comportamiento anterior, donde solo C1 y C2 eran distribuibles).
+   *
+   * BÚSQUEDA GLOBAL, no indicador por indicador: la versión anterior elegía el
+   * mejor combo de cada indicador arrastrando el error al siguiente, y eso
+   * dejaba hasta 1 punto sobre la mesa aunque existiera una combinación exacta
+   * (p. ej. 84 % con cinco indicadores de 20 pts). Acá se calculan TODOS los
+   * totales alcanzables por indicador y se combinan entre sí (≤5 indicadores y
+   * ≤20 totales cada uno: el espacio es diminuto).
+   *
+   * Desempate:
+   *   - entre totales globales igual de cercanos, gana el mayor (mismo criterio
+   *     que Math.round);
+   *   - dentro de un mismo total, gana el reparto más equilibrado (menor suma de
+   *     desviaciones contra la meta proporcional de cada indicador), para que
+   *     una nota de 84 no se logre con un indicador en 20 y otro en 8.
    *
    * Monotonía: el desempeño nunca retrocede, siempre valor(C1) <= valor(C2) <=
-   * valor(C3) entre los criterios que se distribuyen. Por eso una meta de 65
-   * con pesos 7/7/6 resuelve AI/AF/AS y no AI/AS/AF: ambos suman 13, pero el
-   * segundo dejaba al C2 por encima del C3.
-   *
-   * Desempate: se recorre primero el combo "preferido" (C1 con la letra más
-   * baja y C2/C3 con las más altas) y la comparación es estricta, así que si
-   * varias combinaciones dan la misma diferencia se queda con esa.
+   * valor(C3) entre los criterios que se distribuyen.
    */
   function elegirCombos(indInfos: IndDist[], maxTotal: number, targetRaw: number, incluirC3: boolean) {
     const opcionesC3 = incluirC3 ? GRADES : ['AA'];
     // C1 de menor a mayor valor; C2/C3 de mayor a menor.
     const ordenC1 = [...GRADES].reverse();
-    const elegidos: { ind: IndDist; combo: [string, string, string] }[] = [];
-    let predictedTotal = 0;
-    let runningError = 0;
-    for (const ii of indInfos) {
-      const indTarget = (ii.weight / maxTotal) * targetRaw + runningError;
-      let bestCombo: [string, string, string] | null = null;
-      let bestDiff = Infinity;
+
+    // 1) Totales alcanzables de cada indicador. Se conserva el PRIMER combo de
+    //    cada total (C1 más bajo, C2/C3 más altos), que es el desempate
+    //    histórico y el que se ve mejor en el boletín.
+    const totalesPorIndicador = indInfos.map(ii => {
+      const totales = new Map<number, [string, string, string]>();
       for (const g1 of ordenC1) {
         for (const g2 of GRADES) {
           for (const g3 of opcionesC3) {
@@ -1498,18 +1504,49 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
             if (pesoLetra(g2) > pesoLetra(g1)) continue;
             if (incluirC3 && pesoLetra(g3) > pesoLetra(g2)) continue;
             const total = valorCriterio(ii.c1, g1) + valorCriterio(ii.c2, g2) + valorCriterio(ii.c3, g3);
-            const diff = Math.abs(total - indTarget);
-            if (diff < bestDiff) { bestDiff = diff; bestCombo = [g1, g2, g3]; }
+            if (!totales.has(total)) totales.set(total, [g1, g2, g3]);
           }
         }
       }
-      if (!bestCombo) continue;
-      const total = valorCriterio(ii.c1, bestCombo[0]) + valorCriterio(ii.c2, bestCombo[1]) + valorCriterio(ii.c3, bestCombo[2]);
-      elegidos.push({ ind: ii, combo: bestCombo });
-      predictedTotal += total;
-      runningError += indTarget - total;
+      return totales;
+    });
+
+    // 2) Programación dinámica sobre la suma global. Cada estado guarda el
+    //    camino de combos y el costo de desequilibrio acumulado.
+    type Estado = { camino: [string, string, string][]; costo: number };
+    let estados = new Map<number, Estado>([[0, { camino: [], costo: 0 }]]);
+    indInfos.forEach((ii, i) => {
+      const indTarget = (ii.weight / maxTotal) * targetRaw;
+      const siguiente = new Map<number, Estado>();
+      for (const [suma, estado] of estados) {
+        for (const [total, combo] of totalesPorIndicador[i]) {
+          const nueva = suma + total;
+          const costo = estado.costo + Math.abs(total - indTarget);
+          const previo = siguiente.get(nueva);
+          if (!previo || costo < previo.costo) {
+            siguiente.set(nueva, { camino: [...estado.camino, combo], costo });
+          }
+        }
+      }
+      estados = siguiente;
+    });
+
+    let mejorSuma = 0;
+    let mejorCamino: [string, string, string][] = [];
+    let mejorDiff = Infinity;
+    for (const [suma, estado] of estados) {
+      const diff = Math.abs(suma - targetRaw);
+      if (diff < mejorDiff || (diff === mejorDiff && suma > mejorSuma)) {
+        mejorDiff = diff;
+        mejorSuma = suma;
+        mejorCamino = estado.camino;
+      }
     }
-    return { elegidos, predictedTotal };
+
+    const elegidos = indInfos
+      .map((ind, i) => ({ ind, combo: mejorCamino[i] }))
+      .filter((e): e is { ind: IndDist; combo: [string, string, string] } => !!e.combo);
+    return { elegidos, predictedTotal: mejorSuma };
   }
 
   /** Escribe la letra de un criterio respetando "solo llenar vacíos" si no se sobrescribe. */
@@ -1535,7 +1572,9 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     if (activeIndicadores.length === 0) return 0;
     const { indInfos, maxTotal } = construirIndInfos();
     if (maxTotal === 0) return 0;
-    const targetRaw = Math.round((Math.min(targetPct, 100) / 100) * maxTotal);
+    // Sin redondear: la búsqueda global compara contra la meta real (84 % de 60
+    // pts = 50.4) y elige el total alcanzable más cercano.
+    const targetRaw = (Math.min(targetPct, 100) / 100) * maxTotal;
     const { predictedTotal } = elegirCombos(indInfos, maxTotal, targetRaw, distribuirC3);
     return Math.round((predictedTotal / maxTotal) * 100);
   }
@@ -1635,7 +1674,9 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       if (isNaN(targetPct) || targetPct < 0) continue;
       // Un objetivo fuera del rango distribuible no es una nota válida.
       if (!isQualitative && (targetPct < minObjetivoCuantitativo || targetPct > 100)) continue;
-      const targetRaw = Math.round((Math.min(targetPct, 100) / 100) * maxTotal);
+      // Meta exacta (sin redondear) para que la búsqueda global elija el total
+      // más cercano posible, no el que deje el error de cada indicador.
+      const targetRaw = (Math.min(targetPct, 100) / 100) * maxTotal;
       const { elegidos } = elegirCombos(indInfos, maxTotal, targetRaw, distribuirC3);
       for (const { ind: ii, combo } of elegidos) {
         aplicarNotaCriterio(estNota.estudianteId, ii.c1, combo[0]);
