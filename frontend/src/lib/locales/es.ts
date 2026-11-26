@@ -864,8 +864,6 @@ export const es = {
   'est.cortes.chipFinalizadoTitle': '{corte} está finalizado: el estudiante puede aparecer, pero no se le ingresan notas.',
   'est.cortes.alMenosUno': 'Marca al menos un corte para el estudiante.',
   'est.cortes.error': 'No se pudieron guardar los cortes del estudiante: {msg}',
-  'est.modal.selGrado': 'Seleccione grado',
-  'est.modal.selSeccion': 'Seleccione sección',
 
   // Modal de exportación
   'est.export.titulo': 'Exportar estudiantes a Excel',

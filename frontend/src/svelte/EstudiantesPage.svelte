@@ -2171,7 +2171,7 @@ function cambiarModo(id: string) {
         <FilterSelect
           value={formData.anoLectivoId}
           onChange={(v) => handleFormSelect('anoLectivoId', Number(v))}
-          options={anosOpciones} />
+          options={anos} />
       </div>
 
       <div class="campo">
@@ -2187,7 +2187,7 @@ function cambiarModo(id: string) {
         <FilterSelect
           value={formData.gradoId}
           onChange={(v) => handleFormSelect('gradoId', Number(v))}
-          placeholder={t('est.modal.selGrado')}
+          placeholder=""
           options={modalGrados.map(g => ({ id: g.id, nombre: g.nombre }))} />
       </div>
 
@@ -2196,7 +2196,7 @@ function cambiarModo(id: string) {
         <FilterSelect
           value={formData.seccionId}
           onChange={(v) => handleFormSelect('seccionId', Number(v))}
-          placeholder={t('est.modal.selSeccion')}
+          placeholder=""
           options={modalSecciones.map(s => ({ id: s.id, nombre: s.nombre }))} />
       </div>
 

@@ -865,8 +865,6 @@ export const en: Record<Clave, string> = {
   'est.cortes.chipFinalizadoTitle': '{corte} is finalized: the student may appear, but grades cannot be entered.',
   'est.cortes.alMenosUno': 'Mark at least one term for the student.',
   'est.cortes.error': 'Could not save the student terms: {msg}',
-  'est.modal.selGrado': 'Select grade',
-  'est.modal.selSeccion': 'Select section',
 
   // Export modal
   'est.export.titulo': 'Export students to Excel',
