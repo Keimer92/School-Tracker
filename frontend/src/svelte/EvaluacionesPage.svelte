@@ -3,7 +3,7 @@
   import { bridge } from "../lib/bridge";
   import { syncService } from "../lib/syncService";
   import { onDataChange } from "../lib/autoSync";
-  import { getTermForYear, setTermForYear } from "../lib/catalogo";
+  import { getTermForYear, setTermForYear, cortesDelAno, type CortesPorAno } from "../lib/catalogo";
 import FilterContainer from "./FilterContainer.svelte";
 import FilterGroup from "./FilterGroup.svelte";
 import SelectChip from "./SelectChip.svelte";
@@ -22,12 +22,20 @@ import FilterSelect from "./FilterSelect.svelte";
 
   let grados: CategoryItem[] = $state([]);
   let asignaturas: CategoryItem[] = $state([]);
-  let cortes: CategoryItem[] = $state([]);
+  /** Full grading-period catalog; `cortes` is its per-year filtered view. */
+  let cortesTodos: CategoryItem[] = $state([]);
+  /** Enabled period names per school year (keyed by year name). */
+  let cortesCfg: CortesPorAno = $state({});
   let anos: CategoryItem[] = $state([]);
   let selectedAno = $state(0);
   let selectedGrado = $state(0);
   let selectedAsignatura = $state(0);
   let selectedCorte = $state(0);
+
+  /** Periods enabled for the selected school year (selectors read this). */
+  let cortes: CategoryItem[] = $derived(
+    cortesDelAno(cortesTodos, cortesCfg, anos.find(a => a.id === selectedAno)?.nombre || '')
+  );
   let indicadores: Indicador[] = $state([]);
   let curriculumDataForSelection: CurriculumGrade | null = $state(null);
   let subjectsGradeId = $state(0);
@@ -123,6 +131,10 @@ import FilterSelect from "./FilterSelect.svelte";
     checkMobile();
     window.addEventListener("resize", checkMobile);
     fetchCatalogs();
+    // Enabled periods per year travel in `app_settings`: refresh on change/sync.
+    const unsubCortes = bridge.on("cortes-ano-updated", () => { void recargarCortesDelAno(); });
+    const onSync = () => { void recargarCortesDelAno(); };
+    window.addEventListener("schooltracker-sync", onSync);
     const unsub = bridge.on("subjects-updated", async () => {
       if (selectedGrado) {
         try {
@@ -137,6 +149,8 @@ import FilterSelect from "./FilterSelect.svelte";
     });
     return () => {
       window.removeEventListener("resize", checkMobile);
+      window.removeEventListener("schooltracker-sync", onSync);
+      unsubCortes.then(f => f());
       unsub.then(f => f());
     };
   });
@@ -208,23 +222,41 @@ import FilterSelect from "./FilterSelect.svelte";
 
   async function fetchCatalogs() {
     try {
-      const [gData, cData, aData] = await Promise.all([
+      const [gData, cData, aData, cortesCfgData] = await Promise.all([
         bridge.invoke<CategoryItem[]>("get_grados"),
         bridge.invoke<CategoryItem[]>("get_cortes"),
         bridge.invoke<CategoryItem[]>("get_anos"),
+        bridge.invoke<{ nombre: string; cortes: string[] }[]>("get_cortes_ano_lectivo"),
       ]);
       grados = gData;
-      cortes = cData;
+      cortesTodos = cData;
+      cortesCfg = Object.fromEntries(cortesCfgData.map(r => [r.nombre, r.cortes]));
       anos = aData;
-      const activeCorte = cData.find(c => c.activo)?.id || (cData.length > 0 ? cData[0].id : 0);
       const activeAno = aData.find(a => a.activo);
       if (activeAno) selectedAno = activeAno.id;
       else if (aData.length > 0) selectedAno = aData[0].id;
-      selectedCorte = getTermForYear(selectedAno, cData, activeCorte, 'evaluaciones');
+      const anioNombre = aData.find(a => a.id === selectedAno)?.nombre || '';
+      const habilitados = cortesDelAno(cData, cortesCfg, anioNombre);
+      const activeCorte = habilitados.find(c => c.activo)?.id || (habilitados.length > 0 ? habilitados[0].id : 0);
+      selectedCorte = getTermForYear(selectedAno, habilitados, activeCorte, 'evaluaciones');
       if (gData.length > 0) { selectedGrado = gData[0].id; isQualitative = gData[0].cualitativo || false; }
     } catch (error) {
       console.error("Error fetching catalogs:", error);
       await bridge.emit("show-toast", { message: t('rep.error.catalogos', { msg: String(error) }), type: "error" });
+    }
+  }
+
+  /**
+   * Re-reads the per-year enabled periods and re-validates the selection: a
+   * corte disabled from Settings or another device falls back to an enabled one.
+   */
+  async function recargarCortesDelAno() {
+    try {
+      const rows = await bridge.invoke<{ nombre: string; cortes: string[] }[]>("get_cortes_ano_lectivo");
+      cortesCfg = Object.fromEntries(rows.map(r => [r.nombre, r.cortes]));
+      applyTermForYear(selectedAno);
+    } catch (e) {
+      console.error("[Evaluaciones] No se pudieron recargar los cortes del año:", e);
     }
   }
 
@@ -258,7 +290,9 @@ import FilterSelect from "./FilterSelect.svelte";
       if (requestVersion !== configLoadVersion) return;
       curriculumDataForSelection = await loadCurriculumForSelection(request.grado, request.asignatura);
       if (requestVersion !== configLoadVersion) return;
-      const corteNum = cortes.findIndex(c => c.id === request.corte) + 1;
+      // Numbering from the FULL catalog: a disabled middle period must not
+      // shift the curriculum unit of the remaining ones.
+      const corteNum = cortesTodos.findIndex(c => c.id === request.corte) + 1;
       const officialEntries = curriculumEntries(corteNum);
       const curriculumIndicators = officialEntries.length;
       if (curriculumIndicators > loadedIndicators.length) {
@@ -373,7 +407,7 @@ import FilterSelect from "./FilterSelect.svelte";
 
   /** Número de corte (1..4) a partir del id seleccionado. */
   function numeroCorte(corteId = selectedCorte): number {
-    const idx = cortes.findIndex(c => c.id === corteId);
+    const idx = cortesTodos.findIndex(c => c.id === corteId);
     return idx >= 0 ? idx + 1 : 0;
   }
 
