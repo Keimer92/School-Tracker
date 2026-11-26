@@ -384,6 +384,22 @@ unlock. The state lives in `app_settings` (a manifest table, so it travels)
 under `notas_corte_finalizado:<año>:<corte>`, keyed by **names** — never add a
 local column to `corte_evaluativo`, it would be wiped on every pull.
 
+### Per-student term visibility
+
+A student who transfers in mid-year is only registered in the terms that are
+still open. The selection is stored in `app_settings` under
+`estudiante_cortes:<codigo>` (`{"cortes":["1er corte", …]}`, **names**, never
+ids) and an absent/empty list means "every term" — the historical behavior, so
+no backfill is needed. It travels with the sync manifest and needs no worker
+change. `NotasPage` hides the students whose list does not include the selected
+term (`filtrarPorCorteVisible`, applied in both `fetchEstudiantes` and
+`refreshStudentListKeepingDrafts`); the report half is not filtered, so a term
+the student never took simply renders blank. The student modal
+(`EstudiantesPage`) owns the chips, asks "open terms only / all terms" when the
+year already has finalized terms, and stores "all selected" as an empty list so
+a future term stays visible. `get_estudiantes_by_filters` must keep returning
+`codigo`: it is the key used to look the visibility up.
+
 ## D1 sync invariants
 
 ### Where the sync code lives (fix it in the kit, not here)

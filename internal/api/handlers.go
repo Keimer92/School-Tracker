@@ -45,6 +45,9 @@ type Student struct {
 type EstudianteNota struct {
 	ID          int64  `json:"id"`
 	Nombre      string `json:"nombre"`
+	// Codigo is the row identity the sync protocol reconciles by; the grade grid
+	// needs it to look up which terms the student is visible in.
+	Codigo      string `json:"codigo"`
 	Sexo        string `json:"sexo"`
 	GradoID     int64  `json:"gradoId"`
 	SeccionID   int64  `json:"seccionId"`
@@ -536,7 +539,7 @@ func registerDomain(s *Service) {
 		if err != nil {
 			return nil, err
 		}
-		base := "SELECT e.id, e.nombre, e.sexo, e.grado_id, e.seccion_id, g.nombre, s.nombre, g.cualitativo " +
+		base := "SELECT e.id, e.nombre, e.codigo, e.sexo, e.grado_id, e.seccion_id, g.nombre, s.nombre, g.cualitativo " +
 			"FROM estudiante_activo e " +
 			"INNER JOIN grado g ON e.grado_id = g.id " +
 			"INNER JOIN seccion s ON e.seccion_id = s.id " +
@@ -560,7 +563,7 @@ func registerDomain(s *Service) {
 			var e EstudianteNota
 			var cualitativo int64
 			if err := rows.Scan(
-				&e.ID, &e.Nombre, &e.Sexo, &e.GradoID, &e.SeccionID,
+				&e.ID, &e.Nombre, &e.Codigo, &e.Sexo, &e.GradoID, &e.SeccionID,
 				&e.Grado, &e.Seccion, &cualitativo,
 			); err != nil {
 				return nil, err

@@ -86,7 +86,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   interface CategoryItem { id: number; nombre: string; activo?: boolean; cualitativo?: boolean; }
   interface Criterio { id: number; orden: number; descripcion: string; puntajeMaximo: number; }
   interface Indicador { id: number; orden: number; descripcion: string; activo: boolean; instrumento?: string; plantillaId?: number; unidadNumero?: number; corteEvaluativoId?: number; criterios: Criterio[]; }
-  interface Estudiante { id: number; nombre: string; gradoId: number; seccionId: number; grado: string; seccion: string; sexo: string; }
+  interface Estudiante { id: number; nombre: string; codigo?: string; gradoId: number; seccionId: number; grado: string; seccion: string; sexo: string; }
   /** `sexo` se copia del estudiante para poder teñir el nombre en la grilla. */
   interface NotaEstudiante { estudianteId: number; estudianteNombre: string; sexo: string; notas: Record<number, number>; }
   /** Primeras 3 letras distribuibles de un indicador (C1, C2, C3) y su peso. */
@@ -2130,6 +2130,34 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     } finally { if (!silent) loading = false; }
   }
 
+  /**
+   * Hides the students who are not visible in the requested term.
+   *
+   * A student who transferred in mid-year is only registered in the terms the
+   * user marked (Estudiantes → modal → "Cortes visibles"). No configuration at
+   * all means "every term", which is the historical behavior and keeps old
+   * students untouched. The term is matched by NAME because that is what the
+   * sync protocol reconciles by.
+   */
+  async function filtrarPorCorteVisible(data: Estudiante[], corteId: number): Promise<Estudiante[]> {
+    if (data.length === 0) return data;
+    const nombreCorte = cortes.find(c => c.id === corteId)?.nombre?.trim() || '';
+    if (!nombreCorte) return data;
+    try {
+      const config = await bridge.invoke<Record<string, string[]>>("get_estudiantes_cortes", {
+        codigos: data.map(e => e.codigo).filter((c): c is string => !!c),
+      });
+      return data.filter(e => {
+        const delEst = e.codigo ? config[e.codigo] : undefined;
+        return !delEst || delEst.length === 0 || delEst.includes(nombreCorte);
+      });
+    } catch (e) {
+      // Fail-open: a visibility read error must never empty the grade grid.
+      console.error('[Notas] No se pudo leer la visibilidad por corte:', e);
+      return data;
+    }
+  }
+
   async function fetchEstudiantes(currentIndicadores?: Indicador[], silent = false, preFetchedData?: { estudiantes: Estudiante[]; notas: { estudianteId: number; criterioId: number; valor: number }[] }) {
     const isActuallySilent = silent || nextRefreshSilent;
     if (!isActuallySilent) loading = true;
@@ -2143,7 +2171,8 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
             bridge.invoke<Estudiante[]>("get_estudiantes_by_filters", { gradoId: grado, seccionId: seccion, anoLectivoId: selectedAno }),
             bridge.invoke<{ estudianteId: number; criterioId: number; valor: number }[]>("get_notas_by_filters", { gradoId: grado, seccionId: seccion, corteId: corte, asignaturaId: asignatura, anoLectivoId: selectedAno })
           ]);
-      const data = sexo ? dataRaw.filter(est => est.sexo === sexo) : dataRaw;
+      const dataDelCorte = await filtrarPorCorteVisible(dataRaw, corte);
+      const data = sexo ? dataDelCorte.filter(est => est.sexo === sexo) : dataDelCorte;
       estudiantes = data;
       const notasMap: Record<string, string> = {};
       const cuantitativasMap: Record<number, Record<number, number>> = {};
@@ -2228,7 +2257,8 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     try {
       const dataRaw = await bridge.invoke<Estudiante[]>("get_estudiantes_by_filters", { gradoId: grado, seccionId: seccion, anoLectivoId: selectedAno });
       if (currentLoadId !== loadId) return;
-      const data = selectedSexo ? dataRaw.filter(est => est.sexo === selectedSexo) : dataRaw;
+      const dataDelCorte = await filtrarPorCorteVisible(dataRaw, filtersRef.corte);
+      const data = selectedSexo ? dataDelCorte.filter(est => est.sexo === selectedSexo) : dataDelCorte;
       const prevById = new Map(notas.map(n => [n.estudianteId, n]));
       estudiantes = data;
       notas = data.map(est => {

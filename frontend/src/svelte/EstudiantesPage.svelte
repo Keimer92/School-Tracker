@@ -128,6 +128,22 @@ import SelectChip from "./SelectChip.svelte";
   let esRetirados = $derived(modo === "retirados");
   let reactivando = $state(false);
   let anos: CategoryItem[] = $state([]);
+  /**
+   * Term visibility: a student who transfers in mid-year only takes the terms
+   * that are still open. The selection is stored per student `codigo` in
+   * `app_settings` (it syncs with the rest of the app); an empty selection
+   * means "every term", which is the default for existing students.
+   */
+  let cortes: CategoryItem[] = $state([]);
+  let cortesVisibles = $state<string[]>([]);
+  let cortesFinalizados = $state<string[]>([]);
+  let cortesAbiertos = $derived(cortes.filter(c => !cortesFinalizados.includes(c.nombre)));
+  let coincideAbiertos = $derived(
+    cortes.length > 0
+    && cortesVisibles.length === cortesAbiertos.length
+    && cortesAbiertos.every(c => cortesVisibles.includes(c.nombre))
+  );
+  let coincideTodos = $derived(cortes.length > 0 && cortesVisibles.length === cortes.length);
   /** Last active school year seen, to detect a year change made elsewhere. */
   let lastActiveAnoId = 0;
   let grados: CategoryItem[] = $state([]);
@@ -559,7 +575,7 @@ import SelectChip from "./SelectChip.svelte";
 
 async function fetchData(preserveFilters = false) {
   try {
-    const [sData, aData, colData, gData, secData] = await Promise.all([
+    const [sData, aData, colData, gData, secData, corData] = await Promise.all([
       // Activos y retirados salen de comandos distintos: los activos excluyen a
       // los retirados en el backend (vista `estudiante_activo`), y los
       // retirados se piden con los mismos filtros para que la lista tenga la
@@ -577,8 +593,9 @@ async function fetchData(preserveFilters = false) {
       bridge.invoke<CategoryItem[]>("get_colegios"),
       bridge.invoke<CategoryItem[]>("get_grados"),
       bridge.invoke<CategoryItem[]>("get_secciones"),
+      bridge.invoke<CategoryItem[]>("get_cortes"),
     ]);
-    anos = aData; colegios = colData; students = sData; allGrados = gData; allSecciones = secData;
+    anos = aData; colegios = colData; students = sData; allGrados = gData; allSecciones = secData; cortes = corData;
     const activeYear = aData.find(a => a.activo) || aData[0];
     const activeYearId = activeYear?.id ?? 0;
     lastActiveAnoId = activeYearId;
@@ -823,6 +840,81 @@ function cambiarModo(id: string) {
     });
   });
 
+  // ── Cortes visibles del estudiante ─────────────────────────────────────
+  //
+  // Alumnos que llegan de otro colegio solo llevan notas en los cortes que
+  // siguen abiertos. El modal permite marcarlos uno por uno; para un alumno
+  // NUEVO se pregunta primero si debe aparecer solo en los abiertos o en todos
+  // (incluidos los ya finalizados).
+
+  /** Cortes finalizados de un año lectivo (nombres). */
+  async function leerCortesFinalizados(anoId: number): Promise<string[]> {
+    if (!anoId) return [];
+    try {
+      return await bridge.invoke<string[]>("get_cortes_finalizados", { anoLectivoId: Number(anoId) });
+    } catch (e) {
+      console.error("Error leyendo los cortes finalizados:", e);
+      return [];
+    }
+  }
+
+  function aplicarCortesAbiertos() {
+    cortesVisibles = cortesAbiertos.map(c => c.nombre);
+  }
+
+  function aplicarCortesTodos() {
+    cortesVisibles = cortes.map(c => c.nombre);
+  }
+
+  function toggleCorteVisible(nombre: string) {
+    cortesVisibles = cortesVisibles.includes(nombre)
+      ? cortesVisibles.filter(n => n !== nombre)
+      : [...cortesVisibles, nombre];
+  }
+
+  /** Terms of the student being edited, plus the finalized ones of its year. */
+  async function cargarCortesDeEdicion(codigo: string, anoId: number) {
+    const [fin, vis] = await Promise.all([
+      leerCortesFinalizados(anoId),
+      bridge.invoke<string[]>("get_estudiante_cortes", { codigo }).catch(() => [] as string[]),
+    ]);
+    // Otra apertura/cierre del modal mientras viajaba la respuesta: descartar.
+    if (!isModalOpen || !isEditing || formData.codigo !== codigo) return;
+    cortesFinalizados = fin;
+    const validos = vis.filter(n => cortes.some(c => c.nombre === n));
+    cortesVisibles = validos.length > 0 ? validos : cortes.map(c => c.nombre);
+  }
+
+  /**
+   * New student: if the year already has finalized terms, default the selection
+   * to the OPEN ones. The modal shows the explicit question on top of this.
+   * Re-runs when the year changes inside the modal.
+   */
+  $effect(() => {
+    if (!isModalOpen || isEditing || cortes.length === 0) return;
+    const anoId = formData.anoLectivoId;
+    if (!anoId) return;
+    void (async () => {
+      const fin = await leerCortesFinalizados(anoId);
+      if (!isModalOpen || isEditing || formData.anoLectivoId !== anoId) return;
+      cortesFinalizados = fin;
+      cortesVisibles = fin.length > 0
+        ? cortes.filter(c => !fin.includes(c.nombre)).map(c => c.nombre)
+        : cortes.map(c => c.nombre);
+    })();
+  });
+
+  /** Persists the selected terms of one student (`[]` = every term). */
+  async function guardarCortesVisibles(codigo: string) {
+    if (!codigo || cortes.length === 0) return;
+    const seleccion = cortes.filter(c => cortesVisibles.includes(c.nombre)).map(c => c.nombre);
+    // "Todos" se guarda como lista vacía: si mañana se crea otro corte, el
+    // estudiante sigue apareciendo sin tener que reconfigurarlo.
+    const valor = seleccion.length === cortes.length ? [] : seleccion;
+    await bridge.invoke("set_estudiante_cortes", { codigo, cortes: valor });
+    onDataChange('app_settings', { immediate: true });
+  }
+
   function openAddModal() {
     isEditing = false;
     const activeYear = anos.find(a => a.activo) || anos[0];
@@ -837,6 +929,10 @@ function cambiarModo(id: string) {
       seccionId: filters.seccionId || 0,
     };
     modalGrados = []; modalSecciones = [];
+    // Provisional: todos los cortes. El efecto de arriba los ajusta al año
+    // elegido y, si hay cortes finalizados, deja solo los abiertos.
+    cortesVisibles = cortes.map(c => c.nombre);
+    cortesFinalizados = [];
     isModalOpen = true;
   }
 
@@ -845,12 +941,19 @@ function cambiarModo(id: string) {
     formData = { ...student, nombre: toTitleCase(student.nombre) };
     photoPreview = student.foto || null;
     modalGrados = []; modalSecciones = [];
+    cortesVisibles = cortes.map(c => c.nombre);
+    cortesFinalizados = [];
+    void cargarCortesDeEdicion(student.codigo, student.anoLectivoId);
     isModalOpen = true;
   }
 
   async function handleSubmit(e: Event) {
     e.preventDefault();
     const esEdicion = isEditing;
+    if (cortes.length > 0 && cortesVisibles.length === 0) {
+      await bridge.emit("show-toast", { message: t('est.cortes.alMenosUno'), type: 'warning' });
+      return;
+    }
     const mensaje = esEdicion
       ? t('est.form.confirmarEditar', { nombre: toTitleCase(formData.nombre).trim() })
       : t('est.form.confirmarNuevo');
@@ -872,17 +975,26 @@ function cambiarModo(id: string) {
         studentToSave.foto = photoPreview || undefined;
         await bridge.invoke("update_student", { student: studentToSave });
         onDataChange('estudiante', { immediate: true });
-        await bridge.emit("student-updated", { timestamp: Date.now() });
-        await bridge.emit("catalog-updated", { timestamp: Date.now() });
-        await bridge.emit("show-toast", { message: t('est.guardado.okEditado'), type: 'success' });
       } else {
         const newStudentWithFoto = { ...studentToSave, foto: photoPreview || undefined };
-        const newId = await bridge.invoke<number>("add_student", { student: newStudentWithFoto });
+        await bridge.invoke<number>("add_student", { student: newStudentWithFoto });
         onDataChange('estudiante', { immediate: true });
-        await bridge.emit("student-updated", { timestamp: Date.now() });
-        await bridge.emit("catalog-updated", { timestamp: Date.now() });
-        await bridge.emit("show-toast", { message: t('est.guardado.okCreado'), type: 'success' });
       }
+      // La visibilidad por corte se guarda aparte (app_settings) ANTES de avisar
+      // al resto de la app: Notas relee esa configuración al refrescar y, si el
+      // aviso saliera primero, podría pintar la tabla con los cortes viejos.
+      try {
+        await guardarCortesVisibles(studentToSave.codigo);
+      } catch (cortesErr) {
+        console.error("Error saving student terms:", cortesErr);
+        await bridge.emit("show-toast", { message: t('est.cortes.error', { msg: String(cortesErr) }), type: 'error' });
+      }
+      await bridge.emit("student-updated", { timestamp: Date.now() });
+      await bridge.emit("catalog-updated", { timestamp: Date.now() });
+      await bridge.emit("show-toast", {
+        message: isEditing ? t('est.guardado.okEditado') : t('est.guardado.okCreado'),
+        type: 'success',
+      });
       formData = { ...emptyStudent };
       await fetchData(true);
       isModalOpen = false;
@@ -2087,6 +2199,60 @@ function cambiarModo(id: string) {
           placeholder={t('est.modal.selSeccion')}
           options={modalSecciones.map(s => ({ id: s.id, nombre: s.nombre }))} />
       </div>
+
+      {#if cortes.length > 0}
+        <div class="campo-ancho cortes-bloque">
+          <span class="campo-label">{t('est.cortes.label')}</span>
+          <p class="cortes-ayuda">{t('est.cortes.ayuda')}</p>
+
+          {#if cortesFinalizados.length > 0}
+            <div class="cortes-pregunta">
+              <span class="cortes-pregunta-txt">
+                {isEditing ? t('est.cortes.avisoFinalizados') : t('est.cortes.pregunta')}
+              </span>
+              {#if !isEditing}
+                <!-- La pregunta del alta: dos atajos que fijan los chips de abajo. -->
+                <div class="cortes-opciones">
+                  <button
+                    type="button"
+                    class="corte-opcion"
+                    class:on={coincideAbiertos}
+                    onclick={aplicarCortesAbiertos}
+                    aria-pressed={coincideAbiertos}
+                  >{t('est.cortes.soloAbiertos')}</button>
+                  <button
+                    type="button"
+                    class="corte-opcion"
+                    class:on={coincideTodos}
+                    onclick={aplicarCortesTodos}
+                    aria-pressed={coincideTodos}
+                  >{t('est.cortes.todos')}</button>
+                </div>
+              {/if}
+            </div>
+          {/if}
+
+          <div class="cortes-chips">
+            {#each cortes as c (c.id)}
+              {@const sel = cortesVisibles.includes(c.nombre)}
+              {@const fin = cortesFinalizados.includes(c.nombre)}
+              <button
+                type="button"
+                class="corte-chip"
+                class:on={sel}
+                class:cerrado={fin}
+                aria-pressed={sel}
+                onclick={() => toggleCorteVisible(c.nombre)}
+                title={fin ? t('est.cortes.chipFinalizadoTitle', { corte: c.nombre }) : c.nombre}
+              >
+                <span class="corte-chip-dot" aria-hidden="true"></span>
+                <span class="corte-chip-nombre">{c.nombre}</span>
+                {#if fin}<span class="corte-chip-tag">{t('est.cortes.finalizado')}</span>{/if}
+              </button>
+            {/each}
+          </div>
+        </div>
+      {/if}
 
       <div class="form-acciones">
         <button type="button" class="btn-mac-sec" onclick={() => isModalOpen = false}>{t('comun.cancelar')}</button>
@@ -3382,5 +3548,118 @@ function cambiarModo(id: string) {
   @media (max-width: 600px) {
     .est-html-head { padding: 0.65rem 0.75rem !important; gap: 0.4rem !important; }
     .est-html-head button { padding: 0.3rem 0.5rem !important; font-size: 0.72rem; }
+  }
+
+  /* ---------- Cortes visibles (modal de alta/edición) ----------
+     Selección múltiple en CHIPS (nunca checkboxes): cada corte es una pastilla
+     que se activa/desactiva. Los finalizados llevan su etiqueta y se pueden
+     marcar igual: el bloqueo del corte no impide que el alumno "exista" en él,
+     solo que se le ingresen notas. */
+  .cortes-bloque {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding: 0.6rem 0.7rem;
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius);
+    background: var(--bg-tertiary);
+  }
+
+  .cortes-bloque .campo-label { margin-bottom: 0; }
+  .cortes-ayuda { margin: 0; font-size: 0.72rem; color: var(--text-secondary); line-height: 1.35; }
+
+  .cortes-pregunta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    padding: 0.5rem 0.55rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid color-mix(in srgb, var(--warning) 28%, transparent);
+    background: color-mix(in srgb, var(--warning) 8%, transparent);
+  }
+
+  .cortes-pregunta-txt { font-size: 0.74rem; font-weight: 600; color: var(--text-primary); line-height: 1.3; }
+
+  .cortes-opciones { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+
+  .corte-opcion {
+    flex: 1 1 140px;
+    padding: 0.4rem 0.55rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.13s ease, border-color 0.13s ease, color 0.13s ease;
+  }
+
+  .corte-opcion:hover:not(:disabled) { background: var(--bg-hover); border-color: var(--border-hover); }
+
+  .corte-opcion.on {
+    color: var(--warning);
+    border-color: color-mix(in srgb, var(--warning) 45%, transparent);
+    background: color-mix(in srgb, var(--warning) 12%, transparent);
+  }
+
+  .cortes-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+
+  .corte-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    max-width: 100%;
+    padding: 0.32rem 0.6rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.13s ease, border-color 0.13s ease, color 0.13s ease;
+  }
+
+  .corte-chip:hover:not(:disabled) { background: var(--bg-hover); border-color: var(--border-hover); }
+
+  .corte-chip-dot {
+    width: 8px;
+    height: 8px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    border: 1.5px solid var(--border-hover);
+    background: transparent;
+    transition: background 0.13s ease, border-color 0.13s ease;
+  }
+
+  .corte-chip.on {
+    color: var(--primary-color);
+    border-color: color-mix(in srgb, var(--primary-color) 45%, transparent);
+    background: color-mix(in srgb, var(--primary-color) 10%, transparent);
+  }
+
+  .corte-chip.on .corte-chip-dot {
+    background: var(--primary-color);
+    border-color: var(--primary-color);
+  }
+
+  .corte-chip.cerrado { border-style: dashed; }
+
+  .corte-chip-nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .corte-chip-tag {
+    flex-shrink: 0;
+    padding: 0.05rem 0.35rem;
+    border-radius: 999px;
+    font-size: 0.58rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--warning);
+    background: color-mix(in srgb, var(--warning) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--warning) 32%, transparent);
   }
 </style>
