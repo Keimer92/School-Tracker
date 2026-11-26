@@ -5882,6 +5882,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                             use:regDistInput={est.estudianteId}
                             oninput={(e) => onObjetivoInput(est.estudianteId, (e.target as HTMLInputElement).value, e.target as HTMLInputElement)}
                             onchange={(e) => onObjetivoChange(est.estudianteId, (e.target as HTMLInputElement).value, e.target as HTMLInputElement)}
+                            onwheel={(e) => (e.currentTarget as HTMLInputElement).blur()}
                             onkeydown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const dir = e.key === 'ArrowUp' ? -1 : 1; const next = filteredNotas[idx + dir]; if (next) distribuirInputs.get(next.estudianteId)?.focus(); } }} />
                           {#if distribuirErrores[est.estudianteId]}
                             <span class="objetivo-error" role="img" aria-label={t('notas.dist.objetivoRango', { min: minObjetivoCuantitativo })} title={t('notas.dist.objetivoRango', { min: minObjetivoCuantitativo })}>
@@ -6602,7 +6603,12 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       background: var(--input-bg); color: var(--text-primary);
       font-size: 0.85rem; font-variant-numeric: tabular-nums;
       transition: border-color 0.13s ease, box-shadow 0.13s ease;
+      /* The target is typed by hand: no native spinner arrows (Firefox). */
+      -moz-appearance: textfield; appearance: textfield;
     }
+    /* Same for WebKit/Blink (Chrome, Edge, Safari). */
+    .tabla-distribuir .input-total::-webkit-outer-spin-button,
+    .tabla-distribuir .input-total::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
     .tabla-distribuir .input-total:focus { border-color: var(--input-focus-border); box-shadow: 0 0 0 3px var(--primary-light); }
     .tabla-distribuir .input-total.input-error { border-color: var(--danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 16%, transparent); }
     .objetivo-wrap { display: flex; align-items: center; gap: 0.35rem; }
