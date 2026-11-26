@@ -1,0 +1,9 @@
+go 1.26.0
+
+// Permite compilar contra el kit D1 local mientras se edita, sin tocar go.mod.
+// Es de desarrollo: no se versiona. Para builds normales basta el modulo
+// versionado de GitHub.
+use (
+	.
+	../Core Station/Kit D1/go/syncengine
+)

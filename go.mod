@@ -24,6 +24,4 @@ require (
 	modernc.org/memory v1.12.1 // indirect
 )
 
-require synckit/syncengine v0.0.0
-
-replace synckit/syncengine => "../../Core Station/Cloudflare D1/go/syncengine"
+require github.com/Keimer92/Kit-Cloudflare-D1/go/syncengine v0.1.0

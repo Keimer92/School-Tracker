@@ -19,7 +19,7 @@ import (
 	"path/filepath"
 	"unsafe"
 
-	d1 "synckit/syncengine"
+	d1 "github.com/Keimer92/Kit-Cloudflare-D1/go/syncengine"
 	"schooltracker/internal/db"
 	"schooltracker/internal/syncschema"
 )

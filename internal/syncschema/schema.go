@@ -9,8 +9,8 @@
 package syncschema
 
 import (
-	d1 "synckit/syncengine"
-	schoolschema "synckit/syncengine/example/school"
+	d1 "github.com/Keimer92/Kit-Cloudflare-D1/go/syncengine"
+	schoolschema "github.com/Keimer92/Kit-Cloudflare-D1/go/syncengine/example/school"
 )
 
 // New builds the kit's registry, validating the contract.
