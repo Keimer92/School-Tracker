@@ -54,6 +54,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="${size}" height="${size}" aria-hidden="true">${paths}</svg>`;
 
   const ICONO = {
+    candado: SVG_ICON('<rect x="4.5" y="10" width="15" height="10.5" rx="2.5"/><path d="M8 10V7.2a4 4 0 0 1 8 0V10"/>'),
     colegio: SVG_ICON('<path d="M2.5 21h19"/><path d="M5 21V7l7-4 7 4v14"/><path d="M10 21v-5h4v5"/>'),
     grafico: SVG_ICON('<path d="M4 20v-9"/><path d="M10 20V4"/><path d="M16 20v-6"/><path d="M3 20h18"/>'),
     personas: SVG_ICON('<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5a5.5 5.5 0 0 1 11 0"/><path d="M16 5.6a3.2 3.2 0 0 1 0 5.6"/><path d="M17 14.2a5.5 5.5 0 0 1 3.5 5.3"/>'),
@@ -863,6 +864,10 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
    */
   async function vaciarNotasIndicador(ind: Indicador) {
     cerrarPopover();
+    if (soloLectura) {
+      await bridge.emit("show-toast", { message: t('notas.finalizado.bloqueadoAviso'), type: 'warning' });
+      return;
+    }
     if (selectedCorte <= 0 || selectedAsignatura <= 0) {
       await bridge.emit("show-toast", { message: t('notas.vaciar.previo'), type: 'warning' });
       return;
@@ -903,6 +908,10 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   /** Elimina un solo criterio (una columna) con todas sus notas. */
   async function eliminarCriterio(ind: Indicador, crit: Criterio) {
     cerrarPopover();
+    if (soloLectura) {
+      await bridge.emit("show-toast", { message: t('notas.finalizado.bloqueadoAviso'), type: 'warning' });
+      return;
+    }
     const conNota = notas.filter(n => notasCualitativas[`${n.estudianteId}-${crit.id}`]).length;
     const ok = await bridge.dialog.ask(
       t('notas.criterio.msg', {
@@ -938,6 +947,10 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
    * celdas vacías. Es un solo paso de historial: se puede deshacer con Ctrl+Z.
    */
   async function aplicarNotaMasiva(ind: Indicador, crit: Criterio, letra: string) {
+    if (soloLectura) {
+      await bridge.emit("show-toast", { message: t('notas.finalizado.bloqueadoAviso'), type: 'warning' });
+      return;
+    }
     const soloVacias = aplicarSoloVacias;
     cerrarPopover();
     const destino = notas.filter(n => soloVacias ? !notasCualitativas[`${n.estudianteId}-${crit.id}`] : true);
@@ -1020,6 +1033,149 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     const v = (value || '').trim().toUpperCase();
     return v === '' || allowedQualitativeGrades.includes(v);
   }
+
+  // ── Finalización de corte (notas en solo lectura) ─────────────────────────
+  //
+  // Cerrar un corte es una decisión PEDAGÓGICA, no un borrado: las notas siguen
+  // en la base y en la nube, pero la UI deja de aceptar cambios para que un
+  // clic accidental no altere un corte ya entregado.
+  //
+  // DÓNDE VIVE EL ESTADO: `app_settings`, nunca una columna nueva de
+  // `corte_evaluativo`. Esa tabla viaja por el protocolo con columnas fijas
+  // (`id,nombre,activo,cualitativo,updated_at`) y una columna local se pierde en
+  // cada pull. `app_settings` sí forma parte del manifiesto, así que el bloqueo
+  // viaja entre dispositivos sin tocar el worker.
+  //
+  // CLAVE POR NOMBRES, no por ids: los ids locales divergen entre equipos y el
+  // protocolo reconcilia los catálogos por `nombre`. Una fila por año + corte:
+  //
+  //   notas_corte_finalizado:<año>:<corte>
+  //   {"finalizado":true,"fecha":"2026-11-25"}
+  //
+  // Nunca se borra la fila (app_settings no tiene tombstones): reabrir escribe
+  // `{"finalizado":false,"fecha":""}`.
+  const PREFIJO_CORTE_FINALIZADO = 'notas_corte_finalizado:';
+
+  let corteFinalizado = $state(false);
+  let corteFinalizadoFecha = $state('');
+  /** Desbloqueo temporal, SOLO de esta sesión: cambiar de corte lo revierte. */
+  let edicionTemporal = $state(false);
+  let cargandoFinalizado = $state(false);
+  let procesandoFinalizado = $state(false);
+  /** Se incrementa al sincronizar para volver a leer el estado desde la nube. */
+  let finalizadoVersion = $state(0);
+
+  /** true = la UI no acepta ninguna escritura de notas. */
+  let soloLectura = $derived(corteFinalizado && !edicionTemporal);
+
+  function claveCorteFinalizado(anoId: number, corteId: number): string | null {
+    const ano = anos.find(a => a.id === anoId)?.nombre?.trim();
+    const corte = cortes.find(c => c.id === corteId)?.nombre?.trim();
+    if (!ano || !corte) return null;
+    return `${PREFIJO_CORTE_FINALIZADO}${ano}:${corte}`;
+  }
+
+  /** Fecha local en 'YYYY-MM-DD' (no UTC: finalizar a las 20:00 no es "mañana"). */
+  function fechaLocalISO(): string {
+    const d = new Date();
+    const mes = String(d.getMonth() + 1).padStart(2, '0');
+    const dia = String(d.getDate()).padStart(2, '0');
+    return `${d.getFullYear()}-${mes}-${dia}`;
+  }
+
+  // Cambiar de año/corte siempre vuelve a bloquear: el desbloqueo es de la
+  // vista en la que se pidió, no un permiso global. Va en su PROPIO efecto para
+  // que una sincronización (que solo relee el estado) no re-bloquee mientras el
+  // docente está editando con el desbloqueo temporal activo.
+  $effect(() => {
+    void selectedAno;
+    void selectedCorte;
+    edicionTemporal = false;
+  });
+
+  $effect(() => {
+    void finalizadoVersion;
+    const clave = claveCorteFinalizado(selectedAno, selectedCorte);
+    if (!clave) {
+      corteFinalizado = false;
+      corteFinalizadoFecha = '';
+      return;
+    }
+    let cancelado = false;
+    cargandoFinalizado = true;
+    bridge.invoke<string>('get_app_setting', { key: clave })
+      .then(raw => {
+        if (cancelado) return;
+        let info: { finalizado?: boolean; fecha?: string } = {};
+        try { info = JSON.parse(raw || '{}'); } catch { info = {}; }
+        corteFinalizado = info.finalizado === true;
+        corteFinalizadoFecha = info.fecha || '';
+      })
+      .catch(e => {
+        if (cancelado) return;
+        console.error('[Notas] No se pudo leer el estado del corte:', e);
+        corteFinalizado = false;
+        corteFinalizadoFecha = '';
+      })
+      .finally(() => { if (!cancelado) cargandoFinalizado = false; });
+    return () => { cancelado = true; };
+  });
+
+  async function guardarEstadoCorte(finalizado: boolean): Promise<void> {
+    const clave = claveCorteFinalizado(selectedAno, selectedCorte);
+    if (!clave) throw new Error('No hay año y corte seleccionados');
+    const fecha = finalizado ? fechaLocalISO() : '';
+    await bridge.invoke('set_app_setting', {
+      key: clave,
+      value: JSON.stringify({ finalizado, fecha }),
+    });
+    // `app_settings` es una tabla del manifiesto: sin esto el bloqueo no viaja.
+    onDataChange('app_settings', { immediate: true });
+    corteFinalizado = finalizado;
+    corteFinalizadoFecha = fecha;
+    edicionTemporal = false;
+  }
+
+  async function finalizarCorte() {
+    if (procesandoFinalizado || corteFinalizado || selectedCorte <= 0) return;
+    if (hasUnsavedChanges) {
+      await bridge.emit("show-toast", { message: t('notas.finalizar.pendientes'), type: 'warning' });
+      return;
+    }
+    const nombre = corteActualNombre;
+    const ok = await bridge.dialog.ask(
+      t('notas.finalizar.confirmar', { corte: nombre }),
+      { title: t('notas.finalizar.titulo'), kind: 'warning', okLabel: t('notas.finalizar.btn'), cancelLabel: t('comun.cancelar') }
+    );
+    if (!ok) return;
+    procesandoFinalizado = true;
+    try {
+      await guardarEstadoCorte(true);
+      await bridge.emit("show-toast", { message: t('notas.finalizar.ok', { corte: nombre }), type: 'success' });
+    } catch (e) {
+      await bridge.emit("show-toast", { message: t('notas.finalizar.error', { msg: String(e) }), type: 'error' });
+    } finally { procesandoFinalizado = false; }
+  }
+
+  async function reabrirCorte() {
+    if (procesandoFinalizado || !corteFinalizado) return;
+    const nombre = corteActualNombre;
+    const ok = await bridge.dialog.ask(
+      t('notas.finalizado.reabrirConfirmar', { corte: nombre }),
+      { title: t('notas.finalizado.reabrir'), kind: 'warning', okLabel: t('notas.finalizado.reabrir'), cancelLabel: t('comun.cancelar') }
+    );
+    if (!ok) return;
+    procesandoFinalizado = true;
+    try {
+      await guardarEstadoCorte(false);
+      await bridge.emit("show-toast", { message: t('notas.finalizado.reabrirOk', { corte: nombre }), type: 'success' });
+    } catch (e) {
+      await bridge.emit("show-toast", { message: t('notas.finalizar.error', { msg: String(e) }), type: 'error' });
+    } finally { procesandoFinalizado = false; }
+  }
+
+  function habilitarEdicionTemporal() { edicionTemporal = true; }
+  function bloquearEdicionTemporal() { edicionTemporal = false; }
 
   let allCriterios = $derived(indicadoresSeccion.flatMap(ind => ind.criterios));
   let criterioIndexMap = $derived(new Map(allCriterios.map((c, i) => [c.id, i])));
@@ -1358,6 +1514,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 
   /** Escribe la letra de un criterio respetando "solo llenar vacíos" si no se sobrescribe. */
   function aplicarNotaCriterio(estudianteId: number, criterio: Criterio, grade: string) {
+    if (soloLectura) return;
     // Doble guardia: el reparto ya solo genera letras permitidas, pero esto
     // evita que una nota prohibida se cuele si cambia el origen de los combos.
     if (!notaEsPermitida(grade)) return;
@@ -1453,6 +1610,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   }
 
   function distribuirNotas() {
+    if (soloLectura) return;
     if (activeIndicadores.length === 0 || filteredNotas.length === 0) return;
     const { indInfos, maxTotal } = construirIndInfos();
     if (maxTotal === 0) return;
@@ -1573,6 +1731,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   }
 
   function undo() {
+    if (soloLectura) return;
     if (history.length === 0) return;
     const previousState = history[history.length - 1];
     const newHistory = history.slice(0, -1);
@@ -1601,6 +1760,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   }
 
   function redo() {
+    if (soloLectura) return;
     if (redoStack.length === 0) return;
     const nextState = redoStack[0];
     redoStack = redoStack.slice(1);
@@ -1628,6 +1788,10 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 
   // Input handlers
   function handleNotaChange(estudianteId: number, criterioId: number, value: string) {
+    // Corte finalizado: ninguna vía de ingreso escribe. Va PRIMERO para que el
+    // teclado, el ratón, el reparto y las notas masivas queden cubiertos por el
+    // mismo punto, igual que `notaEsPermitida`.
+    if (soloLectura) return;
     const normalizedValue = value.toUpperCase();
     if (normalizedValue.length > 2) return;
     if (normalizedValue !== '' && !/^[A-Z]*$/.test(normalizedValue)) return;
@@ -1688,6 +1852,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   function handleMouseNotaClick(e: MouseEvent, estudianteId: number, criterioId: number, criterioIndex: number) {
     // En modo teclado el clic NO asigna nota: solo coloca el cursor para escribir.
     if (notasInputMode !== 'mouse') return;
+    if (soloLectura) return;
     const mapBoton: Record<number, string> = { 0: 'AA', 2: 'AS', 1: 'AF' };
     const targetNota = mapBoton[e.button];
     if (!targetNota) return;
@@ -1739,6 +1904,12 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 
   // Keyboard navigation
   function handleKeyDown(e: KeyboardEvent, estudianteId: number, criterioIndex: number) {
+    // Corte finalizado: se permite navegar con las flechas y con Tab (leer el
+    // corte no cambia nada), pero ninguna tecla puede asignar ni borrar notas.
+    if (soloLectura) {
+      const esEdicion = /^[aAsSfFiI]$/.test(e.key) || e.key === 'Delete' || e.key === 'Backspace' || e.ctrlKey || e.metaKey;
+      if (esEdicion) { e.preventDefault(); return; }
+    }
     // Ctrl+Z / Ctrl+Y dentro del input: lo maneja la app, no el navegador, para
     // que el texto del input y el estado no se desincronicen.
     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
@@ -2072,6 +2243,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 
   // Save
   async function handleGuardarNotas() {
+    if (soloLectura) return;
     if (notas.length === 0) { await bridge.emit("show-toast", { message: t('notas.sinEstudiantesGuardar'), type: 'info' }); return; }
     const saveCorteId = selectedCorte;
     const saveAsignaturaId = selectedAsignatura;
@@ -2149,6 +2321,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 
   // Delete
   async function handleDeleteNotas() {
+    if (soloLectura) return;
     if (deleteMode === 'student' && !deleteStudentId) { await bridge.emit("show-toast", { message: t('notas.del.selUnEstudiante'), type: "warning" }); return; }
     if (deleteMode === 'indicator' && !deleteIndicatorId) { await bridge.emit("show-toast", { message: t('notas.del.selUnIndicador'), type: "warning" }); return; }
     const mensaje = deleteMode === 'all'
@@ -2611,6 +2784,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 
     // Keyboard shortcuts
     const handleKeyDownGlobal = (e: KeyboardEvent) => {
+      if (soloLectura) return;
       if (e.ctrlKey && e.key === 'z') { e.preventDefault(); undo(); }
       else if (e.ctrlKey && e.key === 'y') { e.preventDefault(); redo(); }
       else if (e.ctrlKey && e.key === 'g') { e.preventDefault(); handleGuardarNotas(); }
@@ -2663,6 +2837,9 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     });
 
     const onSync = () => {
+      // El bloqueo del corte viaja por `app_settings`: releerlo tras cada pull
+      // es lo que evita que otro equipo siga editando un corte ya finalizado.
+      finalizadoVersion++;
       if (hasUnsavedRef) return;
       clearTimeout(notasTimeout);
       notasTimeout = setTimeout(() => { nextRefreshSilent = true; refreshTrigger++; }, 300);
@@ -4453,7 +4630,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
             }} />
             <BotonMod opts={{
               onclick: () => { distribuirTargets = {}; distribuirErrores = {}; distribuirOverwrite = true; showDistribuirModal = true; },
-              disabled: activeIndicadores.length === 0 || filteredNotas.length === 0,
+              disabled: activeIndicadores.length === 0 || filteredNotas.length === 0 || soloLectura,
               icono: '✨', etiqueta: t('notas.btn.distribuir'), tono: 'violeta',
               title: t('notas.popover.distribuirAuto'),
               compacto: true,
@@ -4463,16 +4640,22 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                 if (!selectedCorte || !selectedAsignatura) { bridge.emit("show-toast", { message: t('notas.del.previa'), type: "warning" }); return; }
                 deleteMode = 'all'; deleteStudentId = 0; deleteIndicatorId = 0; showDeleteModal = true;
               },
-              disabled: estudiantes.length === 0,
+              disabled: estudiantes.length === 0 || soloLectura,
               icono: '🗑', etiqueta: t('notas.btn.eliminarNotas'), tono: 'rojo',
               title: t('notas.btn.eliminarNotas'),
               compacto: true,
             }} />
             <BotonMod opts={{
               onclick: handleGuardarNotas,
-              disabled: !hasUnsavedChanges || saving || estudiantes.length === 0,
+              disabled: !hasUnsavedChanges || saving || estudiantes.length === 0 || soloLectura,
               icono: saving ? '⏳' : '', etiqueta: saving ? t('notas.btn.guardando') : t('notas.btn.guardarCorto'), tono: 'verde',
               title: t('notas.btn.guardar'),
+            }} />
+            <BotonMod opts={{
+              onclick: finalizarCorte,
+              disabled: corteFinalizado || procesandoFinalizado || cargandoFinalizado || selectedCorte <= 0,
+              icono: procesandoFinalizado ? 'spinner' : '🔒', etiqueta: t('notas.finalizar.btn'), tono: 'ambar',
+              title: corteFinalizado ? t('notas.finalizado.banner', { corte: corteActualNombre }) : t('notas.finalizar.title'),
             }} />
           </div>
 
@@ -4579,15 +4762,15 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
               (`popAcciones`), no una copia.
             -->
             <button class="rail-btn verde" type="button"
-              disabled={!hasUnsavedChanges || saving || estudiantes.length === 0}
+              disabled={!hasUnsavedChanges || saving || estudiantes.length === 0 || soloLectura}
               onclick={handleGuardarNotas} title={t('notas.btn.guardar')}>
               {saving ? t('notas.btn.guardando') : t('notas.btn.guardarCorto')}
             </button>
-            <button class="rail-btn ambar" type="button" disabled={history.length === 0}
+            <button class="rail-btn ambar" type="button" disabled={history.length === 0 || soloLectura}
               onclick={undo} title={t('notas.deshacer')}>
               {t('notas.btn.deshacer')}
             </button>
-            <button class="rail-btn ambar" type="button" disabled={redoStack.length === 0}
+            <button class="rail-btn ambar" type="button" disabled={redoStack.length === 0 || soloLectura}
               onclick={redo} title={t('notas.rehacer')}>
               {t('notas.btn.rehacer')}
             </button>
@@ -4602,6 +4785,45 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 
       {/if}
       {/snippet}
+
+      {#if corteFinalizado}
+        <!--
+          Estado del corte: es la ÚNICA superficie que explica por qué la tabla
+          está en solo lectura, y donde vive el desbloqueo. Se pinta pegado a la
+          barra de filtros para que se lea antes que la tabla.
+        -->
+        <div class="corte-lock" class:temporal={edicionTemporal} role="status">
+          <span class="corte-lock-ico" aria-hidden="true">{@html ICONO.candado}</span>
+          <div class="corte-lock-txt">
+            <strong>
+              {edicionTemporal
+                ? t('notas.finalizado.temporalTitulo', { corte: corteActualNombre })
+                : t('notas.finalizado.banner', { corte: corteActualNombre })}
+            </strong>
+            <span>
+              {edicionTemporal
+                ? t('notas.finalizado.temporalDesc')
+                : (corteFinalizadoFecha
+                  ? t('notas.finalizado.fecha', { fecha: fmtFechaNica(corteFinalizadoFecha, getLocale()) })
+                  : t('notas.finalizado.soloLectura'))}
+            </span>
+          </div>
+          <div class="corte-lock-acc">
+            {#if edicionTemporal}
+              <button class="btn-mac" type="button" onclick={bloquearEdicionTemporal}>
+                {t('notas.finalizado.bloquear')}
+              </button>
+            {:else}
+              <button class="btn-mac" type="button" onclick={habilitarEdicionTemporal}>
+                {t('notas.finalizado.habilitar')}
+              </button>
+              <button class="btn-mac" type="button" onclick={reabrirCorte} disabled={procesandoFinalizado}>
+                {t('notas.finalizado.reabrir')}
+              </button>
+            {/if}
+          </div>
+        </div>
+      {/if}
 
       <!-- Mobile: Card View -->
       {#if isMobile && !loading && estudiantes.length > 0}
@@ -4748,6 +4970,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                           {@const isSelected = currentVal === grade}
                           {@const gradeColor = getGradeColor(grade)}
                           <button
+                            disabled={soloLectura}
                             onclick={() => {
                               const oldVal = notasCualitativas[currentKey] || '';
                               const newVal = isSelected ? '' : grade;
@@ -4755,7 +4978,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                               handleNotaChange(est.estudianteId, crit.id, newVal);
                               cellSnapshot = null;
                             }}
-                            style="flex: 1; min-width: 52px; padding: 0.5rem 0.3rem; border-radius:var(--radius-sm); border: 2px solid {gradeColor}; background: {isSelected ? gradeColor : 'transparent'}; color: {isSelected ? '#fff' : gradeColor}; font-weight: bold; font-size: 0.8rem; cursor: pointer; text-align: center; transition: all 0.15s ease;"
+                            style="flex: 1; min-width: 52px; padding: 0.5rem 0.3rem; border-radius:var(--radius-sm); border: 2px solid {gradeColor}; background: {isSelected ? gradeColor : 'transparent'}; color: {isSelected ? '#fff' : gradeColor}; font-weight: bold; font-size: 0.8rem; cursor: {soloLectura ? 'default' : 'pointer'}; opacity: {soloLectura ? 0.6 : 1}; text-align: center; transition: all 0.15s ease;"
                           >{grade}</button>
                         {/each}
                       </div>
@@ -4929,6 +5152,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                         <input
                           type="text"
                           value={currentQualitativeValue}
+                          readonly={soloLectura}
                           onmousedown={(e) => handleMouseNotaClick(e, est.estudianteId, crit.id, criterioIndex)}
                           onauxclick={(e) => e.preventDefault()}
                           oncontextmenu={(e) => e.preventDefault()}
@@ -4981,7 +5205,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
                             }
                           }}
                           use:registerInput={inputKey}
-                          style="width: 48px; padding: 0.15rem; font-size: {isQualitative ? '0.85rem' : '0.75rem'}; text-align: center; background: {isQualitative ? 'color-mix(in srgb, var(--primary-color) 10%, transparent)' : 'var(--input-bg)'}; border: 2px solid {currentQualitativeValue ? getGradeColor(currentQualitativeValue, crit.puntajeMaximo) : (isQualitative ? 'color-mix(in srgb, var(--primary-color) 40%, transparent)' : 'var(--border)')}; border-radius:var(--radius-sm); color: {currentQualitativeValue ? getGradeColor(currentQualitativeValue, crit.puntajeMaximo) : (isQualitative ? 'var(--primary-color)' : 'var(--text-primary)')}; text-transform: uppercase; font-weight: {currentQualitativeValue ? 'bold' : 'normal'}; outline: none;"
+                          style="width: 48px; padding: 0.15rem; font-size: {isQualitative ? '0.85rem' : '0.75rem'}; text-align: center; background: {isQualitative ? 'color-mix(in srgb, var(--primary-color) 10%, transparent)' : 'var(--input-bg)'}; border: 2px solid {currentQualitativeValue ? getGradeColor(currentQualitativeValue, crit.puntajeMaximo) : (isQualitative ? 'color-mix(in srgb, var(--primary-color) 40%, transparent)' : 'var(--border)')}; border-radius:var(--radius-sm); color: {currentQualitativeValue ? getGradeColor(currentQualitativeValue, crit.puntajeMaximo) : (isQualitative ? 'var(--primary-color)' : 'var(--text-primary)')}; text-transform: uppercase; font-weight: {currentQualitativeValue ? 'bold' : 'normal'}; outline: none; cursor: {soloLectura ? 'default' : 'text'};"
                           maxlength={2}
                         />
                       </td>
@@ -5107,10 +5331,10 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         </button>
 
         <button
-          role="menuitem" disabled={activeIndicadores.length === 0 || filteredNotas.length === 0}
+          role="menuitem" disabled={activeIndicadores.length === 0 || filteredNotas.length === 0 || soloLectura}
           onclick={() => accionPop(() => { distribuirTargets = {}; distribuirErrores = {}; distribuirOverwrite = true; showDistribuirModal = true; })}
           title={t('notas.popover.distribuirAuto')}
-          style="width:100%;display:flex;align-items:center;gap:0.55rem;padding:0.5rem 0.55rem;border-radius:var(--radius-sm);border:1px solid color-mix(in srgb, var(--primary-color) 22%, transparent);background:color-mix(in srgb, var(--primary-color) 8%, transparent);color:var(--primary-color);cursor:pointer;text-align:left;transition:all 0.15s ease;opacity:{activeIndicadores.length === 0 || filteredNotas.length === 0 ? 0.45 : 1};"
+          style="width:100%;display:flex;align-items:center;gap:0.55rem;padding:0.5rem 0.55rem;border-radius:var(--radius-sm);border:1px solid color-mix(in srgb, var(--primary-color) 22%, transparent);background:color-mix(in srgb, var(--primary-color) 8%, transparent);color:var(--primary-color);cursor:pointer;text-align:left;transition:all 0.15s ease;opacity:{activeIndicadores.length === 0 || filteredNotas.length === 0 || soloLectura ? 0.45 : 1};"
           onmouseenter={(e) => { e.currentTarget.style.background = 'color-mix(in srgb, var(--primary-color) 16%, transparent)'; }}
           onmouseleave={(e) => { e.currentTarget.style.background = 'color-mix(in srgb, var(--primary-color) 8%, transparent)'; }}>
           <span style="display:flex;align-items:center;color:var(--primary-color)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true"><path d="M11 3.5 12.6 8 17 9.5 12.6 11 11 15.5 9.4 11 5 9.5 9.4 8z"/><path d="M18 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg></span>
@@ -5121,13 +5345,13 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
         </button>
 
         <button
-          role="menuitem" disabled={estudiantes.length === 0}
+          role="menuitem" disabled={estudiantes.length === 0 || soloLectura}
           onclick={() => accionPop(() => {
             if (!selectedCorte || !selectedAsignatura) { bridge.emit("show-toast", { message: t('notas.del.previa'), type: "warning" }); return; }
             deleteMode = 'all'; deleteStudentId = 0; deleteIndicatorId = 0; showDeleteModal = true;
           })}
           title={t('notas.btn.eliminarNotas')}
-          style="width:100%;display:flex;align-items:center;gap:0.55rem;padding:0.5rem 0.55rem;border-radius:var(--radius-sm);border:1px solid color-mix(in srgb, var(--danger) 22%, transparent);background:color-mix(in srgb, var(--danger) 8%, transparent);color:var(--danger);cursor:pointer;text-align:left;transition:all 0.15s ease;opacity:{estudiantes.length === 0 ? 0.45 : 1};"
+          style="width:100%;display:flex;align-items:center;gap:0.55rem;padding:0.5rem 0.55rem;border-radius:var(--radius-sm);border:1px solid color-mix(in srgb, var(--danger) 22%, transparent);background:color-mix(in srgb, var(--danger) 8%, transparent);color:var(--danger);cursor:pointer;text-align:left;transition:all 0.15s ease;opacity:{estudiantes.length === 0 || soloLectura ? 0.45 : 1};"
           onmouseenter={(e) => { e.currentTarget.style.background = 'color-mix(in srgb, var(--danger) 16%, transparent)'; }}
           onmouseleave={(e) => { e.currentTarget.style.background = 'color-mix(in srgb, var(--danger) 8%, transparent)'; }}>
           <span style="display:flex;align-items:center;color:var(--danger)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6.5 7l1 13h9l1-13"/><path d="M10.5 11v6M13.5 11v6"/></svg></span>
@@ -5135,6 +5359,20 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
             <span style="display:block;font-weight:700;font-size:0.76rem;">{t('notas.btn.eliminarNotas')}</span>
             <span style="display:block;font-size:0.62rem;color:var(--text-secondary);">{t('notas.btn.eliminarNotasSub', { n: filteredNotas.length })}</span>
           </span>
+        </button>
+
+        <!-- Finalizar el corte desde el teléfono: la fila de acciones ya no
+             tiene ancho para otro chip, así que vive aquí, junto a las otras
+             acciones de administración. -->
+        <button
+          role="menuitem" disabled={corteFinalizado || procesandoFinalizado || cargandoFinalizado || selectedCorte <= 0}
+          onclick={() => accionPop(() => { void finalizarCorte(); })}
+          title={t('notas.finalizar.title')}
+          style="width:100%;display:flex;align-items:center;gap:0.55rem;padding:0.5rem 0.55rem;border-radius:var(--radius-sm);border:1px solid color-mix(in srgb, var(--warning) 22%, transparent);background:color-mix(in srgb, var(--warning) 8%, transparent);color:var(--warning);cursor:pointer;text-align:left;transition:all 0.15s ease;opacity:{corteFinalizado || procesandoFinalizado || cargandoFinalizado || selectedCorte <= 0 ? 0.45 : 1};"
+          onmouseenter={(e) => { e.currentTarget.style.background = 'color-mix(in srgb, var(--warning) 16%, transparent)'; }}
+          onmouseleave={(e) => { e.currentTarget.style.background = 'color-mix(in srgb, var(--warning) 8%, transparent)'; }}>
+          <span style="display:flex;align-items:center;color:var(--warning)">{@html ICONO.candado}</span>
+          <span style="flex:1;min-width:0;font-weight:700;font-size:0.76rem;">{t('notas.finalizar.btn')}</span>
         </button>
       </div>
     {/if}
@@ -5212,8 +5450,8 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
           {/if}
           <button
             onclick={() => vaciarNotasIndicador(indPop)}
-            disabled={procesandoAccion}
-            style="width: 100%; display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.55rem; border-radius:var(--radius-sm); border: 1px solid color-mix(in srgb, var(--warning) 30%, transparent); background: color-mix(in srgb, var(--warning) 10%, transparent); color: var(--warning); font-size: 0.78rem; font-weight: 600; cursor: pointer; text-align: left; transition: all 0.15s ease;">
+            disabled={procesandoAccion || soloLectura}
+            style="width: 100%; display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.55rem; border-radius:var(--radius-sm); border: 1px solid color-mix(in srgb, var(--warning) 30%, transparent); background: color-mix(in srgb, var(--warning) 10%, transparent); color: var(--warning); font-size: 0.78rem; font-weight: 600; cursor: {soloLectura ? 'default' : 'pointer'}; opacity: {soloLectura ? 0.5 : 1}; text-align: left; transition: all 0.15s ease;">
             <span style="display:flex;align-items:center;color:var(--warning)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true"><path d="M19.5 4.5 11 13"/><path d="M10 12.5 5 18l6 2 3.5-5z"/></svg></span>
             <span>{t('notas.popover.vaciar')}</span>
           </button>
@@ -5238,14 +5476,14 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
             {#each allowedQualitativeGrades as letra}
               <button
                 onclick={() => aplicarNotaMasiva(indPop, critPop, letra)}
-                disabled={procesandoAccion}
-                style="flex: 1; padding: 0.32rem 0; border-radius: var(--radius-sm); border: 2px solid {getGradeColor(letra)}; background: transparent; color: {getGradeColor(letra)}; font-weight: 800; font-size: 0.72rem; cursor: pointer; transition: all 0.15s ease;">{letra}</button>
+                disabled={procesandoAccion || soloLectura}
+                style="flex: 1; padding: 0.32rem 0; border-radius: var(--radius-sm); border: 2px solid {getGradeColor(letra)}; background: transparent; color: {getGradeColor(letra)}; font-weight: 800; font-size: 0.72rem; cursor: {soloLectura ? 'default' : 'pointer'}; opacity: {soloLectura ? 0.5 : 1}; transition: all 0.15s ease;">{letra}</button>
             {/each}
           </div>
           <button
             onclick={() => eliminarCriterio(indPop, critPop)}
-            disabled={procesandoAccion}
-            style="width: 100%; display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.55rem; border-radius:var(--radius-sm); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); font-size: 0.78rem; font-weight: 600; cursor: pointer; text-align: left; transition: all 0.15s ease; margin-top: 0.15rem;">
+            disabled={procesandoAccion || soloLectura}
+            style="width: 100%; display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.55rem; border-radius:var(--radius-sm); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); font-size: 0.78rem; font-weight: 600; cursor: {soloLectura ? 'default' : 'pointer'}; opacity: {soloLectura ? 0.5 : 1}; text-align: left; transition: all 0.15s ease; margin-top: 0.15rem;">
             <span style="display:flex;align-items:center;color:var(--danger)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="15" height="15" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6.5 7l1 13h9l1-13"/><path d="M10.5 11v6M13.5 11v6"/></svg></span>
             <span>{t('notas.popover.eliminarCriterio')}</span>
           </button>
@@ -6336,4 +6574,45 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       .tabla-distribuir .col-idx { display: none; }
       .inst-select { max-width: 100% !important; flex: 1 1 100%; }
     }
+
+  /* ── Corte finalizado: aviso y desbloqueo ──────────────────────────────
+     Ámbar = bloqueado (solo lectura); azul = desbloqueo temporal de esta
+     sesión. Es la única superficie que explica por qué la tabla no acepta
+     cambios, y donde viven «Habilitar edición» y «Reabrir corte». */
+  .corte-lock {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+    margin: 0.4rem 0 0.5rem;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid color-mix(in srgb, var(--warning) 38%, transparent);
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--warning) 10%, var(--card-bg));
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: var(--blur);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .corte-lock.temporal {
+    border-color: color-mix(in srgb, var(--info) 38%, transparent);
+    background: color-mix(in srgb, var(--info) 10%, var(--card-bg));
+  }
+
+  .corte-lock-ico { display: flex; align-items: center; color: var(--warning); flex-shrink: 0; }
+  .corte-lock.temporal .corte-lock-ico { color: var(--info); }
+  .corte-lock-ico :global(svg) { width: 18px; height: 18px; }
+
+  .corte-lock-txt { display: flex; flex-direction: column; gap: 2px; flex: 1 1 240px; min-width: 0; }
+  .corte-lock-txt strong { font-size: 0.82rem; font-weight: 700; color: var(--text-primary); }
+  .corte-lock-txt span { font-size: 0.72rem; color: var(--text-secondary); }
+
+  .corte-lock-acc { display: flex; gap: 0.45rem; flex-wrap: wrap; margin-left: auto; }
+  .corte-lock-acc .btn-mac { font-size: 0.78rem; padding: 0.4rem 0.8rem; }
+
+  @media (max-width: 768px) {
+    .corte-lock { padding: 0.55rem 0.6rem; }
+    .corte-lock-acc { width: 100%; margin-left: 0; }
+    .corte-lock-acc .btn-mac { flex: 1 1 140px; }
+  }
   </style>

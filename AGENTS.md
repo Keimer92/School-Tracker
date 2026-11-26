@@ -369,6 +369,21 @@ one:
 reading old or cloud-synced data; this rule only forbids **entering** it. Route
 every new grade-entry path through `notaEsPermitida()`.
 
+### Finalized term: grades are read-only
+
+`NotasPage` can finalize a term ("Finalizar corte"). While finalized, **no UI
+path may write a grade**: `soloLectura` (`corteFinalizado && !edicionTemporal`)
+is checked first in `handleNotaChange`, `handleMouseNotaClick`, `handleKeyDown`,
+`undo`/`redo`, `handleGuardarNotas`, `handleDeleteNotas`, `distribuirNotas`,
+`aplicarNotaCriterio`, `aplicarNotaMasiva`, `vaciarNotasIndicador` and
+`eliminarCriterio`; the desktop cells are `readonly`, the mobile grade buttons
+are `disabled`, and the save/delete/distribute rails disable their buttons.
+A new grade-entry path must respect `soloLectura` too. "Habilitar edición" is a
+**session-only** unlock that resets on term change; "Reabrir corte" persists the
+unlock. The state lives in `app_settings` (a manifest table, so it travels)
+under `notas_corte_finalizado:<año>:<corte>`, keyed by **names** — never add a
+local column to `corte_evaluativo`, it would be wiped on every pull.
+
 ## D1 sync invariants
 
 ### Where the sync code lives (fix it in the kit, not here)

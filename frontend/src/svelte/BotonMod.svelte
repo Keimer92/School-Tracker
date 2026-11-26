@@ -76,6 +76,8 @@
     '🗑': `${SVG_OPEN}<path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6.5 7l1 13h9l1-13"/><path d="M10.5 11v6"/><path d="M13.5 11v6"/>${SVG_CLOSE}`,
     // Vista previa
     '👁': `${SVG_OPEN}<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3.1"/>${SVG_CLOSE}`,
+    // Finalizar / bloqueado
+    '🔒': `${SVG_OPEN}<rect x="4.5" y="10" width="15" height="10.5" rx="2.5"/><path d="M8 10V7.2a4 4 0 0 1 8 0V10"/>${SVG_CLOSE}`,
     // Documento / PDF
     '📄': `${SVG_OPEN}<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 16.5h4"/>${SVG_CLOSE}`,
   };

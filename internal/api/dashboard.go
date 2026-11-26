@@ -985,7 +985,7 @@ func configDetailQuery() string {
 		UNION ALL SELECT 'dias_asistencia', COALESCE(c.nombre, ''), COALESCE(c.nombre, ''), c.nombre, '', x.updated_at FROM colegio_dias_asistencia x LEFT JOIN colegio c ON c.id = x.colegio_id WHERE x.updated_at >= datetime('now', ?)
 		UNION ALL SELECT 'dia_sin_clases', x.fecha || CASE WHEN TRIM(x.descripcion) <> '' THEN ' · ' || x.descripcion ELSE '' END, COALESCE(c.nombre, ''), c.nombre, '', x.updated_at FROM dia_sin_clases x LEFT JOIN colegio c ON c.id = x.colegio_id WHERE x.updated_at >= datetime('now', ?)
 		UNION ALL SELECT 'plantilla', nombre, '', NULL, '', updated_at FROM instrumento_plantilla WHERE updated_at >= datetime('now', ?)
-		UNION ALL SELECT 'ajustes', key, '', NULL, '', updated_at FROM app_settings WHERE updated_at >= datetime('now', ?)
+		UNION ALL SELECT 'ajustes', key, '', NULL, '', updated_at FROM app_settings WHERE updated_at >= datetime('now', ?) AND key NOT LIKE 'notas_corte_finalizado:%'
 		ORDER BY fecha DESC LIMIT ?`
 }
 
