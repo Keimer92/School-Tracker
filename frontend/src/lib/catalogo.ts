@@ -31,7 +31,7 @@ export function primerColegio<T extends CatItem>(lista: T[]): T | undefined {
  * protocol reconciles catalogs by name, never by id). The four grading
  * periods are always available in the selectors; this only decides which one
  * they preselect. An absent or empty entry means "no default", and the caller
- * falls back to the active period (the historical behavior).
+ * falls back to the first period.
  */
 export type CorteDefaultPorAno = Record<string, string>;
 

@@ -477,14 +477,41 @@
   </div>
 {:else}
   <!--
-    ESCRITORIO CON SIDEBAR: ya no hay rail.
+    ESCRITORIO CON SIDEBAR: el rail de secciones vive AQUÍ, dentro de la página.
 
-    La navegación por secciones vive ahora en el acordeón del botón ⚙️ del
-    sidebar (`Sidebar.svelte`). Este archivo conserva el CONTENIDO de la sección
-    y, en escritorio, abre directo la que le pidan (el sidebar manda la id vía
-    `open-ajustes`). Por eso el bloque solo se ocupa del contenido.
+    El sidebar dejó de ser un acordeón: Configuración es ahora un ítem plano
+    como Dashboard/Asistencia/Notas. Por eso la navegación entre secciones (que
+    antes estaba en el ⚙️ desplegable) tiene que estar en esta columna lateral;
+    si no, al entrar solo se veía la sección por defecto y no había forma de
+    llegar a las demás. En Android / barra superior (`modoLista`) se usa la
+    lista centrada de arriba en su lugar.
   -->
   <div class="aj-gen">
+    {#if !modoLista}
+      <aside class="cfg-rail" aria-label={t('cfg.titulo')}>
+        <div class="cfg-rail-titulo">{t('cfg.titulo')}</div>
+        {#each GRUPOS as grupo (grupo)}
+          {@const delGrupo = SECCIONES.filter(s => s.grupo === grupo)}
+          {#if delGrupo.length > 0}
+            <div class="cfg-rail-grupo">{GRUPO_LABEL[grupo]}</div>
+            {#each delGrupo as s (s.id)}
+              <button
+                type="button"
+                class="cfg-rail-item"
+                class:activo={activaId === s.id}
+                aria-current={activaId === s.id ? 'page' : undefined}
+                onclick={() => abrir(s)}
+                title={s.label}
+              >
+                <span class="cfg-rail-ico" style="color:{s.color}" aria-hidden="true">{@html s.icono}</span>
+                <span class="cfg-rail-txt">{s.label}</span>
+                {#if contadores[s.id] !== undefined}<span class="cfg-rail-count">{contadores[s.id]}</span>{/if}
+              </button>
+            {/each}
+          {/if}
+        {/each}
+      </aside>
+    {/if}
     <section class="contenido">
       {#if activa}
         <div class="cont-body">
@@ -510,6 +537,78 @@
      ===================================================================== */
   .aj-gen{display:flex;height:100%;min-height:0;width:100%;overflow:hidden}
   .contenido{flex:1;min-width:0;height:100%;overflow-y:auto;padding:1.5rem 1.75rem 3rem}
+
+  /* Rail lateral de secciones (escritorio con sidebar). Reemplaza al acordeón
+     ⚙️ que había en el sidebar; ahora la navegación vive dentro de la página. */
+  .cfg-rail {
+    width: 232px;
+    flex: 0 0 232px;
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 1.1rem 0.6rem 2rem;
+    border-right: 1px solid var(--border);
+    background: color-mix(in srgb, var(--bg-elevated) 55%, var(--bg-secondary));
+  }
+  .cfg-rail-titulo {
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+    padding: 0 0.6rem 0.9rem;
+  }
+  .cfg-rail-grupo {
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    padding: 0.85rem 0.6rem 0.3rem;
+  }
+  .cfg-rail-item {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    padding: 0.5rem 0.6rem;
+    margin: 1px 0;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+  }
+  .cfg-rail-item:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
+  .cfg-rail-item.activo {
+    background: color-mix(in srgb, var(--primary-color) 14%, transparent);
+    border-color: color-mix(in srgb, var(--primary-color) 28%, transparent);
+    color: var(--primary-color);
+    font-weight: 600;
+  }
+  .cfg-rail-ico {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+  }
+  .cfg-rail-ico :global(svg) { width: 18px; height: 18px; }
+  .cfg-rail-txt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cfg-rail-count {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--primary-color);
+  }
 
   /* ------------------------------------------------- volver a la lista */
   /* Fantasma, sin fondo ni borde: es navegación secundaria, no la acción de la

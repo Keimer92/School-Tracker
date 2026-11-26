@@ -13,7 +13,8 @@ package db
 //	value = {"corte":"2do corte evaluativo"}
 //
 // SEMANTICS: a missing, empty or corrupt row means "no default", and the
-// caller falls back to the active grading period (the historical behavior).
+// caller falls back to the first grading period (so a newly created year
+// starts on the first corte).
 // The row is never deleted: `app_settings` has no tombstone, so a local DELETE
 // would not travel and the next pull would bring it back.
 
