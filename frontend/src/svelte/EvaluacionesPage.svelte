@@ -253,7 +253,8 @@ import FilterSelect from "./FilterSelect.svelte";
   async function recargarCortesDelAno() {
     try {
       const rows = await bridge.invoke<{ nombre: string; cortes: string[] }[]>("get_cortes_ano_lectivo");
-      cortesCfg = Object.fromEntries(rows.map(r => [r.nombre, r.cortes]));
+      const next = Object.fromEntries(rows.map(r => [r.nombre, r.cortes]));
+      if (JSON.stringify(next) !== JSON.stringify(cortesCfg)) cortesCfg = next;
       applyTermForYear(selectedAno);
     } catch (e) {
       console.error("[Evaluaciones] No se pudieron recargar los cortes del año:", e);

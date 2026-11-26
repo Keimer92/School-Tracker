@@ -2234,7 +2234,10 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   async function recargarCortesDelAno() {
     try {
       const rows = await bridge.invoke<{ nombre: string; cortes: string[] }[]>("get_cortes_ano_lectivo");
-      cortesCfg = Object.fromEntries(rows.map(r => [r.nombre, r.cortes]));
+      const next = Object.fromEntries(rows.map(r => [r.nombre, r.cortes]));
+      // A new object would invalidate the `cortes`/`repCortes` derived arrays
+      // and force a report refetch even when nothing changed.
+      if (JSON.stringify(next) !== JSON.stringify(cortesCfg)) cortesCfg = next;
       applyTermForYear(selectedAno);
     } catch (e) {
       console.error("[Notas] No se pudieron recargar los cortes del año:", e);
