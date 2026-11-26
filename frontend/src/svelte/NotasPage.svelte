@@ -2340,12 +2340,17 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       const notasMap: Record<string, string> = {};
       const cuantitativasMap: Record<number, Record<number, number>> = {};
       data.forEach(est => { cuantitativasMap[est.id] = {}; });
+      // Índice de criterios por id construido UNA vez. Antes se hacía
+      // `indToUse.flatMap(...).find(...)` por cada fila de nota, o sea una
+      // lista nueva de criterios por nota (540 filas por corte y asignatura).
+      const criteriosPorId = new Map<number, Criterio>();
+      for (const ind of indToUse) for (const c of ind.criterios) criteriosPorId.set(c.id, c);
       let mappedCount = 0;
       let unmatchedCount = 0;
       let unmatchedSamples: { estudianteId: number; criterioId: number; valor: number }[] = [];
       notasGuardadas.forEach(n => {
         const key = `${n.estudianteId}-${n.criterioId}`;
-        const criterio = indToUse.flatMap(ind => ind.criterios).find(c => c.id === n.criterioId);
+        const criterio = criteriosPorId.get(n.criterioId);
         if (criterio) {
           mappedCount++;
           const candidates = [
@@ -3121,6 +3126,14 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   let repLoading = $state(false);
   let repRefreshTrigger = $state(0);
   let repSilentRefresh = $state(false);
+  /**
+   * El reporte quedó desactualizado mientras estaba OCULTO. Cada refresco son
+   * 13 consultas (4 cortes × configuración + notas + indicadores activos) y la
+   * conexión de SQLite es única (`SetMaxOpenConns(1)`), así que refrescar el
+   * reporte mientras el docente escribe en la grilla le roba turno a
+   * `loadNotas`. Se marca y se relee al volver al modo reportes.
+   */
+  let repDirty = false;
   let activeSlide = $state<'estadisticas'>('estadisticas');
   let repIsMobile = $state(false);
   let repIsAndroid = $state(false);
@@ -3335,11 +3348,21 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       : t(repColegios.length === 1 ? 'rep.subtitulo.colegio' : 'rep.subtitulo.colegios', { n: repColegios.length })
   );
 
+  /**
+   * Un cambio de datos (notas, estudiantes, catálogos, sync) invalida el
+   * reporte. Si está a la vista se relee en silencio; si no, se marca sucio y
+   * se relee al volver al modo reportes (ver `repDirty`).
+   */
+  function marcarReporteDirty() {
+    if (enReporte) { repSilentRefresh = true; repRefreshTrigger++; }
+    else repDirty = true;
+  }
+
   onMount(() => {
     const checkMobile = () => { repIsMobile = window.innerWidth <= 768; repIsAndroid = /Android/i.test(navigator.userAgent); repEsPortrait = window.innerHeight >= window.innerWidth; };
     checkMobile();
     window.addEventListener('resize', checkMobile);
-    window.addEventListener('schooltracker-sync', () => { repSilentRefresh = true; repRefreshTrigger++; });
+    window.addEventListener('schooltracker-sync', marcarReporteDirty);
     // Cargar configuraciones syncronizables
     loadAppSettings().then(s => {
       showAnoDropdown = s.showAnoDropdown;
@@ -3354,16 +3377,16 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       try { gradeConfigs = await bridge.invoke<{ id: string; nombre: string; color: string; minimo: number }[]>("get_grade_configs"); } catch (e) { console.error("Error refreshing grade configs:", e); }
       try { multiplicadores = await bridge.invoke<{ id: string; multiplicador: number }[]>("get_multiplicadores"); } catch (e) { console.error("Error refreshing multiplicadores:", e); }
     });
-    const unsubNotas = bridge.on("notas-updated", () => { repSilentRefresh = true; repRefreshTrigger++; });
-    const unsubStudents = bridge.on("student-updated", () => { repSilentRefresh = true; repRefreshTrigger++; });
-    const unsubCatalogs = bridge.on("catalog-updated", () => { repSilentRefresh = true; repRefreshTrigger++; });
+    const unsubNotas = bridge.on("notas-updated", marcarReporteDirty);
+    const unsubStudents = bridge.on("student-updated", marcarReporteDirty);
+    const unsubCatalogs = bridge.on("catalog-updated", marcarReporteDirty);
 
     fetchInitialCatalogs();
 
     return () => {
       unsubSettings();
       window.removeEventListener('resize', checkMobile);
-      window.removeEventListener('schooltracker-sync', () => {});
+      window.removeEventListener('schooltracker-sync', marcarReporteDirty);
       window.removeEventListener('keydown', () => {});
       unsubGradeConfigs.then(f => f());
       unsubNotas.then(f => f());
@@ -3404,6 +3427,17 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     const prev = repWasVisible;
     repWasVisible = nowVisible;
     if (!nowVisible || prev) return;
+    // Con el modo registro a la vista no se consulta nada: se marca sucio.
+    if (!enReporte) { repDirty = true; return; }
+    repSilentRefresh = true;
+    repRefreshTrigger++;
+  });
+
+  // Al entrar al modo reportes, si quedó sucio se relee en silencio (sin
+  // spinner: los datos viejos siguen en pantalla hasta que llegan los nuevos).
+  $effect(() => {
+    if (!enReporte || !repDirty) return;
+    repDirty = false;
     repSilentRefresh = true;
     repRefreshTrigger++;
   });

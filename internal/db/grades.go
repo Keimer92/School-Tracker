@@ -153,91 +153,23 @@ func GetEvaluationConfig(conn *sql.DB, gradoID, asignaturaID, corteID, anoID int
 		return []Indicador{}, nil
 	}
 
-	tx, err := conn.Begin()
+	// Camino rápido de SOLO LECTURA.
+	//
+	// Esta función se llama en cada carga del panel —una vez por corte en el
+	// reporte— y casi siempre no hay nada que sembrar ni reparar. Antes abría
+	// SIEMPRE una transacción de escritura y hacía COMMIT; con
+	// `synchronous = FULL` cada COMMIT es un fsync y, como la conexión es única
+	// (`SetMaxOpenConns(1)`), esos cuatro fsync por carga del reporte se
+	// serializaban detrás de las escrituras del motor de sync. El panel se
+	// quedaba "cargando" aunque las lecturas tarden menos de 2 ms.
+	needWrite, err := evaluationConfigNeedsWrite(conn, gradoID, asignaturaID, corteID, anoID)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = tx.Rollback() }()
-
-	var count int64
-	if err := tx.QueryRow(
-		"SELECT COUNT(*) FROM indicador WHERE grado_id = ? AND asignatura_id = ? AND corte_evaluativo_id = ? AND ano_lectivo_id = ?",
-		gradoID, asignaturaID, corteID, anoID,
-	).Scan(&count); err != nil {
-		return nil, err
-	}
-
-	if count == 0 {
-		// Antes de sembrar: si hay indicadores huérfanos (ano_lectivo_id = 0)
-		// para la misma combinación, se los migra al año pedido en vez de crear
-		// duplicados.
-		var orphans int64
-		if err := tx.QueryRow(
-			"SELECT COUNT(*) FROM indicador WHERE grado_id = ? AND asignatura_id = ? AND corte_evaluativo_id = ? AND ano_lectivo_id = 0",
-			gradoID, asignaturaID, corteID,
-		).Scan(&orphans); err != nil {
+	if needWrite {
+		if err := ensureEvaluationConfig(conn, gradoID, asignaturaID, corteID, anoID); err != nil {
 			return nil, err
 		}
-
-		if orphans > 0 {
-			if _, err := tx.Exec(
-				"UPDATE indicador SET ano_lectivo_id = ? WHERE grado_id = ? AND asignatura_id = ? AND corte_evaluativo_id = ? AND ano_lectivo_id = 0",
-				anoID, gradoID, asignaturaID, corteID,
-			); err != nil {
-				return nil, err
-			}
-		} else {
-			// Siembra 8 indicadores: solo los 5 primeros quedan ACTIVOS, porque
-			// la evaluación usa 100 pts y cada indicador activo vale 20
-			// (8 x 20 = 160 pts no cabe). Los 3 últimos nacen inactivos y el
-			// usuario decide el intercambio desde NotasPage.
-			for i := 1; i <= 8; i++ {
-				activo := 0
-				if i <= 5 {
-					activo = 1
-				}
-				res, err := tx.Exec(
-					"INSERT INTO indicador (grado_id, asignatura_id, corte_evaluativo_id, ano_lectivo_id, orden, descripcion, activo) VALUES (?, ?, ?, ?, ?, ?, ?)",
-					gradoID, asignaturaID, corteID, anoID, i, "", activo,
-				)
-				if err != nil {
-					return nil, err
-				}
-				indicadorID, err := res.LastInsertId()
-				if err != nil {
-					return nil, err
-				}
-				for j, score := range defaultCriterioScores {
-					if _, err := tx.Exec(
-						"INSERT INTO criterio (indicador_id, orden, descripcion, puntaje_maximo) VALUES (?, ?, ?, ?)",
-						indicadorID, j+1, "", score,
-					); err != nil {
-						return nil, err
-					}
-				}
-			}
-		}
-	} else {
-		// Si hay indicadores pero NINGUNO está activo, se activan todos.
-		var activeCount int64
-		if err := tx.QueryRow(
-			"SELECT COUNT(*) FROM indicador WHERE grado_id = ? AND asignatura_id = ? AND corte_evaluativo_id = ? AND ano_lectivo_id = ? AND activo = 1",
-			gradoID, asignaturaID, corteID, anoID,
-		).Scan(&activeCount); err != nil {
-			return nil, err
-		}
-		if activeCount == 0 {
-			if _, err := tx.Exec(
-				"UPDATE indicador SET activo = 1 WHERE grado_id = ? AND asignatura_id = ? AND corte_evaluativo_id = ? AND ano_lectivo_id = ?",
-				gradoID, asignaturaID, corteID, anoID,
-			); err != nil {
-				return nil, err
-			}
-		}
-	}
-
-	if err := tx.Commit(); err != nil {
-		return nil, err
 	}
 
 	// ── Cargar el árbol completo ──
@@ -280,6 +212,125 @@ func GetEvaluationConfig(conn *sql.DB, gradoID, asignaturaID, corteID, anoID int
 	}
 
 	return indicadores, nil
+}
+
+// evaluationConfigNeedsWrite informa si GetEvaluationConfig tiene algo que
+// escribir para (grado, asignatura, corte, año): sembrar los 8 indicadores
+// iniciales, migrar los huérfanos (`ano_lectivo_id = 0`) o reactivar un árbol
+// que quedó con todo inactivo. Es una lectura pura, para no abrir una
+// transacción de escritura cuando no hace falta.
+func evaluationConfigNeedsWrite(conn *sql.DB, gradoID, asignaturaID, corteID, anoID int64) (bool, error) {
+	var count int64
+	if err := conn.QueryRow(
+		"SELECT COUNT(*) FROM indicador WHERE grado_id = ? AND asignatura_id = ? AND corte_evaluativo_id = ? AND ano_lectivo_id = ?",
+		gradoID, asignaturaID, corteID, anoID,
+	).Scan(&count); err != nil {
+		return false, err
+	}
+	// Sin filas: hay que sembrar o migrar huérfanos (se decide dentro de la
+	// transacción, que vuelve a comprobar).
+	if count == 0 {
+		return true, nil
+	}
+
+	var activeCount int64
+	if err := conn.QueryRow(
+		"SELECT COUNT(*) FROM indicador WHERE grado_id = ? AND asignatura_id = ? AND corte_evaluativo_id = ? AND ano_lectivo_id = ? AND activo = 1",
+		gradoID, asignaturaID, corteID, anoID,
+	).Scan(&activeCount); err != nil {
+		return false, err
+	}
+	return activeCount == 0, nil
+}
+
+// ensureEvaluationConfig hace la escritura de GetEvaluationConfig (siembra,
+// migración de huérfanos o reactivación). Vuelve a comprobar dentro de la
+// transacción, así que llamarla de más no duplica filas.
+func ensureEvaluationConfig(conn *sql.DB, gradoID, asignaturaID, corteID, anoID int64) error {
+	tx, err := conn.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var count int64
+	if err := tx.QueryRow(
+		"SELECT COUNT(*) FROM indicador WHERE grado_id = ? AND asignatura_id = ? AND corte_evaluativo_id = ? AND ano_lectivo_id = ?",
+		gradoID, asignaturaID, corteID, anoID,
+	).Scan(&count); err != nil {
+		return err
+	}
+
+	if count == 0 {
+		// Antes de sembrar: si hay indicadores huérfanos (ano_lectivo_id = 0)
+		// para la misma combinación, se los migra al año pedido en vez de crear
+		// duplicados.
+		var orphans int64
+		if err := tx.QueryRow(
+			"SELECT COUNT(*) FROM indicador WHERE grado_id = ? AND asignatura_id = ? AND corte_evaluativo_id = ? AND ano_lectivo_id = 0",
+			gradoID, asignaturaID, corteID,
+		).Scan(&orphans); err != nil {
+			return err
+		}
+
+		if orphans > 0 {
+			if _, err := tx.Exec(
+				"UPDATE indicador SET ano_lectivo_id = ? WHERE grado_id = ? AND asignatura_id = ? AND corte_evaluativo_id = ? AND ano_lectivo_id = 0",
+				anoID, gradoID, asignaturaID, corteID,
+			); err != nil {
+				return err
+			}
+		} else {
+			// Siembra 8 indicadores: solo los 5 primeros quedan ACTIVOS, porque
+			// la evaluación usa 100 pts y cada indicador activo vale 20
+			// (8 x 20 = 160 pts no cabe). Los 3 últimos nacen inactivos y el
+			// usuario decide el intercambio desde NotasPage.
+			for i := 1; i <= 8; i++ {
+				activo := 0
+				if i <= 5 {
+					activo = 1
+				}
+				res, err := tx.Exec(
+					"INSERT INTO indicador (grado_id, asignatura_id, corte_evaluativo_id, ano_lectivo_id, orden, descripcion, activo) VALUES (?, ?, ?, ?, ?, ?, ?)",
+					gradoID, asignaturaID, corteID, anoID, i, "", activo,
+				)
+				if err != nil {
+					return err
+				}
+				indicadorID, err := res.LastInsertId()
+				if err != nil {
+					return err
+				}
+				for j, score := range defaultCriterioScores {
+					if _, err := tx.Exec(
+						"INSERT INTO criterio (indicador_id, orden, descripcion, puntaje_maximo) VALUES (?, ?, ?, ?)",
+						indicadorID, j+1, "", score,
+					); err != nil {
+						return err
+					}
+				}
+			}
+		}
+	} else {
+		// Si hay indicadores pero NINGUNO está activo, se activan todos.
+		var activeCount int64
+		if err := tx.QueryRow(
+			"SELECT COUNT(*) FROM indicador WHERE grado_id = ? AND asignatura_id = ? AND corte_evaluativo_id = ? AND ano_lectivo_id = ? AND activo = 1",
+			gradoID, asignaturaID, corteID, anoID,
+		).Scan(&activeCount); err != nil {
+			return err
+		}
+		if activeCount == 0 {
+			if _, err := tx.Exec(
+				"UPDATE indicador SET activo = 1 WHERE grado_id = ? AND asignatura_id = ? AND corte_evaluativo_id = ? AND ano_lectivo_id = ?",
+				gradoID, asignaturaID, corteID, anoID,
+			); err != nil {
+				return err
+			}
+		}
+	}
+
+	return tx.Commit()
 }
 
 // EnsureEvaluationIndicatorCount adds missing evaluation indicators without
