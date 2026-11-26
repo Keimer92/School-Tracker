@@ -42,6 +42,9 @@
     titulo = '',
     disabled = false,
     clase = '',
+    icono = '',
+    acento = '',
+    zIndex = 99990,
   }: {
     value: string | number | null;
     options: ChipOpcion[];
@@ -54,6 +57,12 @@
     disabled?: boolean;
     /** Clase extra para variantes de estilo (ej. `dashboard-select`). */
     clase?: string;
+    /** SVG inline (de confianza) que se dibuja antes del valor actual. */
+    icono?: string;
+    /** Color de acento del ícono y, en variantes de chip, del borde y fondo. */
+    acento?: string;
+    /** z-index del panel. Súbelo cuando el chip vive dentro de un modal. */
+    zIndex?: number;
   } = $props();
 
   const isAndroid = /Android/i.test(navigator.userAgent);
@@ -153,8 +162,11 @@
     aria-label={label || undefined}
     aria-haspopup="listbox"
     aria-expanded={abierto}
-    style="width:100%; display:flex; align-items:center; justify-content:space-between; gap:0.4rem; text-align:left; cursor:{disabled ? 'not-allowed' : 'pointer'}; appearance:none; -webkit-appearance:none; line-height:1.2; font-family:inherit; box-sizing:border-box; opacity:{disabled ? 0.5 : 1};"
+    style="--acento:{acento || 'var(--primary-color)'}; width:100%; display:flex; align-items:center; justify-content:space-between; gap:0.4rem; text-align:left; cursor:{disabled ? 'not-allowed' : 'pointer'}; appearance:none; -webkit-appearance:none; line-height:1.2; font-family:inherit; box-sizing:border-box; opacity:{disabled ? 0.5 : 1};"
   >
+    {#if icono}
+      <span class="sc-ico">{@html icono}</span>
+    {/if}
     {#if clase.includes('ev-filter-select')}
       <span class="sc-context">{label}</span>
       <span class="sc-current">{textoActual}</span>
@@ -173,7 +185,7 @@
     use:portalToBody
     role="listbox"
     class="sc-panel"
-    style="position:fixed; z-index:99990; left:{pos.x}px; top:{pos.y}px; bottom:{pos.abajo}; width:{anchoPanelActivo}px; max-height:{maxiAlto}px;"
+    style="position:fixed; z-index:{zIndex}; left:{pos.x}px; top:{pos.y}px; bottom:{pos.abajo}; width:{anchoPanelActivo}px; max-height:{maxiAlto}px;"
   >
     {#each options as o, i (o.value)}
       {@const nuevoGrupo = i === 0 || o.grupo !== options[i - 1].grupo}
@@ -213,6 +225,13 @@
     max-width: 100%;
   }
   .filter-select.chip-abierto { border-color: var(--input-focus-border); }
+
+  .sc-ico {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    color: var(--acento);
+  }
 
   .sc-context,
   .sc-current {

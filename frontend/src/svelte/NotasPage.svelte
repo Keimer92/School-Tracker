@@ -55,6 +55,8 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 
   const ICONO = {
     candado: SVG_ICON('<rect x="4.5" y="10" width="15" height="10.5" rx="2.5"/><path d="M8 10V7.2a4 4 0 0 1 8 0V10"/>'),
+    /** Corte evaluativo: calendario. */
+    calendario: SVG_ICON('<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3.2v3.6"/><path d="M16 3.2v3.6"/><path d="M3.5 10.2h17"/>'),
     colegio: SVG_ICON('<path d="M2.5 21h19"/><path d="M5 21V7l7-4 7 4v14"/><path d="M10 21v-5h4v5"/>'),
     grafico: SVG_ICON('<path d="M4 20v-9"/><path d="M10 20V4"/><path d="M16 20v-6"/><path d="M3 20h18"/>'),
     personas: SVG_ICON('<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5a5.5 5.5 0 0 1 11 0"/><path d="M16 5.6a3.2 3.2 0 0 1 0 5.6"/><path d="M17 14.2a5.5 5.5 0 0 1 3.5 5.3"/>'),
@@ -212,16 +214,83 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   let corteActualNombre = $derived(cortes.find(c => c.id === selectedCorte)?.nombre || t('notas.filtro.corteActual'));
 
   /**
-   * Chips de contexto del header del modal: colegio, grado, sección y
-   * asignatura. El ícono es SVG inline (nada de emojis) y el color de acento
-   * sale de los tokens del design system.
+   * Chips de contexto de los headers de los modales (Distribuir, Instrumentos):
+   * corte, colegio, grado, sección y asignatura. Además de informar, en el
+   * modal de Distribuir cada chip es un `SelectChip` que abre su lista para
+   * cambiar el filtro sin cerrar el modal — así se reparte la misma nota en
+   * varias combinaciones seguidas. El ícono es SVG inline (nada de emojis) y el
+   * color de acento sale de los tokens del design system.
    */
   let contextoChips = $derived([
-    { icon: ICONO.colegio, color: 'var(--success)', titulo: t('notas.chip.colegio'), label: colegios.find(c => c.id === selectedColegio)?.nombre || '' },
-    { icon: ICONO.grafico, color: 'var(--warning)', titulo: t('notas.chip.grado'), label: grados.find(g => g.id === selectedGrado)?.nombre || '' },
-    { icon: ICONO.personas, color: 'var(--primary-color)', titulo: t('notas.chip.seccion'), label: secciones.find(s => s.id === selectedSeccion)?.nombre || '' },
-    { icon: ICONO.libro, color: 'var(--info)', titulo: t('notas.chip.asignatura'), label: asignaturas.find(a => a.id === selectedAsignatura)?.nombre || '' },
+    {
+      clave: 'corte', icon: ICONO.calendario, color: 'var(--purple)', titulo: t('notas.chip.corte'),
+      label: cortes.find(c => c.id === selectedCorte)?.nombre || '',
+      value: selectedCorte,
+      opciones: cortes.map(c => ({ value: c.id, label: c.nombre })),
+    },
+    {
+      clave: 'colegio', icon: ICONO.colegio, color: 'var(--success)', titulo: t('notas.chip.colegio'),
+      label: colegios.find(c => c.id === selectedColegio)?.nombre || '',
+      value: selectedColegio,
+      opciones: colegios.map(c => ({ value: c.id, label: c.nombre })),
+    },
+    {
+      clave: 'grado', icon: ICONO.grafico, color: 'var(--warning)', titulo: t('notas.chip.grado'),
+      label: grados.find(g => g.id === selectedGrado)?.nombre || '',
+      value: selectedGrado,
+      opciones: grados.map(g => ({ value: g.id, label: g.nombre })),
+    },
+    {
+      clave: 'seccion', icon: ICONO.personas, color: 'var(--primary-color)', titulo: t('notas.chip.seccion'),
+      label: secciones.find(s => s.id === selectedSeccion)?.nombre || '',
+      value: selectedSeccion,
+      opciones: secciones.map(s => ({ value: s.id, label: s.nombre })),
+    },
+    {
+      clave: 'asignatura', icon: ICONO.libro, color: 'var(--info)', titulo: t('notas.chip.asignatura'),
+      label: asignaturas.find(a => a.id === selectedAsignatura)?.nombre || '',
+      value: selectedAsignatura,
+      opciones: asignaturas.map(a => ({ value: a.id, label: a.nombre })),
+    },
   ]);
+
+  /** Descarta los objetivos del modal y sus temporizadores de validación. */
+  function limpiarObjetivosDistribuir() {
+    for (const timer of objetivoTimers.values()) clearTimeout(timer);
+    objetivoTimers.clear();
+    distribuirTargets = {};
+    distribuirErrores = {};
+  }
+
+  /**
+   * Cambia un filtro desde los chips del modal de Distribuir. Los objetivos ya
+   * escritos se descartan porque están indexados por `estudianteId` y
+   * pertenecen a la combinación que se acaba de dejar.
+   *
+   * El grado pasa por `cambiarGrado()`: es la única forma de invalidar la
+   * sección en el mismo gesto y evitar la carga intermedia con el par
+   * grado/sección incoherente.
+   */
+  function cambiarFiltroDesdeChip(clave: string, v: string | number | null) {
+    const n = Number(v);
+    if (!Number.isFinite(n) || n <= 0) return;
+    if (clave === 'corte' && n === selectedCorte) return;
+    if (clave === 'colegio' && n === selectedColegio) return;
+    if (clave === 'grado' && n === selectedGrado) return;
+    if (clave === 'seccion' && n === selectedSeccion) return;
+    if (clave === 'asignatura' && n === selectedAsignatura) return;
+    limpiarObjetivosDistribuir();
+    switch (clave) {
+      case 'corte': selectedCorte = n; break;
+      case 'colegio': selectedColegio = n; break;
+      case 'grado': cambiarGrado(n); break;
+      case 'seccion': selectedSeccion = n; break;
+      case 'asignatura':
+        selectedAsignatura = n;
+        localStorage.setItem('notas-last-asignatura', String(n));
+        break;
+    }
+  }
 
   /**
    * Carga la nota final (%) de cada estudiante en los cortes anteriores al actual.
@@ -5720,11 +5789,18 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
               {/if}
               {#if contextoChips.some((c) => c.label)}
                 <div class="dist-chips">
-                  {#each contextoChips as chip (chip.titulo)}
+                  {#each contextoChips as chip (chip.clave)}
                     {#if chip.label}
-                      <span class="dist-chip" style="--acento:{chip.color}" title={t('notas.dist.chipTitle', { titulo: chip.titulo, label: chip.label })}>
-                        <span class="dist-chip-ico">{@html chip.icon}</span>{chip.label}
-                      </span>
+                      <SelectChip
+                        clase="dist-chip-select"
+                        value={chip.value}
+                        options={chip.opciones}
+                        icono={chip.icon}
+                        acento={chip.color}
+                        zIndex={200010}
+                        label={chip.titulo}
+                        titulo={t('notas.dist.chipTitle', { titulo: chip.titulo, label: chip.label })}
+                        onchange={(v) => cambiarFiltroDesdeChip(chip.clave, v)} />
                     {/if}
                   {/each}
                 </div>
@@ -5900,7 +5976,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
 
           <div class="distribuir-actions">
             <button class="btn-mac" onclick={() => showDistribuirModal = false}>{t('comun.cancelar')}</button>
-            <button class="btn-mac btn-primary" onclick={distribuirNotas}>{stripEmoji(t('notas.dist.aplicar'))}</button>
+            <button class="btn-mac btn-primary" onclick={distribuirNotas} disabled={soloLectura}>{stripEmoji(t('notas.dist.aplicar'))}</button>
           </div>
         </div>
       </div>
@@ -6491,15 +6567,25 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     .dist-hint { margin: 0.3rem 0 0; color: var(--text-muted); font-size: 0.75rem; line-height: 1.4; }
     .dist-hint strong { color: var(--primary-color); font-weight: 700; }
     .dist-chips { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; margin-top: 0.6rem; }
-    .dist-chip {
+    /* Cada chip es un `SelectChip` (abre su lista sin cerrar el modal). El
+       componente envuelve el botón en un div de ancho 100%, que la barra de
+       filtros necesita; aquí el chip se encoge al contenido. */
+    .dist-chips > :global(div) { width: auto !important; flex: 0 0 auto; max-width: 100%; }
+    .dist-chips :global(.filter-select.dist-chip-select) {
       display: inline-flex; align-items: center; gap: 0.35rem;
-      max-width: 260px; padding: 0.26rem 0.6rem; border-radius: 999px;
-      font-size: 0.75rem; color: var(--text-primary);
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      max-width: 260px; padding: 0.26rem 0.5rem 0.26rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.75rem; font-weight: 500; line-height: 1.2;
+      color: var(--text-primary);
       background: color-mix(in srgb, var(--acento) 12%, transparent);
       border: 1px solid color-mix(in srgb, var(--acento) 28%, transparent);
+      transition: background-color 0.13s ease, border-color 0.13s ease;
     }
-    .dist-chip-ico { flex: 0 0 auto; display: flex; align-items: center; color: var(--acento); }
+    .dist-chips :global(.filter-select.dist-chip-select:hover) {
+      background: color-mix(in srgb, var(--acento) 20%, transparent);
+      border-color: color-mix(in srgb, var(--acento) 45%, transparent);
+    }
+    .dist-chips :global(.dist-chip-select .sc-caret) { width: 9px; height: 9px; color: var(--acento); opacity: 0.8; }
 
     .dist-opts { display: flex; align-items: stretch; gap: 0.85rem; flex-wrap: wrap; margin: 1.05rem 0 1.15rem; }
     .dist-opt {

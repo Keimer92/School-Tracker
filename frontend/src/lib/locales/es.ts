@@ -510,6 +510,7 @@ export const es = {
   'notas.corte': 'Corte',
   'notas.filtro.masc': 'Masc',
   'notas.filtro.fem': 'Fem',
+  'notas.chip.corte': 'Corte evaluativo',
   'notas.chip.colegio': 'Colegio',
   'notas.chip.grado': 'Grado',
   'notas.chip.seccion': 'Sección',

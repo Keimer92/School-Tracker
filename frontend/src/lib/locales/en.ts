@@ -497,6 +497,7 @@ export const en: Record<Clave, string> = {
   'notas.corte': 'Term',
   'notas.filtro.masc': 'M',
   'notas.filtro.fem': 'F',
+  'notas.chip.corte': 'Term',
   'notas.chip.colegio': 'School',
   'notas.chip.grado': 'Grade',
   'notas.chip.seccion': 'Section',
