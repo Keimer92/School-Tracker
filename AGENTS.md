@@ -106,7 +106,7 @@ node scripts/curriculum-criteria.mjs watch           # import every workbook sav
 node scripts/publicar-release.mjs --version x.y.z --exe bin/school-tracker.exe [--dry-run]
 node scripts/release.mjs --notes "…"            # mirrors + build + publish + verify
 
-# Cloud side (sync-kit; D:\Mis Proyectos\Core Station\Cloudflare D1)
+# Cloud side (sync-kit; D:\Mis Proyectos\Go + Wails v3\Compass Go UX\Kit D1)
 cd <kit>/worker/instances/school-tracker
 node <kit>/scripts/build-instance.mjs school-tracker     # template -> src/**
 node <kit>/scripts/provision.mjs --dir . --dry-run       # plan D1/KV/key
@@ -422,17 +422,17 @@ extracted it (phases, decisions, rollout) is kept in
 [`docs/PLAN_SYNC_KIT.md`](./docs/PLAN_SYNC_KIT.md).
 
 - **Engine** (`client/registry/collect/sync`) + **School Tracker manifest**
-  (the 22 `TableSpec` + DDL) live in the kit at
-  `D:\Mis Proyectos\Go + Wails v3\Core Station\Kit D1\go\syncengine` (module
+  (the 22 `TableSpec` + DDL) live in the kit, now inside Compass at
+  `D:\Mis Proyectos\Go + Wails v3\Compass Go UX\Kit D1\go\syncengine` (module
   `github.com/Keimer92/kit-d1/go/syncengine`). The app pulls it in through
   `go.mod`: `require github.com/Keimer92/kit-d1/go/syncengine v0.1.0`. The
-  local `go.work` (not committed) replaces it with the kit folder while
-  editing.
+  local `go.work` (not committed) replaces it with the relative path
+  `../Compass Go UX/Kit D1/go/syncengine` while editing.
 - `internal/syncschema` is a **pure facade** (`New`/`Must` → `schoolschema.Must()`);
   it holds no specs. Editing sync behavior there does nothing — the real
   source is the kit's `go/syncengine/example/school`.
 - **Worker** is the kit's manifest-driven template
-  (`Core Station\Cloudflare D1\worker\template\src`), assembled into
+  (`Compass Go UX\Kit D1\worker\template\src`), assembled into
   `worker/instances/school-tracker` by `scripts/build-instance.mjs`. The
   instance's generated `src/**` is a copy — never hand-edit it.
 - `cloudflare-sync/` is **legacy since 2026-11-01**: its `src/index.ts` and
@@ -464,9 +464,10 @@ extracted it (phases, decisions, rollout) is kept in
 So: a fix to the protocol, an engine strategy, or the table contract is made
 **in the kit** and then flows here via `replace` + to the worker via
 `gen-manifest` → `build-instance` → parity → deploy. Only the Wails/UI glue
-(`internal/api/d1.go`, `d1_config`, events) is edited in this repo. The kit is
-its own git repo (`origin` = `https://github.com/Keimer92/Kit-D1`; commits and pushes there are
-separate from this app).
+(`internal/api/d1.go`, `d1_config`, events) is edited in this repo. The kit now
+lives inside Compass Go UX as `Kit D1/` (git subtree); its former repo
+(`https://github.com/Keimer92/Kit-D1`) is kept only as a historical archive.
+Manage it from Compass's "Kit D1" panel or commit it in the Compass repo.
 
 ### Protocol invariants
 
