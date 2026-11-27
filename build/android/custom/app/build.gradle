@@ -16,8 +16,8 @@ android {
         applicationId "com.schooltracker.keimerlabs"
         minSdk 21
         targetSdk 35
-        versionCode 6
-        versionName "1.1.1"
+        versionCode 7
+        versionName "1.1.2"
 
         // ABI(s) a empaquetar. Por defecto solo arm64-v8a: es la que cubre
         // prácticamente todos los dispositivos reales y la única que deja el
