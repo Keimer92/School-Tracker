@@ -608,3 +608,19 @@ The migration from Tauri (Rust) to Go + Wails v3 is **complete**. The only
 pending detail is packaging: the updater, the QR and the D1 deletion by code
 work; the NSIS installer is still pending (`makensis` not installed on this
 machine).
+
+<!-- compass-go:begin -->
+## Compass Go (herramienta del entorno)
+
+Los builds, releases y tareas de desarrollo de este proyecto se lanzan
+con Compass Go. Si algo falla en un build o en una tarea, revisa el codigo
+de Compass **antes** de culpar a este proyecto.
+
+- Raíz de Compass: `D:\Mis Proyectos\Go + Wails v3\Compass Go UX` (variable `COMPASS_HOME`).
+- Documentación completa y mapa de código: `D:\Mis Proyectos\Go + Wails v3\Compass Go UX\AGENTS.md`.
+- Entrypoint GUI: `D:\Mis Proyectos\Go + Wails v3\Compass Go UX\cmd\compass-web\main.go`.
+- Puente Go/UI: `D:\Mis Proyectos\Go + Wails v3\Compass Go UX\internal\webui`.
+- Tareas por plataforma: `D:\Mis Proyectos\Go + Wails v3\Compass Go UX\internal\tasks`.
+
+Este bloque lo gestiona Compass; editalo solo dentro de los marcadores.
+<!-- compass-go:end -->
