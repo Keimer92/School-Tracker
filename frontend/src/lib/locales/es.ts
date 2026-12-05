@@ -2600,5 +2600,16 @@ export const es = {
   'adm.confirm.cancel': 'Cancelar',
   'adm.confirm.confirmData': 'Borrar datos',
   'adm.confirm.confirmAccount': 'Eliminar cuenta',
+  'adm.confirm.title.suspend': 'Suspender cuenta',
+  'adm.confirm.title.restore': 'Restaurar cuenta',
+  'adm.confirm.text.suspend': 'Se suspenderá el acceso de {email} a la nube y se quitará su enrutamiento. Sus datos NO se borran y podés restaurarla después.',
+  'adm.confirm.text.restore': 'Se restaurará el acceso de {email} a la nube y se volverá a publicar su enrutamiento.',
+  'adm.confirm.confirmSuspend': 'Suspender',
+  'adm.confirm.confirmRestore': 'Restaurar',
+  'adm.confirm.continue': 'Continuar',
+  'adm.confirm.back': 'Atrás',
+  'adm.confirm.step': 'Paso {n} de 2',
+  'adm.confirm.step2': 'Verificación final. Esta acción se aplicará sobre {email} y no se puede deshacer.',
+  'adm.confirm.working': 'Procesando…',
 } as const;
 export type Clave = keyof typeof es;

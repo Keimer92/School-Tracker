@@ -189,11 +189,13 @@ export async function setAdminUserPassword(
 }
 
 export async function suspendUser(email: string, suspend: boolean, workerUrl = DEFAULT_WORKER_URL): Promise<void> {
-  await adminFetch(workerUrl, "/admin/suspend", { email, suspend });
+  // `confirmEmail` is enforced by the Worker: suspending/restoring is a
+  // destructive admin action, so the client must repeat the target email.
+  await adminFetch(workerUrl, "/admin/suspend", { email, suspend, confirmEmail: email });
 }
 
 export async function deleteUserData(email: string, workerUrl = DEFAULT_WORKER_URL): Promise<number> {
-  const d = await adminFetch(workerUrl, "/admin/delete-data", { email });
+  const d = await adminFetch(workerUrl, "/admin/delete-data", { email, confirmEmail: email });
   return d.borradas ?? 0;
 }
 

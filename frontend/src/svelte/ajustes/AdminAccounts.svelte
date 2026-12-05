@@ -130,28 +130,23 @@
     await loadActivity(user);
   }
 
-  async function accionSuspend(u: AdminUserInfo, suspender: boolean) {
-    ocupado = { ...ocupado, [u.email]: 'suspend' };
-    try {
-      await suspendUser(u.email, suspender, worker || DEFAULT_WORKER_URL);
-      u.suspendido = suspender;
-      usuarios = [...usuarios];
-      await toast(t(suspender ? 'adm.suspend.done' : 'adm.restore.done', { email: u.email }), 'success');
-    } catch (e) {
-      await toast(t('adm.error', { msg: e instanceof Error ? e.message : String(e) }), 'error');
-    } finally {
-      const resto = { ...ocupado };
-      delete resto[u.email];
-      ocupado = resto;
-    }
+  /** Suspending/restoring is destructive too: it goes through the same
+   *  double-confirmation modal as deleting data/account. */
+  function accionSuspend(u: AdminUserInfo, suspender: boolean) {
+    abrirConfirmacion(u.email, suspender ? 'suspend' : 'restore');
   }
 
-  // ── Deletion confirmation (typed email, same standard as the CLI) ──
-  type ModoBorrado = 'data' | 'account';
+  // ── Double confirmation (typed email + final step) ──
+  type ModoBorrado = 'data' | 'account' | 'suspend' | 'restore';
   let confirmacion = $state<{ email: string; modo: ModoBorrado } | null>(null);
   let textoEscrito = $state('');
+  /** 1 = type the email, 2 = final irreversible confirmation. */
+  let paso = $state<1 | 2>(1);
   const coincidencia = $derived(
     !!confirmacion && textoEscrito.trim().toLowerCase() === confirmacion.email.toLowerCase(),
+  );
+  const esSuspension = $derived(
+    confirmacion?.modo === 'suspend' || confirmacion?.modo === 'restore',
   );
   let procesando = $state(false);
 
@@ -196,15 +191,25 @@
   function abrirConfirmacion(email: string, modo: ModoBorrado) {
     confirmacion = { email, modo };
     textoEscrito = '';
+    paso = 1;
   }
 
   function cerrarConfirmacion() {
+    if (procesando) return;
     confirmacion = null;
     textoEscrito = '';
+    paso = 1;
   }
 
+  /** First verification passed (email typed): move to the final step. */
+  function avanzarConfirmacion() {
+    if (!coincidencia) return;
+    paso = 2;
+  }
+
+  /** Second verification: only from step 2, and re-checks the typed email. */
   async function confirmarBorrado() {
-    if (!confirmacion || !coincidencia || procesando) return;
+    if (!confirmacion || !coincidencia || procesando || paso !== 2) return;
     const { email, modo } = confirmacion;
     procesando = true;
     const url = worker || DEFAULT_WORKER_URL;
@@ -214,7 +219,7 @@
         await toast(t('adm.deleteData.done', { rows, email }), 'success');
         const selectedUser = usuarios.find((user) => user.email.toLowerCase() === email.toLowerCase());
         if (selectedEmail && selectedUser?.email === selectedEmail) await loadActivity(selectedUser);
-      } else {
+      } else if (modo === 'account') {
         const rows = await deleteAccount(email, url);
         await toast(t('adm.deleteAccount.done', { email, rows }), 'success');
         usuarios = usuarios.filter(u => u.email.toLowerCase() !== email);
@@ -222,8 +227,20 @@
           selectedEmail = '';
           activity = null;
         }
+      } else {
+        const suspender = modo === 'suspend';
+        await suspendUser(email, suspender, url);
+        const u = usuarios.find(user => user.email.toLowerCase() === email.toLowerCase());
+        if (u) {
+          u.suspendido = suspender;
+          usuarios = [...usuarios];
+        }
+        await toast(t(suspender ? 'adm.suspend.done' : 'adm.restore.done', { email }), 'success');
       }
-      cerrarConfirmacion();
+      // Close directly: `cerrarConfirmacion` refuses while `procesando` is true.
+      confirmacion = null;
+      textoEscrito = '';
+      paso = 1;
     } catch (e) {
       await toast(t('adm.error', { msg: e instanceof Error ? e.message : String(e) }), 'error');
     } finally {
@@ -543,39 +560,79 @@
 
 <ModalBase
   abierto={!!confirmacion}
-  titulo={confirmacion?.modo === 'account' ? t('adm.confirm.title.account') : t('adm.confirm.title.data')}
+  titulo={confirmacion?.modo === 'account'
+    ? t('adm.confirm.title.account')
+    : confirmacion?.modo === 'data'
+      ? t('adm.confirm.title.data')
+      : confirmacion?.modo === 'suspend'
+        ? t('adm.confirm.title.suspend')
+        : t('adm.confirm.title.restore')}
   onCerrar={cerrarConfirmacion}
   ancho="460px"
 >
   {#if confirmacion}
     <div class="adm-confirm">
-      <p class="adm-confirm-txt">
-        {t(confirmacion.modo === 'account' ? 'adm.confirm.text.account' : 'adm.confirm.text.data', { email: confirmacion.email })}
-      </p>
-      <label class="adm-confirm-label" for="adm-confirm-email">{t('adm.confirm.typeEmail')}</label>
-      <input
-        id="adm-confirm-email"
-        class="adm-confirm-input"
-        type="email"
-        autocomplete="off"
-        spellcheck="false"
-        placeholder={confirmacion.email}
-        bind:value={textoEscrito}
-        onkeydown={(e) => { if (e.key === 'Enter' && coincidencia) void confirmarBorrado(); }}
-      />
-      <div class="adm-confirm-acciones">
-        <button type="button" class="btn-mac" onclick={cerrarConfirmacion} disabled={procesando}>
-          {t('adm.confirm.cancel')}
-        </button>
-        <button
-          type="button"
-          class="btn-mac {confirmacion.modo === 'account' ? 'btn-danger' : 'btn-warning'}"
-          disabled={!coincidencia || procesando}
-          onclick={() => void confirmarBorrado()}
-        >
-          {t(confirmacion.modo === 'account' ? 'adm.confirm.confirmAccount' : 'adm.confirm.confirmData')}
-        </button>
-      </div>
+      {#if paso === 1}
+        <p class="adm-confirm-txt">
+          {confirmacion.modo === 'account'
+            ? t('adm.confirm.text.account', { email: confirmacion.email })
+            : confirmacion.modo === 'data'
+              ? t('adm.confirm.text.data', { email: confirmacion.email })
+              : confirmacion.modo === 'suspend'
+                ? t('adm.confirm.text.suspend', { email: confirmacion.email })
+                : t('adm.confirm.text.restore', { email: confirmacion.email })}
+        </p>
+        <label class="adm-confirm-label" for="adm-confirm-email">{t('adm.confirm.typeEmail')}</label>
+        <input
+          id="adm-confirm-email"
+          class="adm-confirm-input"
+          type="email"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder={confirmacion.email}
+          bind:value={textoEscrito}
+          onkeydown={(e) => { if (e.key === 'Enter' && coincidencia) avanzarConfirmacion(); }}
+        />
+        <div class="adm-confirm-acciones">
+          <button type="button" class="btn-mac" onclick={cerrarConfirmacion} disabled={procesando}>
+            {t('adm.confirm.cancel')}
+          </button>
+          <button
+            type="button"
+            class="btn-mac btn-warning"
+            disabled={!coincidencia || procesando}
+            onclick={avanzarConfirmacion}
+          >
+            {t('adm.confirm.continue')}
+          </button>
+        </div>
+      {:else}
+        <p class="adm-confirm-step">{t('adm.confirm.step', { n: '2' })}</p>
+        <p class="adm-confirm-txt adm-confirm-final">
+          {t('adm.confirm.step2', { email: confirmacion.email })}
+        </p>
+        <div class="adm-confirm-acciones">
+          <button type="button" class="btn-mac" onclick={() => (paso = 1)} disabled={procesando}>
+            {t('adm.confirm.back')}
+          </button>
+          <button
+            type="button"
+            class="btn-mac {confirmacion.modo === 'account' ? 'btn-danger' : 'btn-warning'}"
+            disabled={procesando}
+            onclick={() => void confirmarBorrado()}
+          >
+            {procesando
+              ? t('adm.confirm.working')
+              : confirmacion.modo === 'account'
+                ? t('adm.confirm.confirmAccount')
+                : confirmacion.modo === 'data'
+                  ? t('adm.confirm.confirmData')
+                  : confirmacion.modo === 'suspend'
+                    ? t('adm.confirm.confirmSuspend')
+                    : t('adm.confirm.confirmRestore')}
+          </button>
+        </div>
+      {/if}
     </div>
   {/if}
 </ModalBase>
@@ -1152,6 +1209,20 @@
     font-size: 0.82rem;
     color: var(--text-primary);
     line-height: 1.45;
+  }
+
+  .adm-confirm-step {
+    margin: 0;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .adm-confirm-final {
+    color: var(--danger);
+    font-weight: 600;
   }
 
   .adm-confirm-label {
