@@ -24,6 +24,7 @@ import SelectChip from "./SelectChip.svelte";
   import FilterSelect from "./FilterSelect.svelte";
   import SummaryCard from "./SummaryCard.svelte";
   import ModalBase from "./modales/ModalBase.svelte";
+  import EscanerEstudiantesModal from "./modales/EscanerEstudiantesModal.svelte";
   /* ------------------------------------------------------------------ *
    * Iconos SVG (nada de emojis).
    *
@@ -168,6 +169,11 @@ import SelectChip from "./SelectChip.svelte";
     }
   });
   $effect(() => {
+    if (escanerAbierto) {
+      return registerBackHandler(() => { escanerAbierto = false; return true; });
+    }
+  });
+  $effect(() => {
     if (openMenuStudentId !== null) {
       return registerBackHandler(() => { openMenuStudentId = null; return true; });
     }
@@ -197,6 +203,11 @@ import SelectChip from "./SelectChip.svelte";
   let openMenuStudentId: number | null = $state(null);
   let isImporting = $state(false);
   let showImportHelp = $state(false);
+  // Camera/OCR importer (Android only): the native scanner emits its result
+  // asynchronously through the "students:scan" event.
+  let escaneando = $state(false);
+  let escanerAbierto = $state(false);
+  let escanerLineas = $state<string[]>([]);
   let isDeleting = $state(false);
   let studentToDeleteId: number | null = $state(null);
   let selectedIds = $state<Set<number>>(new Set());
@@ -687,6 +698,107 @@ async function fetchData(preserveFilters = false) {
       console.error("Error crítico en importación:", err);
       await bridge.emit("show-toast", { message: t('est.import.error', { msg: (err as any).message || t('est.import.errorFallback') }), type: 'error' });
     } finally { isImporting = false; }
+  }
+
+  /** Launches the Android camera + OCR scanner. The result arrives later via
+   *  the "students:scan" event (registered in onMount), not by return value. */
+  async function handleEscanear() {
+    if (escaneando) return;
+    escaneando = true;
+    try {
+      const estado = await bridge.invoke<string>("scan_students");
+      if (estado === "unavailable") {
+        escaneando = false;
+        await bridge.emit("show-toast", { message: t('est.scan.sinCamara'), type: "warning" });
+      } else if (estado !== "started") {
+        // "busy": another scan is already running; don't leave the button stuck.
+        escaneando = false;
+      }
+      // "started": the camera is open; wait for students:scan.
+    } catch (err) {
+      escaneando = false;
+      await bridge.emit("show-toast", { message: t('est.scan.error', { msg: (err as any)?.message || '' }), type: "error" });
+    }
+  }
+
+  /** Imports the names confirmed in the scan modal under one class context. */
+  async function importarEscaneados(rows: {
+    nombre: string; anoLectivoId: number; colegioId: number; gradoId: number; seccionId: number;
+  }[]) {
+    if (rows.length === 0) return;
+    try {
+      const fresh = await fetchData(true);
+      if (!fresh) throw new Error("No se pudieron cargar los datos del sistema");
+      const currentStudentsList = [...fresh.students];
+      let seccionesList = await bridge.invoke<CategoryItem[]>("get_secciones");
+      const refreshSecciones = async () => {
+        const s = await bridge.invoke<CategoryItem[]>("get_secciones");
+        secciones = s; seccionesList = s; return s;
+      };
+
+      const ctx = rows[0];
+      let seccionId = ctx.seccionId;
+      if (!seccionId) {
+        seccionId = await findOrCreateItem("Unica", seccionesList, "add_seccion", refreshSecciones, 'seccion');
+      }
+
+      let ok = 0, skip = 0, err = 0;
+      const nuevos: Student[] = [];
+      for (const row of rows) {
+        const nombre = toTitleCase(String(row.nombre || "").trim());
+        if (!nombre) { skip++; continue; }
+        const dup = currentStudentsList.some(s =>
+          normalizeString(s.nombre) === normalizeString(nombre)
+          && Number(s.anoLectivoId) === Number(ctx.anoLectivoId)
+          && Number(s.gradoId) === Number(ctx.gradoId)
+          && Number(s.seccionId) === Number(seccionId)
+          && Number(s.colegioId) === Number(ctx.colegioId));
+        if (dup) { skip++; continue; }
+        const numericCodes = currentStudentsList.map(s => parseInt(s.codigo)).filter(c => !isNaN(c));
+        const nextCode = numericCodes.length > 0 ? Math.max(...numericCodes) + 1 : 1;
+        const newStudent: Student = {
+          nombre,
+          codigo: String(nextCode).padStart(4, '0'),
+          sexo: 'M',
+          anoLectivoId: Number(ctx.anoLectivoId),
+          gradoId: Number(ctx.gradoId),
+          seccionId: Number(seccionId),
+          colegioId: Number(ctx.colegioId),
+        };
+        try {
+          const id = await bridge.invoke<number>("add_student", { student: newStudent });
+          const withId = { ...newStudent, id };
+          currentStudentsList.push(withId);
+          students = [...students, withId];
+          nuevos.push(withId);
+          ok++;
+        } catch (e) {
+          console.error("Error al importar estudiante escaneado:", nombre, e);
+          err++;
+        }
+      }
+
+      if (nuevos.length > 0) onDataChange('estudiante', { immediate: true });
+      await bridge.emit("student-updated", { timestamp: Date.now() });
+      await bridge.emit("catalog-updated");
+      filters = {
+        ...filters,
+        anoLectivoId: Number(ctx.anoLectivoId),
+        colegioId: Number(ctx.colegioId),
+        gradoId: Number(ctx.gradoId),
+        seccionId: Number(seccionId),
+      };
+      escanerAbierto = false;
+      escanerLineas = [];
+      await fetchData(true);
+      await bridge.emit("show-toast", {
+        message: t('est.scan.resumen', { ok: String(ok), skip: String(skip), err: String(err) }),
+        type: ok > 0 ? 'success' : 'warning',
+      });
+    } catch (err) {
+      console.error("Error importando estudiantes escaneados:", err);
+      await bridge.emit("show-toast", { message: t('est.scan.error', { msg: (err as any)?.message || '' }), type: "error" });
+    }
   }
 
   async function handleDownloadTemplate() {
@@ -1323,12 +1435,28 @@ function cambiarModo(id: string) {
     window.addEventListener('resize', checkMobile);
     const u1 = bridge.on("catalog-updated", () => refreshAll());
     const u2 = bridge.on("student-updated", () => refreshAll());
+    // OCR scanner result (Android). The payload may arrive as an object or as
+    // a JSON string depending on the transport, so normalise both.
+    const u3 = bridge.on("students:scan", (payload: any) => {
+      escaneando = false;
+      let data: any = payload;
+      if (typeof payload === "string") {
+        try { data = JSON.parse(payload); } catch { data = { ok: false, error: payload }; }
+      }
+      if (!data || data.cancelled) return;
+      if (!data.ok) {
+        bridge.emit("show-toast", { message: t('est.scan.error', { msg: data.error || '' }), type: "error" });
+        return;
+      }
+      escanerLineas = Array.isArray(data.lines) ? data.lines : [];
+      escanerAbierto = true;
+    });
     const onSync = () => refreshAll();
     window.addEventListener('schooltracker-sync', onSync);
     return () => {
       window.removeEventListener('resize', checkMobile);
       window.removeEventListener('schooltracker-sync', onSync);
-      u1.then(f => f()); u2.then(f => f());
+      u1.then(f => f()); u2.then(f => f()); u3.then(f => f());
     };
   });
 </script>
@@ -1496,6 +1624,13 @@ function cambiarModo(id: string) {
         <span class="rb-ico" aria-hidden="true">{@html ICON.carpeta}</span>
         {isImporting ? t('est.btn.importando') : t('est.btn.importarCorto')}
       </button>
+      {#if isAndroid}
+        <button class="rail-btn ambar" type="button" disabled={escaneando}
+          onclick={handleEscanear} title={t('est.scan.title')}>
+          <span class="rb-ico" aria-hidden="true">{@html ICON.camara}</span>
+          {escaneando ? t('est.scan.escaneando') : t('est.scan.btn')}
+        </button>
+      {/if}
       <button class="rail-btn info" type="button" disabled={exportando}
         onclick={abrirModalExport} title={t('est.title.exportarCorto')}>
         <span class="rb-ico" aria-hidden="true">
@@ -2260,6 +2395,22 @@ function cambiarModo(id: string) {
       </div>
     </form>
   </ModalBase>
+
+<!-- Modal: Importar estudiantes desde una foto (cámara + OCR, Android) -->
+<EscanerEstudiantesModal
+  abierto={escanerAbierto}
+  lineas={escanerLineas}
+  {anos}
+  {colegios}
+  {grados}
+  {secciones}
+  anoInicial={filters.anoLectivoId}
+  colegioInicial={filters.colegioId}
+  gradoInicial={filters.gradoId}
+  seccionInicial={filters.seccionId}
+  onCerrar={() => { escanerAbierto = false; }}
+  onImportar={importarEscaneados}
+/>
 
 <!-- Modal: Exportar estudiantes a Excel (un libro por colegio) -->
   <ModalBase

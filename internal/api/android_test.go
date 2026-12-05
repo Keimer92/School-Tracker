@@ -24,6 +24,7 @@ func TestComandosAndroidRegistrados(t *testing.T) {
 		"share_file",
 		"share_pdf",
 		"print_pdf",
+		"scan_students",
 		"save_file_android",
 		"gd_start_native_signin",
 		"gd_take_last_native_result",

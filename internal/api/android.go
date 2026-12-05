@@ -172,6 +172,14 @@ func registerAndroid(s *Service) {
 		return nil, nil
 	})
 
+	// scan_students abre la camara para fotografiar una lista de estudiantes y
+	// lanza el OCR on-device. La camara es asincrona, asi que el comando solo
+	// confirma el arranque ("started"/"busy"/"unavailable"); las lineas
+	// detectadas llegan por el evento "students:scan".
+	s.Register("scan_students", func(_ context.Context, _ map[string]any) (any, error) {
+		return native.ScanStudents()
+	})
+
 	// save_file_android guarda un archivo en "Descargas" (MediaStore).
 	//
 	// Devuelve la ruta final.

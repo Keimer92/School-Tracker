@@ -74,6 +74,7 @@ public class SchoolTracker {
                     (androidx.activity.ComponentActivity) act;
             RingtonePicker.init(componentActivity);
             GoogleSignInHelper.init(componentActivity);
+            StudentScanner.init(componentActivity);
         }
         try {
             nativeInit();
@@ -163,6 +164,10 @@ public class SchoolTracker {
                             in.optString("recovery", ""), in.optString("type", ""), in.optString("secret", "")));
                 case "appLockDisable":
                     return ok(AppLock.disable(requireContext(), in.optString("secret", "")));
+                case "scanStudents":
+                    // La camara y el OCR son asincronos: el resultado real
+                    // llega como evento "students:scan".
+                    return ok(StudentScanner.start());
                 default:
                     return error("metodo desconocido: " + method);
             }

@@ -314,6 +314,15 @@ func PrintFile(path string) error {
 	return err
 }
 
+// ScanStudents abre la camara para fotografiar una lista de estudiantes y
+// lanza el OCR on-device. El resultado (las lineas detectadas) NO vuelve por
+// esta llamada porque la camara es asincrona: llega como evento
+// "students:scan" emitido por Java. Aqui solo se confirma el arranque
+// ("started"/"busy"/"unavailable").
+func ScanStudents() (string, error) {
+	return callJavaRaw("scanStudents", "{}")
+}
+
 // InstallerSource dice quién instaló la app: "play" cuando vino de Google Play
 // y "sideload" en cualquier otro caso (APK descargado, adb, etc.).
 //

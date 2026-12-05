@@ -97,4 +97,9 @@ dependencies {
     // conexion.
     implementation 'com.google.android.gms:play-services-auth:21.2.0'
     implementation 'androidx.work:work-runtime:2.10.0'
+    // OCR on-device for the student-list scanner (import from a photo).
+    // The UNBUNDLED Play Services variant keeps the APK small: the model is
+    // downloaded by Play Services on first use instead of shipping inside the
+    // APK (the bundled model would push us past the 25 MB updater limit).
+    implementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.1'
 }
