@@ -243,7 +243,9 @@ import FilterSelect from "./FilterSelect.svelte";
     cortesCfg = { ...cortesCfg, [anio.nombre]: corte.nombre };
     try {
       await bridge.invoke("set_corte_default_ano", { nombre: anio.nombre, corte: corte.nombre });
-      onDataChange("app_settings", { immediate: true });
+      // No onDataChange: a corte change is a view preference, not a data edit.
+      // Forcing a sync + instant backup on every change was erratic; the row
+      // still reaches the cloud with the next natural sync.
       await bridge.emit("cortes-ano-updated");
     } catch (e) {
       console.error("[Evaluaciones] No se pudo guardar el corte predeterminado:", e);

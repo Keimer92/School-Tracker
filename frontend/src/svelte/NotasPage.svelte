@@ -362,7 +362,11 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     cortesCfg = { ...cortesCfg, [anio.nombre]: corte.nombre };
     try {
       await bridge.invoke("set_corte_default_ano", { nombre: anio.nombre, corte: corte.nombre });
-      onDataChange("app_settings", { immediate: true });
+      // Do NOT call onDataChange here. The default corte is a view preference:
+      // forcing an immediate D1 sync + instant Drive backup on every selector
+      // change was the erratic behavior users saw. The row is written to
+      // app_settings and will be pushed by the next natural sync (the push
+      // collects rows with updated_at > last_push_sync).
       await bridge.emit("cortes-ano-updated");
     } catch (e) {
       console.error("[Notas] No se pudo guardar el corte predeterminado:", e);
