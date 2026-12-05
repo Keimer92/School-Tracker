@@ -327,10 +327,29 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
   /**
    * Single entry point for every corte selector: filter bar and modal chips.
    * The choice is the year's synced default (single source of truth).
+   *
+   * The write is debounced: switching A→B→C quickly used to fire one
+   * `set_corte_default_ano` per click, and the resulting `cortes-ano-updated`
+   * reads raced each other and made the selector bounce between periods for a
+   * few seconds. Now only the last choice is persisted.
    */
   function selectCorte(corteId: number) {
     selectedCorte = corteId;
-    void guardarCorteDefault(selectedAno, corteId);
+    programarGuardarCorteDefault(selectedAno, corteId);
+  }
+
+  let corteDefaultTimer: ReturnType<typeof setTimeout> | null = null;
+  let corteDefaultPendiente: { yearId: number; corteId: number } | null = null;
+
+  function programarGuardarCorteDefault(yearId: number, corteId: number) {
+    corteDefaultPendiente = { yearId, corteId };
+    if (corteDefaultTimer) clearTimeout(corteDefaultTimer);
+    corteDefaultTimer = setTimeout(() => {
+      corteDefaultTimer = null;
+      const pendiente = corteDefaultPendiente;
+      corteDefaultPendiente = null;
+      if (pendiente) void guardarCorteDefault(pendiente.yearId, pendiente.corteId);
+    }, 350);
   }
 
   /** Persists the chosen corte as the default of the year (synced). */
@@ -2226,28 +2245,39 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       const activeAno = anosData.find(a => a.activo)?.id || (anosData.length > 0 ? anosData[0].id : 0);
       // Colegio: no hay predeterminado, se toma el primero alfabético.
       const activeColegio = primerColegio(colegiosData)?.id || 0;
+      const yearChanged = followActiveAno && selectedAno !== activeAno;
       anos = anosData;
       cortes = cortesData;
       cortesCfg = Object.fromEntries(cortesCfgData.filter(r => r.corte).map(r => [r.nombre, r.corte]));
       colegios = colegiosData;
       if (followActiveAno) selectedAno = activeAno;
       else if (!selectedAno) selectedAno = activeAno;
-      applyTermForYear(selectedAno);
+      // Only resolve the default on first load or when the year actually
+      // changed. Re-applying it on every catalog refresh would override the
+      // corte the user just picked.
+      if (selectedCorte <= 0 || yearChanged) applyTermForYear(selectedAno);
       if (!selectedColegio) selectedColegio = activeColegio;
     } catch (error) { console.error("Error fetching catalogs:", error); }
   }
 
   /**
    * Re-reads the per-year default corte (it travels in `app_settings`, so
-   * another device may have changed it) and re-validates the selection: if the
-   * configured name is gone, it falls back to the active corte.
+   * another device may have changed it).
+   *
+   * IMPORTANT: it must NOT re-apply the default to `selectedCorte`. The local
+   * selector is the single source of truth while the user is working; resetting
+   * it here is what made the selector bounce between periods when several
+   * `cortes-ano-updated` events arrived close together. It only falls back if
+   * the selected id is no longer a valid period.
    */
   async function recargarCortesDelAno() {
     try {
       const rows = await bridge.invoke<{ nombre: string; corte: string }[]>("get_corte_default_ano");
       const next = Object.fromEntries(rows.filter(r => r.corte).map(r => [r.nombre, r.corte]));
       if (JSON.stringify(next) !== JSON.stringify(cortesCfg)) cortesCfg = next;
-      applyTermForYear(selectedAno);
+      if (selectedCorte > 0 && !cortes.some(c => c.id === selectedCorte)) {
+        applyTermForYear(selectedAno);
+      }
     } catch (e) {
       console.error("[Notas] No se pudo recargar el corte predeterminado:", e);
     }
@@ -2335,12 +2365,22 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
    *   el mismo lote de render (ver el comentario ahí). Con `true` se comporta como
    *   siempre: escribe y devuelve.
    */
-  async function fetchConfiguracionEvaluacion(silent = false, escribir = true): Promise<Indicador[]> {
+  async function fetchConfiguracionEvaluacion(
+    silent = false,
+    escribir = true,
+    filtros?: { ano: number; corte: number; asignatura: number; grado: number },
+  ): Promise<Indicador[]> {
     const isActuallySilent = silent || nextRefreshSilent;
     if (!isActuallySilent) loading = true;
-    const { corte, asignatura, grado } = filtersRef;
+    // Explicit filters win over `filtersRef`: when `loadNotas` is called from a
+    // rapid selector change, the shared ref may still describe the previous
+    // corte for a tick, and this would fetch the wrong period's config.
+    const { corte, asignatura, grado, ano } = filtros ?? {
+      ano: filtersRef.ano, corte: filtersRef.corte,
+      asignatura: filtersRef.asignatura, grado: filtersRef.grado,
+    };
     try {
-      const data = await bridge.invoke<Indicador[]>("get_evaluation_config", { gradoId: grado, asignaturaId: asignatura, corteEvaluativoId: corte, anoLectivoId: filtersRef.ano });
+      const data = await bridge.invoke<Indicador[]>("get_evaluation_config", { gradoId: grado, asignaturaId: asignatura, corteEvaluativoId: corte, anoLectivoId: ano });
       const conUnidades = await completarUnidadesCurriculo(data, grado, asignatura, corte);
       if (escribir) indicadores = conUnidades;
       return conUnidades;
@@ -2379,20 +2419,28 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     }
   }
 
-  async function fetchEstudiantes(currentIndicadores?: Indicador[], silent = false, preFetchedData?: { estudiantes: Estudiante[]; notas: { estudianteId: number; criterioId: number; valor: number }[] }) {
+  async function fetchEstudiantes(currentIndicadores?: Indicador[], silent = false, preFetchedData?: { estudiantes: Estudiante[]; notas: { estudianteId: number; criterioId: number; valor: number }[] }, corteOverride?: number) {
     const isActuallySilent = silent || nextRefreshSilent;
     if (!isActuallySilent) loading = true;
     nextRefreshSilent = false;
     const indToUse = currentIndicadores || indicadores;
     const { corte, asignatura, grado, seccion, sexo } = filtersRef;
+    // The corte comes from the caller when it was passed explicitly (loadNotas
+    // captures it in the same gesture as the selector change). Without this, a
+    // response for the previous period could be filtered/painted as if it were
+    // the new one while the selector is changing quickly.
+    const corteUsado = corteOverride ?? corte;
+    // A newer load invalidates this response even if it reaches us later.
+    const myLoadId = loadId;
     try {
       const [dataRaw, notasGuardadas] = preFetchedData
         ? [preFetchedData.estudiantes, preFetchedData.notas]
         : await Promise.all([
             bridge.invoke<Estudiante[]>("get_estudiantes_by_filters", { gradoId: grado, seccionId: seccion, anoLectivoId: selectedAno }),
-            bridge.invoke<{ estudianteId: number; criterioId: number; valor: number }[]>("get_notas_by_filters", { gradoId: grado, seccionId: seccion, corteId: corte, asignaturaId: asignatura, anoLectivoId: selectedAno })
+            bridge.invoke<{ estudianteId: number; criterioId: number; valor: number }[]>("get_notas_by_filters", { gradoId: grado, seccionId: seccion, corteId: corteUsado, asignaturaId: asignatura, anoLectivoId: selectedAno })
           ]);
-      const dataDelCorte = await filtrarPorCorteVisible(dataRaw, corte);
+      const dataDelCorte = await filtrarPorCorteVisible(dataRaw, corteUsado);
+      if (myLoadId !== loadId) return;
       const data = sexo ? dataDelCorte.filter(est => est.sexo === sexo) : dataDelCorte;
       estudiantes = data;
       const notasMap: Record<string, string> = {};
@@ -2933,7 +2981,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
     loading = true;
     try {
       const [currentIndicadores, estudiantesData, notasData] = await Promise.all([
-        fetchConfiguracionEvaluacion(true, false),
+        fetchConfiguracionEvaluacion(true, false, { ano, corte, asignatura, grado }),
         bridge.invoke<Estudiante[]>("get_estudiantes_by_filters", { gradoId: grado, seccionId: seccion, anoLectivoId: ano }),
         bridge.invoke<{ estudianteId: number; criterioId: number; valor: number }[]>("get_notas_by_filters", { gradoId: grado, seccionId: seccion, corteId: corte, asignaturaId: asignatura, anoLectivoId: ano })
       ]);
@@ -2946,7 +2994,7 @@ import PrintPreviewModal from "./PrintPreviewModal.svelte";
       // y recién en el segundo render aparecía todo junto. Ahora ambas
       // escrituras caen en el mismo tick.
       indicadores = currentIndicadores;
-      await fetchEstudiantes(currentIndicadores, true, { estudiantes: estudiantesData, notas: notasData });
+      await fetchEstudiantes(currentIndicadores, true, { estudiantes: estudiantesData, notas: notasData }, corte);
       if (currentLoadId !== loadId) return;
       history = [];
       redoStack = [];

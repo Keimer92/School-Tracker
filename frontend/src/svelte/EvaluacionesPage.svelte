@@ -214,7 +214,24 @@ import FilterSelect from "./FilterSelect.svelte";
   /** Every corte selector goes through here; the choice becomes the year default. */
   function selectCorte(corteId: number) {
     selectedCorte = corteId;
-    void guardarCorteDefault(selectedAno, corteId);
+    programarGuardarCorteDefault(selectedAno, corteId);
+  }
+
+  // Debounced write: rapid A→B→C clicks used to fire one write per click and
+  // the `cortes-ano-updated` reads raced, bouncing the selector. Only the last
+  // choice is persisted.
+  let corteDefaultTimer: ReturnType<typeof setTimeout> | null = null;
+  let corteDefaultPendiente: { yearId: number; corteId: number } | null = null;
+
+  function programarGuardarCorteDefault(yearId: number, corteId: number) {
+    corteDefaultPendiente = { yearId, corteId };
+    if (corteDefaultTimer) clearTimeout(corteDefaultTimer);
+    corteDefaultTimer = setTimeout(() => {
+      corteDefaultTimer = null;
+      const pendiente = corteDefaultPendiente;
+      corteDefaultPendiente = null;
+      if (pendiente) void guardarCorteDefault(pendiente.yearId, pendiente.corteId);
+    }, 350);
   }
 
   /** Persists the chosen corte as the default of the year (synced). */
@@ -258,15 +275,19 @@ import FilterSelect from "./FilterSelect.svelte";
   }
 
   /**
-   * Re-reads the per-year default corte and re-validates the selection: if the
-   * configured name is gone, it falls back to the active corte.
+   * Re-reads the per-year default corte. It must NOT re-apply the default to
+   * `selectedCorte`: the local selector is the source of truth while working,
+   * and resetting it here made the selector bounce when several
+   * `cortes-ano-updated` events arrived close together.
    */
   async function recargarCortesDelAno() {
     try {
       const rows = await bridge.invoke<{ nombre: string; corte: string }[]>("get_corte_default_ano");
       const next = Object.fromEntries(rows.filter(r => r.corte).map(r => [r.nombre, r.corte]));
       if (JSON.stringify(next) !== JSON.stringify(cortesCfg)) cortesCfg = next;
-      applyTermForYear(selectedAno);
+      if (selectedCorte > 0 && !cortes.some(c => c.id === selectedCorte)) {
+        applyTermForYear(selectedAno);
+      }
     } catch (e) {
       console.error("[Evaluaciones] No se pudo recargar el corte predeterminado:", e);
     }
