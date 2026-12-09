@@ -616,11 +616,11 @@ Los builds, releases y tareas de desarrollo de este proyecto se lanzan
 con Compass Go. Si algo falla en un build o en una tarea, revisa el codigo
 de Compass **antes** de culpar a este proyecto.
 
-- Raíz de Compass: `D:\Mis Proyectos\Go + Wails v3\Compass Go UX` (variable `COMPASS_HOME`).
-- Documentación completa y mapa de código: `D:\Mis Proyectos\Go + Wails v3\Compass Go UX\AGENTS.md`.
-- Entrypoint GUI: `D:\Mis Proyectos\Go + Wails v3\Compass Go UX\cmd\compass-web\main.go`.
-- Puente Go/UI: `D:\Mis Proyectos\Go + Wails v3\Compass Go UX\internal\webui`.
-- Tareas por plataforma: `D:\Mis Proyectos\Go + Wails v3\Compass Go UX\internal\tasks`.
+- Raíz de Compass: `/run/media/keimer/6CB24F77B24F4534/Mis Proyectos/School Tracker` (variable `COMPASS_HOME`).
+- Documentación completa y mapa de código: `/run/media/keimer/6CB24F77B24F4534/Mis Proyectos/School Tracker/AGENTS.md`.
+- Entrypoint GUI: `/run/media/keimer/6CB24F77B24F4534/Mis Proyectos/School Tracker/cmd/compass-web/main.go`.
+- Puente Go/UI: `/run/media/keimer/6CB24F77B24F4534/Mis Proyectos/School Tracker/internal/webui`.
+- Tareas por plataforma: `/run/media/keimer/6CB24F77B24F4534/Mis Proyectos/School Tracker/internal/tasks`.
 
 Este bloque lo gestiona Compass; editalo solo dentro de los marcadores.
 <!-- compass-go:end -->
