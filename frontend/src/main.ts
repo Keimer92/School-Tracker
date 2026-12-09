@@ -1,6 +1,6 @@
 import { mount } from "svelte";
 import App from "./App.svelte";
-import "./App.css";
+import "./app.css";
 import { bridge, installBridge } from "./lib/bridge";
 import { wailsAdapter } from "./lib/bridge/wails";
 import { inicializarIdioma } from "./lib/i18n.svelte";

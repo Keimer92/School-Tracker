@@ -1,8 +1,8 @@
-go 1.27.3
+go 1.26.0
 
 // Desarrollo: compila contra el kit D1 local sin fijar rutas en go.mod.
 // No se versiona. Cuando el modulo publicado en GitHub tenga su tag,
-// El kit vive dentro de Compass Go UX/Kit D1 (subtree).
+// El kit vive dentro de Compass Go/Kit-D1 (subtree).
 use .
 
-replace github.com/Keimer92/Compass-Go/Kit-D1/go/syncengine => "../Compass Go UX/Kit-D1/go/syncengine"
+replace github.com/Keimer92/Compass-Go/Kit-D1/go/syncengine => "../Compass Go/Kit-D1/go/syncengine"
