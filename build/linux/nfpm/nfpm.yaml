@@ -3,7 +3,7 @@
 #
 # The lines below are called `modelines`. See `:help modeline`
 
-name: "school-tracker.exe"
+name: "school-tracker"
 arch: ${GOARCH}
 platform: "linux"
 version: "0.1.0"
@@ -17,12 +17,12 @@ license: "MIT"
 release: "1"
 
 contents:
-  - src: "./bin/school-tracker.exe"
-    dst: "/usr/local/bin/school-tracker.exe"
+  - src: "./bin/school-tracker"
+    dst: "/usr/local/bin/school-tracker"
   - src: "./build/appicon.png"
-    dst: "/usr/share/icons/hicolor/128x128/apps/school-tracker.exe.png"
-  - src: "./build/linux/school-tracker.exe.desktop"
-    dst: "/usr/share/applications/school-tracker.exe.desktop"
+    dst: "/usr/share/icons/hicolor/128x128/apps/school-tracker.png"
+  - src: "./build/linux/school-tracker.desktop"
+    dst: "/usr/share/applications/school-tracker.desktop"
 
 # Default dependencies for the GTK4 + WebKitGTK 6.0 stack (Ubuntu 24.04+ / Debian 13+)
 depends:

@@ -4,7 +4,7 @@ includes:
   common: ../Taskfile.yml
 
 vars:
-  APP_ID: '{{.APP_ID | default "com.schooltracker.keimerlabs"}}'
+  APP_ID: '{{.APP_ID | default "com.keimerlabs.schooltracker"}}'
   MIN_SDK: '21'
   # Version del NDK. Debe coincidir con la ndkVersion de app/build.gradle.
   # Se puede sobreescribir: wails3 task android:build --vars NDK_VERSION=27.0.12077973

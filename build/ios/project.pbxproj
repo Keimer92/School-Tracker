@@ -180,7 +180,7 @@
 					"$(inherited)",
 					"-ObjC",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "com.keimer.schooltracker";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.keimerlabs.schooltracker";
 				PRODUCT_NAME = "School Tracker";
 				CODE_SIGNING_ALLOWED = NO;
 				SDKROOT = iphoneos;
@@ -196,7 +196,7 @@
 					"$(inherited)",
 					"-ObjC",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "com.keimer.schooltracker";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.keimerlabs.schooltracker";
 				PRODUCT_NAME = "School Tracker";
 				CODE_SIGNING_ALLOWED = NO;
 				SDKROOT = iphoneos;

@@ -13,7 +13,7 @@ android {
     }
 
     defaultConfig {
-        applicationId "com.schooltracker.keimerlabs"
+        applicationId "com.keimerlabs.schooltracker"
         minSdk 21
         targetSdk 35
         versionCode 7

@@ -5,7 +5,7 @@
     <key>CFBundleExecutable</key>
     <string>school-tracker.exe</string>
     <key>CFBundleIdentifier</key>
-    <string>com.keimer.schooltracker</string>
+    <string>com.keimerlabs.schooltracker</string>
     <key>CFBundleName</key>
     <string>School Tracker</string>
     <key>CFBundleDisplayName</key>
