@@ -55,17 +55,17 @@ import (
 // releaseURL es la URL del MANIFIESTO de releases (un JSON con la versión
 // nueva y los artefactos a descargar).
 //
-// La URL es la del WORKER: el manifiesto y los binarios se publican en el KV
-// `RELEASES` del mismo worker que ya sirve el sync (ver
-// `scripts/publicar-release.mjs` y las rutas `/release.json` y
-// `/release/<archivo>` del worker).
-//
-// Publicar una release es: `wails3 build` y después
-// `node scripts/publicar-release.mjs --version <x.y.z> --exe bin/school-tracker.exe`.
+// Apunta a la última release de GitHub: el workflow de Compass Go
+// (`.github/workflows/compass-release.yml`) compila el binario Windows, el APK
+// y el instalador NSIS y los sube al release del tag. El proveedor acepta la
+// forma de la API de GitHub (`tag_name`, `body`, `assets[]`) y la forma
+// estática del worker (`version`, `artifacts[]`), así que también se puede
+// seguir publicando en el KV `RELEASES` del worker con
+// `node scripts/publicar-release.mjs`.
 //
 // También se puede sobreescribir SIN recompilar con la variable de entorno
 // `SCHOOL_TRACKER_UPDATE_URL` (útil para probar contra un servidor local).
-const releaseURL = "https://schooltracker-go-wails-v3.pedroluisnfc.workers.dev/release.json"
+const releaseURL = "https://api.github.com/repos/Keimer92/School-Tracker/releases/latest"
 
 // envReleaseURL es la variable de entorno que pisa `releaseURL`.
 const envReleaseURL = "SCHOOL_TRACKER_UPDATE_URL"

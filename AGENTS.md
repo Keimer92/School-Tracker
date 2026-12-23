@@ -557,8 +557,15 @@ Manage it from Compass's "Kit D1" panel or commit it in the Compass repo.
    `HEAD` check would 404). KV is eventually consistent, so the verification
    retries for up to ~2 min before failing. `--dry-run` only prints the plan;
    `--skip-build` reuses an existing `bin/school-tracker.exe`.
-   The channel is the Cloudflare Worker, **not GitHub**: `/release.json` is the
-   manifest and `/release/<file>` the binary.
+   The updater's default manifest URL is the GitHub release API
+   (`https://api.github.com/repos/Keimer92/School-Tracker/releases/latest`),
+   where Compass Go's CI workflow publishes the raw Windows `.exe`, the NSIS
+   installer (ignored by the updater) and the universal APK; the provider also
+   accepts the static worker manifest, and `SCHOOL_TRACKER_UPDATE_URL`
+   overrides the URL without rebuilding. Publishing to the Cloudflare Worker
+   KV `RELEASES` with `publicar-release.mjs` remains available as an
+   alternative channel (`/release.json` is the manifest and `/release/<file>`
+   the binary).
 3. `--android` (or `--apk <ruta>` with a prebuilt APK) adds the Android
    artifact: it runs `wails3 task android:package` (arm64 only, ~21 MB),
    refuses to publish when the two `versionCode` copies disagree or when the

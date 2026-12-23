@@ -218,6 +218,7 @@ func (p *Provider) descargarManifiesto(ctx context.Context) ([]byte, error) {
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", "school-tracker-updater")
 
 	resp, err := p.client.Do(req)
 	if err != nil {
@@ -345,7 +346,7 @@ func elegirArtifacto(arts []artefacto, platform, arch string) (artefacto, bool) 
 		if plat == "" {
 			plat = inferPlataforma(a.Filename)
 		}
-		if plat != "" && !plataformaCoincide(plat, platform) {
+		if plat == "" || !plataformaCoincide(plat, platform) {
 			continue
 		}
 
@@ -377,9 +378,17 @@ func elegirArtifacto(arts []artefacto, platform, arch string) (artefacto, bool) 
 			p++
 		}
 		// En Windows el `.exe` es el que se puede copiar encima del binario
-		// que está corriendo; el `.msi` es un instalador y no sirve.
-		if platform == "windows" && strings.EqualFold(tipoArchivo(a.Filename), "exe") {
-			p += 1
+		// que está corriendo; el `.msi` es un instalador y no sirve. El
+		// instalador NSIS tampoco: el release de GitHub sube ambos y el
+		// `pkg/updater` copiaría el instalador sobre `school-tracker.exe`.
+		if platform == "windows" {
+			low := strings.ToLower(a.Filename)
+			if strings.Contains(low, "installer") || strings.Contains(low, "setup") {
+				continue
+			}
+			if strings.EqualFold(tipoArchivo(a.Filename), "exe") {
+				p += 1
+			}
 		}
 
 		if p > puntaje {
