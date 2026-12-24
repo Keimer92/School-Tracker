@@ -149,7 +149,7 @@ tasks:
       - task: build
     cmds:
       - |
-        "{{.ISCC}}" /DAppVersion={{.APP_VERSION}} /D{{if eq .ARCH "arm64"}}AppArm64{{else if eq .ARCH "386"}}AppX86{{else}}AppX64{{end}} /DOutputBaseFilename="{{.APP_NAME}}-{{.ARCH}}-installer" installer.iss
+        "{{.ISCC}}" /DAppVersion={{.APP_VERSION}} /D{{if eq .ARCH "arm64"}}AppArm64{{else if eq .ARCH "386"}}AppX86{{else}}AppX64{{end}}=1 /DOutputBaseFilename="{{.APP_NAME}}-{{.ARCH}}-installer" installer.iss
     vars:
       ARCH: '{{.ARCH | default ARCH}}'
 
