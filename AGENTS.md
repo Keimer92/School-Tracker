@@ -623,11 +623,11 @@ Los builds, releases y tareas de desarrollo de este proyecto se lanzan
 con Compass Go. Si algo falla en un build o en una tarea, revisa el codigo
 de Compass **antes** de culpar a este proyecto.
 
-- Raíz de Compass: `/run/media/keimer/6CB24F77B24F4534/Mis Proyectos/School Tracker` (variable `COMPASS_HOME`).
-- Documentación completa y mapa de código: `/run/media/keimer/6CB24F77B24F4534/Mis Proyectos/School Tracker/AGENTS.md`.
-- Entrypoint GUI: `/run/media/keimer/6CB24F77B24F4534/Mis Proyectos/School Tracker/cmd/compass-web/main.go`.
-- Puente Go/UI: `/run/media/keimer/6CB24F77B24F4534/Mis Proyectos/School Tracker/internal/webui`.
-- Tareas por plataforma: `/run/media/keimer/6CB24F77B24F4534/Mis Proyectos/School Tracker/internal/tasks`.
+- Raíz de Compass: `/mnt/coding/Mis Proyectos/School Tracker` (variable `COMPASS_HOME`).
+- Documentación completa y mapa de código: `/mnt/coding/Mis Proyectos/School Tracker/AGENTS.md`.
+- Entrypoint GUI: `/mnt/coding/Mis Proyectos/School Tracker/cmd/compass-web/main.go`.
+- Puente Go/UI: `/mnt/coding/Mis Proyectos/School Tracker/internal/webui`.
+- Tareas por plataforma: `/mnt/coding/Mis Proyectos/School Tracker/internal/tasks`.
 
 **Empaquetado Wails v3 en Linux (fallo conocido):**
 - `build/linux/Taskfile.yml` debe entrecomillar `"{{.ROOT_DIR}}"` en `-out`, `-builddir`,
