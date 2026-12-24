@@ -526,6 +526,7 @@ public class SchoolTracker {
         Intent intent = new Intent(Intent.ACTION_VIEW);
         intent.setDataAndType(uri, "application/vnd.android.package-archive");
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        intent.setClipData(android.content.ClipData.newRawUri("apk", uri));
         ctx.startActivity(intent);
         return "started";
     }
