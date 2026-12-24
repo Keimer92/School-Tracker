@@ -582,12 +582,13 @@ Manage it from Compass's "Kit D1" panel or commit it in the Compass repo.
 4. Live test:
    `SCHOOLTRACKER_TEST_UPDATER_LIVE=1 go test -run TestProviderCheckLive ./internal/updater/`.
 
-Installed apps see a release on the next launch (check deferred ~4 s, then
-throttled to 6 h and re-run on window focus) through
-`frontend/src/lib/updates.svelte.ts`, which drives the floating
-`UpdatePrompt` pill/modal. Settings → Actualizaciones shows the installed
-version, a manual check and the same modal; the Debug page no longer has an
-update card.
+Installed apps see a release on the next launch: the check deferred ~4 s is
+**never throttled** (`checkUpdates({ arranque: true })` always queries the
+manifest, so a release published right after the previous check is detected);
+the window-focus re-check is throttled to 6 h. It drives the floating
+`UpdatePrompt` pill/modal via `frontend/src/lib/updates.svelte.ts`. Settings →
+Actualizaciones shows the installed version, a manual check and the same
+modal; the Debug page no longer has an update card.
 
 **Android** updates through the same manifest, but the flow is different
 (`internal/updater/android.go`): Go downloads the APK to the app cache,

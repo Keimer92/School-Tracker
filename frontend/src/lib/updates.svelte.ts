@@ -7,7 +7,9 @@
  *
  * Rules that keep it unobtrusive:
  *  · The check runs ~4 s after launch (the sync already competes for the
- *    network at startup) and again on window focus, throttled to 6 h.
+ *    network at startup). That first check is NOT throttled: it always asks
+ *    the manifest so a release published minutes after the previous check is
+ *    detected on the next launch. Focus re-checks are throttled to 6 h.
  *  · Failures are silent unless the user asked for the check.
  *  · The version the user chose to ignore is filtered out by
  *    `updateService`; only a manual check shows it again.
@@ -68,7 +70,7 @@ export function initUpdates(): void {
   if (iniciado) return;
   iniciado = true;
   void cargarNovedades();
-  setTimeout(() => { void checkUpdates(); }, ARRANQUE_MS);
+  setTimeout(() => { void checkUpdates({ arranque: true }); }, ARRANQUE_MS);
   window.addEventListener('focus', () => { void checkUpdates(); });
 }
 
@@ -103,12 +105,14 @@ export function cerrarNovedades(): void {
 
 /**
  * Queries the manifest. `manual` bypasses the 6 h throttle, surfaces errors
- * and shows a version the user had ignored.
+ * and shows a version the user had ignored. `arranque` also bypasses the
+ * throttle (the launch check must always hit the network) but stays silent on
+ * errors and still respects an ignored version.
  */
-export async function checkUpdates(opciones: { manual?: boolean } = {}): Promise<void> {
+export async function checkUpdates(opciones: { manual?: boolean; arranque?: boolean } = {}): Promise<void> {
   if (updates.comprobando) return;
   const manual = opciones.manual === true;
-  if (!manual && !tocaComprobar()) return;
+  if (!manual && opciones.arranque !== true && !tocaComprobar()) return;
 
   updates.comprobando = true;
   if (manual) updates.error = '';
