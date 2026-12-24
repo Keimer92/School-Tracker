@@ -4,6 +4,8 @@ includes:
   common: ../Taskfile.yml
 
 vars:
+  # Version publicada (la sincroniza la tarjeta Version de Compass).
+  APP_VERSION: '1.1.2'
   # Signing configuration - edit these values for your project
   # SIGN_CERTIFICATE: "path/to/certificate.pfx"
   # SIGN_THUMBPRINT: "certificate-thumbprint"  # Alternative to SIGN_CERTIFICATE
@@ -13,6 +15,19 @@ vars:
 
   # Docker image for cross-compilation with CGO (used when CGO_ENABLED=1 on non-Windows)
   CROSS_IMAGE: wails-cross
+
+  # Inno Setup 7 (instaladores x64, x86 y ARM64). Se busca en el PATH y en
+  # las rutas estandar de instalacion (Chocolatey / instalador oficial).
+  ISCC:
+    sh: >-
+      if command -v iscc >/dev/null 2>&1; then command -v iscc;
+      elif [ -f 'C:\Program Files (x86)\Inno Setup 7\ISCC.exe' ]; then
+      echo 'C:\Program Files (x86)\Inno Setup 7\ISCC.exe';
+      elif [ -f 'C:\Program Files\Inno Setup 7\ISCC.exe' ]; then
+      echo 'C:\Program Files\Inno Setup 7\ISCC.exe';
+      elif [ -f 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' ]; then
+      echo 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe';
+      else echo 'C:\Program Files\Inno Setup 6\ISCC.exe'; fi
 
   # NSIS (para el instalador de Windows).
   #
@@ -110,20 +125,31 @@ tasks:
         sh: 'wails3 tool docker-mounts'
 
   package:
-    summary: Packages the application
+    summary: Packages the application (Inno Setup 7 por defecto, instalacion por usuario)
     cmds:
-      - task: '{{if eq (.FORMAT | default "nsis") "msix"}}create:msix:package{{else}}create:nsis:installer{{end}}'
+      - task: '{{if eq (.FORMAT | default "inno") "msix"}}create:msix:package{{else if eq (.FORMAT | default "inno") "nsis"}}create:nsis:installer{{else}}create:inno:installer{{end}}'
         vars:
-          INSTALL_SCOPE: '{{.INSTALL_SCOPE | default "machine"}}'
+          INSTALL_SCOPE: '{{.INSTALL_SCOPE | default "user"}}'
     vars:
-      FORMAT: '{{.FORMAT | default "nsis"}}'
-      INSTALL_SCOPE: '{{.INSTALL_SCOPE | default "machine"}}'
+      FORMAT: '{{.FORMAT | default "inno"}}'
+      INSTALL_SCOPE: '{{.INSTALL_SCOPE | default "user"}}'
 
   generate:syso:
     summary: Generates Windows `.syso` file
     dir: build
     cmds:
       - wails3 generate syso -arch {{.ARCH}} -icon windows/icon.ico -manifest windows/wails.exe.manifest -info windows/info.json -out ../wails_windows_{{.ARCH}}.syso
+    vars:
+      ARCH: '{{.ARCH | default ARCH}}'
+
+  create:inno:installer:
+    summary: Creates an Inno Setup 7 installer (x64, x86 or ARM64)
+    dir: build/windows/inno
+    deps:
+      - task: build
+    cmds:
+      - |
+        "{{.ISCC}}" /DAppVersion={{.APP_VERSION}} /D{{if eq .ARCH "arm64"}}AppArm64{{else if eq .ARCH "386"}}AppX86{{else}}AppX64{{end}} /DOutputBaseFilename="{{.APP_NAME}}-{{.ARCH}}-installer" installer.iss
     vars:
       ARCH: '{{.ARCH | default ARCH}}'
 

@@ -82,6 +82,7 @@ const ESPEJOS = [
   { archivo: 'build/config.yml', etiqueta: 'config.yml', patron: /^[ \t]+version:\s*["']([^"']+)["']/m },
   { archivo: 'frontend/package.json', etiqueta: 'package.json', patron: /^\s*"version":\s*"([^"]+)"/m },
   { archivo: 'build/windows/nsis/project.nsi', etiqueta: 'project.nsi (INFO_PRODUCTVERSION)', patron: /^!define\s+INFO_PRODUCTVERSION\s+"([^"]+)"/m },
+  { archivo: 'build/windows/inno/installer.iss', etiqueta: 'installer.iss (AppVersion)', patron: /#define\s+AppVersion\s+"([^"]+)"/ },
   { archivo: 'build/windows/info.json', etiqueta: 'info.json (file_version)', patron: /"file_version":\s*"([^"]+)"/, normalizar: tresPartes },
   { archivo: 'build/windows/info.json', etiqueta: 'info.json (product_version)', patron: /"product_version":\s*"([^"]+)"/, normalizar: tresPartes },
   { archivo: 'build/windows/info.json', etiqueta: 'info.json (ProductVersion)', patron: /"ProductVersion":\s*"([^"]+)"/ },

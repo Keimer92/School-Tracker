@@ -250,15 +250,18 @@ with an Excel workbook filled by teachers (no programming knowledge required).
     updater and the release manifest read it through `api.Version`). The
     Compass **Version** card bumps it plus every mirror that ships a version:
     `build/config.yml`, `frontend/package.json`,
-    `build/windows/nsis/project.nsi`, `build/windows/info.json` (both
+    `build/windows/nsis/project.nsi`, `build/windows/inno/installer.iss`,
+   `build/windows/Taskfile.yml` (`APP_VERSION`), `build/windows/info.json` (both
     four-part fields), `build/android/app/build.gradle` **and**
     `build/android/custom/app/build.gradle` (`versionName` + `versionCode`,
     incremented), and the iOS/macOS `Info*.plist`s. If you bump by hand, bump
     all of them; if Compass does it, do not hand-edit afterwards.
     The About page (`InfoPage.svelte`) reads the version at runtime through
     `bridge.app.getVersion()` — never hardcode it in locale strings.
-16. **Updater artifact is the raw `.exe`**, never the NSIS installer; KV rejects
-    values >25 MB. The Android artifact is a **single-ABI APK** (`arm64-v8a`
+16. **Updater artifact is the raw `.exe`**, never the Inno Setup 7 installer
+    (Compass CI still uploads the raw `.exe` when the Windows portable option
+    is enabled); KV rejects values >25 MB. The Android artifact is a
+    **single-ABI APK** (`arm64-v8a`
     only, ~21 MB): the `abiFilters` in `custom/app/build.gradle` default to
     arm64 and the Taskfile passes `-Pabi` (universal = `package:fat`, emulator
     = `ARCH=amd64`). A fat APK (~32 MB) is rejected by the KV limit.
@@ -307,10 +310,13 @@ with an Excel workbook filled by teachers (no programming knowledge required).
     (`os.MkdirTemp(filepath.Dir(target), …)`) and then swaps it, but
     `$PROGRAMFILES64` grants `Users` only `RX` and the app manifest is
     `asInvoker`, so a machine-scope install fails with `Access is denied` on
-    every normal launch. `build/windows/nsis/project.nsi` therefore defines
-    `WAILS_INSTALL_SCOPE "user"` (→ `$LOCALAPPDATA\Programs\School Tracker`,
-    `RequestExecutionLevel "user"`, no UAC). Do not set it back to `machine`
-    without giving the updater a way to elevate.
+    every normal launch. `build/windows/inno/installer.iss` (Inno Setup 7,
+    the default installer) therefore uses `PrivilegesRequired=lowest` and
+    `DefaultDirName={localappdata}\Programs\School Tracker` (no UAC); the
+    legacy `build/windows/nsis/project.nsi` keeps `WAILS_INSTALL_SCOPE "user"`
+    for the same reason. Do not switch either to a machine-scope install
+    without giving the updater a way to elevate. Every Windows release builds
+    Inno Setup 7 installers for **x64**, **x86 (32 bits)** and **ARM64**.
 23. **The updater restarts the app; it never patches the running window.** On
     Windows the helper waits for the process to exit, renames the new binary
     over the old one (leaving `<exe>.old.<nanos>` next to it) and relaunches
@@ -559,8 +565,9 @@ Manage it from Compass's "Kit D1" panel or commit it in the Compass repo.
    `--skip-build` reuses an existing `bin/school-tracker.exe`.
    The updater's default manifest URL is the GitHub release API
    (`https://api.github.com/repos/Keimer92/School-Tracker/releases/latest`),
-   where Compass Go's CI workflow publishes the raw Windows `.exe`, the NSIS
-   installer (ignored by the updater) and the universal APK; the provider also
+   where Compass Go's CI workflow publishes the raw Windows `.exe`, the Inno
+   Setup 7 installers (x64/x86/ARM64; ignored by the updater) and the Android
+   APK; the provider also
    accepts the static worker manifest, and `SCHOOL_TRACKER_UPDATE_URL`
    overrides the URL without rebuilding. Publishing to the Cloudflare Worker
    KV `RELEASES` with `publicar-release.mjs` remains available as an
