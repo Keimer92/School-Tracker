@@ -1924,7 +1924,7 @@ export const en: Record<Clave, string> = {
   'upd.errorInicioDescarga': 'could not start the download',
   'upd.play': 'On Android, updates are published by Google Play: search for "School Tracker" in the Play Store to update it.',
   'upd.sinAsset': 'This version has no installer for this platform.',
-  'upd.permisoInstalar': 'Allow "Install unknown apps" for School Tracker (the setting is already open) and press "Update now" again.',
+  'upd.permisoInstalar': 'Allow "Install unknown apps" for School Tracker (the setting is already open): the installer will open automatically when you return to the app.',
   'upd.novedadesTitulo': "What's new in this version",
   'upd.novedadesIntro': 'The app was updated to version {version}. Here is what changed:',
   'upd.entendido': 'Got it',

@@ -35,10 +35,10 @@ import (
 )
 
 // ErrAndroidPermisoInstalacion: el usuario todavía no autorizó "instalar apps
-// desconocidas" para School Tracker. Java ya abrió el ajuste; al volver hay
-// que pulsar "Actualizar" otra vez.
+// desconocidas" para School Tracker. Java ya abrió el ajuste y guardó el APK
+// pendiente; al volver con el permiso concedido relanza el instalador solo.
 var ErrAndroidPermisoInstalacion = errors.New(
-	"needs_permission: habilitá «Instalar apps desconocidas» para School Tracker y reintentá")
+	"needs_permission: habilitá «Instalar apps desconocidas» para School Tracker y volvé a la app")
 
 // Hooks del puente nativo, sustituibles en tests.
 var (
@@ -134,6 +134,22 @@ func (s *Service) descargarAndroid(ctx context.Context) error {
 			s.mu.Unlock()
 		}()
 
+		// Si el APK ya se descargó antes (p. ej. el usuario fue a conceder el
+		// permiso de instalación y volvió, o el instalador falló), se reutiliza
+		// sin volver a bajarlo mientras coincida el sha256 del manifiesto.
+		if ok, tam := apkCacheValido(destino, rel); ok {
+			s.mu.Lock()
+			s.apkPath = destino
+			s.mu.Unlock()
+			s.emitir(EventoProgreso, Progreso{Escrito: tam, Total: tam, Porcentaje: 100})
+			s.emitir(EventoListo, DetalleEvento{
+				Etapa:   "instalacion",
+				Mensaje: "el APK ya estaba descargado y verificado",
+				Version: rel.Version,
+			})
+			return
+		}
+
 		var ultimo time.Time
 		err := descargarAPK(dlCtx, prov, rel, destino, func(escrito, total int64) {
 			// Un evento cada 250 ms: suficiente para la barra y no satura el
@@ -174,6 +190,31 @@ func (s *Service) descargarAndroid(ctx context.Context) error {
 	}()
 
 	return nil
+}
+
+// apkCacheValido comprueba si el archivo ya descargado corresponde al release
+// actual (tamaño y sha256 cuando el manifiesto los declara).
+func apkCacheValido(destino string, rel *wailsupdater.Release) (bool, int64) {
+	info, err := os.Stat(destino)
+	if err != nil || !info.Mode().IsRegular() || info.Size() <= 0 {
+		return false, 0
+	}
+	if rel.Artifact.Size > 0 && info.Size() != rel.Artifact.Size {
+		return false, 0
+	}
+	if rel.Verification != nil && len(rel.Verification.Digest) > 0 {
+		f, err := os.Open(destino)
+		if err != nil {
+			return false, 0
+		}
+		h := sha256.New()
+		_, err = io.Copy(h, f)
+		_ = f.Close()
+		if err != nil || !bytes.Equal(h.Sum(nil), rel.Verification.Digest) {
+			return false, 0
+		}
+	}
+	return true, info.Size()
 }
 
 // descargarAPK escribe el artefacto en `destino` y comprueba el sha256 del

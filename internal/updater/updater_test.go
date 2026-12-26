@@ -376,6 +376,35 @@ func TestDescargarAPKVerificaSHA(t *testing.T) {
 	}
 }
 
+// TestApkCacheValido: un APK ya descargado se reutiliza si coincide el tamaño
+// y el sha256 del manifiesto, y se descarta si cualquiera de los dos cambió.
+func TestApkCacheValido(t *testing.T) {
+	contenido := []byte("APK de prueba cacheado")
+	suma := sha256.Sum256(contenido)
+	dir := t.TempDir()
+	destino := filepath.Join(dir, "school-tracker.apk")
+	if err := os.WriteFile(destino, contenido, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rel := &wailsupdater.Release{
+		Version:      "2.0.0",
+		Artifact:     wailsupdater.Artifact{Filename: "school-tracker.apk", Size: int64(len(contenido))},
+		Verification: &wailsupdater.Verification{DigestAlgo: "sha256", Digest: suma[:]},
+	}
+	if ok, tam := apkCacheValido(destino, rel); !ok || tam != int64(len(contenido)) {
+		t.Fatalf("deberia reutilizar el APK cacheado: ok=%v tam=%d", ok, tam)
+	}
+	rel.Verification.Digest = []byte("otro digest")
+	if ok, _ := apkCacheValido(destino, rel); ok {
+		t.Fatal("no deberia aceptar un digest distinto")
+	}
+	rel.Verification.Digest = suma[:]
+	rel.Artifact.Size = int64(len(contenido)) + 1
+	if ok, _ := apkCacheValido(destino, rel); ok {
+		t.Fatal("no deberia aceptar un tamaño distinto")
+	}
+}
+
 // escritor es un io.Writer de pruebas.
 type escritor struct {
 	buf *[]byte

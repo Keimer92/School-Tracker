@@ -25,7 +25,7 @@
 
 import { execFileSync, execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -56,6 +56,71 @@ const apkArg = arg('apk', join('bin', 'school-tracker.apk'));
 function fallar(mensaje) {
   console.error(`\n✖ ${mensaje}`);
   process.exit(1);
+}
+
+// ── Firma Android ───────────────────────────────────────────────────────────
+// Gradle firma la release con ANDROID_KEYSTORE_* del entorno. Si no se
+// exportan, cae a la clave debug y el APK no se puede instalar encima del
+// anterior. Se leen de android-signing/keystore.properties (gitignored).
+function configurarFirmaAndroid() {
+  const propsPath = join(RAIZ, 'android-signing', 'keystore.properties');
+  const props = {};
+  if (existsSync(propsPath)) {
+    for (const linea of readFileSync(propsPath, 'utf8').split(/\r?\n/)) {
+      const i = linea.indexOf('=');
+      if (i < 0) continue;
+      props[linea.slice(0, i).trim()] = linea.slice(i + 1).trim();
+    }
+  }
+  const archivo = process.env.ANDROID_KEYSTORE_FILE ||
+    (props.storeFile ? resolve(RAIZ, 'android-signing', props.storeFile) : '');
+  if (archivo && existsSync(archivo)) {
+    process.env.ANDROID_KEYSTORE_FILE = archivo;
+    if (!process.env.ANDROID_KEYSTORE_PASSWORD) process.env.ANDROID_KEYSTORE_PASSWORD = props.storePassword || '';
+    if (!process.env.ANDROID_KEY_ALIAS) process.env.ANDROID_KEY_ALIAS = props.keyAlias || '';
+    if (!process.env.ANDROID_KEY_PASSWORD) {
+      process.env.ANDROID_KEY_PASSWORD = props.keyPassword || props.storePassword || '';
+    }
+    return archivo;
+  }
+  return '';
+}
+
+function buscarApksigner() {
+  const sdk = process.env.ANDROID_SDK_ROOT || process.env.ANDROID_HOME || '';
+  if (sdk) {
+    const base = join(sdk, 'build-tools');
+    if (existsSync(base)) {
+      for (const version of readdirSync(base).sort().reverse()) {
+        for (const nombre of process.platform === 'win32' ? ['apksigner.bat', 'apksigner'] : ['apksigner', 'apksigner.bat']) {
+          const ruta = join(base, version, nombre);
+          if (existsSync(ruta)) return ruta;
+        }
+      }
+    }
+  }
+  return process.platform === 'win32' ? 'apksigner.bat' : 'apksigner';
+}
+
+function verificarFirmaApk(apkPath) {
+  const signer = buscarApksigner();
+  let salida = '';
+  try {
+    salida = execFileSync(signer, ['verify', '--print-certs', apkPath], {
+      encoding: 'utf8',
+      shell: process.platform === 'win32',
+    });
+  } catch (e) {
+    fallar(`no se pudo verificar la firma de ${basename(apkPath)} con apksigner: ${e.stderr || e.message}`);
+  }
+  if (/CN=Android Debug/i.test(salida)) {
+    fallar(
+      `el APK ${basename(apkPath)} está firmado con la clave debug.\n` +
+      '  Configurá android-signing/keystore.properties (o ANDROID_KEYSTORE_*) y recompilá:\n' +
+      '  un APK debug no se instala encima de la versión firmada con la clave release.',
+    );
+  }
+  console.log(`  ✓ firma Android verificada (${basename(apkPath)})`);
 }
 
 // ── 1. Version, single source of truth ──────────────────────────────────────
@@ -143,6 +208,13 @@ if (!SKIP_BUILD) {
   console.log('\n1/4  wails3 build...');
   execSync('wails3 build', { cwd: RAIZ, stdio: 'inherit' });
   if (CON_ANDROID) {
+    if (!configurarFirmaAndroid()) {
+      fallar(
+        'no hay firma Android configurada para compilar el APK.\n' +
+        '  Falta android-signing/keystore.properties (o las variables ANDROID_KEYSTORE_*).\n' +
+        '  Sin la keystore release el APK sale firmado en debug y no sirve como actualización.',
+      );
+    }
     console.log('\n     wails3 task android:package...');
     execSync('wails3 task android:package', { cwd: RAIZ, stdio: 'inherit' });
   }
@@ -182,6 +254,7 @@ if (CON_ANDROID) {
   if (!existsSync(apk)) {
     fallar(`no existe el APK ${apk}. Corré \`wails3 task android:package\` o pasá --apk <ruta>.`);
   }
+  verificarFirmaApk(apk);
 
   // versionCode: Android rechaza una instalación con un código menor o igual
   // al instalado. Las dos copias del build.gradle tienen que coincidir, y el
@@ -322,5 +395,5 @@ console.log(`  manifiesto: ${workerUrl}/release.json`);
 console.log(`  versión:    ${version}`);
 console.log('\nLas apps instaladas la ven en el próximo arranque (o al abrir Ajustes > Actualizaciones).');
 if (CON_ANDROID) {
-  console.log('Android: la primera vez el usuario debe permitir «Instalar apps desconocidas» para School Tracker.');
+  console.log('Android: la primera vez el usuario debe permitir «Instalar apps desconocidas» para School Tracker; al volver con el permiso el instalador se abre solo.');
 }

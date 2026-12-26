@@ -935,6 +935,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        SchoolTracker.onResume();
         if (bridge != null) {
             bridge.onResume();
         }

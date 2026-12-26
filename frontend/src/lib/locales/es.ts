@@ -1948,7 +1948,7 @@ export const es = {
   'upd.errorInicioDescarga': 'no se pudo iniciar la descarga',
   'upd.play': 'En Android las actualizaciones las publica Google Play: buscá «School Tracker» en la Play Store para actualizarla.',
   'upd.sinAsset': 'Esta versión no trae un instalador para esta plataforma.',
-  'upd.permisoInstalar': 'Permití «Instalar apps desconocidas» para School Tracker (ya abrimos el ajuste) y volvé a pulsar «Actualizar ahora».',
+  'upd.permisoInstalar': 'Permití «Instalar apps desconocidas» para School Tracker (ya abrimos el ajuste): al volver a la app se abrirá el instalador automáticamente.',
   'upd.novedadesTitulo': 'Novedades de esta versión',
   'upd.novedadesIntro': 'La app se actualizó a la versión {version}. Esto es lo que cambió:',
   'upd.entendido': 'Entendido',

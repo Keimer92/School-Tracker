@@ -624,6 +624,26 @@ pending detail is packaging: the updater, the QR and the D1 deletion by code
 work; the NSIS installer is still pending (`makensis` not installed on this
 machine).
 
+## Firma y actualización Android (regla obligatoria)
+
+- **Nunca publicar un APK firmado en debug.** El release debe firmarse con la
+  misma keystore release que las versiones ya instaladas; si cambia la firma,
+  Android rechaza la actualización con «app not installed». Flutter escribe
+  `android/key.properties` y su copia `android/app/key.properties`; Wails usa
+  `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` y
+  `ANDROID_KEY_PASSWORD`, y solo usa `signingConfigs.debug` si no hay keystore.
+- **Verificación automática.** El workflow de release (`.github/workflows/compass-release.yml`,
+  plantilla `internal/tasks/ci_workflow.go` en Compass Go) y los scripts
+  locales de release deben ejecutar `apksigner verify --print-certs` sobre cada
+  `dist/*.apk` y fallar si aparece `CN=Android Debug` con
+  `ANDROID_KEYSTORE_BASE64` configurado. Los cuatro secretos
+  `ANDROID_KEYSTORE_*` deben estar en GitHub Actions.
+- **Actualizador Android.** Antes de descargar, reutilizar el APK en caché si
+  coinciden tamaño y `sha256`. Si falta el permiso «Instalar apps
+  desconocidas», guardar el APK pendiente, abrir Ajustes y devolver
+  `needs_permission`; en `onResume`, si el permiso ya está concedido, relanzar
+  el instalador automáticamente con ese archivo sin volver a descargarlo.
+
 <!-- compass-go:begin -->
 ## Compass Go (herramienta del entorno)
 

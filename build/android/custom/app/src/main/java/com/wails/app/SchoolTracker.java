@@ -43,6 +43,9 @@ public class SchoolTracker {
 
     private static Activity activity;
     private static Context appContext;
+    // APK descargado que espera a que el usuario conceda "instalar apps
+    // desconocidas"; al volver a la app se relanza el instalador solo.
+    private static File pendingInstallApk;
 
     static {
         // La libreria nativa de Go ya la carga `WailsBridge`; se carga aqui
@@ -495,7 +498,8 @@ public class SchoolTracker {
      *
      * Devuelve "started" o "needs_permission": desde Android 8 hay que
      * autorizar "instalar apps desconocidas" por app, y la primera vez se
-     * abre el ajuste correspondiente en vez de fallar en silencio.
+     * abre el ajuste correspondiente y se guarda el APK pendiente para
+     * relanzar el instalador en cuanto se conceda el permiso.
      */
     private static String installApk(JSONObject in) {
         String ruta = in.optString("path", "");
@@ -509,6 +513,7 @@ public class SchoolTracker {
 
         Context ctx = requireContext();
         if (Build.VERSION.SDK_INT >= 26 && !ctx.getPackageManager().canRequestPackageInstalls()) {
+            pendingInstallApk = apk;
             try {
                 Intent ajuste = new Intent(
                         android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
@@ -521,6 +526,31 @@ public class SchoolTracker {
             return "needs_permission";
         }
 
+        pendingInstallApk = null;
+        launchApkInstaller(ctx, apk);
+        return "started";
+    }
+
+    /**
+     * Llamado por `MainActivity.onResume`: si habia un APK pendiente de permiso
+     * y el usuario ya lo concedio, abre el instalador automaticamente.
+     */
+    public static void onResume() {
+        File apk = pendingInstallApk;
+        if (apk == null || appContext == null) return;
+        if (Build.VERSION.SDK_INT >= 26 &&
+                !appContext.getPackageManager().canRequestPackageInstalls()) {
+            return;
+        }
+        pendingInstallApk = null;
+        try {
+            launchApkInstaller(appContext, apk);
+        } catch (Throwable t) {
+            Log.e(TAG, "no pude relanzar el instalador del APK pendiente: " + t);
+        }
+    }
+
+    private static void launchApkInstaller(Context ctx, File apk) {
         android.net.Uri uri = FileProvider.getUriForFile(
                 ctx, ctx.getPackageName() + ".fileprovider", apk);
         Intent intent = new Intent(Intent.ACTION_VIEW);
@@ -528,7 +558,6 @@ public class SchoolTracker {
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
         intent.setClipData(android.content.ClipData.newRawUri("apk", uri));
         ctx.startActivity(intent);
-        return "started";
     }
 
     private static String startGoogleSignIn(JSONObject in) {
